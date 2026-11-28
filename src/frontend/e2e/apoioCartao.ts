@@ -113,7 +113,7 @@ export function prepararFatura(email: string, situacao: keyof typeof DATAS): str
   const sql = `
     BEGIN;
     CREATE TEMP TABLE alvo ON COMMIT DROP AS
-      SELECT f.id FROM faturas f JOIN cartoes c ON c.id = f.cartao_id JOIN usuarios u ON u.id = c.usuario_id
+      SELECT f.id FROM faturas f JOIN cartoes c ON c.id = f.cartao_id JOIN identidade.usuarios u ON u.id = c.usuario_id
       WHERE u.email = '${email}' AND f.liberada_em IS NULL;
     INSERT INTO lancamentos_fatura (id, fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em)
       SELECT uuidv7(), k.fatura_id, k.id, k.estabelecimento, k.descricao, k.valor, k.data_compra, now()
