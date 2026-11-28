@@ -1,6 +1,7 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Notificacoes;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.Extensions.Logging;
 
 namespace Bank.Application.Notificacoes;
@@ -16,6 +17,7 @@ namespace Bank.Application.Notificacoes;
 public sealed partial class NotificarTransferenciaConcluida(
     MetricasNotificacoes metricas,
     INotificacoesAuditoria notificacoes,
+    IConsultasIdentidade identidade,
     TimeProvider relogio,
     ILogger<NotificarTransferenciaConcluida> logger) : INotificadorTransferencia
 {
@@ -32,6 +34,9 @@ public sealed partial class NotificarTransferenciaConcluida(
             LogJaRegistradas(logger, notificacao.EventoId.Valor);
             return;
         }
+
+        await DestinatariosNotificacao.GarantirExistemAsync(
+            identidade, [notificacao.PagadorUsuarioId, notificacao.RecebedorUsuarioId], cancellationToken);
 
         var agora = relogio.GetUtcNow();
         var comprovante = NotificacaoAuditoria.ComprovanteEnvio(

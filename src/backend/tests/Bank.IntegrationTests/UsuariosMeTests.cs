@@ -76,7 +76,7 @@ public class UsuariosMeTests(BankApiFactory factory) : IClassFixture<BankApiFact
 
         await using (var contexto = factory.CriarContexto())
         {
-            await contexto.Database.ExecuteSqlAsync($"UPDATE usuarios SET nome_completo = 'Nome Atualizado' WHERE id = {usuarioId}", Ct);
+            await contexto.Database.ExecuteSqlAsync($"UPDATE identidade.usuarios SET nome_completo = 'Nome Atualizado' WHERE id = {usuarioId}", Ct);
         }
 
         using var resposta = await GetComTokenAsync(client, token);

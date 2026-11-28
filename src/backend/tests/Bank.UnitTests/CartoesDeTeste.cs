@@ -2,7 +2,8 @@ using Bank.Domain.Carteiras;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 
 namespace Bank.UnitTests;
 

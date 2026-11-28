@@ -1,7 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
-using Bank.Domain.Sessoes;
 using Bank.Infrastructure.Seguranca;
+using Bank.Modulos.Identidade.Domain.Sessoes;
+using Bank.Modulos.Identidade.Infrastructure.Seguranca;
 
 namespace Bank.UnitTests.Infrastructure;
 

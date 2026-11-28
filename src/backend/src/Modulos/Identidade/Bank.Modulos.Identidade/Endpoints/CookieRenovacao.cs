@@ -1,10 +1,12 @@
-namespace Bank.Api.Seguranca;
+using Microsoft.AspNetCore.Http;
+
+namespace Bank.Modulos.Identidade.Endpoints;
 
 /// <summary>
 /// Cookie da credencial de renovação (specs/016-sessao-refresh-token, FR-003, FR-022; research R4;
 /// contracts/autenticacao-sessao-api.md). Transporte HTTP: o valor nunca vai para o corpo, log ou erro.
 /// </summary>
-public static class CookieRenovacao
+internal static class CookieRenovacao
 {
     public const string Nome = "bank_renovacao";
     public const string Caminho = "/api/v1/autenticacao";

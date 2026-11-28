@@ -1,23 +1,26 @@
-using Bank.Application.Abstracoes;
-using Bank.Application.Observabilidade;
-using Bank.Domain.Sessoes;
+using Bank.Modulos.Identidade.Application.Abstracoes;
+using Bank.Modulos.Identidade.Application.Observabilidade;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Sessoes;
 using Bank.SharedKernel;
+using Bank.SharedKernel.Aplicacao;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Bank.Application.Autenticacao;
+namespace Bank.Modulos.Identidade.Application.Autenticacao;
 
 /// <summary>
 /// Renova a sessão (specs/016-sessao-refresh-token, US1, US3, US4; FR-006 a FR-010): numa transação, bloqueia a
 /// sessão dona da credencial, aplica <see cref="Sessao.Renovar"/> e emite token e credencial novos. Toda recusa,
 /// inclusive o reuso, devolve o mesmo erro; o motivo fica só no log e na métrica.
 /// </summary>
-public sealed partial class RenovarSessao(
+internal sealed partial class RenovarSessao(
     ISessaoRepositorio sessoes,
     IUsuarioRepositorio usuarios,
     IGeradorCredencial gerador,
     IEmissorToken emissorToken,
     IUnidadeDeTrabalho unidade,
+    ICarteiraDoTitular carteiras,
     IOptionsMonitor<SessaoOptions> opcoes,
     TimeProvider relogio,
     MetricasUsuarios metricas,
@@ -54,7 +57,7 @@ public sealed partial class RenovarSessao(
                 return Recusar(sessao.Id, recusada.Motivo.ToString());
 
             case ResultadoRenovacao.ReusoDetectado:
-                await unidade.ConfirmarAsync(cancellationToken); // grava a revogação antes de responder
+                EmissaoSessao.ExigirSucesso(await unidade.ConfirmarAsync(cancellationToken)); // grava a revogação antes de responder
                 metricas.RegistrarRenovacao(ResultadoReuso);
                 metricas.RegistrarRevogacao(MotivoRevogacao.Reuso);
                 LogReuso(logger, sessao.Id.Valor, sessao.UsuarioId.Valor);
@@ -68,11 +71,22 @@ public sealed partial class RenovarSessao(
             return Recusar(sessao.Id, "usuario-inexistente");
         }
 
-        await unidade.ConfirmarAsync(cancellationToken);
+        Guid carteiraId;
+        try
+        {
+            carteiraId = await EmissaoSessao.CarteiraDoTitularAsync(carteiras, usuario.Id, cancellationToken);
+        }
+        catch (InvalidOperationException)
+        {
+            await unidade.DesfazerAsync(cancellationToken); // sem carteira: nada gravado, nenhum token (research R5)
+            throw;
+        }
+
+        EmissaoSessao.ExigirSucesso(await unidade.ConfirmarAsync(cancellationToken));
         metricas.RegistrarRenovacao(ResultadoSucesso);
         LogRenovada(logger, sessao.Id.Valor);
 
-        return Resultado.Ok(EmissaoSessao.Emitir(emissorToken, usuario, nova, sessao, agora, limites));
+        return Resultado.Ok(EmissaoSessao.Emitir(emissorToken, usuario, carteiraId, nova, sessao, agora, limites));
     }
 
     private Resultado<SessaoEmitida> Recusar(SessaoId? sessaoId, string motivo)

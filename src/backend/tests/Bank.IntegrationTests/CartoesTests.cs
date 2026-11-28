@@ -65,7 +65,7 @@ public class CartoesTests(CartoesApiFactory factory) : IClassFixture<CartoesApiF
         Assert.Single(respostas, r => r.StatusCode == HttpStatusCode.Created);
         Assert.Equal(49, respostas.Count(r => r.StatusCode == HttpStatusCode.Conflict));
         await using var contexto = factory.CriarContexto();
-        Assert.Equal(1, await contexto.Cartoes.CountAsync(c => c.UsuarioId == Bank.Domain.Usuarios.UsuarioId.De(pf.UsuarioId), Ct));
+        Assert.Equal(1, await contexto.Cartoes.CountAsync(c => c.UsuarioId == Bank.Modulos.Identidade.Contratos.UsuarioId.De(pf.UsuarioId), Ct));
         foreach (var r in respostas)
         {
             r.Dispose();

@@ -3,7 +3,8 @@ using Bank.Application.Notificacoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Notificacoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
 
 namespace Bank.UnitTests.Application;
@@ -14,13 +15,14 @@ public sealed class NotificarCobrancaPagaTests : IDisposable
     private readonly MetricasCapturadasBase _metricas = new(f => new MetricasNotificacoes(f));
     private readonly LoggerCapturado<NotificarCobrancaPaga> _logger = new();
     private readonly NotificacoesAuditoriaEmMemoria _notificacoes = new();
+    private readonly IdentidadeQueConheceTodos _identidade = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public void Dispose() => _metricas.Dispose();
 
     private NotificarCobrancaPaga CasoDeUso() =>
-        new((MetricasNotificacoes)_metricas.Instancia, _notificacoes, new RelogioFixo(CartoesDeTeste.Agora), _logger);
+        new((MetricasNotificacoes)_metricas.Instancia, _notificacoes, _identidade, new RelogioFixo(CartoesDeTeste.Agora), _logger);
 
     private static NotificacaoCobranca Notificacao(string? lojista = "Cafeteria Ltda") => new(
         EventoId.De(Guid.CreateVersion7()), CobrancaId.De(Guid.CreateVersion7()), UsuarioId.De(Guid.CreateVersion7()), UsuarioId.De(Guid.CreateVersion7()), 1299.90m, lojista);

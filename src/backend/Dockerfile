@@ -11,6 +11,9 @@ WORKDIR /source
 COPY Directory.Build.props Directory.Packages.props ./
 COPY src/SharedKernel/Bank.SharedKernel/Bank.SharedKernel.csproj src/SharedKernel/Bank.SharedKernel/
 COPY src/SharedKernel/Bank.SharedKernel.Infrastructure/Bank.SharedKernel.Infrastructure.csproj src/SharedKernel/Bank.SharedKernel.Infrastructure/
+COPY src/SharedKernel/Bank.SharedKernel.Web/Bank.SharedKernel.Web.csproj src/SharedKernel/Bank.SharedKernel.Web/
+COPY src/Modulos/Identidade/Bank.Modulos.Identidade.Contratos/Bank.Modulos.Identidade.Contratos.csproj src/Modulos/Identidade/Bank.Modulos.Identidade.Contratos/
+COPY src/Modulos/Identidade/Bank.Modulos.Identidade/Bank.Modulos.Identidade.csproj src/Modulos/Identidade/Bank.Modulos.Identidade/
 COPY src/Bank.Domain/Bank.Domain.csproj src/Bank.Domain/
 COPY src/Bank.Application/Bank.Application.csproj src/Bank.Application/
 COPY src/Bank.Infrastructure/Bank.Infrastructure.csproj src/Bank.Infrastructure/

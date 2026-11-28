@@ -2,7 +2,8 @@ using Bank.Application.Abstracoes;
 using Bank.Application.Carteiras;
 using Bank.Domain.Bancos;
 using Bank.Domain.Carteiras;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 
 namespace Bank.UnitTests.Application;
 

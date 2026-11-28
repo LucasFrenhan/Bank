@@ -1,16 +1,17 @@
-using Bank.Application.Abstracoes;
-using Bank.Application.Observabilidade;
-using Bank.Domain.Sessoes;
+using Bank.Modulos.Identidade.Application.Abstracoes;
+using Bank.Modulos.Identidade.Application.Observabilidade;
+using Bank.Modulos.Identidade.Domain.Sessoes;
+using Bank.SharedKernel.Aplicacao;
 using Microsoft.Extensions.Logging;
 
-namespace Bank.Application.Autenticacao;
+namespace Bank.Modulos.Identidade.Application.Autenticacao;
 
 /// <summary>
 /// "Sair" (specs/016-sessao-refresh-token, US2; FR-011): revoga a sessão dona da credencial, ativa ou já trocada
 /// (corrida com uma renovação), com o motivo <see cref="MotivoRevogacao.Logout"/>. Idempotente: sem credencial,
 /// com uma desconhecida ou de sessão já revogada, nada acontece.
 /// </summary>
-public sealed partial class EncerrarSessao(
+internal sealed partial class EncerrarSessao(
     ISessaoRepositorio sessoes,
     IGeradorCredencial gerador,
     IUnidadeDeTrabalho unidade,
@@ -33,7 +34,7 @@ public sealed partial class EncerrarSessao(
             return;
         }
 
-        await unidade.ConfirmarAsync(cancellationToken);
+        EmissaoSessao.ExigirSucesso(await unidade.ConfirmarAsync(cancellationToken));
         metricas.RegistrarRevogacao(MotivoRevogacao.Logout);
         LogEncerrada(logger, sessao.Id.Valor);
     }

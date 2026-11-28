@@ -1,21 +1,23 @@
-using Bank.Application.Abstracoes;
-using Bank.Application.Observabilidade;
-using Bank.Domain.Sessoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Application.Abstracoes;
+using Bank.Modulos.Identidade.Application.Observabilidade;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
+using Bank.SharedKernel.Aplicacao;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Bank.Application.Autenticacao;
+namespace Bank.Modulos.Identidade.Application.Autenticacao;
 
 /// <param name="CredencialAtual">Credencial de renovação enviada pelo navegador, se houver (specs/016, FR-012).</param>
-public sealed record AutenticarComando(string? Email, string? Senha, string? CredencialAtual = null);
+internal sealed record AutenticarComando(string? Email, string? Senha, string? CredencialAtual = null);
 
 /// <summary>
 /// Hash de uma senha fictícia, verificado quando o e-mail não existe para que o tempo de
 /// resposta não revele e-mails cadastrados (FR-019; research R3). Gerado uma vez por processo.
 /// </summary>
-public sealed class HashSenhaFicticio(IHasherSenha hasherSenha)
+internal sealed class HashSenhaFicticio(IHasherSenha hasherSenha)
 {
     private readonly Lazy<string> _hash = new(() => hasherSenha.GerarHash(Guid.NewGuid().ToString("N") + "Aa1!"));
 
@@ -27,7 +29,7 @@ public sealed class HashSenhaFicticio(IHasherSenha hasherSenha)
 /// acesso e a credencial de renovação (specs/016-sessao-refresh-token, FR-001, FR-012). A sessão apresentada pelo
 /// navegador, se houver, é revogada na mesma transação.
 /// </summary>
-public sealed partial class Autenticar(
+internal sealed partial class Autenticar(
     IUsuarioRepositorio repositorio,
     IHasherSenha hasherSenha,
     HashSenhaFicticio hashFicticio,
@@ -35,6 +37,7 @@ public sealed partial class Autenticar(
     ISessaoRepositorio sessoes,
     IGeradorCredencial gerador,
     IUnidadeDeTrabalho unidade,
+    ICarteiraDoTitular carteiras,
     IOptionsMonitor<SessaoOptions> opcoes,
     TimeProvider relogio,
     MetricasUsuarios metricas,
@@ -78,6 +81,8 @@ public sealed partial class Autenticar(
             await repositorio.AtualizarAsync(usuario, cancellationToken);
         }
 
+        var carteiraId = await EmissaoSessao.CarteiraDoTitularAsync(carteiras, usuario.Id, cancellationToken);
+
         var agora = relogio.GetUtcNow();
         var limites = opcoes.CurrentValue.Limites();
         var credencial = gerador.Gerar();
@@ -86,7 +91,7 @@ public sealed partial class Autenticar(
         await unidade.IniciarAsync(cancellationToken);
         var anterior = await RevogarAnteriorAsync(comando.CredencialAtual, agora, cancellationToken);
         sessoes.Adicionar(sessao);
-        await unidade.ConfirmarAsync(cancellationToken);
+        EmissaoSessao.ExigirSucesso(await unidade.ConfirmarAsync(cancellationToken));
 
         if (anterior is not null)
         {
@@ -97,7 +102,7 @@ public sealed partial class Autenticar(
         metricas.RegistrarLogin(sucesso: true);
         LogLoginConcluido(logger, usuario.Id.Valor, sessao.Id.Valor);
 
-        return Resultado.Ok(EmissaoSessao.Emitir(emissorToken, usuario, credencial, sessao, agora, limites));
+        return Resultado.Ok(EmissaoSessao.Emitir(emissorToken, usuario, carteiraId, credencial, sessao, agora, limites));
     }
 
     /// <summary>Revoga a sessão apresentada pelo navegador (FR-012); devolve o id se revogou nesta chamada.</summary>

@@ -1,12 +1,12 @@
-using Bank.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Sessoes;
 
-namespace Bank.Application.Abstracoes;
+namespace Bank.Modulos.Identidade.Application.Abstracoes;
 
 /// <summary>
 /// Persistência do agregado <see cref="Sessao"/> (specs/016-sessao-refresh-token, research R2, R3). A gravação é feita
-/// por <see cref="IUnidadeDeTrabalho"/>.
+/// por <see cref="IUnidadeDeTrabalhoNucleo"/>.
 /// </summary>
-public interface ISessaoRepositorio
+internal interface ISessaoRepositorio
 {
     /// <summary>
     /// Sessão dona da credencial (ativa ou já trocada), bloqueada até o fim da transação, com a credencial
@@ -18,10 +18,10 @@ public interface ISessaoRepositorio
 }
 
 /// <summary>Uma credencial recém-gerada: o valor vai só para o cookie; o hash, para o banco.</summary>
-public sealed record CredencialGerada(string Valor, HashCredencial Hash);
+internal sealed record CredencialGerada(string Valor, HashCredencial Hash);
 
 /// <summary>Geração e hash das credenciais de renovação (research R1).</summary>
-public interface IGeradorCredencial
+internal interface IGeradorCredencial
 {
     CredencialGerada Gerar();
 
@@ -30,7 +30,7 @@ public interface IGeradorCredencial
 }
 
 /// <summary>Remoção das sessões encerradas há mais que a retenção (FR-013; research R8).</summary>
-public interface ILimpezaSessoes
+internal interface ILimpezaSessoes
 {
     /// <summary>Remove sessões revogadas ou vencidas antes de <paramref name="limite"/>, com as credenciais.</summary>
     Task<int> RemoverEncerradasAntesDeAsync(DateTimeOffset limite, TimeSpan inatividade, CancellationToken cancellationToken);

@@ -1,7 +1,7 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
 namespace Bank.Application.Transferencias;
@@ -14,7 +14,7 @@ public sealed record ConsultarTransferenciaConsulta(UsuarioId UsuarioId, string?
 /// (specs/008-consulta-transferencia: US1–US3; data-model "Regra de acesso"). Inexistente e
 /// "não participa" seguem o mesmo caminho e recebem o mesmo erro (FR-004).
 /// </summary>
-public sealed class ConsultarTransferencia(ITransferenciaRepositorio transferencias, MetricasTransferencias metricas)
+public sealed class ConsultarTransferencia(ITransferenciaRepositorio transferencias, IConsultasIdentidade identidade, MetricasTransferencias metricas)
 {
     public const string CampoIdentificador = "transferenciaId";
 
@@ -43,7 +43,7 @@ public sealed class ConsultarTransferencia(ITransferenciaRepositorio transferenc
         {
             // A chave é um dado do envio do pagador (FR-003).
             ChaveIdempotencia = ehPagador ? comprovante.ChaveIdempotencia : null,
-            Pagador = comprovante.Pagador with { Documento = Documento.Ocultar(comprovante.Pagador.Documento) },
+            Pagador = comprovante.Pagador with { Documento = identidade.OcultarDocumento(comprovante.Pagador.Documento) },
         });
     }
 }

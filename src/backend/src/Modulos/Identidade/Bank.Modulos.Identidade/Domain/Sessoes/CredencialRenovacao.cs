@@ -1,10 +1,10 @@
-namespace Bank.Domain.Sessoes;
+namespace Bank.Modulos.Identidade.Domain.Sessoes;
 
 /// <summary>
 /// Um elo da família de credenciais de uma <see cref="Sessao"/> (specs/016-sessao-refresh-token, data-model). Só a
 /// mais recente fica ativa (<see cref="RotacionadaEm"/> nulo); as demais são histórico para detectar reuso.
 /// </summary>
-public sealed class CredencialRenovacao
+internal sealed class CredencialRenovacao
 {
     private CredencialRenovacao()
     {

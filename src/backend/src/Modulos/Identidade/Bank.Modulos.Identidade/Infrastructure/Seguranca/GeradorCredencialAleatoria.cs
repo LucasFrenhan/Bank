@@ -1,10 +1,10 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
-using Bank.Application.Abstracoes;
-using Bank.Domain.Sessoes;
+using Bank.Modulos.Identidade.Application.Abstracoes;
+using Bank.Modulos.Identidade.Domain.Sessoes;
 
-namespace Bank.Infrastructure.Seguranca;
+namespace Bank.Modulos.Identidade.Infrastructure.Seguranca;
 
 /// <summary>
 /// Credencial de renovação: 32 bytes aleatórios em Base64Url (43 caracteres); o banco guarda só o SHA-256

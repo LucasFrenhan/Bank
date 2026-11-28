@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using Bank.Api.ErrorHandling;
-using Bank.Api.Seguranca;
 using Bank.Application.Carteiras;
+using Bank.Modulos.Identidade.Contratos;
 
 namespace Bank.Api.Endpoints;
 
@@ -20,7 +20,7 @@ public static class CarteirasEndpoints
         app.MapGroup(Grupo)
             .WithTags("Carteiras")
             .MapGet("/minha", ObterMinhaAsync)
-            .RequireAuthorization(AutenticacaoExtensions.PoliticaUsuarioAutenticado)
+            .RequireAuthorization(PoliticasIdentidade.UsuarioAutenticado)
             .WithName("ObterMinhaCarteira")
             .WithSummary("Retorna a carteira e o saldo atual do usuário autenticado.")
             .Produces<MinhaCarteiraResposta>(StatusCodes.Status200OK)

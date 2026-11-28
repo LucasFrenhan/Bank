@@ -1,6 +1,7 @@
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Usuarios;
+namespace Bank.Modulos.Identidade.Domain.Usuarios;
 
 /// <summary>
 /// CNPJ válido, numérico ou alfanumérico (IN RFB nº 2.229/2024; RN-03, FR-005; research R2):
@@ -10,7 +11,7 @@ namespace Bank.Domain.Usuarios;
 /// dígitos o cálculo coincide com o algoritmo numérico tradicional.
 /// Aceita a máscara <c>XX.XXX.XXX/XXXX-00</c> e letras minúsculas.
 /// </summary>
-public sealed record Cnpj
+internal sealed record Cnpj
 {
     public const int Tamanho = 14;
 

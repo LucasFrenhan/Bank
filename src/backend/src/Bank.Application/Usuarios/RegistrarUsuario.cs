@@ -1,10 +1,10 @@
 using Bank.Application.Abstracoes;
-using Bank.Application.Observabilidade;
 using Bank.Domain.Bancos;
 using Bank.Domain.Carteiras;
-using Bank.Domain.Usuarios;
+using Bank.Domain.Transferencias;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
-using Microsoft.Extensions.Logging;
+using Bank.SharedKernel.Aplicacao;
 using Microsoft.Extensions.Options;
 
 namespace Bank.Application.Usuarios;
@@ -28,114 +28,66 @@ public sealed record UsuarioRegistrado(
     string Moeda);
 
 /// <summary>
-/// Caso de uso de cadastro (US1): valida todos os campos, garante unicidade de e-mail e
-/// documento e cria usuário + carteira atomicamente (RN-01 a RN-05). A carteira nasce sempre como
-/// conta corrente no banco 001, agência 0001, com o próximo número sequencial; o comando não
-/// escolhe o tipo (specs/012-dados-bancarios-carteira, FR-005, FR-006).
+/// Caso de uso de cadastro (US1 da spec 003), orquestrado entre Identidade e Contas numa única transação
+/// (specs/018-modulo-identidade, research R6): Identidade valida e prepara o usuário; aqui nascem a carteira e o
+/// lançamento de abertura; a unidade de trabalho confirma tudo junto (RN-04). A carteira nasce sempre como conta
+/// corrente no banco 001, agência 0001, com o próximo número sequencial (specs/012-dados-bancarios-carteira, FR-005,
+/// FR-006).
 /// </summary>
-public sealed partial class RegistrarUsuario(
-    IUsuarioRepositorio repositorio,
+public sealed class RegistrarUsuario(
+    ICadastroIdentidade identidade,
+    IUnidadeDeTrabalho unidade,
     IGeradorNumeroConta geradorNumeroConta,
-    IHasherSenha hasherSenha,
-    IOptions<SaldoInicialOptions> saldoInicial,
-    TimeProvider relogio,
-    MetricasUsuarios metricas,
-    ILogger<RegistrarUsuario> logger)
+    ICarteiraRepositorio carteiras,
+    IOptions<SaldoInicialOptions> saldoInicial)
 {
     public async Task<Resultado<UsuarioRegistrado>> ExecutarAsync(RegistrarUsuarioComando comando, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(comando);
 
-        var validacao = Validar(comando);
-        if (!validacao.Sucesso)
+        var preparado = await identidade.PrepararAsync(
+            new NovoUsuario(comando.NomeCompleto, comando.Email, comando.Documento, comando.TipoConta, comando.Senha),
+            cancellationToken);
+        if (!preparado.Sucesso)
         {
-            return Resultado.Falha<UsuarioRegistrado>(validacao.Erros);
+            return Resultado.Falha<UsuarioRegistrado>(preparado.Erros);
         }
 
-        var (nome, email, documento) = validacao.Valor;
-
-        if (await repositorio.ExisteEmailAsync(email.Valor, cancellationToken))
-        {
-            return Resultado.Falha<UsuarioRegistrado>(ErrosUsuario.EmailJaCadastrado);
-        }
-
-        if (await repositorio.ExisteDocumentoAsync(documento.Valor, cancellationToken))
-        {
-            return Resultado.Falha<UsuarioRegistrado>(ErrosUsuario.DocumentoJaCadastrado);
-        }
-
-        var saldo = documento.TipoConta == TipoConta.PessoaFisica
+        var usuario = preparado.Valor;
+        var saldo = usuario.TipoConta == TipoConta.PessoaFisica
             ? saldoInicial.Value.PessoaFisica
             : saldoInicial.Value.PessoaJuridica;
+
+        await unidade.IniciarAsync(cancellationToken);
 
         // Só depois das validações e das verificações de duplicidade, para não gastar números à toa.
         var numeroConta = await geradorNumeroConta.ProximoAsync(cancellationToken);
         var conta = ContaBancaria.Nova(Banco.OneBank, ContaBancaria.AgenciaPadrao, numeroConta, TipoContaBancaria.ContaCorrente);
+        var carteira = Carteira.Criar(usuario.UsuarioId, conta, saldo, usuario.CriadoEm);
 
-        var usuario = Usuario.Criar(
-            nome,
-            email,
-            documento,
-            hasherSenha.GerarHash(comando.Senha!),
-            conta,
-            saldo,
-            relogio.GetUtcNow());
+        // Saldo de demonstração coberto por um lançamento, gravado junto (specs/006-transferencias, FR-016).
+        var abertura = carteira.Saldo > 0 ? Lancamento.Abertura(carteira.Id, carteira.Saldo, usuario.CriadoEm) : null;
+        carteiras.AdicionarNova(carteira, abertura);
 
         // A verificação prévia não cobre cadastros simultâneos; a base é a garantia final (FR-008).
-        switch (await repositorio.AdicionarAsync(usuario, cancellationToken))
+        var confirmacao = await unidade.ConfirmarAsync(cancellationToken);
+        if (!confirmacao.Sucesso)
         {
-            case ResultadoPersistencia.EmailDuplicado:
-                return Resultado.Falha<UsuarioRegistrado>(ErrosUsuario.EmailJaCadastrado);
-            case ResultadoPersistencia.DocumentoDuplicado:
-                return Resultado.Falha<UsuarioRegistrado>(ErrosUsuario.DocumentoJaCadastrado);
+            var erro = identidade.ErroDeDuplicidade(confirmacao.Restricao!)
+                ?? throw new InvalidOperationException($"Violação de unicidade inesperada ao cadastrar usuário: {confirmacao.Restricao}.");
+            return Resultado.Falha<UsuarioRegistrado>(erro);
         }
 
-        metricas.RegistrarCadastro(usuario.TipoConta);
-        LogUsuarioRegistrado(logger, usuario.Id.Valor, usuario.TipoConta);
+        identidade.RegistrarConcluido(usuario);
 
         return Resultado.Ok(new UsuarioRegistrado(
-            usuario.Id,
-            usuario.Carteira.Id,
+            usuario.UsuarioId,
+            carteira.Id,
             usuario.NomeCompleto,
             usuario.Email,
             usuario.Documento,
             usuario.TipoConta,
-            Dinheiro.NormalizarEscala(usuario.Carteira.Saldo),
-            usuario.Carteira.Moeda));
+            Dinheiro.NormalizarEscala(carteira.Saldo),
+            carteira.Moeda));
     }
-
-    /// <summary>Acumula os erros de todos os campos em uma única resposta (FR-011).</summary>
-    private static Resultado<(string Nome, Email Email, Documento Documento)> Validar(RegistrarUsuarioComando comando)
-    {
-        var erros = new List<Erro>();
-
-        var nome = Usuario.ValidarNome(comando.NomeCompleto);
-        erros.AddRange(nome.Erros);
-
-        var email = Email.Criar(comando.Email);
-        erros.AddRange(email.Erros);
-
-        var tipoConta = TiposConta.Converter(comando.TipoConta);
-        erros.AddRange(tipoConta.Erros);
-
-        Resultado<Documento>? documento = null;
-        if (tipoConta.Sucesso)
-        {
-            documento = Documento.Criar(comando.Documento, tipoConta.Valor);
-            erros.AddRange(documento.Erros);
-        }
-        else
-        {
-            erros.AddRange(Documento.ValidarSemTipo(comando.Documento).Erros);
-        }
-
-        erros.AddRange(PoliticaSenha.Validar(comando.Senha));
-
-        return erros.Count > 0
-            ? Resultado.Falha<(string, Email, Documento)>(erros)
-            : Resultado.Ok((nome.Valor, email.Valor, documento!.Valor));
-    }
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Usuário {UsuarioId} cadastrado com conta {TipoConta}")]
-    private static partial void LogUsuarioRegistrado(ILogger logger, Guid usuarioId, TipoConta tipoConta);
 }

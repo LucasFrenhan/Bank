@@ -1,13 +1,13 @@
-using Bank.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Sessoes;
 using Microsoft.Extensions.Options;
 
-namespace Bank.Application.Autenticacao;
+namespace Bank.Modulos.Identidade.Application.Autenticacao;
 
 /// <summary>
 /// Prazos da sessão (specs/016-sessao-refresh-token, FR-002, FR-008, FR-013; contracts/autenticacao-sessao-api.md,
 /// "Configuração"). Os padrões são os de produção; o e2e usa prazos curtos.
 /// </summary>
-public sealed class SessaoOptions
+internal sealed class SessaoOptions
 {
     public const string Secao = "Sessao";
 
@@ -28,7 +28,7 @@ public sealed class SessaoOptions
 }
 
 /// <summary>Valida na inicialização: prazos positivos, inatividade ≤ limite absoluto e tolerância &lt; inatividade.</summary>
-public sealed class ValidadorSessaoOptions : IValidateOptions<SessaoOptions>
+internal sealed class ValidadorSessaoOptions : IValidateOptions<SessaoOptions>
 {
     public ValidateOptionsResult Validate(string? name, SessaoOptions options)
     {

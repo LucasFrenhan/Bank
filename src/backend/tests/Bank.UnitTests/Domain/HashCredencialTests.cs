@@ -1,4 +1,4 @@
-using Bank.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Sessoes;
 
 namespace Bank.UnitTests.Domain;
 

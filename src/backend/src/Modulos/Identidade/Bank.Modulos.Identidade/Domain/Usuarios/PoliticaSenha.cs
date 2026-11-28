@@ -1,12 +1,13 @@
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Usuarios;
+namespace Bank.Modulos.Identidade.Domain.Usuarios;
 
 /// <summary>
 /// Política de senha (FR-009): 8–128 caracteres, com ao menos uma letra maiúscula, uma
 /// minúscula, um dígito e um caractere especial. Cada regra violada gera um erro próprio.
 /// </summary>
-public static class PoliticaSenha
+internal static class PoliticaSenha
 {
     public const string Campo = "senha";
     public const int TamanhoMinimo = 8;

@@ -1,16 +1,16 @@
-using Bank.Application.Abstracoes;
-using Bank.Domain.Sessoes;
+using Bank.Modulos.Identidade.Application.Abstracoes;
+using Bank.Modulos.Identidade.Domain.Sessoes;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
 
-namespace Bank.Infrastructure.Persistencia;
+namespace Bank.Modulos.Identidade.Infrastructure.Persistencia;
 
 /// <summary>
 /// Sessões e credenciais de renovação (specs/016-sessao-refresh-token, research R2, R3, R8). A busca bloqueia a
 /// sessão com <c>FOR UPDATE</c> e carrega só a credencial apresentada e a ativa.
 /// </summary>
-internal sealed class SessaoRepositorio(BankDbContext contexto) : ISessaoRepositorio, ILimpezaSessoes
+internal sealed class SessaoRepositorio(IdentidadeDbContext contexto) : ISessaoRepositorio, ILimpezaSessoes
 {
     public const string ArquivoBloqueio = "Consultas/BloquearSessao.sql";
 
@@ -21,7 +21,7 @@ internal sealed class SessaoRepositorio(BankDbContext contexto) : ISessaoReposit
         var parametro = new NpgsqlParameter("hash", NpgsqlDbType.Bytea) { Value = hash.Bytes };
         // Sem composição sobre o SQL (o FOR UPDATE fica na consulta externa).
         var bloqueadas = await contexto.Sessoes
-            .FromSqlRaw(SqlEmbutido.Ler(ArquivoBloqueio), parametro)
+            .FromSqlRaw(SqlIdentidade.Ler(ArquivoBloqueio), parametro)
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 

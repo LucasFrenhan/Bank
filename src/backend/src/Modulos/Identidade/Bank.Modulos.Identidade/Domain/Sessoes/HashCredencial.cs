@@ -1,10 +1,10 @@
-namespace Bank.Domain.Sessoes;
+namespace Bank.Modulos.Identidade.Domain.Sessoes;
 
 /// <summary>
 /// SHA-256 (32 bytes) de uma credencial de renovação (specs/016-sessao-refresh-token, FR-004; research R1).
 /// Nunca guarda o valor original; a igualdade é por bytes e <see cref="ToString"/> não expõe o conteúdo.
 /// </summary>
-public sealed class HashCredencial : IEquatable<HashCredencial>
+internal sealed class HashCredencial : IEquatable<HashCredencial>
 {
     public const int Tamanho = 32;
 

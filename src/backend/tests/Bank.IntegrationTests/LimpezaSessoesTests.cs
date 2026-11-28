@@ -1,4 +1,4 @@
-using Bank.Application.Autenticacao;
+using Bank.Modulos.Identidade.Application.Autenticacao;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -36,7 +36,7 @@ public class LimpezaSessoesTests(SessaoApiFactory factory) : IClassFixture<Sessa
         var removidas = await LimparAsync();
 
         Assert.Equal(3, removidas); // revogada, inativa e a "ativa" vencida há mais de 7 dias
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoIdentidade();
         Assert.False(await contexto.CredenciaisRenovacao.AnyAsync(c => c.Hash == RenovacaoTests.Hash(revogada.Cookie.Valor), Ct));
         Assert.False(await contexto.CredenciaisRenovacao.AnyAsync(c => c.Hash == RenovacaoTests.Hash(inativa.Cookie.Valor), Ct));
         Assert.False(await contexto.CredenciaisRenovacao.AnyAsync(c => c.Hash == RenovacaoTests.Hash(ativa.Cookie.Valor), Ct));

@@ -1,10 +1,11 @@
 using System.Text.RegularExpressions;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Usuarios;
+namespace Bank.Modulos.Identidade.Domain.Usuarios;
 
 /// <summary>E-mail normalizado (sem espaços nas extremidades, minúsculo) — FR-007.</summary>
-public sealed partial record Email
+internal sealed partial record Email
 {
     public const string Campo = "email";
     public const int TamanhoMaximo = 150;

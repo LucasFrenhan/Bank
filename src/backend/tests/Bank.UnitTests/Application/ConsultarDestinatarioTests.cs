@@ -1,7 +1,8 @@
 using Bank.Application.Observabilidade;
 using Bank.Application.Transferencias;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
 
 namespace Bank.UnitTests.Application;
@@ -12,7 +13,7 @@ public sealed class ConsultarDestinatarioTests : IDisposable
     private readonly BancoFalso _banco = new();
     private readonly MetricasCapturadasTransferencias _metricas = new();
     private readonly ConsultarDestinatario _casoDeUso;
-    private readonly Usuario _pf;
+    private readonly UsuarioComCarteira _pf;
 
     public ConsultarDestinatarioTests()
     {

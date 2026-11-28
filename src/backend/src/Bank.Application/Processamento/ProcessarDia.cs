@@ -27,7 +27,7 @@ public sealed partial class ProcessarDia(
     IFaturaRepositorio faturas,
     IRecebivelRepositorio recebiveis,
     ICarteiraRepositorio carteiras,
-    IUnidadeDeTrabalho unidade,
+    IUnidadeDeTrabalhoNucleo unidade,
     CalendarioBrasilia calendario,
     TimeProvider relogio,
     MetricasProcessamento metricas,

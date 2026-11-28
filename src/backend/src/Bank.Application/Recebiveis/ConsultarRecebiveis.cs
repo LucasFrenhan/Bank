@@ -1,6 +1,6 @@
 using Bank.Application.Abstracoes;
 using Bank.Domain.Recebiveis;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
 

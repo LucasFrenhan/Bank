@@ -1,7 +1,7 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Cobrancas;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
 using Microsoft.Extensions.Logging;
@@ -14,7 +14,7 @@ public sealed record CancelarCobrancaComando(UsuarioId LojistaUsuarioId, string?
 public sealed partial class CancelarCobranca(
     ICobrancaRepositorio cobrancas,
     ICobrancaConsultas consultas,
-    IUnidadeDeTrabalho unidade,
+    IUnidadeDeTrabalhoNucleo unidade,
     TimeProvider relogio,
     MetricasCartoes metricas,
     ILogger<CancelarCobranca> logger)

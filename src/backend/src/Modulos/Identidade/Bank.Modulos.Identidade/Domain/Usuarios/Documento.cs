@@ -1,12 +1,13 @@
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Usuarios;
+namespace Bank.Modulos.Identidade.Domain.Usuarios;
 
 /// <summary>
 /// Documento do titular conforme o tipo de conta (RN-01, RN-03): CPF para
 /// <see cref="TipoConta.PessoaFisica"/> e CNPJ para <see cref="TipoConta.PessoaJuridica"/>.
 /// </summary>
-public sealed record Documento
+internal sealed record Documento
 {
     public const string Campo = "documento";
     public const int TamanhoMaximo = Cnpj.Tamanho;

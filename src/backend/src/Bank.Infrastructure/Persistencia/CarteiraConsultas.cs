@@ -1,38 +1,37 @@
 using Bank.Application.Abstracoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bank.Infrastructure.Persistencia;
 
 /// <summary>
-/// Leitura da carteira de um usuário, sempre com o saldo atual da base (FR-022), e os dados
-/// bancários com o nome do banco vindo da tabela <c>bancos</c> (specs/012-dados-bancarios-carteira,
-/// FR-009; research R5).
+/// Leitura da carteira do usuário com os dados bancários (specs/012-dados-bancarios-carteira, FR-009). Nome e tipo de
+/// conta do titular vêm do contrato de Identidade, sem join entre schemas (specs/018-modulo-identidade, research R7).
 /// </summary>
-internal sealed class CarteiraConsultas(BankDbContext contexto) : ICarteiraConsultas
+internal sealed class CarteiraConsultas(BankDbContext contexto, IConsultasIdentidade identidade) : ICarteiraConsultas
 {
-    public Task<DadosCarteira?> ObterDoUsuarioAsync(UsuarioId usuarioId, CancellationToken cancellationToken) =>
-        contexto.Usuarios
-            .AsNoTracking()
-            .Where(u => u.Id == usuarioId)
-            .Join(
-                contexto.Bancos,
-                u => u.Carteira.CodigoBanco,
-                b => b.Codigo,
-                (u, b) => new DadosCarteira(
-                    u.Carteira.Id,
-                    u.Id,
-                    u.NomeCompleto,
-                    u.TipoConta,
-                    u.Carteira.Saldo,
-                    u.Carteira.Moeda,
-                    u.Carteira.AtualizadoEm,
-                    new DadosContaBancaria(
-                        u.Carteira.CodigoBanco,
-                        b.Nome,
-                        u.Carteira.Agencia,
-                        u.Carteira.NumeroConta,
-                        u.Carteira.DigitoConta,
-                        u.Carteira.TipoContaBancaria)))
+    public async Task<DadosCarteira?> ObterDoUsuarioAsync(UsuarioId usuarioId, CancellationToken cancellationToken)
+    {
+        var carteira = await (
+            from c in contexto.Carteiras.AsNoTracking()
+            where c.UsuarioId == usuarioId
+            join b in contexto.Bancos on c.CodigoBanco equals b.Codigo
+            select new
+            {
+                c.Id,
+                c.Saldo,
+                c.Moeda,
+                c.AtualizadoEm,
+                Conta = new DadosContaBancaria(c.CodigoBanco, b.Nome, c.Agencia, c.NumeroConta, c.DigitoConta, c.TipoContaBancaria),
+            })
             .SingleOrDefaultAsync(cancellationToken);
+
+        if (carteira is null || await identidade.ObterTitularAsync(usuarioId, cancellationToken) is not { } titular)
+        {
+            return null;
+        }
+
+        return new DadosCarteira(
+            carteira.Id, usuarioId, titular.NomeCompleto, titular.TipoConta, carteira.Saldo, carteira.Moeda, carteira.AtualizadoEm, carteira.Conta);
+    }
 }

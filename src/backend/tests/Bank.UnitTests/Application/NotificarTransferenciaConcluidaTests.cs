@@ -3,7 +3,8 @@ using Bank.Application.Notificacoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Notificacoes;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
 
 namespace Bank.UnitTests.Application;
@@ -20,11 +21,12 @@ public sealed class NotificarTransferenciaConcluidaTests : IDisposable
     private readonly MetricasCapturadasBase _metricas = new(f => new MetricasNotificacoes(f));
     private readonly LoggerCapturado<NotificarTransferenciaConcluida> _logger = new();
     private readonly NotificacoesAuditoriaEmMemoria _notificacoes = new();
+    private readonly IdentidadeQueConheceTodos _identidade = new();
 
     public void Dispose() => _metricas.Dispose();
 
     private NotificarTransferenciaConcluida CasoDeUso() =>
-        new((MetricasNotificacoes)_metricas.Instancia, _notificacoes, new RelogioFixo(Agora), _logger);
+        new((MetricasNotificacoes)_metricas.Instancia, _notificacoes, _identidade, new RelogioFixo(Agora), _logger);
 
     private static NotificacaoTransferencia Notificacao(string? pagadorNome = "João Silva", string? recebedorNome = "Maria Souza") => new(
         EventoId.De(Guid.CreateVersion7()),
@@ -35,6 +37,17 @@ public sealed class NotificarTransferenciaConcluidaTests : IDisposable
         DateTimeOffset.UtcNow,
         pagadorNome,
         recebedorNome);
+
+    /// <summary>Antes garantido pela chave estrangeira para usuarios (specs/018-modulo-identidade, research R7).</summary>
+    [Fact]
+    public async Task DestinatarioInexistente_FalhaSemGravar()
+    {
+        var notificacao = Notificacao();
+        _identidade.Ausentes.Add(notificacao.RecebedorUsuarioId);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CasoDeUso().NotificarAsync(notificacao, CancellationToken.None));
+        Assert.False(await _notificacoes.ExistemParaEventoAsync(notificacao.EventoId, CancellationToken.None));
+    }
 
     [Fact]
     public async Task Notificar_RegistraUmLogEUmaMetricaPorDestinatario()

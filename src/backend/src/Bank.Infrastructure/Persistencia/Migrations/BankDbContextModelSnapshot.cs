@@ -886,105 +886,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Bank.Domain.Sessoes.CredencialRenovacao", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("EmitidaEm")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("emitida_em");
-
-                    b.Property<DateTimeOffset>("ExpiraEm")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("expira_em");
-
-                    b.Property<byte[]>("Hash")
-                        .IsRequired()
-                        .HasColumnType("bytea")
-                        .HasColumnName("hash");
-
-                    b.Property<DateTimeOffset?>("RotacionadaEm")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("rotacionada_em");
-
-                    b.Property<Guid>("SessaoId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("sessao_id");
-
-                    b.Property<Guid?>("SubstitutaId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("substituta_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_credenciais_renovacao");
-
-                    b.HasIndex("Hash")
-                        .IsUnique()
-                        .HasDatabaseName("ux_credenciais_renovacao_hash");
-
-                    b.HasIndex("SessaoId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_credenciais_renovacao_ativa")
-                        .HasFilter("rotacionada_em IS NULL");
-
-                    b.ToTable("credenciais_renovacao", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_credenciais_renovacao_hash", "octet_length(hash) = 32");
-                        });
-                });
-
-            modelBuilder.Entity("Bank.Domain.Sessoes.Sessao", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("ExpiraEm")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("expira_em");
-
-                    b.Property<DateTimeOffset>("IniciadaEm")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("iniciada_em");
-
-                    b.Property<string>("MotivoRevogacao")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("motivo_revogacao");
-
-                    b.Property<DateTimeOffset?>("RevogadaEm")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("revogada_em");
-
-                    b.Property<DateTimeOffset>("UltimaRenovacaoEm")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("ultima_renovacao_em");
-
-                    b.Property<Guid>("UsuarioId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("usuario_id");
-
-                    b.HasKey("Id")
-                        .HasName("pk_sessoes");
-
-                    b.HasIndex("ExpiraEm")
-                        .HasDatabaseName("ix_sessoes_expira_em");
-
-                    b.HasIndex("RevogadaEm")
-                        .HasDatabaseName("ix_sessoes_revogada_em")
-                        .HasFilter("revogada_em IS NOT NULL");
-
-                    b.HasIndex("UsuarioId")
-                        .HasDatabaseName("ix_sessoes_usuario_id");
-
-                    b.ToTable("sessoes", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_sessoes_revogacao", "(revogada_em IS NULL) = (motivo_revogacao IS NULL)");
-                        });
-                });
-
             modelBuilder.Entity("Bank.Domain.Transferencias.Lancamento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1129,62 +1030,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Bank.Domain.Usuarios.Usuario", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("CriadoEm")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("criado_em");
-
-                    b.Property<string>("Documento")
-                        .IsRequired()
-                        .HasMaxLength(14)
-                        .HasColumnType("character varying(14)")
-                        .HasColumnName("documento");
-
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
-                        .HasColumnName("email");
-
-                    b.Property<string>("NomeCompleto")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
-                        .HasColumnName("nome_completo");
-
-                    b.Property<string>("SenhaHash")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("senha_hash");
-
-                    b.Property<string>("TipoConta")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("tipo_conta");
-
-                    b.HasKey("Id")
-                        .HasName("pk_usuarios");
-
-                    b.HasIndex("Documento")
-                        .IsUnique()
-                        .HasDatabaseName("ux_usuarios_documento");
-
-                    b.HasIndex("Email")
-                        .IsUnique()
-                        .HasDatabaseName("ux_usuarios_email");
-
-                    b.ToTable("usuarios", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_usuarios_tipo_conta", "tipo_conta IN ('PessoaFisica', 'PessoaJuridica')");
-                        });
-                });
-
             modelBuilder.Entity("Bank.Infrastructure.Mensageria.EventoOutbox", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1273,13 +1118,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_carteiras_bancos_codigo_banco");
-
-                    b.HasOne("Bank.Domain.Usuarios.Usuario", null)
-                        .WithOne("Carteira")
-                        .HasForeignKey("Bank.Domain.Carteiras.Carteira", "UsuarioId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_carteiras_usuarios");
                 });
 
             modelBuilder.Entity("Bank.Domain.Cartoes.AutorizacaoCartao", b =>
@@ -1302,13 +1140,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         .HasForeignKey("CodigoBandeira")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_autorizacoes_cartao_bandeiras");
-
-                    b.HasOne("Bank.Domain.Usuarios.Usuario", null)
-                        .WithMany()
-                        .HasForeignKey("PagadorUsuarioId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_autorizacoes_cartao_usuarios");
                 });
 
             modelBuilder.Entity("Bank.Domain.Cartoes.Cartao", b =>
@@ -1319,13 +1150,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_cartoes_bandeiras");
-
-                    b.HasOne("Bank.Domain.Usuarios.Usuario", null)
-                        .WithMany()
-                        .HasForeignKey("UsuarioId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_cartoes_usuarios");
                 });
 
             modelBuilder.Entity("Bank.Domain.Cartoes.CompraCartao", b =>
@@ -1400,29 +1224,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         .HasForeignKey("CodigoBandeira")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_cobrancas_bandeiras");
-
-                    b.HasOne("Bank.Domain.Usuarios.Usuario", null)
-                        .WithMany()
-                        .HasForeignKey("LojistaUsuarioId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_cobrancas_usuarios_lojista");
-
-                    b.HasOne("Bank.Domain.Usuarios.Usuario", null)
-                        .WithMany()
-                        .HasForeignKey("PagadorUsuarioId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_cobrancas_usuarios_pagador");
-                });
-
-            modelBuilder.Entity("Bank.Domain.Notificacoes.NotificacaoAuditoria", b =>
-                {
-                    b.HasOne("Bank.Domain.Usuarios.Usuario", null)
-                        .WithMany()
-                        .HasForeignKey("UsuarioDestinoId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_notificacoes_auditoria_usuarios_usuario_destino_id");
                 });
 
             modelBuilder.Entity("Bank.Domain.Recebiveis.Recebivel", b =>
@@ -1440,33 +1241,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_recebiveis_cobrancas");
-
-                    b.HasOne("Bank.Domain.Usuarios.Usuario", null)
-                        .WithMany()
-                        .HasForeignKey("LojistaUsuarioId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_recebiveis_usuarios");
-                });
-
-            modelBuilder.Entity("Bank.Domain.Sessoes.CredencialRenovacao", b =>
-                {
-                    b.HasOne("Bank.Domain.Sessoes.Sessao", null)
-                        .WithMany("Credenciais")
-                        .HasForeignKey("SessaoId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_credenciais_renovacao_sessoes");
-                });
-
-            modelBuilder.Entity("Bank.Domain.Sessoes.Sessao", b =>
-                {
-                    b.HasOne("Bank.Domain.Usuarios.Usuario", null)
-                        .WithMany()
-                        .HasForeignKey("UsuarioId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_sessoes_usuarios");
                 });
 
             modelBuilder.Entity("Bank.Domain.Transferencias.Lancamento", b =>
@@ -1512,17 +1286,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_transferencias_carteira_origem");
-                });
-
-            modelBuilder.Entity("Bank.Domain.Sessoes.Sessao", b =>
-                {
-                    b.Navigation("Credenciais");
-                });
-
-            modelBuilder.Entity("Bank.Domain.Usuarios.Usuario", b =>
-                {
-                    b.Navigation("Carteira")
-                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

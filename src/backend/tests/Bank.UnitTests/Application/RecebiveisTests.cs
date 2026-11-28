@@ -1,7 +1,8 @@
 using Bank.Application.Recebiveis;
 using Bank.Domain.Recebiveis;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel.Aplicacao;
 
 namespace Bank.UnitTests.Application;
@@ -15,14 +16,14 @@ public sealed class RecebiveisTests : IDisposable
 
     public void Dispose() => _banco.Dispose();
 
-    private (Usuario Pj, Recebivel Recebivel) ComRecebivel(decimal valor = 299.90m)
+    private (UsuarioComCarteira Pj, Recebivel Recebivel) ComRecebivel(decimal valor = 299.90m)
     {
         var pj = _banco.CriarPj();
         var (_, cartao, _) = _banco.CriarPfComCartao();
         return (pj, _banco.Comprar(cartao, pj, valor).Recebivel);
     }
 
-    private Task<Bank.SharedKernel.Resultado<Bank.Application.Abstracoes.DadosRecebivel>> AnteciparAsync(Usuario pj, RecebivelId id, Guid? chave = null) =>
+    private Task<Bank.SharedKernel.Resultado<Bank.Application.Abstracoes.DadosRecebivel>> AnteciparAsync(UsuarioComCarteira pj, RecebivelId id, Guid? chave = null) =>
         _banco.AnteciparRecebivel().ExecutarAsync(new AnteciparRecebivelComando(pj.Id, id.ToString(), (chave ?? Guid.NewGuid()).ToString()), Ct);
 
     [Fact]

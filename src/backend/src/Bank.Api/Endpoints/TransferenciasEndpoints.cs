@@ -1,9 +1,8 @@
 using System.Security.Claims;
 using Bank.Api.ErrorHandling;
-using Bank.Api.Seguranca;
 using Bank.Application.Abstracoes;
 using Bank.Application.Transferencias;
-using Bank.Domain.Permissoes;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bank.Api.Endpoints;
@@ -21,7 +20,7 @@ public static class TransferenciasEndpoints
     public static IEndpointRouteBuilder MapTransferenciasEndpoints(this IEndpointRouteBuilder app)
     {
         var grupo = app.MapGroup(Grupo).WithTags("Transferências");
-        string[] politicasPagador = [AutenticacaoExtensions.PoliticaUsuarioAutenticado, PoliticasAutorizacao.Nome(Permissao.RealizarTransferencia)];
+        string[] politicasPagador = [PoliticasIdentidade.UsuarioAutenticado, PoliticasIdentidade.Permissao(Permissao.RealizarTransferencia)];
 
         grupo.MapPost("/", TransferirAsync)
             .RequireAuthorization(politicasPagador)
@@ -51,7 +50,7 @@ public static class TransferenciasEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         grupo.MapGet("/extrato", ObterExtratoAsync)
-            .RequireAuthorization(AutenticacaoExtensions.PoliticaUsuarioAutenticado)
+            .RequireAuthorization(PoliticasIdentidade.UsuarioAutenticado)
             .WithName("ObterExtrato")
             .WithSummary("Lista os lançamentos da carteira do usuário (PF e PJ), do mais recente para o mais antigo.")
             .Produces<ExtratoResposta>(StatusCodes.Status200OK)
@@ -73,7 +72,7 @@ public static class TransferenciasEndpoints
         // Sem restrição de tipo: identificador inválido vira 400 com erro no campo (spec 008, R2).
         // A rota literal /extrato tem precedência sobre o parâmetro.
         grupo.MapGet("/{transferenciaId}", ConsultarTransferenciaAsync)
-            .RequireAuthorization(AutenticacaoExtensions.PoliticaUsuarioAutenticado)
+            .RequireAuthorization(PoliticasIdentidade.UsuarioAutenticado)
             .WithName("ConsultarTransferencia")
             .WithSummary("Reabre o comprovante de uma transferência (pagador ou recebedor).")
             .WithDescription("Para o recebedor, chaveIdempotencia vem nula. Transferência inexistente ou de que o usuário não participa recebe o mesmo 404.")

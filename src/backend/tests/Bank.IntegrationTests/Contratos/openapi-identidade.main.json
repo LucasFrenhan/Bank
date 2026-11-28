@@ -1,0 +1,396 @@
+{
+  "paths": {
+    "/api/v1/autenticacao/login": {
+      "post": {
+        "description": "Grava a credencial de renovação no cookie `bank_renovacao` (HttpOnly, Secure, SameSite=Strict, Path=/api/v1/autenticacao). Um cookie de sessão anterior é revogado.",
+        "operationId": "Login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequisicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Valida as credenciais, inicia a sessão e emite o token de acesso (JWT).",
+        "tags": [
+          "Autenticação"
+        ]
+      }
+    },
+    "/api/v1/autenticacao/registrar": {
+      "post": {
+        "operationId": "Registrar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarRequisicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioRegistradoResposta"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "summary": "Cadastra um usuário PF ou PJ e cria sua carteira.",
+        "tags": [
+          "Autenticação"
+        ]
+      }
+    },
+    "/api/v1/autenticacao/renovar": {
+      "post": {
+        "description": "Lê e regrava o cookie `bank_renovacao`. Qualquer recusa (cookie ausente, vencido, revogado, sessão inativa, limite absoluto ou reuso) responde 401 `nao-autenticado` e remove o cookie.",
+        "operationId": "RenovarSessao",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Troca a credencial de renovação do cookie por uma nova e emite um novo token de acesso.",
+        "tags": [
+          "Autenticação"
+        ]
+      }
+    },
+    "/api/v1/autenticacao/sair": {
+      "post": {
+        "description": "Idempotente: responde 204 com ou sem cookie. O token de acesso já emitido vale até expirar.",
+        "operationId": "Sair",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Encerra a sessão do cookie no servidor e remove o cookie.",
+        "tags": [
+          "Autenticação"
+        ]
+      }
+    },
+    "/api/v1/usuarios/me": {
+      "get": {
+        "operationId": "ObterTitular",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TitularResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Retorna os dados cadastrais do usuário autenticado.",
+        "tags": [
+          "Usuários"
+        ]
+      }
+    }
+  },
+  "schemas": {
+    "LoginRequisicao": {
+      "properties": {
+        "email": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "senha": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "email",
+        "senha"
+      ],
+      "type": "object"
+    },
+    "LoginResposta": {
+      "properties": {
+        "expiraEmSegundos": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "sessaoExpiraEmSegundos": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "sessaoExpiraPorInatividadeEmSegundos": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "tipoToken": {
+          "type": "string"
+        },
+        "tokenAcesso": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tokenAcesso",
+        "tipoToken",
+        "expiraEmSegundos",
+        "sessaoExpiraPorInatividadeEmSegundos",
+        "sessaoExpiraEmSegundos"
+      ],
+      "type": "object"
+    },
+    "RegistrarRequisicao": {
+      "properties": {
+        "documento": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "email": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "nomeCompleto": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "senha": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "tipoConta": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "nomeCompleto",
+        "email",
+        "documento",
+        "tipoConta",
+        "senha"
+      ],
+      "type": "object"
+    },
+    "TitularResposta": {
+      "properties": {
+        "criadoEm": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "documento": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "nomeCompleto": {
+          "type": "string"
+        },
+        "tipoConta": {
+          "type": "string"
+        },
+        "usuarioId": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "usuarioId",
+        "nomeCompleto",
+        "email",
+        "documento",
+        "tipoConta",
+        "criadoEm"
+      ],
+      "type": "object"
+    },
+    "UsuarioRegistradoResposta": {
+      "properties": {
+        "carteiraId": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "documento": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "moeda": {
+          "type": "string"
+        },
+        "nomeCompleto": {
+          "type": "string"
+        },
+        "saldoInicial": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "tipoConta": {
+          "type": "string"
+        },
+        "usuarioId": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "usuarioId",
+        "carteiraId",
+        "nomeCompleto",
+        "email",
+        "documento",
+        "tipoConta",
+        "saldoInicial",
+        "moeda"
+      ],
+      "type": "object"
+    }
+  }
+}

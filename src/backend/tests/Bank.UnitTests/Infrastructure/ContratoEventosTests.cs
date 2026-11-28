@@ -1,7 +1,8 @@
 using System.Text.Json;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
 using Bank.Infrastructure.Mensageria;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
 
 namespace Bank.UnitTests.Infrastructure;

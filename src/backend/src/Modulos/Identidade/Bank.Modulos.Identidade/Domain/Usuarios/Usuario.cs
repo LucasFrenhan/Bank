@@ -1,17 +1,17 @@
-using Bank.Domain.Bancos;
-using Bank.Domain.Carteiras;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Usuarios;
+namespace Bank.Modulos.Identidade.Domain.Usuarios;
 
 /// <summary>
-/// Titular de uma conta PF ou PJ (raiz de agregado). Nasce sempre com exatamente uma
-/// <see cref="Carteiras.Carteira"/> (RN-04). O tipo de conta é imutável (RN-01).
+/// Titular de uma conta PF ou PJ (raiz de agregado). O tipo de conta é imutável (RN-01). A carteira é de Contas e
+/// guarda só o identificador do usuário; o cadastro cria os dois na mesma transação (specs/018-modulo-identidade,
+/// research R6).
 /// </summary>
-public sealed class Usuario
+internal sealed class Usuario
 {
     public const string CampoNome = "nomeCompleto";
-    public const int TamanhoMaximoNome = 150;
+    public const int TamanhoMaximoNome = TitularIdentidade.TamanhoMaximoNome;
 
     private Usuario()
     {
@@ -33,15 +33,6 @@ public sealed class Usuario
 
     public DateTimeOffset CriadoEm { get; private set; }
 
-    public Carteira Carteira { get; private set; } = null!;
-
-    /// <summary>
-    /// Lançamento de abertura do saldo de demonstração, gravado junto com o cadastro
-    /// (specs/006-transferencias, FR-016); nulo quando o saldo inicial é zero. Não é persistido
-    /// como parte do usuário.
-    /// </summary>
-    public Transferencias.Lancamento? LancamentoDeAbertura { get; private set; }
-
     /// <summary>Nome completo ou razão social: 1–150 caracteres após remover espaços nas extremidades.</summary>
     public static Resultado<string> ValidarNome(string? nome)
     {
@@ -58,17 +49,14 @@ public sealed class Usuario
     }
 
     /// <summary>
-    /// Cria o usuário e sua carteira em uma única operação (RN-04). O tipo de conta vem do
-    /// documento, garantindo CPF para PF e CNPJ para PJ. A carteira recebe os dados bancários
-    /// <paramref name="conta"/> (specs/012-dados-bancarios-carteira, FR-005).
+    /// Cria o usuário. O tipo de conta vem do documento, garantindo CPF para PF e CNPJ para PJ. A carteira é criada
+    /// por Contas com o mesmo instante, na mesma transação (specs/018-modulo-identidade, research R6).
     /// </summary>
     public static Usuario Criar(
         string nomeCompleto,
         Email email,
         Documento documento,
         string senhaHash,
-        ContaBancaria conta,
-        decimal saldoInicial,
         DateTimeOffset agora)
     {
         ArgumentNullException.ThrowIfNull(email);
@@ -81,20 +69,15 @@ public sealed class Usuario
             throw new ArgumentException(nome.Erros[0].Mensagem, nameof(nomeCompleto));
         }
 
-        var id = UsuarioId.Novo(agora);
-        var carteira = Carteira.Criar(id, conta, saldoInicial, agora);
-
         return new Usuario
         {
-            Id = id,
+            Id = UsuarioId.Novo(agora),
             NomeCompleto = nome.Valor,
             Email = email.Valor,
             Documento = documento.Valor,
             TipoConta = documento.TipoConta,
             SenhaHash = senhaHash,
             CriadoEm = agora,
-            Carteira = carteira,
-            LancamentoDeAbertura = carteira.Saldo > 0 ? Transferencias.Lancamento.Abertura(carteira.Id, carteira.Saldo, agora) : null,
         };
     }
 

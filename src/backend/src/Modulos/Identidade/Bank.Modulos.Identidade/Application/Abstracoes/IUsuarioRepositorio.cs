@@ -1,17 +1,13 @@
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 
-namespace Bank.Application.Abstracoes;
+namespace Bank.Modulos.Identidade.Application.Abstracoes;
 
-/// <summary>Resultado da persistência de um novo usuário (unicidade garantida pela base — FR-008).</summary>
-public enum ResultadoPersistencia
-{
-    Ok,
-    EmailDuplicado,
-    DocumentoDuplicado,
-}
-
-/// <summary>Persistência do agregado <see cref="Usuario"/> (implementada em Infrastructure).</summary>
-public interface IUsuarioRepositorio
+/// <summary>
+/// Persistência do agregado <see cref="Usuario"/> (implementada em Infrastructure). A gravação de um usuário novo é
+/// feita pela unidade de trabalho do escopo (specs/018-modulo-identidade, research R6).
+/// </summary>
+internal interface IUsuarioRepositorio
 {
     Task<bool> ExisteEmailAsync(string email, CancellationToken cancellationToken);
 
@@ -19,11 +15,11 @@ public interface IUsuarioRepositorio
 
     Task<Usuario?> ObterPorEmailAsync(string email, CancellationToken cancellationToken);
 
-    /// <summary>Usuário com a carteira, para emitir o token na renovação (specs/016-sessao-refresh-token).</summary>
+    /// <summary>Usuário para emitir o token na renovação (specs/016-sessao-refresh-token).</summary>
     Task<Usuario?> ObterPorIdAsync(UsuarioId usuarioId, CancellationToken cancellationToken);
 
-    /// <summary>Persiste usuário e carteira em uma única transação (RN-04).</summary>
-    Task<ResultadoPersistencia> AdicionarAsync(Usuario usuario, CancellationToken cancellationToken);
+    /// <summary>Inclui o usuário novo na unidade de trabalho, sem gravar.</summary>
+    void Adicionar(Usuario usuario);
 
     /// <summary>Grava alterações de um usuário obtido por este repositório (ex.: rehash da senha).</summary>
     Task AtualizarAsync(Usuario usuario, CancellationToken cancellationToken);

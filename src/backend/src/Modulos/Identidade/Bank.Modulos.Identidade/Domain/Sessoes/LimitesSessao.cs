@@ -1,7 +1,7 @@
-namespace Bank.Domain.Sessoes;
+namespace Bank.Modulos.Identidade.Domain.Sessoes;
 
 /// <summary>Por que uma sessão foi revogada (specs/016-sessao-refresh-token, data-model).</summary>
-public enum MotivoRevogacao
+internal enum MotivoRevogacao
 {
     Logout,
     Reuso,
@@ -12,7 +12,7 @@ public enum MotivoRevogacao
 /// Prazos da sessão (specs/016-sessao-refresh-token, FR-002, FR-008): inatividade, limite absoluto desde o login
 /// e tolerância para reapresentar uma credencial recém-trocada.
 /// </summary>
-public sealed record LimitesSessao
+internal sealed record LimitesSessao
 {
     public LimitesSessao(TimeSpan inatividade, TimeSpan absoluto, TimeSpan toleranciaReuso)
     {

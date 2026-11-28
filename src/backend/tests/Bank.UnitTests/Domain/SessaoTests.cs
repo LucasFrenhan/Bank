@@ -1,5 +1,6 @@
-using Bank.Domain.Sessoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.UnitTests.Application;
 
 namespace Bank.UnitTests.Domain;

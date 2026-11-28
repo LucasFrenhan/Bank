@@ -1,8 +1,9 @@
-using Bank.Application.Abstracoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Application.Abstracoes;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Microsoft.AspNetCore.Identity;
 
-namespace Bank.Infrastructure.Seguranca;
+namespace Bank.Modulos.Identidade.Infrastructure.Seguranca;
 
 /// <summary>
 /// Hash de senha do ASP.NET Core Identity (formato V3: PBKDF2-HMAC-SHA512, sal de 128 bits,

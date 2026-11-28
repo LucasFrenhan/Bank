@@ -1,7 +1,6 @@
 using System.Collections.Frozen;
-using Bank.Domain.Usuarios;
 
-namespace Bank.Domain.Permissoes;
+namespace Bank.Modulos.Identidade.Contratos;
 
 /// <summary>
 /// Matriz única de permissões por perfil (RN-06, FR-023; research R5):

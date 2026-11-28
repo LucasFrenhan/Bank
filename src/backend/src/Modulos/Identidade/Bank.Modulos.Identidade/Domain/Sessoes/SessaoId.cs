@@ -1,9 +1,9 @@
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Sessoes;
+namespace Bank.Modulos.Identidade.Domain.Sessoes;
 
 /// <summary>Identificador de uma <see cref="Sessoes.Sessao"/> (specs/016-sessao-refresh-token).</summary>
-public readonly record struct SessaoId(Guid Valor) : IIdentificador<SessaoId>
+internal readonly record struct SessaoId(Guid Valor) : IIdentificador<SessaoId>
 {
     public static SessaoId De(Guid valor) => new(valor);
 

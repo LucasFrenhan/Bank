@@ -1,6 +1,7 @@
 using System.Security.Claims;
-using Bank.Api.Seguranca;
-using Bank.Domain.Permissoes;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Endpoints;
+using Bank.Modulos.Identidade.Endpoints.Seguranca;
 using Microsoft.AspNetCore.Authorization;
 
 namespace Bank.UnitTests.Api;
@@ -34,6 +35,6 @@ public class PermissaoRequirementHandlerTests
     [Fact]
     public void Nome_SegueOPrefixoDoContrato()
     {
-        Assert.Equal("Permissao:RealizarTransferencia", PoliticasAutorizacao.Nome(Permissao.RealizarTransferencia));
+        Assert.Equal("Permissao:RealizarTransferencia", PoliticasIdentidade.Permissao(Permissao.RealizarTransferencia));
     }
 }

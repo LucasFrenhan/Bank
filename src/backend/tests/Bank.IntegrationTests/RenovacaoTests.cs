@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
-using Bank.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Sessoes;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bank.IntegrationTests;
@@ -37,7 +37,7 @@ public class RenovacaoTests(SessaoApiFactory factory) : IClassFixture<SessaoApiF
         Assert.Equal("/api/v1/autenticacao", cookie.Atributo("path"));
 
         // A antiga deixou de ser a ativa; o token novo vale nas rotas protegidas.
-        await using (var contexto = factory.CriarContexto())
+        await using (var contexto = factory.CriarContextoIdentidade())
         {
             var antiga = await contexto.CredenciaisRenovacao.AsNoTracking().SingleAsync(c => c.Hash == Hash(login.Cookie.Valor), Ct);
             Assert.False(antiga.Ativa);

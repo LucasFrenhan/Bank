@@ -1,6 +1,8 @@
-using Bank.Application.Autenticacao;
-using Bank.Domain.Sessoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Application.Autenticacao;
+using Bank.Modulos.Identidade.Application.Observabilidade;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Bank.UnitTests.Application;

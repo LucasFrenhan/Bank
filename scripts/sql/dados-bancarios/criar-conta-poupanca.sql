@@ -5,13 +5,15 @@
 -- Login de demonstração: e-mail poupanca.demo@exemplo.com.br / senha Poupanca@123
 -- (senha_hash no formato V3 do ASP.NET Core Identity, PBKDF2-HMAC-SHA512, 100.000 iterações).
 -- Reexecutável: se o e-mail já existir, nada é criado.
+-- Desde specs/018-modulo-identidade, o titular fica no schema identidade (módulo Identidade) e a carteira no núcleo
+-- antigo; o script, só de demonstração, grava os dois numa transação, como o cadastro.
 -- Uso (na raiz do repositório, com o Compose em execução):
 --   docker compose exec -T postgres psql -U bank -d bank -v ON_ERROR_STOP=1 < scripts/sql/dados-bancarios/criar-conta-poupanca.sql
 
 BEGIN;
 
 WITH novo_usuario AS (
-    INSERT INTO usuarios (id, nome_completo, email, documento, tipo_conta, senha_hash, criado_em)
+    INSERT INTO identidade.usuarios (id, nome_completo, email, documento, tipo_conta, senha_hash, criado_em)
     SELECT uuidv7(),
            'Paula Poupança Demonstração',
            'poupanca.demo@exemplo.com.br',
@@ -19,7 +21,7 @@ WITH novo_usuario AS (
            'PessoaFisica',
            'AQAAAAIAAYagAAAAEEp3PL0s8zAi4PVOkvlFFanBB+FiMclq9+qAfg4bJzd1lWIpR2OTWDj2/ng3Bs7Pcg==',
            now()
-    WHERE NOT EXISTS (SELECT 1 FROM usuarios WHERE email = 'poupanca.demo@exemplo.com.br')
+    WHERE NOT EXISTS (SELECT 1 FROM identidade.usuarios WHERE email = 'poupanca.demo@exemplo.com.br')
     RETURNING id
 ),
 numero AS (

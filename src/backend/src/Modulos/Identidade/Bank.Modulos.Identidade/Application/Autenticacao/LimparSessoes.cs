@@ -1,15 +1,15 @@
-using Bank.Application.Abstracoes;
-using Bank.Application.Observabilidade;
+using Bank.Modulos.Identidade.Application.Abstracoes;
+using Bank.Modulos.Identidade.Application.Observabilidade;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Bank.Application.Autenticacao;
+namespace Bank.Modulos.Identidade.Application.Autenticacao;
 
 /// <summary>
 /// Remove as sessões encerradas (revogadas ou vencidas) há mais que a retenção, com as credenciais
 /// (specs/016-sessao-refresh-token, FR-013; research R8). Só registra log e métrica quando remove algo.
 /// </summary>
-public sealed partial class LimparSessoes(
+internal sealed partial class LimparSessoes(
     ILimpezaSessoes limpeza,
     IOptionsMonitor<SessaoOptions> opcoes,
     TimeProvider relogio,

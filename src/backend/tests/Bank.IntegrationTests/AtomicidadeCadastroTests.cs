@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Identidade.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -11,8 +12,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Bank.IntegrationTests;
 
 /// <summary>
-/// Fábrica em que o INSERT em <c>carteiras</c> falha depois de o INSERT em <c>usuarios</c> já
-/// ter sido executado (um comando por INSERT, via <c>MaxBatchSize(1)</c>).
+/// Fábrica em que a segunda gravação do cadastro falha depois de a primeira já ter sido executada: usuário (Identidade)
+/// e carteira (núcleo antigo) são gravados por contextos diferentes na mesma transação (specs/018-modulo-identidade,
+/// research R2), então qualquer um pode ir primeiro. Os interceptadores entram nos dois contextos, sem trocar a
+/// conexão compartilhada.
 /// </summary>
 public sealed class FalhaNaCarteiraApiFactory : BankApiFactory
 {
@@ -21,15 +24,18 @@ public sealed class FalhaNaCarteiraApiFactory : BankApiFactory
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
-        builder.ConfigureTestServices(services => services.ConfigureDbContext<BankDbContext>(opcoes => opcoes
-            .UseNpgsql(ConnectionString, npgsql => npgsql.MaxBatchSize(1))
-            .AddInterceptors(Interceptador)));
+        builder.ConfigureTestServices(services =>
+        {
+            services.ConfigureDbContext<BankDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
+            services.ConfigureDbContext<IdentidadeDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
+        });
     }
 }
 
 public sealed class InterceptadorFalhaCarteira : DbCommandInterceptor
 {
     private int _insercoesDeUsuario;
+    private int _insercoesDeCarteira;
     private volatile bool _ativo;
 
     public bool Ativo
@@ -38,7 +44,8 @@ public sealed class InterceptadorFalhaCarteira : DbCommandInterceptor
         set => _ativo = value;
     }
 
-    public int InsercoesDeUsuarioExecutadas => Volatile.Read(ref _insercoesDeUsuario);
+    /// <summary>Gravações do cadastro executadas antes da falha (usuário ou carteira, o que for primeiro).</summary>
+    public int InsercoesAntesDaFalha => Volatile.Read(ref _insercoesDeUsuario) + Volatile.Read(ref _insercoesDeCarteira);
 
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
         DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
@@ -61,14 +68,25 @@ public sealed class InterceptadorFalhaCarteira : DbCommandInterceptor
             return;
         }
 
-        if (command.CommandText.Contains("INSERT INTO usuarios", StringComparison.Ordinal))
+        // Tabelas com ou sem schema (identidade.usuarios depois da US4).
+        if (command.CommandText.Contains("usuarios (", StringComparison.Ordinal) && command.CommandText.StartsWith("INSERT", StringComparison.Ordinal))
         {
+            if (Volatile.Read(ref _insercoesDeCarteira) > 0)
+            {
+                throw new InvalidOperationException("Falha simulada ao inserir o usuário depois da carteira.");
+            }
+
             Interlocked.Increment(ref _insercoesDeUsuario);
         }
 
-        if (command.CommandText.Contains("INSERT INTO carteiras", StringComparison.Ordinal))
+        if (command.CommandText.Contains("carteiras (", StringComparison.Ordinal) && command.CommandText.StartsWith("INSERT", StringComparison.Ordinal))
         {
-            throw new InvalidOperationException("Falha simulada ao inserir a carteira.");
+            if (Volatile.Read(ref _insercoesDeUsuario) > 0)
+            {
+                throw new InvalidOperationException("Falha simulada ao inserir a carteira depois do usuário.");
+            }
+
+            Interlocked.Increment(ref _insercoesDeCarteira);
         }
     }
 }
@@ -96,9 +114,9 @@ public class AtomicidadeCadastroTests(FalhaNaCarteiraApiFactory factory) : IClas
             factory.Interceptador.Ativo = false;
         }
 
-        Assert.True(factory.Interceptador.InsercoesDeUsuarioExecutadas > 0, "O INSERT do usuário deveria ter sido executado antes da falha.");
-        await using var contexto = factory.CriarContexto();
-        Assert.False(await contexto.Usuarios.AnyAsync(u => u.Email == email, Ct));
+        Assert.True(factory.Interceptador.InsercoesAntesDaFalha > 0, "A primeira gravação do cadastro deveria ter sido executada antes da falha.");
+        await using var identidade = factory.CriarContextoIdentidade();
+        Assert.False(await identidade.Usuarios.AnyAsync(u => u.Email == email, Ct));
     }
 
     [Fact]
@@ -108,11 +126,14 @@ public class AtomicidadeCadastroTests(FalhaNaCarteiraApiFactory factory) : IClas
         await ApiBank.RegistrarAsync(client, Dados.CadastroPf());
         await ApiBank.RegistrarAsync(client, Dados.CadastroPj());
 
+        // Sem join entre schemas: cada contexto lê o seu, e a comparação é feita em memória (FR-019).
+        await using var identidade = factory.CriarContextoIdentidade();
         await using var contexto = factory.CriarContexto();
-        var usuarios = await contexto.Usuarios.CountAsync(Ct);
-        var carteiras = await contexto.Carteiras.CountAsync(Ct);
-        var usuariosSemUmaCarteira = await contexto.Usuarios
-            .CountAsync(u => contexto.Carteiras.Count(c => c.UsuarioId == u.Id) != 1, Ct);
+        var ids = await identidade.Usuarios.Select(u => u.Id).ToListAsync(Ct);
+        var donos = await contexto.Carteiras.Select(c => c.UsuarioId).ToListAsync(Ct);
+        var usuarios = ids.Count;
+        var carteiras = donos.Count;
+        var usuariosSemUmaCarteira = ids.Count(id => donos.Count(d => d == id) != 1);
 
         Assert.True(usuarios >= 2);
         Assert.Equal(usuarios, carteiras);

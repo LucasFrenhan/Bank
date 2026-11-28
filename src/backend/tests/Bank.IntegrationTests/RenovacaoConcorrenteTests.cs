@@ -1,5 +1,5 @@
 using System.Net;
-using Bank.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Sessoes;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bank.IntegrationTests;
@@ -28,7 +28,7 @@ public class RenovacaoConcorrenteTests(SessaoApiFactory factory) : IClassFixture
             var cookies = respostas.Select(r => CookieDeTeste.De(r)!.Valor).ToHashSet(StringComparer.Ordinal);
             Assert.Equal(5, cookies.Count);
 
-            await using var contexto = factory.CriarContexto();
+            await using var contexto = factory.CriarContextoIdentidade();
             var hash = RenovacaoTests.Hash(login.Cookie.Valor);
             var sessaoId = (await contexto.CredenciaisRenovacao.AsNoTracking().SingleAsync(c => c.Hash == hash, Ct)).SessaoId;
             var credenciais = await contexto.CredenciaisRenovacao.AsNoTracking().Where(c => c.SessaoId == sessaoId).ToListAsync(Ct);
@@ -73,7 +73,7 @@ public class RenovacaoConcorrenteTests(SessaoApiFactory factory) : IClassFixture
         using var nova = await ApiSessao.RenovarAsync(client, renovada.Cookie.Valor);
         Assert.Equal(HttpStatusCode.Unauthorized, nova.StatusCode);
 
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoIdentidade();
         var hash = RenovacaoTests.Hash(login.Cookie.Valor);
         var sessaoId = (await contexto.CredenciaisRenovacao.AsNoTracking().SingleAsync(c => c.Hash == hash, Ct)).SessaoId;
         Assert.Equal(MotivoRevogacao.Reuso, (await contexto.Sessoes.AsNoTracking().SingleAsync(s => s.Id == sessaoId, Ct)).MotivoRevogacao);

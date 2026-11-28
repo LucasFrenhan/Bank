@@ -1,13 +1,14 @@
-using Bank.Application.Abstracoes;
-using Bank.Application.Usuarios;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Application.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.SharedKernel;
 
 namespace Bank.UnitTests.Application;
 
 /// <summary>Caso de uso de consulta dos dados do titular (specs/005-usuarios-me).</summary>
 public class ObterTitularTests
 {
-    private static readonly DadosTitular Titular = new(
+    private static readonly TitularIdentidade Titular = new(
         UsuarioId.De(Guid.CreateVersion7()),
         "Empresa Exemplo Ltda",
         "contato@exemplo.com.br",
@@ -36,12 +37,19 @@ public class ObterTitularTests
         Assert.Equal(ErrosUsuario.NaoEncontrado, Assert.Single(resultado.Erros));
     }
 
-    private sealed class ConsultasFalsas(DadosTitular titular) : IUsuarioConsultas
+    private sealed class ConsultasFalsas(TitularIdentidade titular) : IConsultasIdentidade
     {
-        public Task<DadosTitular?> ObterTitularAsync(UsuarioId usuarioId, CancellationToken cancellationToken) =>
+        public Task<TitularIdentidade?> ObterTitularAsync(UsuarioId usuarioId, CancellationToken cancellationToken) =>
             Task.FromResult(titular.UsuarioId == usuarioId ? titular : null);
 
-        public Task<Destinatario?> ObterDestinatarioAsync(string documento, CancellationToken cancellationToken) =>
-            Task.FromResult<Destinatario?>(null);
+        public Task<IReadOnlyDictionary<UsuarioId, TitularIdentidade>> ObterTitularesAsync(IReadOnlyCollection<UsuarioId> usuarios, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<UsuarioEncontrado?> ObterPorDocumentoAsync(string documento, CancellationToken cancellationToken) =>
+            Task.FromResult<UsuarioEncontrado?>(null);
+
+        public Resultado<string> NormalizarDocumento(string? documento, string campo) => throw new NotSupportedException();
+
+        public string OcultarDocumento(string documento) => throw new NotSupportedException();
     }
 }

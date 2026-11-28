@@ -1,6 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
-using Bank.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Sessoes;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bank.IntegrationTests;
@@ -29,7 +29,7 @@ public class SairTests(BankApiFactory factory) : IClassFixture<BankApiFactory>
             await ApiBank.AssertProblemaAsync(renovar, HttpStatusCode.Unauthorized, "urn:bank:problema:nao-autenticado");
         }
 
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoIdentidade();
         var hash = RenovacaoTests.Hash(login.Cookie.Valor);
         var sessaoId = (await contexto.CredenciaisRenovacao.AsNoTracking().SingleAsync(c => c.Hash == hash, Ct)).SessaoId;
         Assert.Equal(MotivoRevogacao.Logout, (await contexto.Sessoes.AsNoTracking().SingleAsync(s => s.Id == sessaoId, Ct)).MotivoRevogacao);

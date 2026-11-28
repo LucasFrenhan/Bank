@@ -1,12 +1,13 @@
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Usuarios;
+namespace Bank.Modulos.Identidade.Domain.Usuarios;
 
 /// <summary>
 /// CPF válido (RN-03, FR-004): 11 dígitos, dígitos verificadores pelo módulo 11 e não
 /// composto por um único dígito repetido. Aceita a máscara <c>000.000.000-00</c>.
 /// </summary>
-public sealed record Cpf
+internal sealed record Cpf
 {
     public const int Tamanho = 11;
 

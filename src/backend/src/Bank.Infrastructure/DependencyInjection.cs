@@ -3,8 +3,8 @@ using Bank.Infrastructure.Mensageria;
 using Bank.Infrastructure.Persistencia;
 using Bank.Infrastructure.Processamento;
 using Bank.Infrastructure.Seguranca;
-using Bank.Infrastructure.Sessoes;
-using Microsoft.EntityFrameworkCore;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -27,12 +27,8 @@ public static class DependencyInjection
         services.AddHostedService<MigracoesNaInicializacao>();
         services.AddHostedService<LancamentosDeAberturaNaInicializacao>(); // depois das migrations
 
-        // Segurança (research R3, R4)
-        services.AddOptions<JwtOptions>().BindConfiguration(JwtOptions.Secao).ValidateOnStart();
-        services.AddSingleton<IValidateOptions<JwtOptions>, ValidadorJwtOptions>();
-        services.AddSingleton<IHasherSenha, HasherSenhaIdentity>();
-        services.AddSingleton<IEmissorToken, EmissorTokenJwt>();
-        services.AddSingleton<IGeradorCredencial, GeradorCredencialAleatoria>(); // spec 016, R1
+        // Porta de Identidade: carteira do titular para o token (specs/018-modulo-identidade, research R5)
+        services.AddScoped<ICarteiraDoTitular, CarteiraDoTitular>();
 
         // Dados do cartão derivados, nunca gravados (specs/014-cartao-credito-cobrancas, research R1)
         services.AddOptions<ChaveCartoesOptions>().BindConfiguration(ChaveCartoesOptions.Secao).ValidateOnStart();
@@ -49,20 +45,18 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.AddOptions<PersistenciaOptions>().BindConfiguration(PersistenciaOptions.Secao);
-        services.AddDbContext<BankDbContext>(opcoes =>
-            opcoes.UseNpgsql(configuration.GetConnectionString(PersistenciaOptions.NomeConnectionString)));
+        // Conexão do escopo compartilhada com os contextos dos módulos (specs/018-modulo-identidade, research R2).
+        services.AddBancoCompartilhado(configuration).AddContextoDeDados<BankDbContext>();
         services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<IUsuarioRepositorio, UsuarioRepositorio>();
         services.AddScoped<IGeradorNumeroConta, GeradorNumeroConta>(); // spec 012, R2
         services.AddScoped<ICarteiraConsultas, CarteiraConsultas>();
-        services.AddScoped<IUsuarioConsultas, UsuarioConsultas>();
         services.AddScoped<ITransferenciaRepositorio, TransferenciaRepositorio>();
         services.AddScoped<IUnidadeDeTransferencia, UnidadeDeTransferencia>();
         services.AddScoped<IExtratoConsultas, ExtratoConsultas>();
         services.AddScoped<INotificacoesAuditoria, NotificacoesAuditoriaRepositorio>(); // spec 011, R2
 
         // Cartão de crédito (specs/014-cartao-credito-cobrancas, research R9)
-        services.AddScoped<IUnidadeDeTrabalho, UnidadeDeTrabalho>();
+        services.AddScoped<IUnidadeDeTrabalhoNucleo, UnidadeDeTrabalho>();
         services.AddScoped<ICarteiraRepositorio, CarteiraRepositorio>();
         services.AddScoped<ICartaoRepositorio, CartaoRepositorio>();
         services.AddScoped<ICobrancaRepositorio, CobrancaRepositorio>();
@@ -71,11 +65,6 @@ public static class DependencyInjection
         services.AddScoped<IFaturaConsultas, FaturaConsultas>();
         services.AddScoped<IRecebivelRepositorio, RecebivelRepositorio>();
         services.AddScoped<IRecebivelConsultas, RecebivelConsultas>();
-
-        // Sessão renovável (specs/016-sessao-refresh-token, research R2, R8)
-        services.AddScoped<SessaoRepositorio>();
-        services.AddScoped<ISessaoRepositorio>(sp => sp.GetRequiredService<SessaoRepositorio>());
-        services.AddScoped<ILimpezaSessoes>(sp => sp.GetRequiredService<SessaoRepositorio>());
 
         return services;
     }
@@ -99,18 +88,6 @@ public static class DependencyInjection
         services.AddHostedService<DespachanteOutbox>();
         services.AddHostedService<ConsumidorNotificacoesTransferencia>();
         services.AddHostedService<ConsumidorNotificacoesCobranca>(); // spec 014, US7
-
-        return services;
-    }
-
-    /// <summary>Agendamento da limpeza das sessões encerradas no Worker (specs/016-sessao-refresh-token, research R8).</summary>
-    public static IServiceCollection AddLimpezaSessoes(this IServiceCollection services)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-
-        services.AddOptions<LimpezaSessoesOptions>().BindConfiguration(LimpezaSessoesOptions.Secao).ValidateOnStart();
-        services.AddSingleton<IValidateOptions<LimpezaSessoesOptions>, ValidadorLimpezaSessoesOptions>();
-        services.AddHostedService<LimpezaSessoesHospedado>();
 
         return services;
     }

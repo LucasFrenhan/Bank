@@ -1,4 +1,4 @@
-namespace Bank.Domain.Permissoes;
+namespace Bank.Modulos.Identidade.Contratos;
 
 /// <summary>Operações sujeitas a permissão por perfil de conta (RN-06).</summary>
 public enum Permissao

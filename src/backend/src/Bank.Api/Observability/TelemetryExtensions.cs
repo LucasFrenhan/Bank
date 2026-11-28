@@ -1,4 +1,5 @@
 using Bank.Application.Observabilidade;
+using Bank.Modulos.Identidade.Contratos;
 using OpenTelemetry;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
@@ -37,7 +38,7 @@ public static class TelemetryExtensions
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
                 .AddMeter("System.Runtime")
-                .AddMeter(MetricasUsuarios.NomeMeter)
+                .AddMeter(TelemetriaIdentidade.NomeMeter) // módulo Identidade (specs/018-modulo-identidade, R13)
                 .AddMeter(MetricasTransferencias.NomeMeter)
                 .AddMeter(MetricasCartoes.NomeMeter))
             .WithLogging();

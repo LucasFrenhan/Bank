@@ -11,7 +11,9 @@ using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Recebiveis;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.SharedKernel;
 
 namespace Bank.UnitTests.Application;
 
@@ -47,8 +49,8 @@ internal sealed class DadosCartaoFalsos : IDadosCartao
 /// Banco em memória para os casos de uso da spec 014. Desfazer não reverte objetos já alterados (os testes
 /// verificam o que foi gravado em <see cref="ConfirmarAsync"/>); a atomicidade real é dos testes de integração.
 /// </summary>
-internal sealed class BancoCartoes : IUsuarioConsultas, ICarteiraConsultas, ICartaoRepositorio, ICobrancaRepositorio, ICobrancaConsultas, IFaturaRepositorio,
-    IFaturaConsultas, IRecebivelRepositorio, IRecebivelConsultas, ICarteiraRepositorio, IUnidadeDeTrabalho, IDisposable
+internal sealed class BancoCartoes : IConsultasIdentidade, ICarteiraConsultas, ICartaoRepositorio, ICobrancaRepositorio, ICobrancaConsultas, IFaturaRepositorio,
+    IFaturaConsultas, IRecebivelRepositorio, IRecebivelConsultas, ICarteiraRepositorio, IUnidadeDeTrabalhoNucleo, IDisposable
 {
     private readonly List<Action> _pendentes = [];
     private bool _emTransacao;
@@ -64,7 +66,7 @@ internal sealed class BancoCartoes : IUsuarioConsultas, ICarteiraConsultas, ICar
 
     public CartoesOptions Opcoes { get; } = new();
 
-    public List<Usuario> Usuarios { get; } = [];
+    public List<UsuarioComCarteira> Usuarios { get; } = [];
 
     public List<Cartao> Cartoes { get; } = [];
 
@@ -105,12 +107,12 @@ internal sealed class BancoCartoes : IUsuarioConsultas, ICarteiraConsultas, ICar
         _metricasProcessamento.Dispose();
     }
 
-    public Usuario CriarPf(decimal saldo = 5000m) => Criar("Lucas Silva", "52998224725", TipoConta.PessoaFisica, saldo);
+    public UsuarioComCarteira CriarPf(decimal saldo = 5000m) => Criar("Lucas Silva", "52998224725", TipoConta.PessoaFisica, saldo);
 
-    public Usuario CriarPj() => Criar("Cafeteria Ltda", "12ABC34501DE35", TipoConta.PessoaJuridica, 0m);
+    public UsuarioComCarteira CriarPj() => Criar("Cafeteria Ltda", "12ABC34501DE35", TipoConta.PessoaJuridica, 0m);
 
     /// <summary>PF com cartão já emitido.</summary>
-    public (Usuario Pf, Cartao Cartao, DadosDerivados Dados) CriarPfComCartao(decimal limite = 5000m, decimal saldo = 5000m)
+    public (UsuarioComCarteira Pf, Cartao Cartao, DadosDerivados Dados) CriarPfComCartao(decimal limite = 5000m, decimal saldo = 5000m)
     {
         var pf = CriarPf(saldo);
         var id = CartaoId.Novo(Relogio.Agora);
@@ -121,7 +123,7 @@ internal sealed class BancoCartoes : IUsuarioConsultas, ICarteiraConsultas, ICar
         return (pf, cartao, dados);
     }
 
-    public Cobranca CriarCobranca(Usuario lojista, decimal valor = 299.90m)
+    public Cobranca CriarCobranca(UsuarioComCarteira lojista, decimal valor = 299.90m)
     {
         var cobranca = Cobranca.Emitir(lojista.Id, lojista.Carteira.Id, ValorTransferencia.Criar(valor).Valor, "Café", CodigoCobranca.Novo(), Relogio.Agora);
         Cobrancas.Add(cobranca);
@@ -129,7 +131,7 @@ internal sealed class BancoCartoes : IUsuarioConsultas, ICarteiraConsultas, ICar
     }
 
     /// <summary>Compra aprovada no dia do relógio, com a fatura do ciclo.</summary>
-    public ExecucaoPagamento Comprar(Cartao cartao, Usuario lojista, decimal valor)
+    public ExecucaoPagamento Comprar(Cartao cartao, UsuarioComCarteira lojista, decimal valor)
     {
         var hoje = Calendario.Hoje(Relogio.Agora).Data;
         var fatura = ObterOuAbrirAsync(cartao.Id, CompetenciaFatura.De(hoje), Relogio.Agora, default).Result;
@@ -188,13 +190,21 @@ internal sealed class BancoCartoes : IUsuarioConsultas, ICarteiraConsultas, ICar
         return Task.CompletedTask;
     }
 
-    public Task<DadosTitular?> ObterTitularAsync(UsuarioId usuarioId, CancellationToken cancellationToken)
-    {
-        var u = Usuarios.Find(x => x.Id == usuarioId);
-        return Task.FromResult(u is null ? null : new DadosTitular(u.Id, u.NomeCompleto, u.Email, u.Documento, u.TipoConta, u.CriadoEm));
-    }
+    private static TitularIdentidade Titular(UsuarioComCarteira u) => u.ParaTitular();
 
-    public Task<Destinatario?> ObterDestinatarioAsync(string documento, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task<TitularIdentidade?> ObterTitularAsync(UsuarioId usuarioId, CancellationToken cancellationToken) =>
+        Task.FromResult(Usuarios.Find(x => x.Id == usuarioId)?.ParaTitular());
+
+    public Task<UsuarioEncontrado?> ObterPorDocumentoAsync(string documento, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<IReadOnlyDictionary<UsuarioId, TitularIdentidade>> ObterTitularesAsync(IReadOnlyCollection<UsuarioId> usuarios, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<UsuarioId, TitularIdentidade>>(
+            Usuarios.Where(u => usuarios.Contains(u.Id)).ToDictionary(u => u.Id, Titular));
+
+    public Resultado<string> NormalizarDocumento(string? documento, string campo) =>
+        Documento.CriarSemTipo(documento, campo) is var d && d.Sucesso ? Resultado.Ok(d.Valor.Valor) : Resultado.Falha<string>(d.Erros);
+
+    public string OcultarDocumento(string documento) => Documento.Ocultar(documento);
 
     Task<DadosCarteira?> ICarteiraConsultas.ObterDoUsuarioAsync(UsuarioId usuarioId, CancellationToken cancellationToken)
     {
@@ -311,6 +321,8 @@ internal sealed class BancoCartoes : IUsuarioConsultas, ICarteiraConsultas, ICar
 
     public void Adicionar(Lancamento lancamento) => _pendentes.Add(() => Lancamentos.Add(lancamento));
 
+    public void AdicionarNova(Carteira carteira, Lancamento? abertura) => throw new NotSupportedException();
+
     private Task<T?> Bloquear<T>(Guid id, T? entidade)
         where T : class
     {
@@ -326,9 +338,9 @@ internal sealed class BancoCartoes : IUsuarioConsultas, ICarteiraConsultas, ICar
 
     private IEnumerable<CompraCartao> ALancar() => Pagamentos.Select(p => p.Compra).Where(c => !LancamentosFatura.Exists(l => l.CompraId == c.Id));
 
-    private Usuario Criar(string nome, string documento, TipoConta tipo, decimal saldo)
+    private UsuarioComCarteira Criar(string nome, string documento, TipoConta tipo, decimal saldo)
     {
-        var usuario = Usuario.Criar(nome, Email.Criar($"{Guid.NewGuid():N}@exemplo.com.br").Valor, Documento.Criar(documento, tipo).Valor, "hash", ContasDeTeste.Corrente(Usuarios.Count + 1), saldo, Relogio.Agora);
+        var usuario = UsuarioComCarteira.Criar(nome, Email.Criar($"{Guid.NewGuid():N}@exemplo.com.br").Valor, Documento.Criar(documento, tipo).Valor, "hash", ContasDeTeste.Corrente(Usuarios.Count + 1), saldo, Relogio.Agora);
         Usuarios.Add(usuario);
         return usuario;
     }

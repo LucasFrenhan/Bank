@@ -1,8 +1,10 @@
+using Bank.Modulos.Identidade;
+
 namespace Bank.Worker.Modulos;
 
 /// <summary>
 /// Ponto único de registro dos módulos no Worker (constituição v1.3.0, Princípio VIII; specs/017-modulos-fundacao,
-/// contracts/formato-modulo.md). Chamado depois do registro do núcleo antigo, sem mudar a ordem dele. Incluir um
+/// contracts/formato-modulo.md 1.1.0). Chamado depois do registro do núcleo antigo, sem mudar a ordem dele. Incluir um
 /// módulo é uma linha:
 /// <code>
 /// servicos.AddModulo&lt;Nome&gt;(configuracao).AddModulo&lt;Nome&gt;Worker(configuracao);
@@ -11,10 +13,13 @@ namespace Bank.Worker.Modulos;
 /// </summary>
 public static class RegistroModulos
 {
-    /// <summary>Serviços e processos em segundo plano de cada módulo. Nenhum módulo extraído ainda (#58).</summary>
+    /// <summary>Serviços e processos em segundo plano de cada módulo.</summary>
     public static IServiceCollection AddModulos(this IServiceCollection servicos, IConfiguration configuracao)
     {
         ArgumentNullException.ThrowIfNull(configuracao);
+
+        servicos.AddModuloIdentidade(configuracao).AddModuloIdentidadeWorker(configuracao); // specs/018-modulo-identidade
+
         return servicos;
     }
 }

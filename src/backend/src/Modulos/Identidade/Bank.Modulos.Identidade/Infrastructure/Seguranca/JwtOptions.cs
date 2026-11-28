@@ -2,13 +2,13 @@ using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
-namespace Bank.Infrastructure.Seguranca;
+namespace Bank.Modulos.Identidade.Infrastructure.Seguranca;
 
 /// <summary>
 /// Configuração do JWT (research R4). <see cref="ChaveAssinatura"/> é segredo: user-secrets
 /// (SDK), <c>JWT_CHAVE_ASSINATURA</c> (Compose) ou aleatória (testes); nunca versionada.
 /// </summary>
-public sealed class JwtOptions
+internal sealed class JwtOptions
 {
     public const string Secao = "Jwt";
     public const int TamanhoMinimoChaveBytes = 32;

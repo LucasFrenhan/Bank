@@ -1,10 +1,11 @@
-using Bank.Domain.Sessoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Bank.Infrastructure.Persistencia.Configuracoes;
+namespace Bank.Modulos.Identidade.Infrastructure.Persistencia.Configuracoes;
 
 /// <summary>
 /// Tabela <c>sessoes</c> (specs/016-sessao-refresh-token, data-model): uma por login; a exclusão do usuário apaga as

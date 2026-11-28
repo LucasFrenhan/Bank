@@ -1,16 +1,17 @@
 using System.Diagnostics.Metrics;
-using Bank.Domain.Sessoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 
-namespace Bank.Application.Observabilidade;
+namespace Bank.Modulos.Identidade.Application.Observabilidade;
 
 /// <summary>
 /// Métricas de negócio de usuários, autenticação e sessão (FR-027; research R9; specs/016-sessao-refresh-token,
 /// FR-021). As tags nunca carregam dados pessoais nem tokens.
 /// </summary>
-public sealed class MetricasUsuarios
+internal sealed class MetricasUsuarios
 {
-    public const string NomeMeter = "Bank.Usuarios";
+    public const string NomeMeter = TelemetriaIdentidade.NomeMeter;
     public const string NomeCadastros = "bank.usuarios.cadastros";
     public const string NomeLogins = "bank.autenticacao.logins";
     public const string NomeRenovacoes = "bank.autenticacao.renovacoes";

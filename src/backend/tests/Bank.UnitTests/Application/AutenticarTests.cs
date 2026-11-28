@@ -1,7 +1,10 @@
 using Bank.Application.Abstracoes;
-using Bank.Application.Autenticacao;
-using Bank.Domain.Sessoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Application.Abstracoes;
+using Bank.Modulos.Identidade.Application.Autenticacao;
+using Bank.Modulos.Identidade.Application.Observabilidade;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -18,6 +21,8 @@ public sealed class AutenticarTests : IDisposable
     private readonly SessoesFalsas _sessoes = new();
     private readonly GeradorFalso _gerador = new();
     private readonly UnidadeFalsa _unidade = new();
+    private readonly CarteiraDoTitularFalsa _carteiras = new();
+    private readonly EmissorFalso _emissor = new();
     private readonly Autenticar _casoDeUso;
     private readonly Usuario _usuario;
 
@@ -25,15 +30,13 @@ public sealed class AutenticarTests : IDisposable
     {
         _hashFicticio = new HashSenhaFicticio(_hasher);
         _casoDeUso = new Autenticar(
-            _repositorio, _hasher, _hashFicticio, new EmissorFalso(), _sessoes, _gerador, _unidade,
+            _repositorio, _hasher, _hashFicticio, _emissor, _sessoes, _gerador, _unidade, _carteiras,
             OpcoesSessao.Monitor(), new RelogioFixo(Agora), _metricas.Metricas, NullLogger<Autenticar>.Instance);
         _usuario = Usuario.Criar(
             "Lucas Silva",
             Email.Criar("lucas@exemplo.com.br").Valor,
             Documento.Criar("52998224725", TipoConta.PessoaFisica).Valor,
             _hasher.GerarHash("SenhaForte@123"),
-            ContasDeTeste.Corrente(),
-            10m,
             DateTimeOffset.UtcNow);
         _repositorio.Usuarios.Add(_usuario);
     }
@@ -61,6 +64,42 @@ public sealed class AutenticarTests : IDisposable
         Assert.Equal(28800, resultado.Valor.SessaoExpiraEmSegundos);
         Assert.Equal((1, 1, 0), (_unidade.Inicios, _unidade.Confirmacoes, _unidade.Desfeitas));
         AssertMetricaLogin("sucesso");
+    }
+
+    /// <summary>A claim carteira_id vem da porta implementada por Contas (specs/018-modulo-identidade, research R5).</summary>
+    [Fact]
+    public async Task Executar_TokenRecebeACarteiraDaPorta()
+    {
+        var carteira = Guid.CreateVersion7();
+        _carteiras.Carteiras[_usuario.Id] = carteira;
+
+        await _casoDeUso.ExecutarAsync(new AutenticarComando("lucas@exemplo.com.br", "SenhaForte@123"), CancellationToken.None);
+
+        Assert.Equal(carteira, _emissor.UltimaCarteira);
+    }
+
+    [Fact]
+    public async Task Executar_UsuarioSemCarteira_FalhaInesperadaSemSessaoNemToken()
+    {
+        _carteiras.SemCarteira = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _casoDeUso.ExecutarAsync(new AutenticarComando("lucas@exemplo.com.br", "SenhaForte@123"), CancellationToken.None));
+
+        Assert.Empty(_sessoes.Sessoes);
+        Assert.Null(_emissor.UltimaCarteira);
+        Assert.Equal(0, _unidade.Confirmacoes);
+    }
+
+    [Fact]
+    public async Task Executar_DuplicidadeInesperadaNaConfirmacao_FalhaSemToken()
+    {
+        _unidade.DuplicidadeForcada = "ux_credenciais_renovacao_hash";
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _casoDeUso.ExecutarAsync(new AutenticarComando("lucas@exemplo.com.br", "SenhaForte@123"), CancellationToken.None));
+
+        Assert.Null(_emissor.UltimaCarteira);
     }
 
     [Fact]

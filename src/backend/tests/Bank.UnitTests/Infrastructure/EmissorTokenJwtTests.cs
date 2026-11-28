@@ -1,6 +1,8 @@
-using Bank.Domain.Sessoes;
-using Bank.Domain.Usuarios;
 using Bank.Infrastructure.Seguranca;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.Modulos.Identidade.Infrastructure.Seguranca;
 using Bank.UnitTests.Application;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -29,11 +31,10 @@ public class EmissorTokenJwtTests
             Email.Criar("lucas@exemplo.com.br").Valor,
             Documento.Criar("52998224725", TipoConta.PessoaFisica).Valor,
             "hash",
-            ContasDeTeste.Corrente(),
-            10m,
             Agora);
+        var carteiraId = Guid.CreateVersion7(); // vem da porta ICarteiraDoTitular (specs/018-modulo-identidade, R5)
 
-        var emitido = new EmissorTokenJwt(Options.Create(Opcoes), new RelogioFixo(Agora)).Emitir(usuario, SessaoId.De(IdSessao));
+        var emitido = new EmissorTokenJwt(Options.Create(Opcoes), new RelogioFixo(Agora)).Emitir(usuario, carteiraId, SessaoId.De(IdSessao));
 
         Assert.Equal(3600, emitido.ExpiraEmSegundos);
         var token = new JsonWebToken(emitido.Token);
@@ -41,7 +42,7 @@ public class EmissorTokenJwtTests
         Assert.Equal(usuario.Id.ToString(), token.Subject);
         Assert.Equal("lucas@exemplo.com.br", token.GetClaim("email").Value);
         Assert.Equal("PessoaFisica", token.GetClaim("tipo_conta").Value);
-        Assert.Equal(usuario.Carteira.Id.ToString(), token.GetClaim("carteira_id").Value);
+        Assert.Equal(carteiraId.ToString(), token.GetClaim("carteira_id").Value);
         Assert.False(string.IsNullOrEmpty(token.Id));
         Assert.Equal(IdSessao.ToString(), token.GetClaim("sid").Value);
         Assert.Equal("bank-api", token.Issuer);

@@ -1,7 +1,8 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Transferencias;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Bank.UnitTests.Application;
@@ -12,15 +13,15 @@ public sealed class ConsultarTransferenciaTests : IDisposable
     private readonly BancoFalso _banco = new();
     private readonly MetricasCapturadasTransferencias _metricas = new();
     private readonly ConsultarTransferencia _casoDeUso;
-    private readonly Usuario _pagador;
-    private readonly Usuario _recebedor;
-    private readonly Usuario _terceiro;
+    private readonly UsuarioComCarteira _pagador;
+    private readonly UsuarioComCarteira _recebedor;
+    private readonly UsuarioComCarteira _terceiro;
     private readonly Guid _chave = Guid.NewGuid();
     private TransferenciaId _transferenciaId;
 
     public ConsultarTransferenciaTests()
     {
-        _casoDeUso = new ConsultarTransferencia(_banco, _metricas.Metricas);
+        _casoDeUso = new ConsultarTransferencia(_banco, _banco, _metricas.Metricas);
         _pagador = _banco.Criar("Lucas Silva", "52998224725", TipoConta.PessoaFisica, 10m);
         _recebedor = _banco.Criar("Cafeteria Ltda", "12ABC34501DE35", TipoConta.PessoaJuridica, 0m);
         _terceiro = _banco.Criar("Mariana Costa", "11144477735", TipoConta.PessoaFisica, 10m);

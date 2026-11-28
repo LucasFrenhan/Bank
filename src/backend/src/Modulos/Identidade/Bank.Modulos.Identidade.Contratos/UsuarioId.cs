@@ -1,8 +1,8 @@
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Usuarios;
+namespace Bank.Modulos.Identidade.Contratos;
 
-/// <summary>Identificador de um <see cref="Usuario"/>.</summary>
+/// <summary>Identificador de um usuário de Identidade (contrato público; specs/018-modulo-identidade, research R4).</summary>
 public readonly record struct UsuarioId(Guid Valor) : IIdentificador<UsuarioId>
 {
     public static UsuarioId De(Guid valor) => new(valor);

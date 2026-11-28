@@ -3,7 +3,7 @@ using Bank.Application.Observabilidade;
 using Bank.Application.Transferencias;
 using Bank.Domain.Recebiveis;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
 using Microsoft.Extensions.Logging;
@@ -20,7 +20,7 @@ public sealed partial class AnteciparRecebivel(
     IRecebivelRepositorio recebiveis,
     IRecebivelConsultas consultas,
     ICarteiraRepositorio carteiras,
-    IUnidadeDeTrabalho unidade,
+    IUnidadeDeTrabalhoNucleo unidade,
     CalendarioBrasilia calendario,
     TimeProvider relogio,
     MetricasCartoes metricas,

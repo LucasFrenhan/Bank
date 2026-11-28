@@ -1,16 +1,16 @@
-using Bank.Application.Autenticacao;
+using Bank.Modulos.Identidade.Application.Autenticacao;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Bank.Infrastructure.Sessoes;
+namespace Bank.Modulos.Identidade.Infrastructure.Sessoes;
 
 /// <summary>
 /// Agendamento da limpeza das sessões encerradas no Worker (specs/016-sessao-refresh-token, FR-013; research R8).
 /// Chama <see cref="LimparSessoes"/> na partida e a cada intervalo; uma falha é registrada e não encerra o serviço.
 /// </summary>
-public sealed class LimpezaSessoesOptions
+internal sealed class LimpezaSessoesOptions
 {
     public const string Secao = "LimpezaSessoes";
 

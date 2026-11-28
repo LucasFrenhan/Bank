@@ -1,10 +1,9 @@
 using System.Security.Claims;
 using Bank.Api.ErrorHandling;
-using Bank.Api.Seguranca;
 using Bank.Application.Abstracoes;
 using Bank.Application.Cobrancas;
 using Bank.Domain.Cobrancas;
-using Bank.Domain.Permissoes;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bank.Api.Endpoints;
@@ -20,8 +19,8 @@ public static class CobrancasEndpoints
     public static IEndpointRouteBuilder MapCobrancasEndpoints(this IEndpointRouteBuilder app)
     {
         var grupo = app.MapGroup(Grupo).WithTags("Cobranças");
-        string[] politicasLojista = [AutenticacaoExtensions.PoliticaUsuarioAutenticado, PoliticasAutorizacao.Nome(Permissao.GerarCobrancaCartao)];
-        string[] politicasPagador = [AutenticacaoExtensions.PoliticaUsuarioAutenticado, PoliticasAutorizacao.Nome(Permissao.PagarCobrancaCartao)];
+        string[] politicasLojista = [PoliticasIdentidade.UsuarioAutenticado, PoliticasIdentidade.Permissao(Permissao.GerarCobrancaCartao)];
+        string[] politicasPagador = [PoliticasIdentidade.UsuarioAutenticado, PoliticasIdentidade.Permissao(Permissao.PagarCobrancaCartao)];
 
         grupo.MapPost("/", EmitirAsync)
             .RequireAuthorization(politicasLojista)
@@ -43,7 +42,7 @@ public static class CobrancasEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
         grupo.MapGet("/codigo/{codigo}", ConsultarPorCodigoAsync)
-            .RequireAuthorization(AutenticacaoExtensions.PoliticaUsuarioAutenticado)
+            .RequireAuthorization(PoliticasIdentidade.UsuarioAutenticado)
             .WithName("ConsultarCobrancaPorCodigo")
             .WithSummary("Dados de uma cobrança pelo código curto do link (XXXX-XXXX).")
             .WithDescription("Aceita minúsculas, espaços e o código sem hífen. Mesma resposta e visibilidade da consulta pelo identificador; código malformado ou inexistente = 404.")
@@ -53,7 +52,7 @@ public static class CobrancasEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         grupo.MapGet("/{cobrancaId}", ConsultarAsync)
-            .RequireAuthorization(AutenticacaoExtensions.PoliticaUsuarioAutenticado)
+            .RequireAuthorization(PoliticasIdentidade.UsuarioAutenticado)
             .WithName("ConsultarCobranca")
             .WithSummary("Dados de uma cobrança, para quem vai pagar ou para o emissor.")
             .WithDescription("pagamento só aparece para o emissor e o pagador; ultimaRecusa, só para o emissor.")

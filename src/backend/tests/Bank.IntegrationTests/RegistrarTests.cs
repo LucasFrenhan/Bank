@@ -118,7 +118,7 @@ public class RegistrarTests(BankApiFactory factory) : IClassFixture<BankApiFacto
 
         var json = await ApiBank.AssertProblemaAsync(resposta, HttpStatusCode.Conflict, "urn:bank:problema:email-ja-cadastrado");
         Assert.DoesNotContain(email, json.GetRawText(), StringComparison.OrdinalIgnoreCase);
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoIdentidade();
         Assert.False(await contexto.Usuarios.AnyAsync(u => u.Documento == documentoNovo, Ct));
     }
 
@@ -145,7 +145,7 @@ public class RegistrarTests(BankApiFactory factory) : IClassFixture<BankApiFacto
     private async Task AssertNenhumUsuarioAsync(string email)
     {
         var normalizado = email.ToLowerInvariant();
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoIdentidade();
         Assert.False(await contexto.Usuarios.AnyAsync(u => u.Email == normalizado, Ct));
     }
 }

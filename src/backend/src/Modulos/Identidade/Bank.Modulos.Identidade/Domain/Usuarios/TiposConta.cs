@@ -1,15 +1,9 @@
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Usuarios;
+namespace Bank.Modulos.Identidade.Domain.Usuarios;
 
-/// <summary>Perfis de conta suportados (RN-01). Imutável após o cadastro.</summary>
-public enum TipoConta
-{
-    PessoaFisica = 1,
-    PessoaJuridica = 2,
-}
-
-public static class TiposConta
+internal static class TiposConta
 {
     public const string Campo = "tipoConta";
 

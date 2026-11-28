@@ -1,9 +1,10 @@
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 
-namespace Bank.Domain.Sessoes;
+namespace Bank.Modulos.Identidade.Domain.Sessoes;
 
 /// <summary>Motivo interno de uma recusa de renovação: só para log e métrica, nunca para a resposta (FR-010).</summary>
-public enum MotivoRecusa
+internal enum MotivoRecusa
 {
     Revogada,
     Inativa,
@@ -11,7 +12,7 @@ public enum MotivoRecusa
 }
 
 /// <summary>Resultado de <see cref="Sessao.Renovar"/>.</summary>
-public abstract record ResultadoRenovacao
+internal abstract record ResultadoRenovacao
 {
     private ResultadoRenovacao()
     {
@@ -30,7 +31,7 @@ public abstract record ResultadoRenovacao
 /// de rotação, tolerância, reuso, inatividade, limite absoluto e revogação. O repositório carrega só a credencial
 /// apresentada e a ativa.
 /// </summary>
-public sealed class Sessao
+internal sealed class Sessao
 {
     private readonly List<CredencialRenovacao> _credenciais = [];
 

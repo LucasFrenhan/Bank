@@ -1,4 +1,4 @@
-using Bank.Application.Autenticacao;
+using Bank.Modulos.Identidade.Application.Autenticacao;
 
 namespace Bank.UnitTests.Application;
 

@@ -1,4 +1,5 @@
-using Bank.Application.Autenticacao;
+using Bank.Modulos.Identidade.Application.Autenticacao;
+using Bank.Modulos.Identidade.Application.Observabilidade;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Bank.UnitTests.Application;

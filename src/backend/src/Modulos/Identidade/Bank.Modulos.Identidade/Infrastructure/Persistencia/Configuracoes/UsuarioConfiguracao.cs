@@ -1,14 +1,16 @@
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Application.Usuarios;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Bank.Infrastructure.Persistencia.Configuracoes;
+namespace Bank.Modulos.Identidade.Infrastructure.Persistencia.Configuracoes;
 
-/// <summary>Tabela <c>usuarios</c> (data-model.md).</summary>
+/// <summary>Tabela <c>usuarios</c> (data-model.md). Sem navegação para a carteira (specs/018-modulo-identidade, FR-009).</summary>
 internal sealed class UsuarioConfiguracao : IEntityTypeConfiguration<Usuario>
 {
-    public const string IndiceEmail = "ux_usuarios_email";
-    public const string IndiceDocumento = "ux_usuarios_documento";
+    /// <summary>Nomes interpretados pelo cadastro na confirmação (specs/018-modulo-identidade, research R6).</summary>
+    public const string IndiceEmail = CadastroIdentidade.IndiceEmail;
+    public const string IndiceDocumento = CadastroIdentidade.IndiceDocumento;
 
     public void Configure(EntityTypeBuilder<Usuario> builder)
     {
@@ -28,15 +30,5 @@ internal sealed class UsuarioConfiguracao : IEntityTypeConfiguration<Usuario>
 
         builder.HasIndex(u => u.Email).IsUnique().HasDatabaseName(IndiceEmail);
         builder.HasIndex(u => u.Documento).IsUnique().HasDatabaseName(IndiceDocumento);
-
-        builder.HasOne(u => u.Carteira)
-            .WithOne()
-            .HasForeignKey<Domain.Carteiras.Carteira>(c => c.UsuarioId)
-            .HasConstraintName("fk_carteiras_usuarios")
-            .OnDelete(DeleteBehavior.Restrict)
-            .IsRequired();
-
-        builder.Navigation(u => u.Carteira).IsRequired();
-        builder.Ignore(u => u.LancamentoDeAbertura);
     }
 }

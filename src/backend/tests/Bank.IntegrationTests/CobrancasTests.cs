@@ -3,7 +3,8 @@ using Bank.Application.Abstracoes;
 using Bank.Domain.Carteiras;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.Extensions.DependencyInjection;
 using static Bank.IntegrationTests.ApiCartoes;
 using static Bank.IntegrationTests.ApiTransferencias;
@@ -87,7 +88,7 @@ public class CobrancasTests(CartoesApiFactory factory) : IClassFixture<CartoesAp
         using var client = factory.CreateClient();
         var pj = await CriarPjAsync(client);
         await using var escopo = factory.Services.CreateAsyncScope();
-        var unidade = escopo.ServiceProvider.GetRequiredService<IUnidadeDeTrabalho>();
+        var unidade = escopo.ServiceProvider.GetRequiredService<IUnidadeDeTrabalhoNucleo>();
         var repositorio = escopo.ServiceProvider.GetRequiredService<ICobrancaRepositorio>();
         var codigo = CodigoCobranca.Novo();
 

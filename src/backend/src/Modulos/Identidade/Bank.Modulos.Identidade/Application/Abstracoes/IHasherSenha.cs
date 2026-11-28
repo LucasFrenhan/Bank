@@ -1,6 +1,6 @@
-namespace Bank.Application.Abstracoes;
+namespace Bank.Modulos.Identidade.Application.Abstracoes;
 
-public enum ResultadoVerificacaoSenha
+internal enum ResultadoVerificacaoSenha
 {
     Falha,
     Sucesso,
@@ -10,7 +10,7 @@ public enum ResultadoVerificacaoSenha
 }
 
 /// <summary>Hash seguro de senha com sal (FR-010; research R3).</summary>
-public interface IHasherSenha
+internal interface IHasherSenha
 {
     string GerarHash(string senha);
 

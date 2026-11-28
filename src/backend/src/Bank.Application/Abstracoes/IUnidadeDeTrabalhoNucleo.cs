@@ -21,7 +21,7 @@ public enum ResultadoGravacao
 /// Transação dos casos de uso da specs/014-cartao-credito-cobrancas (research R9): <c>ReadCommitted</c>,
 /// com bloqueios pelos repositórios na ordem cobrança → cartão → recebível → carteira (R8).
 /// </summary>
-public interface IUnidadeDeTrabalho
+public interface IUnidadeDeTrabalhoNucleo
 {
     Task IniciarAsync(CancellationToken cancellationToken);
 
