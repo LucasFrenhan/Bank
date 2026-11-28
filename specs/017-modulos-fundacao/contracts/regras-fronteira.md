@@ -1,6 +1,6 @@
 # Contrato: regras de fronteira e lista de exceções
 
-**Versão**: 1.0.0 · **Spec**: [../spec.md](../spec.md) · **Research**: R5, R6, R7
+**Versão**: 1.1.0 (1.1.0: web comum `Bank.SharedKernel.Web` no MOD-05 e no MOD-07; specs/018-modulo-identidade, research R10) · **Spec**: [../spec.md](../spec.md) · **Research**: R5, R6, R7
 
 ## Regras
 
@@ -14,10 +14,11 @@ ordem. `M` e `N` são nomes de módulos diferentes.
 | MOD-01 | Módulo usa algo de outro módulo fora do contrato público | `Bank.Modulos.M.*` | `Bank.Modulos.N.*` exceto `Bank.Modulos.N.Contratos.*` |
 | MOD-03 | Módulo depende do núcleo antigo ou de um host | `Bank.Modulos.*` | `Bank.Domain.*`, `Bank.Application.*`, `Bank.Infrastructure.*`, `Bank.Api.*`, `Bank.Worker.*` |
 | MOD-04 | Camada do módulo depende de camada ou framework proibido | ver tabela abaixo | ver tabela abaixo |
-| MOD-05 | Shared Kernel depende de módulo, núcleo antigo, host ou framework | `Bank.SharedKernel` (exceto `.Infrastructure`) | `Bank.Modulos.*`, núcleo antigo, hosts, `Bank.SharedKernel.Infrastructure.*`, `Microsoft.EntityFrameworkCore*`, `Microsoft.AspNetCore*`, `Microsoft.Extensions.*`, `RabbitMQ.Client*`, `OpenTelemetry*`, `Npgsql*` |
+| MOD-05 | Shared Kernel depende de módulo, núcleo antigo, host ou framework | `Bank.SharedKernel` (exceto `.Infrastructure` e `.Web`) | `Bank.Modulos.*`, núcleo antigo, hosts, `Bank.SharedKernel.Infrastructure.*`, `Microsoft.EntityFrameworkCore*`, `Microsoft.AspNetCore*`, `Microsoft.Extensions.*`, `RabbitMQ.Client*`, `OpenTelemetry*`, `Npgsql*` |
 | MOD-05 | (idem) | `Bank.SharedKernel.Infrastructure.*` | `Bank.Modulos.*`, núcleo antigo, hosts |
+| MOD-05 | (idem) | `Bank.SharedKernel.Web.*` | `Bank.Modulos.*`, núcleo antigo, hosts, `Bank.SharedKernel.Infrastructure.*`, `Microsoft.EntityFrameworkCore*`, `RabbitMQ.Client*`, `OpenTelemetry*`, `Npgsql*` (ASP.NET Core e `Microsoft.Extensions.*` são permitidos) |
 | MOD-06 | Host ou núcleo antigo usa interno de módulo | `Bank.Api.*`, `Bank.Worker.*`, núcleo antigo | `Bank.Modulos.N.*` exceto `Bank.Modulos.N.Contratos.*` e `Bank.Modulos.N.Modulo<N>` |
-| MOD-07 | Domínio, aplicação, endpoint ou contrato usa a infraestrutura comum | `Bank.Domain.*`, `Bank.Application.*`, `Bank.Modulos.*.Domain.*`, `Bank.Modulos.*.Application.*`, `Bank.Modulos.*.Endpoints.*`, `Bank.Modulos.*.Contratos.*` | `Bank.SharedKernel.Infrastructure.*` |
+| MOD-07 | Domínio, aplicação, endpoint ou contrato usa a infraestrutura ou a web comum | `Bank.Domain.*`, `Bank.Application.*`, `Bank.Modulos.*.Domain.*`, `Bank.Modulos.*.Application.*`, `Bank.Modulos.*.Endpoints.*`, `Bank.Modulos.*.Contratos.*` | `Bank.SharedKernel.Infrastructure.*`; e, exceto para `.Endpoints`, `Bank.SharedKernel.Web.*` |
 
 ### MOD-04 — camadas dentro de `Bank.Modulos.M`
 

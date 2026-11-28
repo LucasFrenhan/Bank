@@ -10,6 +10,7 @@ public class DeteccaoRegrasTests
     private const string Alfa = "Bank.Modulos.Alfa";
     private const string Gama = "Bank.Modulos.Gama";
     private const string Conversor = "Bank.SharedKernel.Infrastructure.Exemplo.ConversorDeExemplo";
+    private const string TradutorWeb = "Bank.SharedKernel.Web.Exemplo.TradutorWebDeExemplo";
 
     private static readonly Violacao[] Esperadas =
     [
@@ -23,6 +24,10 @@ public class DeteccaoRegrasTests
         new("MOD-06", "Bank.Api.Exemplo.HostUsaInterno", $"{Alfa}.Domain.Alfa"),
         new("MOD-07", $"{Gama}.Domain.UsaInfraComum", Conversor),
         new("MOD-07", $"{Gama}.Endpoints.EndpointUsaInfraComum", Conversor),
+
+        // Web comum (specs/018-modulo-identidade, research R10): Alfa.Endpoints e o tradutor usam ASP.NET Core sem violação.
+        new("MOD-05", "Bank.SharedKernel.Web.Exemplo.WebComumUsaModulo", $"{Alfa}.Contratos.AlfaResumo"),
+        new("MOD-07", $"{Gama}.Application.AplicacaoUsaWebComum", TradutorWeb),
     ];
 
     private static readonly IReadOnlyList<Violacao> Encontradas = RegrasFronteira.Avaliar(CarregadorArquitetura.Exemplos());

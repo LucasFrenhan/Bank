@@ -1,10 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Shared Kernel, infraestrutura comum (specs/017-modulos-fundacao, research R1): só as conversões de
-    persistência dos identificadores tipados. Usada apenas pela Infrastructure (do núcleo antigo e dos módulos).
+    Shared Kernel, infraestrutura comum (specs/017-modulos-fundacao, research R1): conversões de persistência dos
+    identificadores tipados, banco compartilhado e unidade de trabalho entre contextos de dados, leitura de SQL
+    embutido (specs/018-modulo-identidade, research R2 e R12). Usada apenas pela Infrastructure (do núcleo antigo e
+    dos módulos). O provedor Npgsql já é dependência do núcleo antigo (research R16).
   -->
   <ItemGroup>
     <ProjectReference Include="..\Bank.SharedKernel\Bank.SharedKernel.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bank.UnitTests" />
+    <InternalsVisibleTo Include="Bank.IntegrationTests" />
   </ItemGroup>
 </Project>

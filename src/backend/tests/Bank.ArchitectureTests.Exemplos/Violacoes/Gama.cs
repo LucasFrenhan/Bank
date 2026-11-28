@@ -72,3 +72,12 @@ namespace Bank.Modulos.Gama.Contratos
         public static string Valor() => Infrastructure.RecursoDaInfra.Valor();
     }
 }
+
+namespace Bank.Modulos.Gama.Application
+{
+    /// <summary>MOD-07: a aplicação usa a web comum do Shared Kernel (specs/018-modulo-identidade, R10).</summary>
+    internal static class AplicacaoUsaWebComum
+    {
+        public static object Valor() => Bank.SharedKernel.Web.Exemplo.TradutorWebDeExemplo.Traduzir();
+    }
+}

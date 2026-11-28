@@ -28,3 +28,12 @@ namespace Bank.Api.Exemplo
         public static string Nome(Modulos.Alfa.Domain.Alfa alfa) => alfa.Nome;
     }
 }
+
+namespace Bank.SharedKernel.Web.Exemplo
+{
+    /// <summary>MOD-05: a web comum depende de um módulo (specs/018-modulo-identidade, R10).</summary>
+    internal static class WebComumUsaModulo
+    {
+        public static string Nome(AlfaResumo resumo) => resumo.Nome;
+    }
+}
