@@ -482,8 +482,8 @@ O bloco do kernel web (T023–T030) compila e é testado sozinho, antes do bloco
   - token comparado com a T001;
   - `npm --prefix src/frontend run e2e` verde;
   - registrar os resultados no PR.
-- [ ] T079 Comentar na issue #67 a migração deste módulo (FR-020, SC-007): schema `identidade`; tabelas movidas (`usuarios`, `sessoes`, `credenciais_renovacao`); linha de base vazia e a migration de movimentação do módulo; as 7 FKs removidas pela migration do núcleo; o que ficou no `BankDbContext`.
-- [ ] T080 Ao abrir o PR, marcar `[x]` na issue #62 só os itens efetivamente feitos (tarefas e critérios de aceite).
+- [X] T079 Comentar na issue #67 a migração deste módulo (FR-020, SC-007): schema `identidade`; tabelas movidas (`usuarios`, `sessoes`, `credenciais_renovacao`); linha de base vazia e a migration de movimentação do módulo; as 7 FKs removidas pela migration do núcleo; o que ficou no `BankDbContext`.
+- [X] T080 Ao abrir o PR, marcar `[x]` na issue #62 só os itens efetivamente feitos (tarefas e critérios de aceite).
 
 ---
 
