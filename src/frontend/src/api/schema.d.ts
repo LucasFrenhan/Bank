@@ -94,23 +94,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/carteiras/minha": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Retorna a carteira e o saldo atual do usuário autenticado. */
-        get: operations["ObterMinhaCarteira"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/usuarios/me": {
         parameters: {
             query?: never;
@@ -120,6 +103,23 @@ export interface paths {
         };
         /** Retorna os dados cadastrais do usuário autenticado. */
         get: operations["ObterTitular"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/carteiras/minha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retorna a carteira e o saldo atual do usuário autenticado. */
+        get: operations["ObterMinhaCarteira"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1027,7 +1027,7 @@ export interface operations {
             };
         };
     };
-    ObterMinhaCarteira: {
+    ObterTitular: {
         parameters: {
             query?: never;
             header?: never;
@@ -1042,7 +1042,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MinhaCarteiraResposta"];
+                    "application/json": components["schemas"]["TitularResposta"];
                 };
             };
             /** @description Unauthorized */
@@ -1074,7 +1074,7 @@ export interface operations {
             };
         };
     };
-    ObterTitular: {
+    ObterMinhaCarteira: {
         parameters: {
             query?: never;
             header?: never;
@@ -1089,7 +1089,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TitularResposta"];
+                    "application/json": components["schemas"]["MinhaCarteiraResposta"];
                 };
             };
             /** @description Unauthorized */
