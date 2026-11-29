@@ -2,7 +2,6 @@ using Bank.Application.Abstracoes;
 using Bank.Infrastructure.Mensageria;
 using Bank.Infrastructure.Persistencia;
 using Bank.Infrastructure.Processamento;
-using Bank.Infrastructure.Seguranca;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel.Aplicacao;
 using Bank.SharedKernel.Infrastructure.Hospedagem;
@@ -28,11 +27,6 @@ public static class DependencyInjection
         // Só a API aplica migrations (specs/010-mensageria-rabbitmq, R9). Os módulos registram as deles depois (research R12).
         services.AddHostedService<MigracoesNaInicializacao>();
 
-        // Dados do cartão derivados, nunca gravados (specs/014-cartao-credito-cobrancas, research R1)
-        services.AddOptions<ChaveCartoesOptions>().BindConfiguration(ChaveCartoesOptions.Secao).ValidateOnStart();
-        services.AddSingleton<IValidateOptions<ChaveCartoesOptions>, ValidadorChaveCartoesOptions>();
-        services.AddSingleton<IDadosCartao, DadosCartaoHmac>();
-
         return services;
     }
 
@@ -50,13 +44,10 @@ public static class DependencyInjection
         services.AddScoped<ISaidaDeEventos, SaidaDeEventosOutbox>();
         services.AddScoped<INotificacoesAuditoria, NotificacoesAuditoriaRepositorio>(); // spec 011, R2
 
-        // Cartão de crédito (specs/014-cartao-credito-cobrancas, research R9)
+        // Cobranças e recebíveis (specs/014-cartao-credito-cobrancas, research R9)
         services.AddScoped<IUnidadeDeTrabalhoNucleo, UnidadeDeTrabalho>();
-        services.AddScoped<ICartaoRepositorio, CartaoRepositorio>();
         services.AddScoped<ICobrancaRepositorio, CobrancaRepositorio>();
         services.AddScoped<ICobrancaConsultas, CobrancaConsultas>();
-        services.AddScoped<IFaturaRepositorio, FaturaRepositorio>();
-        services.AddScoped<IFaturaConsultas, FaturaConsultas>();
         services.AddScoped<IRecebivelRepositorio, RecebivelRepositorio>();
         services.AddScoped<IRecebivelConsultas, RecebivelConsultas>();
 
@@ -87,15 +78,14 @@ public static class DependencyInjection
     }
 
     /// <summary>
-    /// Agendamento do processamento diário no Worker (specs/014-cartao-credito-cobrancas, research R7): duas rotinas
-    /// independentes, recebíveis e Cartões, sobre a mesma seção (specs/021-modulo-cartoes, research R9, R10).
+    /// Agendamento do processamento diário no Worker (specs/014-cartao-credito-cobrancas, research R7): a rotina de
+    /// recebíveis; a de Cartões é registrada pelo módulo, sobre a mesma seção (specs/021-modulo-cartoes, research R9, R10).
     /// </summary>
     public static IServiceCollection AddProcessamentoDiario(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddRotinaDiaria<ProcessamentoDiarioHospedado>();
-        services.AddRotinaDiaria<ProcessamentoCartoesHospedado>();
 
         return services;
     }

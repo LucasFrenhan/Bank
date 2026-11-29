@@ -351,9 +351,9 @@ fica, por enquanto, no núcleo antigo, sobre o `BankDbContext` (research R4 a R8
 `CartoesDbContext` ainda em `public` (research R12 a R15). **Commit intermediário**: hosts e testes
 ainda não compilam (religados na Phase 7).
 
-- [ ] T038 [US1] `git mv dom/Cartoes/*.cs mca/Domain/` (6 entidades, value objects, `AutorizadorBandeira`,
+- [X] T038 [US1] `git mv dom/Cartoes/*.cs mca/Domain/` (6 entidades, value objects, `AutorizadorBandeira`,
   `ErrosCartao`, `ErrosFatura`, identificadores), com a convenção de mover código.
-- [ ] T039 [US1] `git mv` da aplicação para `mca/Application/`:
+- [X] T039 [US1] `git mv` da aplicação para `mca/Application/`:
   - `app/Cartoes/{SolicitarCartao,ObterMeuCartao,CartoesOptions,PagamentosCartoes,ConsultasCartoes}.cs` →
     `mca/Application/Cartoes/`;
   - `app/Faturas/{ConsultarFaturas,PagarFatura}.cs` → `mca/Application/Faturas/`;
@@ -365,7 +365,7 @@ ainda não compilam (religados na Phase 7).
     (`Ok`, `ChaveDuplicada`, `CartaoDoUsuarioDuplicado`, `NumeroDeCartaoDuplicado`) e trocar
     `IUnidadeDeTrabalhoNucleo` por ela em `SolicitarCartao`, `PagarFatura` e `ProcessarCartoesDoDia`;
     `PagamentosCartoes` não usa unidade própria (quem confirma é quem chama).
-- [ ] T040 [US1] Infraestrutura no módulo:
+- [X] T040 [US1] Infraestrutura no módulo:
   - `git mv` das 6 configurações para `mca/Infrastructure/Persistencia/Configuracoes/`, sem as FKs para
     `Cobranca` em `AutorizacaoCartaoConfiguracao` e `CompraCartaoConfiguracao` (já removidas na T026;
     FR-022);
@@ -378,15 +378,15 @@ ainda não compilam (religados na Phase 7).
     `UsuarioId`; sem schema padrão ainda) e `UnidadeDeCartoes` (traduz `ux_autorizacoes_cartao_chave`
     e `ux_faturas_chave` em chave duplicada, `ux_cartoes_usuario_id` e `ux_cartoes_impressao_digital`);
   - criar `MigracoesCartoesNaInicializacao` e `PersistenciaCartoesOptions`, no padrão de Transferências.
-- [ ] T041 [US1] `git mv api/Endpoints/{CartoesEndpoints,FaturasEndpoints}.cs mca/Endpoints/`, com os
+- [X] T041 [US1] `git mv api/Endpoints/{CartoesEndpoints,FaturasEndpoints}.cs mca/Endpoints/`, com os
   mesmos grupos, tags, nomes de operação, resumos, políticas e DTOs. Títulos internos
   (`cartao-ja-existente`, `cartao-nao-encontrado`, `fatura-nao-encontrada`, `fatura-nao-disponivel`) em
   `ErrosCartao.Titulos`/`ErrosFatura.Titulos`, combinados com `ErrosCartoes`, `ErrosIdempotencia`,
   `ErrosIdentidade` e `ErrosContas`. Tirar esses quatro do `TitulosNucleo` do host.
-- [ ] T042 [US1] Preencher `mca/ModuloCartoes.cs` conforme a tabela do research R13 (`AddModuloCartoes`,
+- [X] T042 [US1] Preencher `mca/ModuloCartoes.cs` conforme a tabela do research R13 (`AddModuloCartoes`,
   `AddModuloCartoesApi`, `AddModuloCartoesWorker` com `AddRotinaDiaria<ProcessamentoCartoesHospedado>()`,
   `MapModuloCartoes`).
-- [ ] T043 [US1] Núcleo antigo sem Cartões:
+- [X] T043 [US1] Núcleo antigo sem Cartões:
   - `infra/Persistencia/BankDbContext.cs`: sem os 6 `DbSet`, configurações e conversores de Cartões;
   - `infra/Persistencia/Configuracoes/CobrancaConfiguracao.cs`: sem a FK para `Bandeira` (índice
     `ix_cobrancas_codigo_bandeira` continua);
@@ -398,14 +398,14 @@ ainda não compilam (religados na Phase 7).
   - `app/DependencyInjection.cs` e `infra/DependencyInjection.cs` sem os registros de Cartões
     (opções, chave, dados do cartão, repositórios, casos de uso, métricas, `ProcessarCartoesDoDia`,
     `ProcessamentoCartoesHospedado`).
-- [ ] T044 [US1] Migrations:
+- [X] T044 [US1] Migrations:
   - núcleo: `RemoverCartoesDoNucleo` (`BankDbContext`), **editada** conforme o research R16: sem
     `DropTable` e sem `DeleteData`; só `DropForeignKey` de `cobrancas → bandeiras` (nome do snapshot),
     com `Down` recriando essa FK. As de `autorizacoes_cartao → cobrancas` e `compras_cartao → cobrancas`
     já saíram na `RemoverFksDeCartoesParaCobrancas` (T026);
   - módulo: `LinhaDeBase` (`CartoesDbContext`, em `mca/Infrastructure/Persistencia/Migrations/`) com
     `Up` e `Down` vazios.
-- [ ] T045 [US1] Commit intermediário `refactor(cartoes): Cartões como módulo` (o build dos hosts e testes
+- [X] T045 [US1] Commit intermediário `refactor(cartoes): Cartões como módulo` (o build dos hosts e testes
   volta na Phase 7; o projeto do módulo compila sozinho:
   `dotnet build back/src/Modulos/Cartoes/Bank.Modulos.Cartoes`).
 

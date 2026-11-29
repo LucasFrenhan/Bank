@@ -33,12 +33,12 @@ public static class TelemetriaWorker
             .ConfigureResource(recurso => recurso.AddService(NomeServico))
             .WithTracing(tracing => tracing
                 .AddSource(TelemetriaMensageria.Nome)
-                .AddSource(Bank.Application.Processamento.ProcessarDia.NomeFonte))
+                .AddSource(Bank.Modulos.Cartoes.ModuloCartoes.NomeFonteProcessamento)) // as duas rotinas diárias (specs/021-modulo-cartoes, R9)
             .WithMetrics(metricas => metricas
                 .AddMeter("System.Runtime")
                 .AddMeter(TelemetriaMensageria.Nome)
                 .AddMeter(MeterNotificacoes)
-                .AddMeter(Bank.Application.Observabilidade.MetricasProcessamento.NomeMeter)
+                .AddMeter(Bank.Modulos.Cartoes.ModuloCartoes.NomeMedidorProcessamento)
                 .AddMeter(Bank.Modulos.Identidade.Contratos.TelemetriaIdentidade.NomeMeter)) // limpeza das sessões (spec 016)
             .WithLogging();
 

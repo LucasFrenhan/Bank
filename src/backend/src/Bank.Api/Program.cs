@@ -33,10 +33,8 @@ app.UseAuthorization();
 app.MapDocumentacaoApi();
 app.MapHealthEndpoints();
 app.MapAutenticacaoEndpoints();
-app.MapModulos(); // logo depois do cadastro: autenticação e /usuarios/me (spec 018, R9), /carteiras/minha (spec 019, R10) e /transferencias (spec 020, R7)
-app.MapCartoesEndpoints();
+app.MapModulos(); // logo depois do cadastro: autenticação e /usuarios/me (spec 018, R9), /carteiras/minha (spec 019, R10), /transferencias (spec 020, R7), /cartoes e /faturas (spec 021, R14)
 app.MapCobrancasEndpoints();
-app.MapFaturasEndpoints();
 app.MapRecebiveisEndpoints();
 app.MapTestEndpoints();
 

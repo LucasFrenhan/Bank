@@ -1,6 +1,21 @@
+using Bank.Modulos.Cartoes.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.Cartoes;
+using Bank.Modulos.Cartoes.Application.Faturas;
+using Bank.Modulos.Cartoes.Application.Observabilidade;
+using Bank.Modulos.Cartoes.Application.Processamento;
+using Bank.Modulos.Cartoes.Contratos;
+using Bank.Modulos.Cartoes.Endpoints;
+using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
+using Bank.Modulos.Cartoes.Infrastructure.Processamento;
+using Bank.Modulos.Cartoes.Infrastructure.Seguranca;
+using Bank.SharedKernel.Calendario;
+using Bank.SharedKernel.Infrastructure.Hospedagem;
+using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Bank.Modulos.Cartoes;
 
@@ -19,38 +34,84 @@ public static class ModuloCartoes
     /// <summary>Fonte dos spans da rotina diária, para a exportação do Worker (research R9).</summary>
     public const string NomeFonteProcessamento = "Bank.Processamento";
 
-    /// <summary>Registro comum à API e ao Worker.</summary>
+    /// <summary>Registro comum à API e ao Worker: persistência, repositórios e unidade de Cartões.</summary>
     public static IServiceCollection AddModuloCartoes(this IServiceCollection servicos, IConfiguration configuracao)
     {
         ArgumentNullException.ThrowIfNull(servicos);
         ArgumentNullException.ThrowIfNull(configuracao);
 
+        servicos.AddBancoCompartilhado(configuracao)
+            .AddContextoDeDados<CartoesDbContext>(npgsql =>
+                npgsql.MigrationsHistoryTable("__EFMigrationsHistory", CartoesDbContext.Schema));
+
+        servicos.TryAddSingleton(TimeProvider.System);
+        servicos.TryAddSingleton<CalendarioBrasilia>();
+        servicos.AddMetrics();
+
+        servicos.AddScoped<ICartaoRepositorio, CartaoRepositorio>();
+        servicos.AddScoped<IFaturaRepositorio, FaturaRepositorio>();
+        servicos.AddScoped<IFaturaConsultas, FaturaConsultas>();
+        servicos.AddScoped<IUnidadeDeCartoes, UnidadeDeCartoes>();
+
         return servicos;
     }
 
-    /// <summary>Só na API.</summary>
+    /// <summary>
+    /// Só na API: opções do cartão e chave de derivação (validadas na inicialização), métricas, casos de uso, o contrato
+    /// público e as migrations do módulo, depois das do núcleo antigo e dos outros módulos (research R13).
+    /// </summary>
     public static IServiceCollection AddModuloCartoesApi(this IServiceCollection servicos, IConfiguration configuracao)
     {
         ArgumentNullException.ThrowIfNull(servicos);
         ArgumentNullException.ThrowIfNull(configuracao);
 
+        servicos.AddOptions<CartoesOptions>().BindConfiguration(CartoesOptions.Secao).ValidateOnStart();
+        servicos.AddSingleton<IValidateOptions<CartoesOptions>, ValidadorCartoesOptions>();
+
+        // Dados do cartão derivados, nunca gravados (specs/014-cartao-credito-cobrancas, research R1)
+        servicos.AddOptions<ChaveCartoesOptions>().BindConfiguration(ChaveCartoesOptions.Secao).ValidateOnStart();
+        servicos.AddSingleton<IValidateOptions<ChaveCartoesOptions>, ValidadorChaveCartoesOptions>();
+        servicos.AddSingleton<IDadosCartao, DadosCartaoHmac>();
+
+        servicos.AddSingleton<MetricasCartoes>();
+
+        servicos.AddScoped<SolicitarCartao>();
+        servicos.AddScoped<ObterMeuCartao>();
+        servicos.AddScoped<ExibirDadosCartao>();
+        servicos.AddScoped<ListarFaturas>();
+        servicos.AddScoped<ObterFatura>();
+        servicos.AddScoped<PagarFatura>();
+
+        // Contrato público, usado pelo pagamento de cobrança (research R2).
+        servicos.AddScoped<IPagamentosCartoes, PagamentosCartoes>();
+        servicos.AddSingleton<IConsultasCartoes, ConsultasCartoes>();
+
+        servicos.AddOptions<PersistenciaCartoesOptions>().BindConfiguration(PersistenciaCartoesOptions.Secao);
+        servicos.AddHostedService<MigracoesCartoesNaInicializacao>();
+
         return servicos;
     }
 
-    /// <summary>Só no Worker.</summary>
+    /// <summary>Só no Worker: a rotina diária de lançamento de compras e liberação de faturas (research R9, R10).</summary>
     public static IServiceCollection AddModuloCartoesWorker(this IServiceCollection servicos, IConfiguration configuracao)
     {
         ArgumentNullException.ThrowIfNull(servicos);
         ArgumentNullException.ThrowIfNull(configuracao);
 
+        servicos.AddSingleton<MetricasProcessamentoCartoes>();
+        servicos.AddScoped<ProcessarCartoesDoDia>();
+        servicos.AddRotinaDiaria<ProcessamentoCartoesHospedado>();
+
         return servicos;
     }
 
-    /// <summary>As rotas de <c>/api/v1/cartoes</c> e <c>/api/v1/faturas</c>.</summary>
+    /// <summary>As rotas de <c>/api/v1/cartoes</c> e <c>/api/v1/faturas</c> (research R14).</summary>
     public static IEndpointRouteBuilder MapModuloCartoes(this IEndpointRouteBuilder rotas)
     {
         ArgumentNullException.ThrowIfNull(rotas);
 
+        rotas.MapCartoesEndpoints();
+        rotas.MapFaturasEndpoints();
         return rotas;
     }
 }

@@ -12,10 +12,6 @@
   <ItemGroup>
     <!-- Construtor de DadosCartaoInformados e nome do índice de pagamento aprovado (research R4, R6). -->
     <InternalsVisibleTo Include="Bank.Modulos.Cartoes" />
-    <!-- Só enquanto o mapeamento de autorizações estiver no núcleo antigo (tasks T022 a T043). -->
-    <InternalsVisibleTo Include="Bank.Infrastructure" />
-    <!-- Enquanto PagamentosCartoes estiver no núcleo antigo (tasks T031 a T039). -->
-    <InternalsVisibleTo Include="Bank.Application" />
     <InternalsVisibleTo Include="Bank.UnitTests" />
     <InternalsVisibleTo Include="Bank.IntegrationTests" />
     <InternalsVisibleTo Include="Bank.ArchitectureTests" />
