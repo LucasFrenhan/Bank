@@ -245,7 +245,7 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
         await contexto.Database.ExecuteSqlRawAsync(
             """
             CREATE FUNCTION falhar_lancamento_de_teste() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'falha de teste'; END; $$;
-            CREATE TRIGGER tg_falha_de_teste BEFORE INSERT ON lancamentos_fatura FOR EACH ROW WHEN (NEW.descricao = 'FALHAR') EXECUTE FUNCTION falhar_lancamento_de_teste();
+            CREATE TRIGGER tg_falha_de_teste BEFORE INSERT ON cartoes.lancamentos_fatura FOR EACH ROW WHEN (NEW.descricao = 'FALHAR') EXECUTE FUNCTION falhar_lancamento_de_teste();
             """, Ct);
 
         try
@@ -258,7 +258,7 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
         }
         finally
         {
-            await contexto.Database.ExecuteSqlRawAsync("DROP TRIGGER tg_falha_de_teste ON lancamentos_fatura; DROP FUNCTION falhar_lancamento_de_teste();", Ct);
+            await contexto.Database.ExecuteSqlRawAsync("DROP TRIGGER tg_falha_de_teste ON cartoes.lancamentos_fatura; DROP FUNCTION falhar_lancamento_de_teste();", Ct);
         }
 
         Assert.Equal(0, (await factory.ProcessarAsync()).Falhas);

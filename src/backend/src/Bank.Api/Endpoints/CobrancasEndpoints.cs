@@ -164,7 +164,7 @@ public static class CobrancasEndpoints
         PagarCobrancaRequisicao requisicao,
         ClaimsPrincipal usuario,
         PagarCobranca casoDeUso,
-        IConsultasCartoes bandeiras,
+        IConsultasCartoes catalogo,
         CancellationToken cancellationToken)
     {
         if (!usuario.TentarObterUsuarioId(out var usuarioId))
@@ -175,7 +175,7 @@ public static class CobrancasEndpoints
         var resultado = await casoDeUso.ExecutarAsync(
             new PagarCobrancaComando(usuarioId, cobrancaId, chaveIdempotencia, requisicao.NomeTitularCartao, requisicao.NumeroCartao, requisicao.Validade, requisicao.Cvv),
             cancellationToken);
-        return resultado.Sucesso ? TypedResults.Ok(PagamentoResposta.De(resultado.Valor.Pagamento, bandeiras)) : resultado.ParaProblema();
+        return resultado.Sucesso ? TypedResults.Ok(PagamentoResposta.De(resultado.Valor.Pagamento, catalogo)) : resultado.ParaProblema();
     }
 
     /// <summary>Campos opcionais: ausências e valores inválidos viram erros por campo.</summary>
@@ -238,16 +238,16 @@ public static class CobrancasEndpoints
         string LojistaNome,
         DateTimeOffset PagaEm)
     {
-        public static PagamentoResposta De(PagamentoAprovado pagamento, IConsultasCartoes bandeiras)
+        public static PagamentoResposta De(PagamentoAprovado pagamento, IConsultasCartoes catalogo)
         {
             ArgumentNullException.ThrowIfNull(pagamento);
-            ArgumentNullException.ThrowIfNull(bandeiras);
+            ArgumentNullException.ThrowIfNull(catalogo);
 
             return new PagamentoResposta(
                 pagamento.CobrancaId.Valor,
                 nameof(StatusCobranca.Paga),
                 pagamento.Valor,
-                bandeiras.ObterBandeira(pagamento.CodigoBandeira)!,
+                catalogo.ObterBandeira(pagamento.CodigoBandeira)!,
                 pagamento.UltimosDigitos,
                 pagamento.CodigoAutorizacao,
                 pagamento.LojistaNome,

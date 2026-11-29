@@ -67,7 +67,7 @@ public class SqlEmbutidoTests
     [Fact]
     public void ModuloCartoes_ArquivosSqlEstaoEmbutidosEPodemSerLidos()
     {
-        string[] esperados = ["Consultas/BloquearCartao.sql"];
+        string[] esperados = ["Consultas/BloquearCartao.sql", "Procedures/ProtegerRegistrosDeCartao.sql", "Procedures/RemoverProtecaoRegistrosDeCartao.sql"];
 
         Assert.Equal(esperados, SqlCartoes.Disponiveis().Order(StringComparer.Ordinal));
         Assert.All(esperados, caminho => Assert.StartsWith("-- Origem:", SqlCartoes.Ler(caminho), StringComparison.Ordinal));

@@ -15,7 +15,7 @@ public sealed record CancelarCobrancaComando(UsuarioId LojistaUsuarioId, string?
 public sealed partial class CancelarCobranca(
     ICobrancaRepositorio cobrancas,
     ICobrancaConsultas consultas,
-    IConsultasCartoes bandeiras,
+    IConsultasCartoes catalogo,
     IUnidadeDeTrabalhoNucleo unidade,
     TimeProvider relogio,
     MetricasCobrancas metricas,
@@ -58,7 +58,7 @@ public sealed partial class CancelarCobranca(
 
         var dados = await consultas.ObterAsync(id, cancellationToken)
             ?? throw new InvalidOperationException("A cobrança cancelada não foi encontrada.");
-        return Resultado.Ok(DetalheCobranca.Para(comando.LojistaUsuarioId, dados, bandeiras));
+        return Resultado.Ok(DetalheCobranca.Para(comando.LojistaUsuarioId, dados, catalogo));
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Cobrança {CobrancaId} cancelada pelo lojista")]

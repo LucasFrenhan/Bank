@@ -24,12 +24,12 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
 
     public static TheoryData<string, string> Invalidos() => new()
     {
-        { "UPDATE cartoes SET limite_utilizado = limite_total + 0.01", "ck_cartoes_limite" },
-        { "UPDATE cartoes SET limite_utilizado = -0.01", "ck_cartoes_limite" },
-        { "UPDATE cartoes SET ultimos_digitos = '12a4'", "ck_cartoes_ultimos_digitos" },
-        { "UPDATE cartoes SET validade_mes = 13", "ck_cartoes_validade" },
-        { "UPDATE cartoes SET variacao = 5", "ck_cartoes_variacao" },
-        { "UPDATE cartoes SET codigo_bandeira = '003'", "fk_cartoes_bandeiras" },
+        { "UPDATE cartoes.cartoes SET limite_utilizado = limite_total + 0.01", "ck_cartoes_limite" },
+        { "UPDATE cartoes.cartoes SET limite_utilizado = -0.01", "ck_cartoes_limite" },
+        { "UPDATE cartoes.cartoes SET ultimos_digitos = '12a4'", "ck_cartoes_ultimos_digitos" },
+        { "UPDATE cartoes.cartoes SET validade_mes = 13", "ck_cartoes_validade" },
+        { "UPDATE cartoes.cartoes SET variacao = 5", "ck_cartoes_variacao" },
+        { "UPDATE cartoes.cartoes SET codigo_bandeira = '003'", "fk_cartoes_bandeiras" },
         { "UPDATE cobrancas SET valor = 0", "ck_cobrancas_valor_positivo" },
         { "UPDATE cobrancas SET codigo = '7K3F9QX0'", "ck_cobrancas_codigo" },
         { "UPDATE cobrancas SET codigo = '7k3f9qxm'", "ck_cobrancas_codigo" },
@@ -40,10 +40,10 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
         { "UPDATE cobrancas SET cancelada_em = now()", "ck_cobrancas_cancelada_coerente" },
         { "UPDATE cobrancas SET ultima_recusa_motivo = 'FaturaVencida'", "ck_cobrancas_recusa_coerente" },
         { "UPDATE cobrancas SET ultima_recusa_motivo = 'Outro', ultima_recusa_em = now()", "ck_cobrancas_recusa_motivo" },
-        { "UPDATE faturas SET vencimento = fechamento", "ck_faturas_datas" },
-        { "UPDATE faturas SET total = -1", "ck_faturas_total" },
-        { "UPDATE faturas SET paga_em = now()", "ck_faturas_pagamento_coerente" },
-        { "UPDATE faturas SET paga_em = now(), liberada_em = now(), taxa_juros_mensal = 15, dias_atraso = 0, juros = 0, valor_pago = total + 1, chave_idempotencia = gen_random_uuid()", "ck_faturas_pagamento_coerente" },
+        { "UPDATE cartoes.faturas SET vencimento = fechamento", "ck_faturas_datas" },
+        { "UPDATE cartoes.faturas SET total = -1", "ck_faturas_total" },
+        { "UPDATE cartoes.faturas SET paga_em = now()", "ck_faturas_pagamento_coerente" },
+        { "UPDATE cartoes.faturas SET paga_em = now(), liberada_em = now(), taxa_juros_mensal = 15, dias_atraso = 0, juros = 0, valor_pago = total + 1, chave_idempotencia = gen_random_uuid()", "ck_faturas_pagamento_coerente" },
         { "UPDATE recebiveis SET valor_liquido = valor_bruto - 1", "ck_recebiveis_valores" },
         { "UPDATE recebiveis SET situacao = 'Liquidado'", "ck_recebiveis_situacao_coerente" },
         { "UPDATE recebiveis SET situacao = 'Antecipado', recebido_em = now()", "ck_recebiveis_situacao_coerente" },
@@ -64,12 +64,12 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
 
     public static TheoryData<string> Imutaveis() => new()
     {
-        "UPDATE autorizacoes_cartao SET valor = valor + 1",
-        "DELETE FROM autorizacoes_cartao",
-        "UPDATE compras_cartao SET valor = valor + 1",
-        "DELETE FROM compras_cartao",
-        "UPDATE lancamentos_fatura SET valor = valor + 1",
-        "DELETE FROM lancamentos_fatura",
+        "UPDATE cartoes.autorizacoes_cartao SET valor = valor + 1",
+        "DELETE FROM cartoes.autorizacoes_cartao",
+        "UPDATE cartoes.compras_cartao SET valor = valor + 1",
+        "DELETE FROM cartoes.compras_cartao",
+        "UPDATE cartoes.lancamentos_fatura SET valor = valor + 1",
+        "DELETE FROM cartoes.lancamentos_fatura",
     };
 
     [Theory]
@@ -86,12 +86,12 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
 
     public static TheoryData<string, string> Duplicados() => new()
     {
-        { "INSERT INTO cartoes SELECT gen_random_uuid(), usuario_id, codigo_bandeira, nome_impresso, ultimos_digitos, validade_ano, validade_mes, variacao, 'outra', limite_total, 0, criado_em FROM cartoes LIMIT 1", "ux_cartoes_usuario_id" },
-        { "INSERT INTO lancamentos_fatura SELECT gen_random_uuid(), fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em FROM lancamentos_fatura LIMIT 1", "ux_lancamentos_fatura_compra_id" },
-        { "INSERT INTO faturas (id, cartao_id, competencia, inicio, fechamento, vencimento, total) SELECT gen_random_uuid(), cartao_id, competencia, inicio, fechamento, vencimento, 0 FROM faturas LIMIT 1", "ux_faturas_cartao_competencia" },
+        { "INSERT INTO cartoes.cartoes SELECT gen_random_uuid(), usuario_id, codigo_bandeira, nome_impresso, ultimos_digitos, validade_ano, validade_mes, variacao, 'outra', limite_total, 0, criado_em FROM cartoes.cartoes LIMIT 1", "ux_cartoes_usuario_id" },
+        { "INSERT INTO cartoes.lancamentos_fatura SELECT gen_random_uuid(), fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em FROM cartoes.lancamentos_fatura LIMIT 1", "ux_lancamentos_fatura_compra_id" },
+        { "INSERT INTO cartoes.faturas (id, cartao_id, competencia, inicio, fechamento, vencimento, total) SELECT gen_random_uuid(), cartao_id, competencia, inicio, fechamento, vencimento, 0 FROM cartoes.faturas LIMIT 1", "ux_faturas_cartao_competencia" },
         { "INSERT INTO cobrancas (id, lojista_usuario_id, carteira_destino_id, valor, descricao, status, criado_em, codigo) SELECT gen_random_uuid(), lojista_usuario_id, carteira_destino_id, 1, 'x', 'Pendente', now(), codigo FROM cobrancas LIMIT 1", "ux_cobrancas_codigo" },
         { "INSERT INTO recebiveis SELECT gen_random_uuid(), cobranca_id, lojista_usuario_id, carteira_id, valor_bruto, taxa, valor_liquido, data_prevista, situacao, criado_em, recebido_em, chave_idempotencia FROM recebiveis LIMIT 1", "ux_recebiveis_cobranca_id" },
-        { "INSERT INTO autorizacoes_cartao SELECT gen_random_uuid(), cobranca_id, pagador_usuario_id, cartao_id, codigo_bandeira, ultimos_digitos, valor, resultado, motivo, codigo_autorizacao, gen_random_uuid(), criado_em FROM autorizacoes_cartao LIMIT 1", "ux_autorizacoes_cartao_cobranca_aprovada" },
+        { "INSERT INTO cartoes.autorizacoes_cartao SELECT gen_random_uuid(), cobranca_id, pagador_usuario_id, cartao_id, codigo_bandeira, ultimos_digitos, valor, resultado, motivo, codigo_autorizacao, gen_random_uuid(), criado_em FROM cartoes.autorizacoes_cartao LIMIT 1", "ux_autorizacoes_cartao_cobranca_aprovada" },
         { "INSERT INTO contas.lancamentos (id, carteira_id, tipo, direcao, valor, tipo_origem, origem_id, criado_em) SELECT gen_random_uuid(), carteira_id, 'LiquidacaoRecebivel', 'Entrada', 1, 'Recebivel', id, now() FROM recebiveis CROSS JOIN generate_series(1, 2)", "ux_lancamentos_origem" },
         { "INSERT INTO contas.lancamentos (id, carteira_id, tipo, direcao, valor, criado_em) SELECT gen_random_uuid(), carteira_id, 'LiquidacaoRecebivel', 'Entrada', 1, now() FROM recebiveis LIMIT 1", "ck_lancamentos_origem" },
         { "INSERT INTO contas.lancamentos (id, carteira_id, tipo, direcao, valor, tipo_origem, origem_id, criado_em) SELECT gen_random_uuid(), carteira_id, 'PagamentoFatura', 'Saida', 1, 'Recebivel', id, now() FROM recebiveis LIMIT 1", "ck_lancamentos_origem" },

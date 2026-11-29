@@ -13,7 +13,7 @@ public sealed record ConsultarCobrancaPorCodigoConsulta(UsuarioId UsuarioId, str
 /// Consulta pelo código curto, com a visibilidade da consulta por identificador
 /// (specs/015-frontend-cartao-credito, FR-009b; research R3). Malformado ou inexistente: não encontrada.
 /// </summary>
-public sealed class ConsultarCobrancaPorCodigo(ICobrancaConsultas consultas, IConsultasCartoes bandeiras)
+public sealed class ConsultarCobrancaPorCodigo(ICobrancaConsultas consultas, IConsultasCartoes catalogo)
 {
     public async Task<Resultado<DetalheCobranca>> ExecutarAsync(ConsultarCobrancaPorCodigoConsulta consulta, CancellationToken cancellationToken)
     {
@@ -24,6 +24,6 @@ public sealed class ConsultarCobrancaPorCodigo(ICobrancaConsultas consultas, ICo
             : null;
         return dados is null
             ? Resultado.Falha<DetalheCobranca>(ErrosCobranca.NaoEncontrada)
-            : Resultado.Ok(DetalheCobranca.Para(consulta.UsuarioId, dados, bandeiras));
+            : Resultado.Ok(DetalheCobranca.Para(consulta.UsuarioId, dados, catalogo));
     }
 }

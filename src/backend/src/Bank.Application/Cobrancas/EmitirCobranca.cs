@@ -19,7 +19,7 @@ public sealed record EmitirCobrancaComando(UsuarioId LojistaUsuarioId, decimal? 
 public sealed partial class EmitirCobranca(
     ICobrancaRepositorio cobrancas,
     ICobrancaConsultas consultas,
-    IConsultasCartoes bandeiras,
+    IConsultasCartoes catalogo,
     IConsultasContas carteiras,
     IUnidadeDeTrabalhoNucleo unidade,
     TimeProvider relogio,
@@ -59,7 +59,7 @@ public sealed partial class EmitirCobranca(
 
             var dados = await consultas.ObterAsync(cobranca.Id, cancellationToken)
                 ?? throw new InvalidOperationException("A cobrança emitida não foi encontrada.");
-            return Resultado.Ok(DetalheCobranca.Para(comando.LojistaUsuarioId, dados, bandeiras));
+            return Resultado.Ok(DetalheCobranca.Para(comando.LojistaUsuarioId, dados, catalogo));
         }
 
         throw new InvalidOperationException("Não foi possível gerar um código de cobrança inédito.");

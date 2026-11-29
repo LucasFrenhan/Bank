@@ -81,21 +81,21 @@ public class DadosSensiveisCartaoTests(TelemetriaCompletaApiFactory factory) : I
     {
         await using var conexao = new NpgsqlConnection(factory.ConnectionString);
         await conexao.OpenAsync(Ct);
-        var colunas = new List<(string Tabela, string Coluna, bool Texto)>();
-        await using (var comando = new NpgsqlCommand("SELECT table_name, column_name, data_type IN ('text', 'character varying', 'character') FROM information_schema.columns WHERE table_schema = 'public'", conexao))
+        var colunas = new List<(string Schema, string Tabela, string Coluna, bool Texto)>();
+        await using (var comando = new NpgsqlCommand("SELECT table_schema, table_name, column_name, data_type IN ('text', 'character varying', 'character') FROM information_schema.columns WHERE table_schema IN ('public', 'cartoes')", conexao))
         await using (var leitor = await comando.ExecuteReaderAsync(Ct))
         {
             while (await leitor.ReadAsync(Ct))
             {
-                colunas.Add((leitor.GetString(0), leitor.GetString(1), leitor.GetBoolean(2)));
+                colunas.Add((leitor.GetString(0), leitor.GetString(1), leitor.GetString(2), leitor.GetBoolean(3)));
             }
         }
 
-        Assert.Contains(colunas, c => c is { Tabela: "cartoes", Coluna: "impressao_digital" });
-        foreach (var (tabela, coluna, texto) in colunas)
+        Assert.Contains(colunas, c => c is { Schema: "cartoes", Tabela: "cartoes", Coluna: "impressao_digital" }); // schema cartoes (specs/021-modulo-cartoes, R17)
+        foreach (var (schema, tabela, coluna, texto) in colunas)
         {
             await using var comando = new NpgsqlCommand(
-                $"SELECT count(*) FROM \"{tabela}\" WHERE \"{coluna}\"::text LIKE '%' || @numero || '%'" +
+                $"SELECT count(*) FROM \"{schema}\".\"{tabela}\" WHERE \"{coluna}\"::text LIKE '%' || @numero || '%'" +
                 (texto && !CodigosDeTresDigitos.Contains(coluna) ? $" OR \"{coluna}\"::text = @cvv" : string.Empty), conexao);
             comando.Parameters.AddWithValue("numero", cartao.Numero);
             comando.Parameters.AddWithValue("cvv", cartao.Cvv);

@@ -44,6 +44,7 @@ internal sealed class CartoesDbContext(DbContextOptions<CartoesDbContext> option
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+        modelBuilder.HasDefaultSchema(Schema); // dados do módulo no schema próprio (research R16)
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(CartoesDbContext).Assembly,
             tipo => tipo.Namespace == typeof(Configuracoes.CartaoConfiguracao).Namespace);

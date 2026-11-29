@@ -17,6 +17,7 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("cartoes")
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -96,7 +97,7 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasDatabaseName("ux_autorizacoes_cartao_chave")
                         .HasFilter("resultado = 'Aprovada'");
 
-                    b.ToTable("autorizacoes_cartao", null, t =>
+                    b.ToTable("autorizacoes_cartao", "cartoes", t =>
                         {
                             t.HasCheckConstraint("ck_autorizacoes_cartao_motivo", "motivo IN ('CartaoNaoAutorizado', 'FaturaVencida', 'LimiteInsuficiente')");
 
@@ -125,7 +126,7 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                     b.HasKey("Codigo")
                         .HasName("pk_bandeiras");
 
-                    b.ToTable("bandeiras", (string)null);
+                    b.ToTable("bandeiras", "cartoes");
 
                     b.HasData(
                         new
@@ -210,7 +211,7 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_cartoes_usuario_id");
 
-                    b.ToTable("cartoes", null, t =>
+                    b.ToTable("cartoes", "cartoes", t =>
                         {
                             t.HasCheckConstraint("ck_cartoes_limite", "limite_total > 0 AND limite_utilizado BETWEEN 0 AND limite_total");
 
@@ -285,7 +286,7 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                     b.HasIndex("FaturaId")
                         .HasDatabaseName("ix_compras_cartao_fatura_id");
 
-                    b.ToTable("compras_cartao", null, t =>
+                    b.ToTable("compras_cartao", "cartoes", t =>
                         {
                             t.HasCheckConstraint("ck_compras_cartao_valor_positivo", "valor > 0");
                         });
@@ -369,7 +370,7 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasDatabaseName("ix_faturas_em_aberto")
                         .HasFilter("liberada_em IS NOT NULL AND paga_em IS NULL");
 
-                    b.ToTable("faturas", null, t =>
+                    b.ToTable("faturas", "cartoes", t =>
                         {
                             t.HasCheckConstraint("ck_faturas_datas", "inicio < fechamento AND fechamento < vencimento AND EXTRACT(DAY FROM competencia) = 1");
 
@@ -427,7 +428,7 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                     b.HasIndex("FaturaId")
                         .HasDatabaseName("ix_lancamentos_fatura_fatura_id");
 
-                    b.ToTable("lancamentos_fatura", null, t =>
+                    b.ToTable("lancamentos_fatura", "cartoes", t =>
                         {
                             t.HasCheckConstraint("ck_lancamentos_fatura_valor_positivo", "valor > 0");
                         });

@@ -14,11 +14,11 @@ public sealed record RecusaDaCobranca(MotivoRecusa Motivo, DateTimeOffset Em);
 /// </summary>
 public sealed record DetalheCobranca(DadosCobranca Dados, PagamentoDaCobranca? Pagamento, RecusaDaCobranca? UltimaRecusa)
 {
-    /// <param name="bandeiras">Catálogo de bandeiras do contrato de Cartões (specs/021-modulo-cartoes, research R8).</param>
-    public static DetalheCobranca Para(UsuarioId quemConsulta, DadosCobranca dados, IConsultasCartoes bandeiras)
+    /// <param name="catalogo">Catálogo de bandeiras do contrato de Cartões (specs/021-modulo-cartoes, research R8).</param>
+    public static DetalheCobranca Para(UsuarioId quemConsulta, DadosCobranca dados, IConsultasCartoes catalogo)
     {
         ArgumentNullException.ThrowIfNull(dados);
-        ArgumentNullException.ThrowIfNull(bandeiras);
+        ArgumentNullException.ThrowIfNull(catalogo);
 
         var ehEmissor = dados.LojistaUsuarioId == quemConsulta;
         var ehPagador = dados.PagadorUsuarioId == quemConsulta;
@@ -26,7 +26,7 @@ public sealed record DetalheCobranca(DadosCobranca Dados, PagamentoDaCobranca? P
         return new DetalheCobranca(
             dados,
             (ehEmissor || ehPagador) && dados.CodigoAutorizacao is { } codigo
-                ? new PagamentoDaCobranca(bandeiras.ObterBandeira(dados.CodigoBandeira!)!, dados.UltimosDigitosCartao!, codigo)
+                ? new PagamentoDaCobranca(catalogo.ObterBandeira(dados.CodigoBandeira!)!, dados.UltimosDigitosCartao!, codigo)
                 : null,
             ehEmissor && dados.UltimaRecusaMotivo is { } motivo
                 ? new RecusaDaCobranca(motivo, dados.UltimaRecusaEm!.Value)

@@ -477,7 +477,7 @@ e nenhuma FK entre schemas (research R16, R17).
 
 ### Testes da US5 (escrever antes)
 
-- [ ] T059 [US5] Criar `it/MigracaoCartoesTests.cs` (falha primeiro), no padrão de
+- [X] T059 [US5] Criar `it/MigracaoCartoesTests.cs` (falha primeiro), no padrão de
   `MigracaoTransferenciasTests`:
   - banco vazio: as seis tabelas em `cartoes`, bandeiras `001` Visa e `002` Mastercard;
   - banco populado na versão da `main` (anterior a `RemoverFksDeCartoesParaCobrancas`; cartão, autorização aprovada e
@@ -495,26 +495,26 @@ e nenhuma FK entre schemas (research R16, R17).
 
 ### Implementação da US5
 
-- [ ] T060 [US5] `HasDefaultSchema("cartoes")` e `Schema = "cartoes"` no `CartoesDbContext`; histórico em
+- [X] T060 [US5] `HasDefaultSchema("cartoes")` e `Schema = "cartoes"` no `CartoesDbContext`; histórico em
   `cartoes.__EFMigrationsHistory` (já configurado na T042).
-- [ ] T061 [US5] Criar `mca/Infrastructure/Persistencia/Sql/Procedures/ProtegerRegistrosDeCartao.sql`
+- [X] T061 [US5] Criar `mca/Infrastructure/Persistencia/Sql/Procedures/ProtegerRegistrosDeCartao.sql`
   (cria `cartoes.impedir_alteracao_de_registro_de_cartao()` com a mensagem
   `'Registro imutável: % em % não é permitido.'` e `ERRCODE = 'restrict_violation'`, e recria os três
   triggers apontando para ela) e `RemoverProtecaoRegistrosDeCartao.sql` (devolve os triggers à função
   de `public` e apaga a função de `cartoes`). Cabeçalho `-- Origem: specs/021-modulo-cartoes ...`.
-- [ ] T062 [US5] Gerar `MoverParaSchemaCartoes` (`CartoesDbContext`) e editar: `EnsureSchema("cartoes")`,
+- [X] T062 [US5] Gerar `MoverParaSchemaCartoes` (`CartoesDbContext`) e editar: `EnsureSchema("cartoes")`,
   `RenameTable` das seis tabelas com `newSchema: "cartoes"`, depois o SQL da T061; `Down` com o SQL de
   remoção, `RenameTable` de volta para `public` e `DropSchema` só se vazio. Acrescentar os dois
   arquivos de procedure ao teste da T052.
-- [ ] T063 [US5] `mca/Infrastructure/Persistencia/Sql/Consultas/BloquearCartao.sql` com `cartoes.cartoes`.
-- [ ] T064 [P] [US5] SQL de preparação dos testes de integração com `cartoes.<tabela>` (research R17):
+- [X] T063 [US5] `mca/Infrastructure/Persistencia/Sql/Consultas/BloquearCartao.sql` com `cartoes.cartoes`.
+- [X] T064 [P] [US5] SQL de preparação dos testes de integração com `cartoes.<tabela>` (research R17):
   `ProcessamentoDiarioTests`, `FaturasTests`, `RestricoesCartoesTests`, `ConcorrenciaPagamentoTests`,
   `AtomicidadeMovimentacaoTests`, `SegurancaCartoesTests`, `VolumeProcessamentoTests`,
   `DadosSensiveisCartaoTests`, `ApiCartoes`. Não mexer em `MigracaoIdentidadeTests`,
   `MigracaoOrigemLancamentoTests` e `MigracaoTransferenciasTests`.
-- [ ] T065 [P] [US5] `fe/e2e/apoioCartao.ts` (`prepararFatura`): `cartoes.faturas`, `cartoes.cartoes`,
+- [X] T065 [P] [US5] `fe/e2e/apoioCartao.ts` (`prepararFatura`): `cartoes.faturas`, `cartoes.cartoes`,
   `cartoes.compras_cartao` e `cartoes.lancamentos_fatura`; o join com `identidade.usuarios` continua.
-- [ ] T066 [US5] Verificar:
+- [X] T066 [US5] Verificar:
   - os cinco `has-pending-model-changes` (quickstart, passo 4), build e suíte verdes;
   - nenhum SQL fora do módulo toca tabelas de Cartões (FR-024; US5, cenário 5):
     `rg -n "autorizacoes_cartao|compras_cartao|lancamentos_fatura|\bfaturas\b|\bbandeiras\b|cartoes\." back/src scripts -g '*.sql' -g '*.cs' | rg -v "Modulos/Cartoes/|/Migrations/"`
