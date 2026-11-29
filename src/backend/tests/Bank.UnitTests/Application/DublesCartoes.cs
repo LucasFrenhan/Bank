@@ -61,6 +61,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     private readonly MetricasCapturadasBase _metricasCartoes = new(f => new MetricasCartoes(f));
     private readonly MetricasCapturadasBase _metricasProcessamento = new(f => new MetricasProcessamento(f));
+    private readonly MetricasCapturadasBase _metricasProcessamentoCartoes = new(f => new MetricasProcessamentoCartoes(f));
 
     public RelogioDeTeste Relogio { get; } = new(CartoesDeTeste.Agora);
 
@@ -103,12 +104,16 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public MetricasProcessamento MetricasProcessamento => (MetricasProcessamento)_metricasProcessamento.Instancia;
 
-    public IEnumerable<(string Nome, double Valor, Dictionary<string, string?> Tags)> Medicoes => [.. _metricasCartoes.Medicoes, .. _metricasProcessamento.Medicoes];
+    public MetricasProcessamentoCartoes MetricasProcessamentoCartoes => (MetricasProcessamentoCartoes)_metricasProcessamentoCartoes.Instancia;
+
+    public IEnumerable<(string Nome, double Valor, Dictionary<string, string?> Tags)> Medicoes =>
+        [.. _metricasCartoes.Medicoes, .. _metricasProcessamento.Medicoes, .. _metricasProcessamentoCartoes.Medicoes];
 
     public void Dispose()
     {
         _metricasCartoes.Dispose();
         _metricasProcessamento.Dispose();
+        _metricasProcessamentoCartoes.Dispose();
     }
 
     public UsuarioComCarteira CriarPf(decimal saldo = 5000m) => Criar("Lucas Silva", "52998224725", TipoConta.PessoaFisica, saldo);
@@ -163,7 +168,10 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         new(this, this, Movimentacao, this, Calendario, Relogio, MetricasCartoes, new LoggerCapturado<AnteciparRecebivel>());
 
     public ProcessarDia ProcessarDia(LoggerCapturado<ProcessarDia>? logger = null) =>
-        new(this, this, this, Movimentacao, this, Calendario, Relogio, MetricasProcessamento, logger ?? new LoggerCapturado<ProcessarDia>());
+        new(this, Movimentacao, this, Calendario, Relogio, MetricasProcessamento, logger ?? new LoggerCapturado<ProcessarDia>());
+
+    public ProcessarCartoesDoDia ProcessarCartoesDoDia(LoggerCapturado<ProcessarCartoesDoDia>? logger = null) =>
+        new(this, this, this, Calendario, Relogio, MetricasProcessamentoCartoes, logger ?? new LoggerCapturado<ProcessarCartoesDoDia>());
 
     public Task IniciarAsync(CancellationToken cancellationToken)
     {

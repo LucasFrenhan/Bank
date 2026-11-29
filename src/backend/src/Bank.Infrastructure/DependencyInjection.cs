@@ -5,6 +5,7 @@ using Bank.Infrastructure.Processamento;
 using Bank.Infrastructure.Seguranca;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel.Aplicacao;
+using Bank.SharedKernel.Infrastructure.Hospedagem;
 using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -85,14 +86,16 @@ public static class DependencyInjection
         return services;
     }
 
-    /// <summary>Agendamento do processamento diário no Worker (specs/014-cartao-credito-cobrancas, research R7).</summary>
+    /// <summary>
+    /// Agendamento do processamento diário no Worker (specs/014-cartao-credito-cobrancas, research R7): duas rotinas
+    /// independentes, recebíveis e Cartões, sobre a mesma seção (specs/021-modulo-cartoes, research R9, R10).
+    /// </summary>
     public static IServiceCollection AddProcessamentoDiario(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddOptions<ProcessamentoDiarioOptions>().BindConfiguration(ProcessamentoDiarioOptions.Secao).ValidateOnStart();
-        services.AddSingleton<IValidateOptions<ProcessamentoDiarioOptions>, ValidadorProcessamentoDiarioOptions>();
-        services.AddHostedService<ProcessamentoDiarioHospedado>();
+        services.AddRotinaDiaria<ProcessamentoDiarioHospedado>();
+        services.AddRotinaDiaria<ProcessamentoCartoesHospedado>();
 
         return services;
     }

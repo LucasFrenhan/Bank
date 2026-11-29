@@ -1,0 +1,46 @@
+using System.Diagnostics.Metrics;
+
+namespace Bank.Application.Observabilidade;
+
+/// <summary>
+/// Métricas da rotina diária de Cartões (specs/014-cartao-credito-cobrancas, FR-037; specs/021-modulo-cartoes, research
+/// R11): mesmo medidor e mesmos instrumentos de <see cref="MetricasProcessamento"/>, com nomes, unidades e descrições
+/// iguais, para o <see cref="Meter"/> devolver o mesmo instrumento aos dois lados.
+/// </summary>
+public sealed class MetricasProcessamentoCartoes
+{
+    public const string NomeMeter = "Bank.Processamento";
+    public const string EtapaLancamento = "lancamento";
+
+    private readonly Counter<long> _execucoes;
+    private readonly Counter<long> _comprasLancadas;
+    private readonly Counter<long> _faturasLiberadas;
+    private readonly Counter<long> _falhas;
+    private readonly Histogram<double> _duracao;
+
+    public MetricasProcessamentoCartoes(IMeterFactory meterFactory)
+    {
+        ArgumentNullException.ThrowIfNull(meterFactory);
+
+        var meter = meterFactory.Create(NomeMeter);
+        _execucoes = meter.CreateCounter<long>("bank.processamento.execucoes", "{execucao}", "Rodadas com trabalho, por resultado.");
+        _comprasLancadas = meter.CreateCounter<long>("bank.processamento.compras_lancadas", "{compra}", "Compras lançadas em fatura.");
+        _faturasLiberadas = meter.CreateCounter<long>("bank.processamento.faturas_liberadas", "{fatura}", "Faturas liberadas para pagamento.");
+        _falhas = meter.CreateCounter<long>("bank.processamento.falhas", "{item}", "Itens que falharam, por etapa.");
+        _duracao = meter.CreateHistogram<double>("bank.processamento.duracao", "s", "Duração das rodadas com trabalho.");
+    }
+
+    public void RegistrarLancamentos(int compras, int faturasLiberadas)
+    {
+        _comprasLancadas.Add(compras);
+        _faturasLiberadas.Add(faturasLiberadas);
+    }
+
+    public void RegistrarFalha() => _falhas.Add(1, new KeyValuePair<string, object?>("etapa", EtapaLancamento));
+
+    public void RegistrarExecucao(bool comFalhas, TimeSpan duracao)
+    {
+        _execucoes.Add(1, new KeyValuePair<string, object?>("resultado", comFalhas ? "com-falhas" : "concluida"));
+        _duracao.Record(duracao.TotalSeconds);
+    }
+}

@@ -3,9 +3,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Bank.Infrastructure.Mensageria;
 using Bank.Infrastructure.Mensageria.Contratos;
-using Bank.Infrastructure.Processamento;
-using Bank.SharedKernel.Calendario;
-using Microsoft.Extensions.Options;
 using RabbitMQ.Client;
 
 namespace Bank.UnitTests.Infrastructure;
@@ -108,23 +105,4 @@ public class LeitorCobrancaPagaTests
             json.EnumerateObject().Select(p => p.Name));
         Assert.Equal(("Cafeteria Ltda", "7899"), (json.GetProperty("lojistaNome").GetString(), json.GetProperty("ultimosDigitosCartao").GetString()));
     }
-
-    [Theory]
-    [InlineData("2026-11-24T12:00:00Z", 60)]
-    [InlineData("2026-11-25T02:59:30Z", 30)] // 23:59:30 de Brasília
-    [InlineData("2026-11-25T03:00:00Z", 60)]
-    public void Agendamento_EsperaOIntervaloOuAMeiaNoiteDeBrasilia(string agora, int segundos)
-    {
-        using var servico = new ProcessamentoDiarioHospedado(
-            null!, Options.Create(new ProcessamentoDiarioOptions()), new CalendarioBrasilia(), TimeProvider.System,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<ProcessamentoDiarioHospedado>.Instance);
-
-        Assert.Equal(TimeSpan.FromSeconds(segundos), servico.EsperaAteAProximaRodada(DateTimeOffset.Parse(agora, System.Globalization.CultureInfo.InvariantCulture)));
-    }
-
-    [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, true)]
-    public void Agendamento_IntervaloMinimo(int segundos, bool valido) =>
-        Assert.Equal(valido, new ValidadorProcessamentoDiarioOptions().Validate(null, new ProcessamentoDiarioOptions { IntervaloSegundos = segundos }).Succeeded);
 }

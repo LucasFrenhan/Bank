@@ -79,6 +79,10 @@ public static class DependencyInjection
         services.AddSingleton<MetricasProcessamento>();
         services.AddScoped<ProcessarDia>();
 
+        // Rotina de Cartões, separada da de recebíveis (specs/021-modulo-cartoes, research R9).
+        services.AddSingleton<MetricasProcessamentoCartoes>();
+        services.AddScoped<ProcessarCartoesDoDia>();
+
         return services;
     }
 }

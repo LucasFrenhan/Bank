@@ -73,7 +73,7 @@ description: "Lista de tarefas da feature 021-modulo-cartoes"
 
 **Purpose**: linha de base para provar "sem mudança".
 
-- [ ] T001 Registrar a linha de base na `main` (worktree `../bank-main`, quickstart):
+- [X] T001 Registrar a linha de base na `main` (worktree `../bank-main`, quickstart):
   - contagem de testes por projeto com `dotnet test --solution src/backend/Bank.slnx -c Release`;
   - OpenAPI normalizado com `jq -S '.tags |= sort_by(.name)'`, salvo no scratchpad como
     `openapi-main.json`;
@@ -95,7 +95,7 @@ verdes; `ProcessamentoDiarioTests` e `VolumeProcessamentoTests` sem mudança de 
 
 ### Testes da US3 (escrever antes)
 
-- [ ] T002 [P] [US3] Criar `ut/SharedKernel/RotinaDiariaHospedadaTests.cs` (falha primeiro: o tipo ainda
+- [X] T002 [P] [US3] Criar `ut/SharedKernel/RotinaDiariaHospedadaTests.cs` (falha primeiro: o tipo ainda
   não existe), com uma rotina de teste que herda `RotinaDiariaHospedada` e um `FakeTimeProvider`:
   - `EsperaAteAProximaRodada` devolve o intervalo quando a 00:00 de Brasília está mais longe;
   - devolve o tempo até a 00:00 de Brasília quando ela está mais perto que o intervalo;
@@ -105,7 +105,7 @@ verdes; `ProcessamentoDiarioTests` e `VolumeProcessamentoTests` sem mudança de 
     cada rodada: a outra executa a própria rodada normalmente, sem depender dela (US3, cenário 6);
   - `ValidadorRotinaDiariaOptions` recusa `IntervaloSegundos < 1` com a mensagem
     "ProcessamentoDiario:IntervaloSegundos deve ser de pelo menos 1 segundo.".
-- [ ] T003 [US3] Dividir `ut/Application/ProcessarDiaTests.cs` (unidade dividida, FR-026):
+- [X] T003 [US3] Dividir `ut/Application/ProcessarDiaTests.cs` (unidade dividida, FR-026):
   - os casos de lançamento de compras, liberação de faturas, cartão com falha e dia não útil vão para
     `ut/Application/ProcessarCartoesDoDiaTests.cs`, chamando `ProcessarCartoesDoDia` (falha primeiro);
   - `ProcessarDiaTests` fica com liquidação, recebível já resolvido, recebível com falha e dia não
@@ -116,9 +116,9 @@ verdes; `ProcessamentoDiarioTests` e `VolumeProcessamentoTests` sem mudança de 
 
 ### Implementação da US3
 
-- [ ] T004 [US3] Em `ski/Bank.SharedKernel.Infrastructure.csproj`, acrescentar
+- [X] T004 [US3] Em `ski/Bank.SharedKernel.Infrastructure.csproj`, acrescentar
   `<FrameworkReference Include="Microsoft.AspNetCore.App" />` (research R19). Nenhum pacote novo.
-- [ ] T005 [US3] Criar `ski/Hospedagem/RotinaDiariaHospedada.cs` (research R10):
+- [X] T005 [US3] Criar `ski/Hospedagem/RotinaDiariaHospedada.cs` (research R10):
   - `RotinaDiariaOptions` (pública), `Secao = "ProcessamentoDiario"`, `Habilitado = true`,
     `IntervaloSegundos = 60`; `ValidadorRotinaDiariaOptions` com a mesma mensagem de
     `ValidadorProcessamentoDiarioOptions`;
@@ -129,7 +129,7 @@ verdes; `ProcessamentoDiarioTests` e `VolumeProcessamentoTests` sem mudança de 
     `RegistrarFalha(Exception)`;
   - extensão `AddRotinaDiaria<TRotina>()` que registra as opções (com `ValidateOnStart` e o validador,
     com `TryAdd` para não duplicar) e o serviço hospedado.
-- [ ] T006 [US3] Criar `app/Processamento/ProcessarCartoesDoDia.cs` com `ResumoProcessamentoCartoes`:
+- [X] T006 [US3] Criar `app/Processamento/ProcessarCartoesDoDia.cs` com `ResumoProcessamentoCartoes`:
   - a parte de lançamento e liberação de `ProcessarDia` (`ListarCartoesAProcessarAsync`,
     `LancarELiberarAsync`), com o cartão bloqueado e uma transação por cartão;
   - dia útil de Brasília; sem cartões a processar, devolve o vazio sem span nem métrica;
@@ -137,29 +137,29 @@ verdes; `ProcessamentoDiarioTests` e `VolumeProcessamentoTests` sem mudança de 
   - log de conclusão "Processamento de {Dia}: {ComprasLancadas} compra(s) lançada(s),
     {FaturasLiberadas} fatura(s) liberada(s), {Falhas} falha(s), {DuracaoMs} ms" e o log de falha por
     item com a mensagem de hoje (etapa `lancamento`).
-- [ ] T007 [US3] Criar `app/Observabilidade/MetricasProcessamentoCartoes.cs` (medidor
+- [X] T007 [US3] Criar `app/Observabilidade/MetricasProcessamentoCartoes.cs` (medidor
   `Bank.Processamento`): `bank.processamento.execucoes`, `compras_lancadas`, `faturas_liberadas`,
   `falhas` e `duracao`, com os mesmos nomes, unidades e descrições de `MetricasProcessamento`
   (research R11).
-- [ ] T008 [US3] Reduzir `app/Processamento/ProcessarDia.cs` e `app/Observabilidade/MetricasProcessamento.cs`
+- [X] T008 [US3] Reduzir `app/Processamento/ProcessarDia.cs` e `app/Observabilidade/MetricasProcessamento.cs`
   à liquidação:
   - `ProcessarDia` sem `ICartaoRepositorio` e `IFaturaRepositorio`; `ResumoProcessamento(RecebiveisLiquidados, Falhas)`;
   - log de conclusão "Processamento de {Dia}: {RecebiveisLiquidados} recebível(is) liquidado(s),
     {Falhas} falha(s), {DuracaoMs} ms";
   - `MetricasProcessamento` sem `compras_lancadas`, `faturas_liberadas` e `RegistrarLancamentos`; os
     instrumentos que ficam mantêm nomes, unidades e descrições.
-- [ ] T009 [US3] Serviços hospedados:
+- [X] T009 [US3] Serviços hospedados:
   - `infra/Processamento/ProcessamentoDiarioHospedado.cs` herda `RotinaDiariaHospedada` e chama
     `ProcessarDia`, com o log de falha de hoje;
   - criar `infra/Processamento/ProcessamentoCartoesHospedado.cs`, que chama `ProcessarCartoesDoDia`,
     com a mesma mensagem de falha;
   - remover `infra/Processamento/ProcessamentoDiarioOptions.cs`.
-- [ ] T010 [US3] Registro:
+- [X] T010 [US3] Registro:
   - `app/DependencyInjection.cs` (`AddProcessamento`): + `MetricasProcessamentoCartoes` e
     `ProcessarCartoesDoDia`;
   - `infra/DependencyInjection.cs` (`AddProcessamentoDiario`): `AddRotinaDiaria<ProcessamentoDiarioHospedado>()`
     e `AddRotinaDiaria<ProcessamentoCartoesHospedado>()`.
-- [ ] T011 [US3] Verificar: `dotnet build back/Bank.slnx -warnaserror` e suíte verde, com
+- [X] T011 [US3] Verificar: `dotnet build back/Bank.slnx -warnaserror` e suíte verde, com
   `ProcessamentoDiarioTests` e `VolumeProcessamentoTests` sem mudança de asserção. Commit
   `refactor(processamento): rotinas separadas para cartões e recebíveis`.
 

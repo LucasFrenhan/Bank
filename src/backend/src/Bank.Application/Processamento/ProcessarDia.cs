@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
-using Bank.Domain.Cartoes;
 using Bank.Domain.Recebiveis;
 using Bank.Modulos.Contas.Contratos;
 using Bank.SharedKernel.Aplicacao;
@@ -10,20 +9,19 @@ using Microsoft.Extensions.Logging;
 
 namespace Bank.Application.Processamento;
 
-/// <summary>O que uma rodada fez.</summary>
-public sealed record ResumoProcessamento(int ComprasLancadas, int FaturasLiberadas, int RecebiveisLiquidados, int Falhas)
+/// <summary>O que uma rodada da rotina de recebíveis fez.</summary>
+public sealed record ResumoProcessamento(int RecebiveisLiquidados, int Falhas)
 {
-    public static readonly ResumoProcessamento Vazio = new(0, 0, 0, 0);
+    public static readonly ResumoProcessamento Vazio = new(0, 0);
 }
 
 /// <summary>
-/// Processamento diário (specs/014-cartao-credito-cobrancas, FR-022, FR-023; research R7): em dia útil, lança as
-/// compras de dias anteriores, libera as faturas fechadas e liquida os recebíveis devidos. Seleciona por estado e
-/// data, então repetir, atrasar ou rodar em várias instâncias não duplica. Cada item tem a própria transação.
+/// Rotina diária de recebíveis (specs/014-cartao-credito-cobrancas, FR-022, FR-023, research R7;
+/// specs/021-modulo-cartoes, FR-014a, research R9): em dia útil, liquida os recebíveis devidos. Seleciona por estado e
+/// data, então repetir, atrasar ou rodar em várias instâncias não duplica. Cada item tem a própria transação. O
+/// lançamento de compras e a liberação de faturas são da rotina de Cartões, que não depende desta.
 /// </summary>
 public sealed partial class ProcessarDia(
-    ICartaoRepositorio cartoes,
-    IFaturaRepositorio faturas,
     IRecebivelRepositorio recebiveis,
     IMovimentacaoContas movimentacao,
     IUnidadeDeTrabalhoNucleo unidade,
@@ -45,32 +43,15 @@ public sealed partial class ProcessarDia(
             return ResumoProcessamento.Vazio;
         }
 
-        var cartoesAProcessar = await faturas.ListarCartoesAProcessarAsync(hoje, cancellationToken);
         var devidos = await recebiveis.ListarDevidosAsync(hoje, cancellationToken);
-        if (cartoesAProcessar.Count == 0 && devidos.Count == 0)
+        if (devidos.Count == 0)
         {
             return ResumoProcessamento.Vazio;
         }
 
         using var atividade = Fonte.StartActivity(NomeSpan);
         var inicio = relogio.GetTimestamp();
-        var (lancadas, liberadas, liquidados, falhas) = (0, 0, 0, 0);
-
-        foreach (var cartaoId in cartoesAProcessar)
-        {
-            try
-            {
-                var (compras, faturasDoCartao) = await LancarELiberarAsync(cartaoId, hoje, cancellationToken);
-                lancadas += compras;
-                liberadas += faturasDoCartao;
-                metricas.RegistrarLancamentos(compras, faturasDoCartao);
-            }
-            catch (Exception excecao) when (!cancellationToken.IsCancellationRequested)
-            {
-                falhas++;
-                RegistrarFalha(MetricasProcessamento.EtapaLancamento, cartaoId.Valor, excecao);
-            }
-        }
+        var (liquidados, falhas) = (0, 0);
 
         foreach (var recebivelId in devidos)
         {
@@ -85,51 +66,15 @@ public sealed partial class ProcessarDia(
             catch (Exception excecao) when (!cancellationToken.IsCancellationRequested)
             {
                 falhas++;
-                RegistrarFalha(MetricasProcessamento.EtapaLiquidacao, recebivelId.Valor, excecao);
+                metricas.RegistrarFalha(MetricasProcessamento.EtapaLiquidacao);
+                LogFalha(logger, excecao, MetricasProcessamento.EtapaLiquidacao, recebivelId.Valor);
             }
         }
 
         var duracao = relogio.GetElapsedTime(inicio);
         metricas.RegistrarExecucao(falhas > 0, duracao);
-        LogConcluido(logger, hoje, lancadas, liberadas, liquidados, falhas, duracao.TotalMilliseconds);
-        return new ResumoProcessamento(lancadas, liberadas, liquidados, falhas);
-    }
-
-    /// <summary>Lança as compras de dias anteriores e libera as faturas fechadas de um cartão, com ele bloqueado (R6).</summary>
-    private async Task<(int Compras, int Faturas)> LancarELiberarAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken)
-    {
-        var (lancadas, liberadas) = (0, 0);
-        await unidade.IniciarAsync(cancellationToken);
-        try
-        {
-            _ = await cartoes.BloquearAsync(cartaoId, cancellationToken)
-                ?? throw new InvalidOperationException("O cartão não foi encontrado para bloqueio.");
-
-            var agora = relogio.AgoraEmMicrossegundos();
-            foreach (var (fatura, compras) in await faturas.ListarNaoLiberadasAsync(cartaoId, cancellationToken))
-            {
-                var aLancar = compras.Where(c => c.DataCompra < hoje).ToList();
-                foreach (var compra in aLancar)
-                {
-                    faturas.Adicionar(fatura.Lancar(compra, agora));
-                }
-
-                lancadas += aLancar.Count;
-                if (fatura.Fechamento < hoje && aLancar.Count == compras.Count && fatura.Total > 0)
-                {
-                    fatura.Liberar(hoje, agora);
-                    liberadas++;
-                }
-            }
-
-            await unidade.ConfirmarAsync(cancellationToken);
-            return (lancadas, liberadas);
-        }
-        catch
-        {
-            await unidade.DesfazerAsync(CancellationToken.None);
-            throw;
-        }
+        LogConcluido(logger, hoje, liquidados, falhas, duracao.TotalMilliseconds);
+        return new ResumoProcessamento(liquidados, falhas);
     }
 
     /// <summary>Credita o recebível devido; falso se outra instância ou uma antecipação já o resolveu.</summary>
@@ -158,14 +103,8 @@ public sealed partial class ProcessarDia(
         }
     }
 
-    private void RegistrarFalha(string etapa, Guid itemId, Exception excecao)
-    {
-        metricas.RegistrarFalha(etapa);
-        LogFalha(logger, excecao, etapa, itemId);
-    }
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Processamento de {Dia}: {ComprasLancadas} compra(s) lançada(s), {FaturasLiberadas} fatura(s) liberada(s), {RecebiveisLiquidados} recebível(is) liquidado(s), {Falhas} falha(s), {DuracaoMs} ms")]
-    private static partial void LogConcluido(ILogger logger, DateOnly dia, int comprasLancadas, int faturasLiberadas, int recebiveisLiquidados, int falhas, double duracaoMs);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Processamento de {Dia}: {RecebiveisLiquidados} recebível(is) liquidado(s), {Falhas} falha(s), {DuracaoMs} ms")]
+    private static partial void LogConcluido(ILogger logger, DateOnly dia, int recebiveisLiquidados, int falhas, double duracaoMs);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Falha no processamento diário, etapa {Etapa}, item {ItemId}; será tentado de novo na próxima rodada")]
     private static partial void LogFalha(ILogger logger, Exception excecao, string etapa, Guid itemId);

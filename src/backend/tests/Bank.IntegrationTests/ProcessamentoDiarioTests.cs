@@ -84,8 +84,8 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
         factory.Relogio.Agora = Brasilia(2027, 5, 7, 18); // sexta-feira
         await ComprarAsync(client, cartao, pj, 100m);
 
-        Assert.Equal(ResumoProcessamento.Vazio, await factory.ProcessarEmAsync(Brasilia(2027, 5, 8, 0, 0, 0)));
-        Assert.Equal(ResumoProcessamento.Vazio, await factory.ProcessarEmAsync(Brasilia(2027, 5, 9, 12)));
+        Assert.Equal(ResumoRodada.Vazio, await factory.ProcessarEmAsync(Brasilia(2027, 5, 8, 0, 0, 0)));
+        Assert.Equal(ResumoRodada.Vazio, await factory.ProcessarEmAsync(Brasilia(2027, 5, 9, 12)));
         Assert.Equal(("Fechada", 0m), Resumo(await FaturaAsync(client, cartao, "2027-05")));
 
         await factory.ProcessarEmAsync(Brasilia(2027, 5, 10, 0, 0, 0));
@@ -116,7 +116,7 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
         factory.Relogio.Agora = Brasilia(2028, 4, 20, 10); // quinta-feira, véspera de Tiradentes
         await ComprarAsync(client, cartao, pj, 100m);
 
-        Assert.Equal(ResumoProcessamento.Vazio, await factory.ProcessarEmAsync(Brasilia(2028, 4, 21, 12)));
+        Assert.Equal(ResumoRodada.Vazio, await factory.ProcessarEmAsync(Brasilia(2028, 4, 21, 12)));
         await factory.ProcessarEmAsync(Brasilia(2028, 4, 24, 0, 0, 0));
 
         Assert.Equal(100m, (await FaturaAsync(client, cartao, "2028-05")).GetProperty("total").GetDecimal());
@@ -342,7 +342,7 @@ public sealed class AmbienteProcessamento : IAsyncLifetime
         _worker = new BankWorkerFactory(Api.ConnectionString, _broker!, servicos =>
         {
             servicos.AddSingleton<TimeProvider>(Api.Relogio);
-            servicos.PostConfigure<Bank.Infrastructure.Processamento.ProcessamentoDiarioOptions>(o =>
+            servicos.PostConfigure<Bank.SharedKernel.Infrastructure.Hospedagem.RotinaDiariaOptions>(o =>
             {
                 o.Habilitado = true;
                 o.IntervaloSegundos = 1;

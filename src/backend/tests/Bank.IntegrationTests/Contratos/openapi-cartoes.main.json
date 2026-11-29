@@ -1,0 +1,909 @@
+{
+  "paths": {
+    "/api/v1/cartoes": {
+      "post": {
+        "description": "Cada CPF tem no máximo um cartão e a bandeira não muda depois.",
+        "operationId": "SolicitarCartao",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitarCartaoRequisicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartaoResposta"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Solicita o cartão de crédito escolhendo a bandeira (001 Visa, 002 Mastercard).",
+        "tags": [
+          "Cartões"
+        ]
+      }
+    },
+    "/api/v1/cartoes/meu": {
+      "get": {
+        "operationId": "ObterMeuCartao",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartaoResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Cartão do usuário, com limites; sem número completo nem CVV.",
+        "tags": [
+          "Cartões"
+        ]
+      }
+    },
+    "/api/v1/cartoes/meu/dados": {
+      "get": {
+        "description": "Os dados não são gravados nem guardados em cache (Cache-Control: no-store).",
+        "operationId": "ExibirDadosDoCartao",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DadosCartaoResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Nome, número, validade e CVV do próprio cartão, para exibição ao titular.",
+        "tags": [
+          "Cartões"
+        ]
+      }
+    },
+    "/api/v1/faturas": {
+      "get": {
+        "operationId": "ListarFaturas",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pagina",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tamanhoPagina",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaFaturasResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Faturas do cartão, da mais nova para a mais antiga, com a do ciclo atual.",
+        "tags": [
+          "Faturas"
+        ]
+      }
+    },
+    "/api/v1/faturas/{competencia}": {
+      "get": {
+        "description": "valorAPagar traz o total com os juros de hoje em faturas disponíveis ou vencidas.",
+        "operationId": "ObterFatura",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competencia",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaturaDetalhadaResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Fatura do mês (AAAA-MM), com os lançamentos.",
+        "tags": [
+          "Faturas"
+        ]
+      }
+    },
+    "/api/v1/faturas/{competencia}/pagar": {
+      "post": {
+        "description": "Fatura vencida inclui juros por dia de atraso. O limite usado pelas compras volta a ficar disponível.",
+        "operationId": "PagarFatura",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competencia",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "UUID gerado pelo cliente; reenvios com a mesma chave não debitam de novo.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FaturaDetalhadaResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Paga o total da fatura com o saldo da carteira, com idempotência.",
+        "tags": [
+          "Faturas"
+        ]
+      }
+    }
+  },
+  "schemas": {
+    "BandeiraResposta": {
+      "properties": {
+        "codigo": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "codigo",
+        "nome"
+      ],
+      "type": "object"
+    },
+    "CartaoResposta": {
+      "properties": {
+        "bandeira": {
+          "$ref": "#/components/schemas/BandeiraResposta"
+        },
+        "cartaoId": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "comprasALancar": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "criadoEm": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "limiteDisponivel": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "limiteTotal": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "nomeImpresso": {
+          "type": "string"
+        },
+        "ultimosDigitos": {
+          "type": "string"
+        },
+        "validade": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cartaoId",
+        "bandeira",
+        "nomeImpresso",
+        "ultimosDigitos",
+        "validade",
+        "limiteTotal",
+        "limiteDisponivel",
+        "comprasALancar",
+        "criadoEm"
+      ],
+      "type": "object"
+    },
+    "DadosCartaoResposta": {
+      "properties": {
+        "bandeira": {
+          "$ref": "#/components/schemas/BandeiraResposta"
+        },
+        "cvv": {
+          "type": "string"
+        },
+        "nomeImpresso": {
+          "type": "string"
+        },
+        "numero": {
+          "type": "string"
+        },
+        "validade": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "nomeImpresso",
+        "numero",
+        "validade",
+        "cvv",
+        "bandeira"
+      ],
+      "type": "object"
+    },
+    "FaturaDetalhadaResposta": {
+      "properties": {
+        "competencia": {
+          "type": "string"
+        },
+        "diasAtraso": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "fechamento": {
+          "format": "date",
+          "type": "string"
+        },
+        "inicio": {
+          "format": "date",
+          "type": "string"
+        },
+        "juros": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "lancamentos": {
+          "items": {
+            "$ref": "#/components/schemas/LancamentoFaturaResposta"
+          },
+          "type": "array"
+        },
+        "pagaEm": {
+          "format": "date-time",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "situacao": {
+          "type": "string"
+        },
+        "total": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "valorAPagar": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "null",
+            "number",
+            "string"
+          ]
+        },
+        "valorPago": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "null",
+            "number",
+            "string"
+          ]
+        },
+        "vencimento": {
+          "format": "date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "competencia",
+        "inicio",
+        "fechamento",
+        "vencimento",
+        "situacao",
+        "total",
+        "diasAtraso",
+        "juros",
+        "valorAPagar",
+        "pagaEm",
+        "valorPago",
+        "lancamentos"
+      ],
+      "type": "object"
+    },
+    "FaturaResposta": {
+      "properties": {
+        "competencia": {
+          "type": "string"
+        },
+        "diasAtraso": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "fechamento": {
+          "format": "date",
+          "type": "string"
+        },
+        "inicio": {
+          "format": "date",
+          "type": "string"
+        },
+        "juros": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "pagaEm": {
+          "format": "date-time",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "situacao": {
+          "type": "string"
+        },
+        "total": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "valorAPagar": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "null",
+            "number",
+            "string"
+          ]
+        },
+        "valorPago": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "null",
+            "number",
+            "string"
+          ]
+        },
+        "vencimento": {
+          "format": "date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "competencia",
+        "inicio",
+        "fechamento",
+        "vencimento",
+        "situacao",
+        "total",
+        "diasAtraso",
+        "juros",
+        "valorAPagar",
+        "pagaEm",
+        "valorPago"
+      ],
+      "type": "object"
+    },
+    "HttpValidationProblemDetails": {
+      "properties": {
+        "detail": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "errors": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        },
+        "instance": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "status": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "null",
+            "integer",
+            "string"
+          ]
+        },
+        "title": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "type": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "LancamentoFaturaResposta": {
+      "properties": {
+        "dataCompra": {
+          "format": "date",
+          "type": "string"
+        },
+        "descricao": {
+          "type": "string"
+        },
+        "estabelecimento": {
+          "type": "string"
+        },
+        "valor": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "estabelecimento",
+        "descricao",
+        "valor",
+        "dataCompra"
+      ],
+      "type": "object"
+    },
+    "PaginaFaturasResposta": {
+      "properties": {
+        "itens": {
+          "items": {
+            "$ref": "#/components/schemas/FaturaResposta"
+          },
+          "type": "array"
+        },
+        "paginaAtual": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "tamanhoPagina": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "totalItens": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "itens",
+        "paginaAtual",
+        "tamanhoPagina",
+        "totalItens"
+      ],
+      "type": "object"
+    },
+    "ProblemDetails": {
+      "properties": {
+        "detail": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "instance": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "status": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "null",
+            "integer",
+            "string"
+          ]
+        },
+        "title": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "type": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "SolicitarCartaoRequisicao": {
+      "properties": {
+        "bandeira": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "bandeira"
+      ],
+      "type": "object"
+    }
+  }
+}
