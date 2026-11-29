@@ -29,7 +29,8 @@ internal sealed class ExtratoConsultas(BankDbContext contexto, IConsultasIdentid
             .Take(quantidade)
             .ToListAsync(cancellationToken);
 
-        var transferencias = lancamentos.Where(l => l.TransferenciaId is not null).Select(l => l.TransferenciaId!.Value).ToList();
+        // Transferências da página pela origem do lançamento (specs/019-modulo-contas, research R2, fase 2).
+        var transferencias = lancamentos.Select(DaTransferencia).OfType<TransferenciaId>().ToList();
         var usuariosContraparte = await (
             from t in contexto.Transferencias.AsNoTracking()
             where transferencias.Contains(t.Id)
@@ -46,8 +47,8 @@ internal sealed class ExtratoConsultas(BankDbContext contexto, IConsultasIdentid
                 l.Id,
                 l.Tipo,
                 l.Direcao,
-                l.TransferenciaId,
-                l.TransferenciaId is { } id && contrapartes.TryGetValue(id, out var c)
+                DaTransferencia(l),
+                DaTransferencia(l) is { } id && contrapartes.TryGetValue(id, out var c)
                     ? new ContraparteExtrato(c.NomeCompleto, c.Documento, c.TipoConta)
                     : null,
                 l.Valor,
@@ -57,4 +58,7 @@ internal sealed class ExtratoConsultas(BankDbContext contexto, IConsultasIdentid
 
         return new PaginaExtrato(itens, total);
     }
+
+    private static TransferenciaId? DaTransferencia(Lancamento lancamento) =>
+        lancamento.TipoOrigem == TipoOrigem.Transferencia ? TransferenciaId.De(lancamento.OrigemId!.Value.Valor) : null;
 }

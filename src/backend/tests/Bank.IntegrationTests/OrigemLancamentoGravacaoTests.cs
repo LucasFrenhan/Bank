@@ -57,12 +57,17 @@ public class OrigemLancamentoGravacaoTests(CartoesApiFactory factory) : IClassFi
         Assert.All(linhas, AssertGravacaoDaFase);
     }
 
-    /// <summary>Fase 1 (expandir): o código ainda grava só nas colunas antigas.</summary>
+    /// <summary>Fase 2 (gravar nos dois formatos): origem e coluna antiga preenchidas, com o mesmo identificador.</summary>
     private static void AssertGravacaoDaFase(Linha linha)
     {
+        var tipoOrigem = linha.Tipo switch
+        {
+            "Transferencia" => "Transferencia",
+            "PagamentoFatura" => "Fatura",
+            _ => "Recebivel",
+        };
         Assert.NotNull(linha.ColunaAntiga);
-        Assert.Null(linha.TipoOrigem);
-        Assert.Null(linha.OrigemId);
+        Assert.Equal((tipoOrigem, linha.ColunaAntiga), (linha.TipoOrigem, linha.OrigemId));
     }
 
     private async Task<List<Linha>> LerAsync(Guid[] carteiras)

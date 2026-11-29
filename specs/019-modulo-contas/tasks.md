@@ -145,18 +145,18 @@ trigger em cada fase.
 
 ### Fase 2 — gravar nos dois formatos
 
-- [ ] T009 [US4] Em `dom/Transferencias/Lancamento.cs`:
+- [X] T009 [US4] Em `dom/Transferencias/Lancamento.cs`:
   - `DeTransferencia` preenche `TipoOrigem.Transferencia`/`transferenciaId`;
   - `DePagamentoFatura` preenche `Fatura`/`fatura.Id`;
   - `DeRecebivel` preenche `Recebivel`/`recebivel.Id`;
   - as colunas antigas continuam preenchidas e `Abertura` fica sem origem;
   - testes em `ut/Domain/LancamentoOrigemTests.cs` (novo).
-- [ ] T010 [US4] Em `it/OrigemLancamentoGravacaoTests.cs`: os lançamentos gravados têm origem **e**
+- [X] T010 [US4] Em `it/OrigemLancamentoGravacaoTests.cs`: os lançamentos gravados têm origem **e**
   coluna antiga preenchidas, com o mesmo identificador.
-- [ ] T011 [US4] Em `infra/Persistencia/ExtratoConsultas.cs`, ler as transferências da página por
+- [X] T011 [US4] Em `infra/Persistencia/ExtratoConsultas.cs`, ler as transferências da página por
   `OrigemId` quando `TipoOrigem == Transferencia`, não mais por `TransferenciaId`. `ItemExtrato`
   continua com `TransferenciaId` (vindo da origem). `it/ExtratoTests.cs` passa sem mudança.
-- [ ] T012 [US4] Rodar a suíte verde e fazer o commit `feat(contas): fase 2 da origem do lançamento
+- [X] T012 [US4] Rodar a suíte verde e fazer o commit `feat(contas): fase 2 da origem do lançamento
   (gravar nos dois formatos)`.
 
 ### Fase 3 — parar de gravar nas colunas antigas
