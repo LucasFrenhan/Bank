@@ -1,7 +1,8 @@
 using Bank.Api.ErrorHandling;
-using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;
+using Bank.Modulos.Transferencias.Domain;
 using Bank.SharedKernel;
+using Bank.SharedKernel.Web;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Bank.UnitTests.ErrorHandling;
@@ -9,12 +10,13 @@ namespace Bank.UnitTests.ErrorHandling;
 /// <summary>Detalhes do erro viram extensões do ProblemDetails (specs/009-limite-transferencia, R5).</summary>
 public class ResultadoHttpExtensionsTests
 {
+    // Título de limite-excedido publicado pelo módulo Transferências (specs/020-modulo-transferencias, research R7).
     [Fact]
     public void LimiteExcedido_ViraProblemaComExtensoes()
     {
         var resultado = Resultado.Falha(ErrosTransferencia.LimiteExcedido(TipoLimite.Diario, 2000.00m, 500.00m));
 
-        var problema = Assert.IsType<ProblemHttpResult>(resultado.ParaProblema()).ProblemDetails;
+        var problema = Assert.IsType<ProblemHttpResult>(resultado.ParaProblema(ErrosTransferencia.Titulos)).ProblemDetails;
 
         Assert.Equal(422, problema.Status);
         Assert.Equal("urn:bank:problema:limite-excedido", problema.Type);

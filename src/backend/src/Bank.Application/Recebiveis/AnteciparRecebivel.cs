@@ -1,7 +1,6 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Recebiveis;
-using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;

@@ -1,6 +1,7 @@
 using System.Diagnostics.Metrics;
 using Bank.Application.Observabilidade;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Transferencias.Application.Observabilidade;
 using Bank.SharedKernel;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,21 +16,23 @@ public class MetricasTransferenciasNomesTests
     [Fact]
     public void MedidorEInstrumentos_ComOsNomesDeAntes()
     {
+        using var provedor = new ServiceCollection().AddMetrics().BuildServiceProvider();
+        var fabrica = provedor.GetRequiredService<IMeterFactory>();
         var publicados = new List<(string Medidor, string Nome, string? Unidade)>();
         using var ouvinte = new MeterListener
         {
+            // Só os medidores desta fábrica: outros testes criam o mesmo medidor em paralelo.
             InstrumentPublished = (instrumento, _) =>
             {
-                if (instrumento.Meter.Name == "Bank.Transferencias")
+                if (ReferenceEquals(instrumento.Meter.Scope, fabrica))
                 {
                     publicados.Add((instrumento.Meter.Name, instrumento.Name, instrumento.Unit));
                 }
             },
         };
         ouvinte.Start();
-        using var provedor = new ServiceCollection().AddMetrics().BuildServiceProvider();
 
-        _ = new MetricasTransferencias(provedor.GetRequiredService<IMeterFactory>());
+        _ = new MetricasTransferencias(fabrica);
 
         Assert.Equal(
             [

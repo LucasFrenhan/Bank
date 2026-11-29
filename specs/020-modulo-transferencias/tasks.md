@@ -267,7 +267,7 @@ tudo `internal`, com `TransferenciasDbContext` ainda em `public` (research R7 a 
 **Independent Test**: só ao fim da Phase 6 (T046). Esta fase termina num commit intermediário em que o
 módulo compila e os hosts e testes ainda não.
 
-- [ ] T027 [US1] Mover o domínio para `mt/Domain/` (namespace `Bank.Modulos.Transferencias.Domain`, `internal`):
+- [X] T027 [US1] Mover o domínio para `mt/Domain/` (namespace `Bank.Modulos.Transferencias.Domain`, `internal`):
   - `dom/Transferencias/Transferencia.cs` (com `StatusTransferencia`, `TransferenciaConcluida`,
     `NomesTitulares`, `ExecucaoTransferencia`);
   - `dom/Transferencias/ErrosTransferencia.cs`, com `Titulos` próprios para `destinatario-nao-encontrado`,
@@ -276,7 +276,7 @@ módulo compila e os hosts e testes ainda não.
   - `dom/Transferencias/LimitesTransferencia.cs` (com `TipoLimite`);
   - `dom/Transferencias/DescricaoTransferencia.cs`.
   A pasta `dom/Transferencias/` deve ficar vazia e ser removida.
-- [ ] T028 [US1] Mover a aplicação para `mt/Application/` (`internal`):
+- [X] T028 [US1] Mover a aplicação para `mt/Application/` (`internal`):
   - `app/Transferencias/{RealizarTransferencia,ConsultarDestinatario,ConsultarLimites,ConsultarTransferencia,ObterExtrato,LimitesTransferenciaOptions}.cs`
     → `mt/Application/Transferencias/`;
   - `app/Observabilidade/MetricasTransferencias.cs` → `mt/Application/Observabilidade/`, com o medidor
@@ -286,7 +286,7 @@ módulo compila e os hosts e testes ainda não.
     `app/Abstracoes/IExtratoConsultas.cs` (`ContraparteExtrato`, `ItemExtrato`, `PaginaExtrato`,
     `IExtratoConsultas`) → `mt/Application/Abstracoes/`.
   Logs de conclusão e de recusa por limite com a mesma mensagem, nível e campos (FR-005).
-- [ ] T029 [US1] Mover a infraestrutura para `mt/Infrastructure/Persistencia/` (`internal`):
+- [X] T029 [US1] Mover a infraestrutura para `mt/Infrastructure/Persistencia/` (`internal`):
   - `infra/Persistencia/Configuracoes/TransferenciaConfiguracao.cs` → `Configuracoes/`, sem mudar
     nomes de tabela, colunas, índices e checks (data-model);
   - `infra/Persistencia/TransferenciaRepositorio.cs` e `infra/Persistencia/UnidadeDeTransferencia.cs`;
@@ -297,12 +297,12 @@ módulo compila e os hosts e testes ainda não.
   - `UnidadeDeTransferencia` passa a adaptar a unidade genérica, o `TransferenciasDbContext` e a
     `ISaidaDeEventos`;
   - criar `MigracoesTransferenciasNaInicializacao.cs`, no padrão de `mc/Infrastructure/Persistencia/MigracoesContasNaInicializacao.cs`.
-- [ ] T030 [US1] `git mv api/Endpoints/TransferenciasEndpoints.cs mt/Endpoints/TransferenciasEndpoints.cs`
+- [X] T030 [US1] `git mv api/Endpoints/TransferenciasEndpoints.cs mt/Endpoints/TransferenciasEndpoints.cs`
   (`internal`): mesmo grupo `/api/v1/transferencias`, mesma tag, nomes de operação, resumos, descrições,
   políticas e **mesmos nomes de tipo dos DTOs** (ids de schema do OpenAPI). Responder com
   `ErrosTransferencia.Titulos.Combinar(ErrosIdempotencia.Titulos).Combinar(ErrosIdentidade.Titulos).Combinar(ErrosContas.Titulos)`
   e usar `EndpointsIdempotentes`.
-- [ ] T031 [US1] Preencher `mt/ModuloTransferencias.cs` conforme o research R9:
+- [X] T031 [US1] Preencher `mt/ModuloTransferencias.cs` conforme o research R9:
   - `AddModuloTransferencias`: `AddBancoCompartilhado`, `AddContextoDeDados<TransferenciasDbContext>` com
     histórico em `transferencias.__EFMigrationsHistory`, `ITransferenciaRepositorio`,
     `IUnidadeDeTransferencia`, `IExtratoConsultas`;
@@ -311,16 +311,15 @@ módulo compila e os hosts e testes ainda não.
     `MigracoesTransferenciasNaInicializacao`;
   - `AddModuloTransferenciasWorker`: nada;
   - `MapModuloTransferencias`: as cinco rotas.
-- [ ] T032 [US1] Em `infra/Persistencia/BankDbContext.cs`, tirar `Transferencias` e o conversor de
+- [X] T032 [US1] Em `infra/Persistencia/BankDbContext.cs`, tirar `Transferencias` e o conversor de
   `TransferenciaId`. Gerar `mig/RemoverTransferenciasDoNucleo` e **editar o `Up` e o `Down` para não ter
   `DropTable`/`CreateTable`** (a tabela passa a ser do módulo; nenhuma FK a remover).
-- [ ] T033 [US1] Gerar a migration `LinhaDeBase` do `TransferenciasDbContext` em
+- [X] T033 [US1] Gerar a migration `LinhaDeBase` do `TransferenciasDbContext` em
   `mt/Infrastructure/Persistencia/Migrations/` e **esvaziar o `Up` e o `Down`** (registra a tabela
   existente sem recriá-la, FR-019).
-- [ ] T034 [US1] Verificar que `mt` compila (`dotnet build mt/Bank.Modulos.Transferencias.csproj`).
-  Commit intermediário `refactor(transferencias): código de Transferências no módulo`, com o corpo
-  dizendo que hosts e testes só voltam a compilar no commit seguinte (plano, etapa 4). É um passo
-  coerente da extração, que a constituição exige; o build da branch é provado na T046.
+- [X] T034 [US1] Verificar que `mt` compila (`dotnet build mt/Bank.Modulos.Transferencias.csproj`).
+  **Executado sem commit intermediário**: as Phases 5 e 6 foram para um único commit verde (T046), como
+  na spec 019 ("Contas como módulo"). Assim nenhum commit da branch fica sem build (constituição, fluxo).
 
 **Checkpoint**: Transferências está no módulo; falta religar hosts e testes.
 
@@ -337,36 +336,36 @@ verde; `FronteirasTests` com `ExcecoesConhecidas.Todas` vazia e o assembly de Tr
 
 ### Hosts (US1)
 
-- [ ] T035 [US1] Tirar os registros de Transferências de `app/DependencyInjection.cs` (opções de limite,
+- [X] T035 [US1] Tirar os registros de Transferências de `app/DependencyInjection.cs` (opções de limite,
   validador, `MetricasTransferencias`, casos de uso; os `TryAddSingleton<CalendarioBrasilia>()` do
   `AddApplication` e do `AddProcessamento` ficam) e de `infra/DependencyInjection.cs`
   (`ITransferenciaRepositorio`, `IUnidadeDeTransferencia`, `IExtratoConsultas`). `ISaidaDeEventos`
   continua no `AddPersistencia`.
-- [ ] T036 [US1] Em `api/Program.cs`, tirar `MapTransferenciasEndpoints()` e o `using Bank.Application.Transferencias`
+- [X] T036 [US1] Em `api/Program.cs`, tirar `MapTransferenciasEndpoints()` e o `using Bank.Application.Transferencias`
   (o calendário vem do kernel). Em `wrk/Program.cs`, só o `using`. Em
   `api/Observability/TelemetryExtensions.cs`, trocar `MetricasTransferencias.NomeMeter` por
   `ModuloTransferencias.NomeMedidor`.
-- [ ] T037 [US1] Conferir a ordem dos serviços hospedados na API: migrations do núcleo antigo →
+- [X] T037 [US1] Conferir a ordem dos serviços hospedados na API: migrations do núcleo antigo →
   Identidade → Contas → Transferências (research R9), pela ordem em `api/Modulos/RegistroModulos.cs`.
 
 ### Testes movidos e adaptados (US1, só referências)
 
-- [ ] T038 [P] [US1] Mover os testes unitários do domínio para `ut/Domain/Transferencias/`
+- [X] T038 [P] [US1] Mover os testes unitários do domínio para `ut/Domain/Transferencias/`
   (namespace `Bank.UnitTests.Domain.Transferencias`): `TransferenciaTests.cs`,
   `LimitesTransferenciaTests.cs` e `DescricaoTransferenciaTests.cs`.
-- [ ] T039 [P] [US1] Mover os testes unitários da aplicação para `ut/Application/Transferencias/`:
+- [X] T039 [P] [US1] Mover os testes unitários da aplicação para `ut/Application/Transferencias/`:
   `RealizarTransferenciaTests.cs`, `ConsultarDestinatarioTests.cs`, `ConsultarLimitesTests.cs`,
   `ConsultarTransferenciaTests.cs`, `ObterExtratoTests.cs`, `LimitesTransferenciaOptionsTests.cs` e
   `DublesTransferencia.cs`.
-- [ ] T040 [P] [US1] Ajustar os usings dos demais testes unitários que citam Transferências
+- [X] T040 [P] [US1] Ajustar os usings dos demais testes unitários que citam Transferências
   (`NotificarTransferenciaConcluidaTests`, `Dubles`, `DublesCartoes`, `PagarFaturaTests`,
   `ProcessarDiaTests`, `RecebiveisTests`, `CartoesDeTeste`, `UsuarioComCarteira`,
   `Api/PermissaoRequirementHandlerTests`, `Domain/Contas/*` e os de `Infrastructure/`). Só referências.
-- [ ] T041 [P] [US1] Ajustar os usings dos testes de integração que citam tipos movidos
+- [X] T041 [P] [US1] Ajustar os usings dos testes de integração que citam tipos movidos
   (`rg -l "Bank.Domain.Transferencias|Bank.Application.Transferencias|MetricasTransferencias|ExtratoConsultas" it`),
   em especial `ApiTransferencias.cs`, `CartoesApiFactory.cs`, `LimiteTransferenciaTests.cs`,
   `LimiteDiarioTests.cs`, `DadosSensiveisTelemetriaTests.cs` e `OpenApiTests.cs`. Só referências.
-- [ ] T042 [US1] Testes novos que protegem o que a extração muda de lugar (escrever antes da T035 e
+- [X] T042 [US1] Testes novos que protegem o que a extração muda de lugar (escrever antes da T035 e
   rodar verdes na T046):
   - `it/LimitesInicializacaoTests.cs`: uma factory com `Transferencias:Limites:PessoaFisica:Diario`
     menor que o `PorOperacao` faz a API falhar na subida com `OptionsValidationException` e a mesma
@@ -382,7 +381,7 @@ verde; `FronteirasTests` com `ExcecoesConhecidas.Todas` vazia e o assembly de Tr
 
 ### Idempotência e concorrência (US2)
 
-- [ ] T044 [US2] Rodar, **sem mudar asserções**, `ConcorrenciaTransferenciaTests`, `ConcorrenciaLimiteTests`,
+- [X] T044 [US2] Rodar, **sem mudar asserções**, `ConcorrenciaTransferenciaTests`, `ConcorrenciaLimiteTests`,
   `IdempotenciaTransferenciaTests`, `AtomicidadeMovimentacaoTests`, `LimiteDiarioTests`,
   `TransferenciasTests`, `ConsultaTransferenciaTests`, `DestinatarioTests` e `ExtratoTests`. Conferir no
   código do módulo: bloqueio ordenado por `IMovimentacaoContas`, `ReadCommitted`, idempotência antes e
@@ -390,13 +389,19 @@ verde; `FronteirasTests` com `ExcecoesConhecidas.Todas` vazia e o assembly de Tr
 
 ### Fronteira (US4)
 
-- [ ] T045 [US4] Testes de arquitetura:
+- [X] T045 [US4] Testes de arquitetura:
   - `arq/IdentificadoresTipadosTests.cs`, `arq/SqlEmbutidoTests.cs` e `arq/Modulos/PontoDeRegistroTests.cs`
     passam a incluir Transferências, no padrão de Contas;
   - `arq/Modulos/DeteccaoRegrasTests.cs`: caso em que uma referência do núcleo antigo a um tipo interno de
     Transferências faz a regra falhar, no padrão dos casos existentes;
   - `arq/Modulos/ExcecoesConhecidas.cs` continua vazia.
-- [ ] T046 Verificar (primeiro ponto verde desde a T026):
+
+  **Como ficou**: `IdentificadoresTipadosTests` ganhou o `TransferenciasDbContext`; `PontoDeRegistroTests` e
+  `FronteirasTests` já cobrem o módulo pelo `CarregadorArquitetura` (todo `Bank.Modulos.*.dll`), sem mudança;
+  `SqlEmbutidoTests` entra na T049, quando o módulo passa a ter SQL. Em `DeteccaoRegrasTests` nada mudou: a
+  detecção de núcleo antigo ou host usando tipo interno de módulo (MOD-03 e MOD-06) é provada pelos módulos
+  de exemplo, que não podem referenciar um módulo real; foi assim também nas specs 018 e 019.
+- [X] T046 Verificar (primeiro ponto verde desde a T026):
   - `dotnet build back/Bank.slnx -warnaserror` e `dotnet test --solution back/Bank.slnx`;
   - `rg -n "Bank.Modulos.Transferencias\." back/src --glob "*.cs" | rg -v "Modulos/Transferencias/|\.Contratos"`
     só com os `RegistroModulos` e o `TelemetryExtensions`;

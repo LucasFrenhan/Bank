@@ -1,4 +1,3 @@
-using Bank.Domain.Transferencias;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Transferencias.Contratos;
 using Bank.SharedKernel;

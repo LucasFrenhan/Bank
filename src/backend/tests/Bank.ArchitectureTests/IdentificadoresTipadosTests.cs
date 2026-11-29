@@ -103,17 +103,22 @@ public class IdentificadoresTipadosTests
         Assert.True(violacoes.Count == 0, string.Join("; ", violacoes));
     }
 
-    public static TheoryData<string> Contextos() => ["Bank", "Identidade"];
+    public static TheoryData<string> Contextos() => ["Bank", "Identidade", "Transferencias"];
 
     [Theory]
     [MemberData(nameof(Contextos))]
     public void Infrastructure_PersisteTodoIdentificadorComoUuid(string nome)
     {
-        // Só monta o modelo; não abre conexão. Identidade tem contexto próprio (specs/018-modulo-identidade, R11).
-        using DbContext contexto = nome == "Bank"
-            ? new BankDbContext(new DbContextOptionsBuilder<BankDbContext>().UseNpgsql("Host=localhost").Options)
-            : new Bank.Modulos.Identidade.Infrastructure.Persistencia.IdentidadeDbContext(
-                new DbContextOptionsBuilder<Bank.Modulos.Identidade.Infrastructure.Persistencia.IdentidadeDbContext>().UseNpgsql("Host=localhost").Options);
+        // Só monta o modelo; não abre conexão. Identidade e Transferências têm contexto próprio (specs/018-modulo-identidade,
+        // R11; specs/020-modulo-transferencias, R10).
+        using DbContext contexto = nome switch
+        {
+            "Bank" => new BankDbContext(new DbContextOptionsBuilder<BankDbContext>().UseNpgsql("Host=localhost").Options),
+            "Identidade" => new Bank.Modulos.Identidade.Infrastructure.Persistencia.IdentidadeDbContext(
+                new DbContextOptionsBuilder<Bank.Modulos.Identidade.Infrastructure.Persistencia.IdentidadeDbContext>().UseNpgsql("Host=localhost").Options),
+            _ => new Bank.Modulos.Transferencias.Infrastructure.Persistencia.TransferenciasDbContext(
+                new DbContextOptionsBuilder<Bank.Modulos.Transferencias.Infrastructure.Persistencia.TransferenciasDbContext>().UseNpgsql("Host=localhost").Options),
+        };
 
         var propriedades = contexto.Model.GetEntityTypes()
             .SelectMany(e => e.GetProperties())

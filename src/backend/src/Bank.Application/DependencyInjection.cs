@@ -6,7 +6,6 @@ using Bank.Application.Notificacoes;
 using Bank.Application.Observabilidade;
 using Bank.Application.Processamento;
 using Bank.Application.Recebiveis;
-using Bank.Application.Transferencias;
 using Bank.Application.Usuarios;
 using Bank.SharedKernel.Calendario;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,11 +21,6 @@ public static class DependencyInjection
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddOptions<LimitesTransferenciaOptions>()
-            .BindConfiguration(LimitesTransferenciaOptions.Secao)
-            .ValidateOnStart();
-        services.AddSingleton<IValidateOptions<LimitesTransferenciaOptions>, ValidadorLimitesTransferenciaOptions>();
-
         services.AddOptions<CartoesOptions>()
             .BindConfiguration(CartoesOptions.Secao)
             .ValidateOnStart();
@@ -37,12 +31,6 @@ public static class DependencyInjection
         services.AddSingleton<MetricasCartoes>();
 
         services.AddScoped<RegistrarUsuario>();
-        services.AddSingleton<MetricasTransferencias>();
-        services.AddScoped<RealizarTransferencia>();
-        services.AddScoped<ConsultarDestinatario>();
-        services.AddScoped<ObterExtrato>();
-        services.AddScoped<ConsultarTransferencia>();
-        services.AddScoped<ConsultarLimites>();
 
         // Cartão de crédito (specs/014-cartao-credito-cobrancas)
         services.AddScoped<SolicitarCartao>();

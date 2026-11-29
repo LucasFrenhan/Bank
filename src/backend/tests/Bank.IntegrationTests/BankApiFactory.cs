@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Infrastructure.Persistencia;
+using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +69,15 @@ public class BankApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         _ = Server;
         return new ContasDbContext(new DbContextOptionsBuilder<ContasDbContext>().UseNpgsql(ConnectionString).Options);
+    }
+
+    /// <summary>
+    /// Abre um contexto de Transferências direto no banco desta fábrica (specs/020-modulo-transferencias, research R10).
+    /// </summary>
+    internal TransferenciasDbContext CriarContextoTransferencias()
+    {
+        _ = Server;
+        return new TransferenciasDbContext(new DbContextOptionsBuilder<TransferenciasDbContext>().UseNpgsql(ConnectionString).Options);
     }
 
     /// <summary>Escopo de serviços da API (para obter serviços registrados nos testes).</summary>

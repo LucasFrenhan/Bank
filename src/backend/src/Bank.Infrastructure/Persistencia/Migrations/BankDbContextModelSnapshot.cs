@@ -685,66 +685,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Bank.Domain.Transferencias.Transferencia", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<Guid>("CarteiraDestinoId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("carteira_destino_id");
-
-                    b.Property<Guid>("CarteiraOrigemId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("carteira_origem_id");
-
-                    b.Property<Guid>("ChaveIdempotencia")
-                        .HasColumnType("uuid")
-                        .HasColumnName("chave_idempotencia");
-
-                    b.Property<DateTimeOffset>("CriadoEm")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("criado_em");
-
-                    b.Property<string>("Descricao")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("descricao");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("status");
-
-                    b.Property<decimal>("Valor")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("valor");
-
-                    b.HasKey("Id")
-                        .HasName("pk_transferencias");
-
-                    b.HasIndex("CarteiraDestinoId")
-                        .HasDatabaseName("ix_transferencias_carteira_destino_id");
-
-                    b.HasIndex("CarteiraOrigemId", "ChaveIdempotencia")
-                        .IsUnique()
-                        .HasDatabaseName("ux_transferencias_origem_chave");
-
-                    b.HasIndex("CarteiraOrigemId", "CriadoEm")
-                        .HasDatabaseName("ix_transferencias_origem_criado_em");
-
-                    b.ToTable("transferencias", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_transferencias_origem_diferente_destino", "carteira_origem_id <> carteira_destino_id");
-
-                            t.HasCheckConstraint("ck_transferencias_status", "status = 'Concluida'");
-
-                            t.HasCheckConstraint("ck_transferencias_valor_positivo", "valor > 0");
-                        });
-                });
-
             modelBuilder.Entity("Bank.Infrastructure.Mensageria.EventoOutbox", b =>
                 {
                     b.Property<Guid>("Id")

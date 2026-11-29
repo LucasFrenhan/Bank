@@ -45,9 +45,6 @@ public static class DependencyInjection
         // Conexão do escopo compartilhada com os contextos dos módulos (specs/018-modulo-identidade, research R2).
         services.AddBancoCompartilhado(configuration).AddContextoDeDados<BankDbContext>();
         services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<ITransferenciaRepositorio, TransferenciaRepositorio>();
-        services.AddScoped<IUnidadeDeTransferencia, UnidadeDeTransferencia>();
-        services.AddScoped<IExtratoConsultas, ExtratoConsultas>();
         // Gravação no outbox para os módulos, na transação compartilhada (specs/020-modulo-transferencias, research R4).
         services.AddScoped<ISaidaDeEventos, SaidaDeEventosOutbox>();
         services.AddScoped<INotificacoesAuditoria, NotificacoesAuditoriaRepositorio>(); // spec 011, R2

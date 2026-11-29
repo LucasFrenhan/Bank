@@ -67,7 +67,7 @@ public class IdempotenciaTransferenciaTests(BankApiFactory factory) : IClassFixt
         Assert.Equal(1, status.Count(s => s == HttpStatusCode.Created));
         Assert.Equal(19, status.Count(s => s == HttpStatusCode.OK));
         Assert.Equal(8m, await SaldoAsync(client, pf));
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoTransferencias();
         Assert.Equal(1, await contexto.Transferencias.CountAsync(t => t.CarteiraOrigemId == CarteiraId.De(pf.CarteiraId), Ct));
     }
 

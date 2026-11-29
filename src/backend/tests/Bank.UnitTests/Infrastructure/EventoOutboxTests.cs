@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Bank.Infrastructure.Mensageria;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
 
 namespace Bank.UnitTests.Infrastructure;
 
