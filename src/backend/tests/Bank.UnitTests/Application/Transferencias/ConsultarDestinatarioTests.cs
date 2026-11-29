@@ -1,8 +1,9 @@
 using Bank.Application.Observabilidade;
-using Bank.Modulos.Transferencias.Application.Transferencias;
-using Bank.Modulos.Transferencias.Domain;
+using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.Modulos.Transferencias.Application.Transferencias;
+using Bank.Modulos.Transferencias.Domain;
 using Bank.SharedKernel;
 
 namespace Bank.UnitTests.Application.Transferencias;

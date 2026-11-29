@@ -1,5 +1,7 @@
 using Bank.Application;
 using Bank.Application.Processamento;
+using Bank.Modulos.Cartoes.Application.Observabilidade;
+using Bank.Modulos.Cartoes.Application.Processamento;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -47,6 +49,9 @@ public class CartoesApiFactory : BankApiFactory
         {
             servicos.AddSingleton<TimeProvider>(Relogio);
             servicos.AddProcessamento();
+            // Rotina de Cartões sem o serviço hospedado do Worker (specs/021-modulo-cartoes, research R9).
+            servicos.AddSingleton<MetricasProcessamentoCartoes>();
+            servicos.AddScoped<ProcessarCartoesDoDia>();
         });
     }
 }

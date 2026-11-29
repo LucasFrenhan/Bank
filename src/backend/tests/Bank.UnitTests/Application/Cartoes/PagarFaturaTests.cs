@@ -1,5 +1,5 @@
-using Bank.Application.Faturas;
-using Bank.Domain.Cartoes;
+using Bank.Modulos.Cartoes.Application.Faturas;
+using Bank.Modulos.Cartoes.Domain;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
@@ -7,7 +7,7 @@ using Bank.Modulos.Transferencias.Domain;
 using Bank.SharedKernel.Aplicacao;
 using Bank.UnitTests.Application.Transferencias;
 
-namespace Bank.UnitTests.Application;
+namespace Bank.UnitTests.Application.Cartoes;
 
 /// <summary>Consulta e pagamento de faturas (specs/014-cartao-credito-cobrancas, US4 e US5; FR-027 a FR-028a).</summary>
 public sealed class PagarFaturaTests : IDisposable
@@ -112,7 +112,7 @@ public sealed class PagarFaturaTests : IDisposable
     public async Task Listar_IncluiOCicloAtual_EObterDetalha()
     {
         var (pf, _) = ComFaturaDisponivel();
-        var listar = new ListarFaturas(_banco, _banco, new MonitorDeOpcoes<Bank.Application.Cartoes.CartoesOptions>(_banco.Opcoes), _banco.Calendario, _banco.Relogio);
+        var listar = new ListarFaturas(_banco, _banco, new MonitorDeOpcoes<Bank.Modulos.Cartoes.Application.Cartoes.CartoesOptions>(_banco.Opcoes), _banco.Calendario, _banco.Relogio);
 
         var lista = (await listar.ExecutarAsync(new ListarFaturasConsulta(pf.Id, null, null), Ct)).Valor;
         Assert.Equal(["2027-01", "2026-12"], lista.Itens.Select(f => f.Competencia.ToString()));

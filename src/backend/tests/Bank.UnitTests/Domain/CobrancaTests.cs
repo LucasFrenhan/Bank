@@ -1,10 +1,11 @@
-using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Recebiveis;
 using Bank.Modulos.Cartoes.Contratos;
+using Bank.Modulos.Cartoes.Domain;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.UnitTests.Application.Cartoes;
 
 namespace Bank.UnitTests.Domain;
 

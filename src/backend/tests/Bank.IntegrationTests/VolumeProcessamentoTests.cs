@@ -16,7 +16,7 @@ public class VolumeProcessamentoTests(CartoesApiFactory factory) : IClassFixture
     {
         using var client = factory.CreateClient();
         var pj = await CriarPjAsync(client);
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoCartoes();
         await contexto.Database.ExecuteSqlRawAsync(
             """
             INSERT INTO identidade.usuarios (id, nome_completo, email, documento, tipo_conta, senha_hash, criado_em)

@@ -1,10 +1,11 @@
 using Bank.Application.Abstracoes;
-using Bank.Application.Cartoes;
-using Bank.Domain.Cartoes;
+using Bank.Modulos.Cartoes.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.Cartoes;
 using Bank.Modulos.Cartoes.Contratos;
+using Bank.Modulos.Cartoes.Domain;
 using Bank.Modulos.Identidade.Contratos;
 
-namespace Bank.UnitTests.Application;
+namespace Bank.UnitTests.Application.Cartoes;
 
 /// <summary>
 /// Contrato de pagamento de Cartões (specs/021-modulo-cartoes, US2; FR-006, FR-007, FR-009, FR-010; research R4 a R6,

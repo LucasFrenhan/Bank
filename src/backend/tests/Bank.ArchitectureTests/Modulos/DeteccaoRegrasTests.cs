@@ -28,6 +28,9 @@ public class DeteccaoRegrasTests
         // Web comum (specs/018-modulo-identidade, research R10): Alfa.Endpoints e o tradutor usam ASP.NET Core sem violação.
         new("MOD-05", "Bank.SharedKernel.Web.Exemplo.WebComumUsaModulo", $"{Alfa}.Contratos.AlfaResumo"),
         new("MOD-07", $"{Gama}.Application.AplicacaoUsaWebComum", TradutorWeb),
+
+        // Núcleo antigo usando o interno de Cartões em vez do contrato (specs/021-modulo-cartoes, US4, Independent Test).
+        new("MOD-06", "Bank.Domain.Exemplo.NucleoUsaCartaoInterno", "Bank.Modulos.Cartoes.Domain.Cartao"),
     ];
 
     private static readonly IReadOnlyList<Violacao> Encontradas = RegrasFronteira.Avaliar(CarregadorArquitetura.Exemplos());

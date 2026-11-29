@@ -1,5 +1,6 @@
 using Bank.Infrastructure.Mensageria;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
 using Bank.UnitTests.Application;
 using Microsoft.Extensions.Logging.Abstractions;

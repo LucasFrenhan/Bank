@@ -1,7 +1,9 @@
 using Bank.Application.Processamento;
 using Bank.Domain.Recebiveis;
+using Bank.Modulos.Cartoes.Application.Processamento;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Transferencias.Domain;
+using Bank.UnitTests.Application.Cartoes;
 using Bank.UnitTests.Application.Transferencias;
 
 namespace Bank.UnitTests.Application;

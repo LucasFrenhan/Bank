@@ -1,8 +1,8 @@
 using System.Globalization;
-using Bank.Application.Cartoes;
+using Bank.Modulos.Cartoes.Application.Cartoes;
 using Bank.SharedKernel.Aplicacao;
 
-namespace Bank.UnitTests.Application;
+namespace Bank.UnitTests.Application.Cartoes;
 
 /// <summary>Configuração e entradas comuns (specs/014-cartao-credito-cobrancas, FR-005, FR-012, FR-028a).</summary>
 public class CartoesOptionsTests

@@ -1,13 +1,13 @@
-using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Recebiveis;
 using Bank.Modulos.Cartoes.Contratos;
+using Bank.Modulos.Cartoes.Domain;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
 
-namespace Bank.UnitTests;
+namespace Bank.UnitTests.Application.Cartoes;
 
 /// <summary>Cartões, cobranças e pagamentos para os testes da spec 014.</summary>
 internal static class CartoesDeTeste
@@ -16,7 +16,7 @@ internal static class CartoesDeTeste
     public static readonly DateOnly Hoje = new(2026, 11, 24);
     public static readonly NumeroCartao Numero = NumeroCartao.DePrefixo("400000123456789");
 
-    public static Cartao Cartao(decimal limite = 5000m, UsuarioId? usuario = null) => Bank.Domain.Cartoes.Cartao.Emitir(
+    public static Cartao Cartao(decimal limite = 5000m, UsuarioId? usuario = null) => Bank.Modulos.Cartoes.Domain.Cartao.Emitir(
         CartaoId.Novo(Agora), usuario ?? UsuarioId.Novo(Agora), Bandeira.Visa, "Lucas Silva", ValidadeCartao.DaEmissao(Hoje), 0,
         Numero.UltimosDigitos, "impressao", limite, Agora);
 
@@ -24,7 +24,7 @@ internal static class CartoesDeTeste
         Bank.Domain.Cobrancas.Cobranca.Emitir(lojista ?? UsuarioId.Novo(Agora), CarteiraId.Novo(Agora), ValorMonetario.Criar(valor).Valor, descricao, CodigoCobranca.Novo(), Agora);
 
     public static Fatura Fatura(Cartao cartao, DateOnly? dataCompra = null) =>
-        Bank.Domain.Cartoes.Fatura.Abrir(cartao.Id, CompetenciaFatura.De(dataCompra ?? Hoje), Agora);
+        Bank.Modulos.Cartoes.Domain.Fatura.Abrir(cartao.Id, CompetenciaFatura.De(dataCompra ?? Hoje), Agora);
 
     public static PagamentoComCartao Pagar(Cobranca cobranca, Cartao cartao, Fatura fatura, DateOnly? dataCompra = null) =>
         PagamentoComCartao.Executar(cobranca, cartao, fatura, "Cafeteria Ltda", dataCompra ?? Hoje, Guid.NewGuid(), Agora).Valor;

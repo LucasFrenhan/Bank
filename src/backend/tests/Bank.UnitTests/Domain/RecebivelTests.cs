@@ -1,4 +1,5 @@
 using Bank.Domain.Recebiveis;
+using Bank.UnitTests.Application.Cartoes;
 
 namespace Bank.UnitTests.Domain;
 

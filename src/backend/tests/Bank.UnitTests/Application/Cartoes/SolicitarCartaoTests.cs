@@ -1,11 +1,12 @@
 using Bank.Application.Abstracoes;
-using Bank.Application.Cartoes;
-using Bank.Domain.Cartoes;
+using Bank.Modulos.Cartoes.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.Cartoes;
+using Bank.Modulos.Cartoes.Domain;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.UnitTests.Application.Transferencias;
 
-namespace Bank.UnitTests.Application;
+namespace Bank.UnitTests.Application.Cartoes;
 
 /// <summary>Emissão e consulta do cartão (specs/014-cartao-credito-cobrancas, US1; research R1).</summary>
 public sealed class SolicitarCartaoTests : IDisposable
@@ -53,7 +54,7 @@ public sealed class SolicitarCartaoTests : IDisposable
         Assert.Equal(ErrosCartao.JaExistente, Assert.Single((await CasoDeUso().ExecutarAsync(new SolicitarCartaoComando(pf.Id, "001"), Ct)).Erros));
 
         var outra = _banco.CriarPf();
-        _banco.Confirmacoes.Enqueue(ResultadoGravacao.CartaoDoUsuarioDuplicado);
+        _banco.ConfirmacoesCartoes.Enqueue(ResultadoGravacaoCartoes.CartaoDoUsuarioDuplicado);
         Assert.Equal(ErrosCartao.JaExistente, Assert.Single((await CasoDeUso().ExecutarAsync(new SolicitarCartaoComando(outra.Id, "001"), Ct)).Erros));
         Assert.Single(_banco.Cartoes);
     }
@@ -62,8 +63,8 @@ public sealed class SolicitarCartaoTests : IDisposable
     public async Task NumeroDuplicado_TentaAProximaVariacao()
     {
         var pf = _banco.CriarPf();
-        _banco.Confirmacoes.Enqueue(ResultadoGravacao.NumeroDeCartaoDuplicado);
-        _banco.Confirmacoes.Enqueue(ResultadoGravacao.NumeroDeCartaoDuplicado);
+        _banco.ConfirmacoesCartoes.Enqueue(ResultadoGravacaoCartoes.NumeroDeCartaoDuplicado);
+        _banco.ConfirmacoesCartoes.Enqueue(ResultadoGravacaoCartoes.NumeroDeCartaoDuplicado);
 
         var resultado = await CasoDeUso().ExecutarAsync(new SolicitarCartaoComando(pf.Id, "001"), Ct);
 
@@ -77,7 +78,7 @@ public sealed class SolicitarCartaoTests : IDisposable
         var pf = _banco.CriarPf();
         for (var i = 0; i < 5; i++)
         {
-            _banco.Confirmacoes.Enqueue(ResultadoGravacao.NumeroDeCartaoDuplicado);
+            _banco.ConfirmacoesCartoes.Enqueue(ResultadoGravacaoCartoes.NumeroDeCartaoDuplicado);
         }
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => CasoDeUso().ExecutarAsync(new SolicitarCartaoComando(pf.Id, "001"), Ct));

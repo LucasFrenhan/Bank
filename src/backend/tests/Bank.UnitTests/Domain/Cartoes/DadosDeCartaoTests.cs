@@ -1,6 +1,6 @@
-using Bank.Domain.Cartoes;
+using Bank.Modulos.Cartoes.Domain;
 
-namespace Bank.UnitTests.Domain;
+namespace Bank.UnitTests.Domain.Cartoes;
 
 /// <summary>Value objects do cartão (specs/014-cartao-credito-cobrancas, FR-004, FR-008, FR-015).</summary>
 public class DadosDeCartaoTests

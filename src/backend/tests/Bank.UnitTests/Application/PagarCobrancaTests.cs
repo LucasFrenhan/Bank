@@ -1,10 +1,12 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Cobrancas;
 using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
+using Bank.UnitTests.Application.Cartoes;
 using Bank.UnitTests.Application.Transferencias;
 
 namespace Bank.UnitTests.Application;

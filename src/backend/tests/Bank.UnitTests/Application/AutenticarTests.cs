@@ -1,4 +1,5 @@
 using Bank.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Identidade.Application.Abstracoes;
 using Bank.Modulos.Identidade.Application.Autenticacao;
 using Bank.Modulos.Identidade.Application.Observabilidade;

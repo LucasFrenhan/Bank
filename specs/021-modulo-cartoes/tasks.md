@@ -419,48 +419,48 @@ fronteira passa com a lista vazia.
 **Independent Test**: suíte inteira verde (T058); `FronteirasTests` com `ExcecoesConhecidas.Todas`
 vazia; `ContratoHttpCartoesTests` igual à `main`.
 
-- [ ] T046 [US1] Hosts:
+- [X] T046 [US1] Hosts:
   - `api/Program.cs`: sem `MapCartoesEndpoints` e `MapFaturasEndpoints`;
   - `api/Observability/TelemetryExtensions.cs`: `ModuloCartoes.NomeMedidor` no lugar de
     `MetricasCartoes.NomeMeter`;
   - `wrk/Observability/TelemetriaWorker.cs`: `ModuloCartoes.NomeFonteProcessamento` e
     `ModuloCartoes.NomeMedidorProcessamento` (mesmos valores de hoje).
-- [ ] T047 [P] [US1] Testes de domínio para `ut/Domain/Cartoes/` com `git mv`: `CartaoTests`, `FaturaTests`,
+- [X] T047 [P] [US1] Testes de domínio para `ut/Domain/Cartoes/` com `git mv`: `CartaoTests`, `FaturaTests`,
   `LancamentoCartaoTests`, `DadosDeCartaoTests`; namespace `Bank.UnitTests.Domain.Cartoes`; só usings.
-- [ ] T048 [P] [US1] Testes de aplicação para `ut/Application/Cartoes/` com `git mv`: `SolicitarCartaoTests`,
+- [X] T048 [P] [US1] Testes de aplicação para `ut/Application/Cartoes/` com `git mv`: `SolicitarCartaoTests`,
   `PagarFaturaTests`, `CartoesOptionsTests`, `PagamentosCartoesTests`, `ProcessarCartoesDoDiaTests`,
   `DublesCartoes` e `ut/CartoesDeTeste.cs`; dublês de unidade passam a implementar `IUnidadeDeCartoes`.
-- [ ] T049 [P] [US1] `git mv ut/Infrastructure/DadosCartaoHmacTests.cs ut/Infrastructure/Cartoes/`; só
+- [X] T049 [P] [US1] `git mv ut/Infrastructure/DadosCartaoHmacTests.cs ut/Infrastructure/Cartoes/`; só
   usings.
-- [ ] T050 [P] [US1] Usings nos demais testes unitários que citam Cartões: `CobrancasTests`,
+- [X] T050 [P] [US1] Usings nos demais testes unitários que citam Cartões: `CobrancasTests`,
   `CobrancaTests`, `PagarCobrancaTests`, `ProcessarDiaTests`, `LeitorCobrancaPagaTests`.
-- [ ] T051 [P] [US1] Testes de integração: `BankApiFactory`, `CartoesApiFactory`, `CartoesTests`,
+- [X] T051 [P] [US1] Testes de integração: `BankApiFactory`, `CartoesApiFactory`, `CartoesTests`,
   `PagamentoCobrancaTests`, `PagamentoFaturaTests`, `ProcessamentoDiarioTests`,
   `RestricoesCartoesTests` e os demais que resolvem tipos de Cartões passam a usar `CartoesDbContext`
   e os tipos internos via `InternalsVisibleTo`. Só referências.
-- [ ] T052 [US4] Arquitetura:
+- [X] T052 [US4] Arquitetura:
   - `arq/IdentificadoresTipadosTests.cs`: `"Cartoes"` em `Contextos()` com o `CartoesDbContext`;
   - `arq/SqlEmbutidoTests.cs`: `ModuloCartoes_ArquivosSqlEstaoEmbutidosEPodemSerLidos` com
     `Consultas/BloquearCartao.sql` (os de procedures entram na T062);
   - `arq/Modulos/PontoDeRegistroTests` (e demais testes de módulo) com Cartões;
   - `ExcecoesConhecidas` continua vazia.
-- [ ] T053 [US4] Fronteira por busca (quickstart, passo 1): os dois `grep` devolvem só o esperado.
-- [ ] T054 [US4] Teste de fronteira negativo (US4, Independent Test): acrescentar em
+- [X] T053 [US4] Fronteira por busca (quickstart, passo 1): os dois `grep` devolvem só o esperado.
+- [X] T054 [US4] Teste de fronteira negativo (US4, Independent Test): acrescentar em
   `back/tests/Bank.ArchitectureTests.Exemplos`, no padrão dos exemplos das specs 018 a 020, um caso em
   que um tipo do núcleo antigo referencia `Bank.Modulos.Cartoes.Domain.Cartao` e conferir que a regra
   de `FronteirasTests` o acusa.
-- [ ] T055 [US1] Criar o teste de contrato HTTP (falha primeiro se algo mudou):
+- [X] T055 [US1] Criar o teste de contrato HTTP (falha primeiro se algo mudou):
   `it/Contratos/ContratoHttpCartoesTests.cs`, no padrão do `ContratoHttpTransferenciasTests`, comparando
   as rotas de `/api/v1/cartoes` e `/api/v1/faturas` e o schema `BandeiraResposta` com
   `it/Contratos/openapi-cartoes.main.json` (T001).
-- [ ] T056 [US1] Conferir no OpenAPI que há um só schema `BandeiraResposta` (sem `BandeiraResposta2`).
-- [ ] T057 [US2] Só verificação, sem mudança de asserção:
+- [X] T056 [US1] Conferir no OpenAPI que há um só schema `BandeiraResposta` (sem `BandeiraResposta2`).
+- [X] T057 [US2] Só verificação, sem mudança de asserção:
   - pagamento de cobrança: `ConcorrenciaPagamentoTests`, `it/PagamentoCobrancaTests.cs`,
     `AtomicidadeMovimentacaoTests` (casos de cobrança) e `DadosSensiveisCartaoTests`;
   - pagamento de fatura (US1, cenários 2 a 4; FR-004): `it/PagamentoFaturaTests.cs`, `FaturasTests` e os
     casos de fatura de `AtomicidadeMovimentacaoTests` (saldo insuficiente e falha depois do débito sem
     débito, lançamento, mudança de fatura nem de limite).
-- [ ] T058 [US1] Verificar: `dotnet build back/Bank.slnx -warnaserror` e suíte inteira verde (**primeiro
+- [X] T058 [US1] Verificar: `dotnet build back/Bank.slnx -warnaserror` e suíte inteira verde (**primeiro
   ponto verde desde a T037**). Commit `refactor(cartoes): hosts e testes pelo módulo Cartões`.
 
 **Checkpoint**: Cartões extraído; contrato HTTP idêntico; fronteira com zero exceções.

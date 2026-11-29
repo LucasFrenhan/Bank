@@ -1,8 +1,9 @@
-using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Recebiveis;
 using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Cartoes.Contratos;
+using Bank.Modulos.Cartoes.Domain;
+using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Contratos;
 using Bank.SharedKernel;
 using Microsoft.EntityFrameworkCore;
@@ -137,7 +138,7 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
             """, Ct);
 
         await migrator.MigrateAsync("AdicionarCartoesCobrancasERecebiveis", Ct);
-        Assert.Equal(["001", "002"], await contexto.Bandeiras.OrderBy(b => b.Codigo).Select(b => b.Codigo).ToListAsync(Ct));
+        Assert.Equal(["001", "002"], await contexto.Database.SqlQueryRaw<string>("SELECT codigo AS \"Value\" FROM bandeiras ORDER BY codigo").ToListAsync(Ct));
         await migrator.MigrateAsync("AdicionarDadosBancariosCarteira", Ct);
         await migrator.MigrateAsync("AdicionarCartoesCobrancasERecebiveis", Ct);
 
@@ -151,7 +152,8 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
     {
         using var client = factory.CreateClient();
         await using var contexto = factory.CriarContexto();
-        if (await contexto.LancamentosFatura.AnyAsync(Ct))
+        await using var cartoes = factory.CriarContextoCartoes();
+        if (await cartoes.LancamentosFatura.AnyAsync(Ct))
         {
             return;
         }
@@ -171,8 +173,10 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
         var compra = CompraCartao.De(autorizacao, referencia, cobranca.Descricao, cobranca.Valor, fatura, "Loja", hoje, agora);
         var decisao = new DecisaoBandeira(ResultadoDecisao.Aprovada, null, autorizacao.CodigoBandeira, autorizacao.UltimosDigitos, autorizacao.CodigoAutorizacao, cartao.Id.Valor, hoje, agora);
         var execucao = PagamentoCobranca.Executar(cobranca, cartao.UsuarioId, decisao, "Loja").Valor;
-        contexto.AddRange(cartao, cobranca, fatura, autorizacao, compra, execucao.Recebivel, fatura.Lancar(compra, agora));
+        contexto.AddRange(cobranca, execucao.Recebivel);
         await contexto.SaveChangesAsync(Ct);
+        cartoes.AddRange(cartao, fatura, autorizacao, compra, fatura.Lancar(compra, agora));
+        await cartoes.SaveChangesAsync(Ct);
         Assert.Equal(SituacaoRecebivel.Pendente, execucao.Recebivel.Situacao);
     }
 }

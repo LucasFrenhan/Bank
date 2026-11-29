@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Infrastructure.Persistencia;
 using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
@@ -78,6 +79,16 @@ public class BankApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         _ = Server;
         return new TransferenciasDbContext(new DbContextOptionsBuilder<TransferenciasDbContext>().UseNpgsql(ConnectionString).Options);
+    }
+
+    /// <summary>
+    /// Abre um contexto de Cartões direto no banco desta fábrica: bandeiras, cartões, autorizações, compras, faturas e
+    /// lançamentos (specs/021-modulo-cartoes, research R12).
+    /// </summary>
+    internal CartoesDbContext CriarContextoCartoes()
+    {
+        _ = Server;
+        return new CartoesDbContext(new DbContextOptionsBuilder<CartoesDbContext>().UseNpgsql(ConnectionString).Options);
     }
 
     /// <summary>Escopo de serviços da API (para obter serviços registrados nos testes).</summary>

@@ -1,6 +1,7 @@
-using Bank.Domain.Cartoes;
+using Bank.Modulos.Cartoes.Domain;
+using Bank.UnitTests.Application.Cartoes;
 
-namespace Bank.UnitTests.Domain;
+namespace Bank.UnitTests.Domain.Cartoes;
 
 /// <summary>Ciclo, situação, pagamento e juros (specs/014-cartao-credito-cobrancas, FR-024 a FR-028a).</summary>
 public class FaturaTests

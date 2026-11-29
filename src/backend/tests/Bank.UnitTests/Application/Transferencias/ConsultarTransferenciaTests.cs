@@ -1,4 +1,5 @@
 using Bank.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.Modulos.Transferencias.Application.Abstracoes;

@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using Bank.Infrastructure.Seguranca;
+using Bank.Modulos.Cartoes.Infrastructure.Seguranca;
 using Bank.Modulos.Identidade.Domain.Sessoes;
 using Bank.Modulos.Identidade.Infrastructure.Seguranca;
 

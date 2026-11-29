@@ -25,3 +25,12 @@ namespace Bank.SharedKernel.Web.Exemplo
         public static Microsoft.AspNetCore.Http.IResult Traduzir() => Microsoft.AspNetCore.Http.Results.NoContent();
     }
 }
+
+namespace Bank.Modulos.Cartoes.Domain
+{
+    /// <summary>Isca com o nome do cartão interno do módulo Cartões (specs/021-modulo-cartoes, US4).</summary>
+    internal sealed class Cartao
+    {
+        public string UltimosDigitos { get; } = "7899";
+    }
+}

@@ -1,4 +1,4 @@
-using Bank.Infrastructure.Seguranca;
+using Bank.Modulos.Cartoes.Infrastructure.Seguranca;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Sessoes;
 using Bank.Modulos.Identidade.Domain.Usuarios;

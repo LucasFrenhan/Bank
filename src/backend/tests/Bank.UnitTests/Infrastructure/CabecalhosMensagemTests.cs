@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using Bank.Infrastructure.Mensageria;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
 using RabbitMQ.Client;
 

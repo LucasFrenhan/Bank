@@ -1,13 +1,16 @@
 using Bank.Application.Abstracoes;
-using Bank.Application.Cartoes;
 using Bank.Application.Cobrancas;
-using Bank.Application.Faturas;
 using Bank.Application.Observabilidade;
 using Bank.Application.Processamento;
 using Bank.Application.Recebiveis;
-using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Recebiveis;
+using Bank.Modulos.Cartoes.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.Cartoes;
+using Bank.Modulos.Cartoes.Application.Faturas;
+using Bank.Modulos.Cartoes.Application.Observabilidade;
+using Bank.Modulos.Cartoes.Application.Processamento;
+using Bank.Modulos.Cartoes.Domain;
 using Bank.Modulos.Contas.Application.Abstracoes;
 using Bank.Modulos.Contas.Application.Movimentacoes;
 using Bank.Modulos.Contas.Contratos;
@@ -19,7 +22,7 @@ using Bank.SharedKernel;
 using Bank.SharedKernel.Calendario;
 using Bank.UnitTests.Application.Transferencias;
 
-namespace Bank.UnitTests.Application;
+namespace Bank.UnitTests.Application.Cartoes;
 
 /// <summary>Relógio que os testes avançam.</summary>
 internal sealed class RelogioDeTeste(DateTimeOffset agora) : TimeProvider
@@ -54,7 +57,7 @@ internal sealed class DadosCartaoFalsos : IDadosCartao
 /// verificam o que foi gravado em <see cref="ConfirmarAsync"/>); a atomicidade real é dos testes de integração.
 /// </summary>
 internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICartaoRepositorio, ICobrancaRepositorio, ICobrancaConsultas, IFaturaRepositorio,
-    IFaturaConsultas, IRecebivelRepositorio, IRecebivelConsultas, ICarteiraRepositorio, IUnidadeDeTrabalhoNucleo, IDisposable
+    IFaturaConsultas, IRecebivelRepositorio, IRecebivelConsultas, ICarteiraRepositorio, IUnidadeDeTrabalhoNucleo, IUnidadeDeCartoes, IDisposable
 {
     private readonly List<Action> _pendentes = [];
     private bool _emTransacao;
@@ -94,6 +97,9 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     /// <summary>Resultado das próximas confirmações, em ordem (simula restrições únicas).</summary>
     public Queue<ResultadoGravacao> Confirmacoes { get; } = new();
+
+    /// <summary>Resultado das próximas confirmações dos casos de uso de Cartões (specs/021-modulo-cartoes, research R12).</summary>
+    public Queue<ResultadoGravacaoCartoes> ConfirmacoesCartoes { get; } = new();
 
     /// <summary>Executado quando uma entidade é bloqueada (simula outra requisição).</summary>
     public Action? AoBloquear { get; set; }
@@ -193,18 +199,25 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         return Task.CompletedTask;
     }
 
-    public Task<ResultadoGravacao> ConfirmarAsync(CancellationToken cancellationToken)
+    public Task<ResultadoGravacao> ConfirmarAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(Confirmar(Confirmacoes, ResultadoGravacao.Ok));
+
+    Task<ResultadoGravacaoCartoes> IUnidadeDeCartoes.ConfirmarAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(Confirmar(ConfirmacoesCartoes, ResultadoGravacaoCartoes.Ok));
+
+    private T Confirmar<T>(Queue<T> forcados, T ok)
+        where T : struct, Enum
     {
         Assert.True(_emTransacao, "Sem transação.");
         _emTransacao = false;
-        var resultado = Confirmacoes.TryDequeue(out var forcado) ? forcado : ResultadoGravacao.Ok;
-        if (resultado == ResultadoGravacao.Ok)
+        var resultado = forcados.TryDequeue(out var forcado) ? forcado : ok;
+        if (resultado.Equals(ok))
         {
             _pendentes.ForEach(gravar => gravar());
         }
 
         _pendentes.Clear();
-        return Task.FromResult(resultado);
+        return resultado;
     }
 
     public Task DesfazerAsync(CancellationToken cancellationToken)

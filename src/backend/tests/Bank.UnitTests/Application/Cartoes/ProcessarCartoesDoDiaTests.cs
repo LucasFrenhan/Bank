@@ -1,9 +1,10 @@
 using Bank.Application.Processamento;
-using Bank.Domain.Cartoes;
+using Bank.Modulos.Cartoes.Application.Processamento;
+using Bank.Modulos.Cartoes.Domain;
 using Bank.UnitTests.Application.Transferencias;
 using Microsoft.Extensions.Logging;
 
-namespace Bank.UnitTests.Application;
+namespace Bank.UnitTests.Application.Cartoes;
 
 /// <summary>
 /// Rotina diária de Cartões (specs/014-cartao-credito-cobrancas, FR-022, FR-023, FR-031; research R7): os casos de

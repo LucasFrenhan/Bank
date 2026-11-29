@@ -37,3 +37,12 @@ namespace Bank.SharedKernel.Web.Exemplo
         public static string Nome(AlfaResumo resumo) => resumo.Nome;
     }
 }
+
+namespace Bank.Domain.Exemplo
+{
+    /// <summary>MOD-06: o núcleo antigo usa o interno do módulo Cartões em vez do contrato (specs/021-modulo-cartoes, US4).</summary>
+    internal static class NucleoUsaCartaoInterno
+    {
+        public static string Digitos(Modulos.Cartoes.Domain.Cartao cartao) => cartao.UltimosDigitos;
+    }
+}

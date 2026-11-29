@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Bank.Infrastructure.Mensageria;
 using Bank.Infrastructure.Mensageria.Contratos;
+using Bank.UnitTests.Application.Cartoes;
 using RabbitMQ.Client;
 
 namespace Bank.UnitTests.Infrastructure;

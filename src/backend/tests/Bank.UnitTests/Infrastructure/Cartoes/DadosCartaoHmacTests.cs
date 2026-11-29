@@ -1,10 +1,11 @@
-using Bank.Domain.Cartoes;
-using Bank.Infrastructure.Seguranca;
+using Bank.Modulos.Cartoes.Domain;
+using Bank.Modulos.Cartoes.Infrastructure.Seguranca;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.UnitTests.Application.Cartoes;
 using Microsoft.Extensions.Options;
 
-namespace Bank.UnitTests.Infrastructure;
+namespace Bank.UnitTests.Infrastructure.Cartoes;
 
 /// <summary>Derivação do número e do CVV (specs/014-cartao-credito-cobrancas, FR-004, FR-008; research R1, R3).</summary>
 public class DadosCartaoHmacTests
@@ -107,7 +108,7 @@ public class DadosCartaoHmacTests
     public void Chave_ExigeAoMenos32Bytes(string chave, bool valida) =>
         Assert.Equal(valida, new ValidadorChaveCartoesOptions().Validate(null, new ChaveCartoesOptions { ChaveDerivacao = chave }).Succeeded);
 
-    private (Cartao Cartao, Bank.Application.Abstracoes.DadosDerivados Dados) Emitir()
+    private (Cartao Cartao, Bank.Modulos.Cartoes.Application.Abstracoes.DadosDerivados Dados) Emitir()
     {
         var dados = _dados.Derivar(Id, Bandeira.Visa, 0, Validade);
         var cartao = Cartao.Emitir(Id, UsuarioId.Novo(DateTimeOffset.UtcNow), Bandeira.Visa, "Lucas Silva", Validade, 0,

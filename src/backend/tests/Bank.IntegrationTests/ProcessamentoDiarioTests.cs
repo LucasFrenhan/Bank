@@ -1,7 +1,9 @@
 using Bank.Application.Processamento;
-using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Cartoes.Application.Processamento;
+using Bank.Modulos.Cartoes.Domain;
+using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -281,7 +283,7 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
     /// <summary>Compras de faturas liberadas lançadas exatamente uma vez, na própria fatura, e totais coerentes (SC-005, SC-006).</summary>
     private async Task AssertCadaCompraLancadaUmaVezAsync()
     {
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoCartoes();
         Assert.Equal(0, await contexto.ComprasCartao.CountAsync(
             c => contexto.Faturas.Any(f => f.Id == c.FaturaId && f.LiberadaEm != null) && contexto.LancamentosFatura.Count(l => l.CompraId == c.Id && l.FaturaId == c.FaturaId) != 1, Ct));
         Assert.Equal(0, await contexto.Faturas.CountAsync(

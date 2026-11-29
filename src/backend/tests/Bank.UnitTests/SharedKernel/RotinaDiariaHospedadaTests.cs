@@ -2,6 +2,7 @@ using System.Globalization;
 using Bank.SharedKernel.Calendario;
 using Bank.SharedKernel.Infrastructure.Hospedagem;
 using Bank.UnitTests.Application;
+using Bank.UnitTests.Application.Cartoes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 

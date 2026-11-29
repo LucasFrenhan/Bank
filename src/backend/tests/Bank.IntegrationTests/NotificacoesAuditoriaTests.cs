@@ -1,9 +1,11 @@
 using System.Collections.Concurrent;
 using Bank.Application.Abstracoes;
 using Bank.Domain.Notificacoes;
-using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Cartoes.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

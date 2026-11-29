@@ -1,7 +1,8 @@
 using Bank.Domain.Recebiveis;
 using Bank.Modulos.Contas.Contratos;
+using Bank.UnitTests.Application.Cartoes;
 
-namespace Bank.UnitTests.Domain;
+namespace Bank.UnitTests.Domain.Cartoes;
 
 /// <summary>
 /// Movimentações da carteira por fatura e recebível (specs/014-cartao-credito-cobrancas, FR-034; research R14), pedidas a
