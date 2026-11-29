@@ -18,6 +18,15 @@ public class MigracaoOrigemLancamentoTests
     private const string AntesDaFase1 = "20261128205710_RemoverDependenciasDeIdentidade";
     private const string Fase1 = "_AdicionarOrigemAosLancamentos";
     private const string Fase3 = "_DeixarDeExigirColunasAntigasDeOrigem";
+    private const string Fase4 = "_RemoverColunasAntigasDeOrigem";
+
+    private static readonly string[] ColunasAntigas = ["transferencia_id", "fatura_id", "recebivel_id"];
+
+    private static readonly string[] ChavesEIndicesAntigos =
+    [
+        "fk_lancamentos_transferencias", "fk_lancamentos_faturas", "fk_lancamentos_recebiveis",
+        "ix_lancamentos_transferencia_id", "ux_lancamentos_fatura_id", "ux_lancamentos_recebivel_id",
+    ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -93,6 +102,73 @@ public class MigracaoOrigemLancamentoTests
         {
             comando.Parameters.AddWithValue("id", novo);
             Assert.Equal(transferencia, (Guid?)await comando.ExecuteScalarAsync(Ct));
+        }
+    }
+
+    [Fact]
+    public async Task Fase4_RemoveColunasEChaves_EValidaAOrigem()
+    {
+        var connectionString = await PostgresCompartilhado.CriarConnectionStringAsync();
+        await MigrarAsync(connectionString, AntesDaFase1);
+        var dados = await PopularAsync(connectionString);
+        var antes = await FotografarAsync(connectionString);
+        var fase3 = await MigracaoAsync(connectionString, Fase3);
+
+        await MigrarAsync(connectionString, await MigracaoAsync(connectionString, Fase4));
+
+        await AssertOrigemAsync(connectionString, dados);
+        Assert.Equal(antes, await FotografarAsync(connectionString));
+        await AssertTriggerAtivoAsync(connectionString);
+        foreach (var coluna in ColunasAntigas)
+        {
+            Assert.False(await ColunaExisteAsync(connectionString, coluna));
+        }
+
+        foreach (var restricao in ChavesEIndicesAntigos)
+        {
+            Assert.False(await RestricaoOuIndiceExisteAsync(connectionString, restricao), restricao);
+        }
+
+        foreach (var restricao in new[] { "ck_lancamentos_origem", "ck_lancamentos_tipo_origem", "ux_lancamentos_origem" })
+        {
+            Assert.True(await RestricaoOuIndiceExisteAsync(connectionString, restricao), restricao);
+        }
+
+        await using (var conexao = await AbrirAsync(connectionString))
+        {
+            var semOrigem = await Assert.ThrowsAsync<PostgresException>(() => ExecutarAsync(conexao, """
+                INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, criado_em)
+                SELECT gen_random_uuid(), carteira_id, 'Transferencia', 'Saida', 0.01, now() FROM lancamentos WHERE id = @abertura
+                """, ("abertura", dados.AberturaA)));
+            Assert.Equal("ck_lancamentos_origem", semOrigem.ConstraintName);
+
+            var tipoTrocado = await Assert.ThrowsAsync<PostgresException>(() => ExecutarAsync(conexao, """
+                INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, tipo_origem, origem_id, criado_em)
+                SELECT gen_random_uuid(), carteira_id, 'PagamentoFatura', 'Saida', 0.01, 'Recebivel', @fatura, now() FROM lancamentos WHERE id = @abertura
+                """, ("fatura", dados.FaturaId), ("abertura", dados.AberturaA)));
+            Assert.Equal("ck_lancamentos_origem", tipoTrocado.ConstraintName);
+
+            var segundaSaida = await Assert.ThrowsAsync<PostgresException>(() => ExecutarAsync(conexao, """
+                INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, tipo_origem, origem_id, criado_em)
+                SELECT gen_random_uuid(), carteira_id, 'PagamentoFatura', 'Saida', 0.01, 'Fatura', @fatura, now() FROM lancamentos WHERE id = @abertura
+                """, ("fatura", dados.FaturaId), ("abertura", dados.AberturaA)));
+            Assert.Equal("ux_lancamentos_origem", segundaSaida.ConstraintName);
+        }
+
+        // O Down recria as colunas já preenchidas, as chaves e os índices antigos.
+        await MigrarAsync(connectionString, fase3);
+        foreach (var restricao in ChavesEIndicesAntigos)
+        {
+            Assert.True(await RestricaoOuIndiceExisteAsync(connectionString, restricao), restricao);
+        }
+
+        Assert.Equal(antes, await FotografarAsync(connectionString));
+        await AssertTriggerAtivoAsync(connectionString);
+        await using (var conexao = await AbrirAsync(connectionString))
+        await using (var comando = new NpgsqlCommand(
+            "SELECT count(*) FROM lancamentos WHERE tipo <> 'Abertura' AND origem_id IS DISTINCT FROM COALESCE(transferencia_id, fatura_id, recebivel_id)", conexao))
+        {
+            Assert.Equal(0L, (long)(await comando.ExecuteScalarAsync(Ct))!);
         }
     }
 
@@ -248,6 +324,15 @@ public class MigracaoOrigemLancamentoTests
     {
         await using var conexao = await AbrirAsync(connectionString);
         await using var comando = new NpgsqlCommand("SELECT count(*) FROM pg_constraint WHERE conname = @nome", conexao);
+        comando.Parameters.AddWithValue("nome", nome);
+        return (long)(await comando.ExecuteScalarAsync(Ct))! > 0;
+    }
+
+    internal static async Task<bool> RestricaoOuIndiceExisteAsync(string connectionString, string nome)
+    {
+        await using var conexao = await AbrirAsync(connectionString);
+        await using var comando = new NpgsqlCommand(
+            "SELECT (SELECT count(*) FROM pg_constraint WHERE conname = @nome) + (SELECT count(*) FROM pg_indexes WHERE indexname = @nome)", conexao);
         comando.Parameters.AddWithValue("nome", nome);
         return (long)(await comando.ExecuteScalarAsync(Ct))! > 0;
     }

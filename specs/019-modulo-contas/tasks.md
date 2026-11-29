@@ -180,7 +180,7 @@ trigger em cada fase.
 
 ### Fase 4 — contrair
 
-- [ ] T017 [US4] Em `MigracaoOrigemLancamentoTests`, escrever `Fase4_RemoveColunasEChaves_EValidaAOrigem`
+- [X] T017 [US4] Em `MigracaoOrigemLancamentoTests`, escrever `Fase4_RemoveColunasEChaves_EValidaAOrigem`
   (falha primeiro):
   - sem `transferencia_id`, `fatura_id` e `recebivel_id`;
   - sem `fk_lancamentos_transferencias`, `fk_lancamentos_faturas` e `fk_lancamentos_recebiveis`;
@@ -191,9 +191,9 @@ trigger em cada fase.
     - uma segunda saída para a mesma fatura viola `ux_lancamentos_origem`;
   - fotografia igual em todas as fases, trigger ativo;
   - o `Down` recria colunas, FKs e índices antigos já preenchidos.
-- [ ] T018 [US4] Em `Lancamento`, remover `TransferenciaId`, `FaturaId` e `RecebivelId`. Ajustar as
+- [X] T018 [US4] Em `Lancamento`, remover `TransferenciaId`, `FaturaId` e `RecebivelId`. Ajustar as
   leituras restantes; `ItemExtrato.TransferenciaId` vem da origem.
-- [ ] T019 [US4] Em `LancamentoConfiguracao`:
+- [X] T019 [US4] Em `LancamentoConfiguracao`:
   - remover as 3 propriedades, os índices `ix_lancamentos_transferencia_id`, `ux_lancamentos_fatura_id`
     e `ux_lancamentos_recebivel_id` e os 3 `HasOne` (transferência, fatura e recebível);
   - (já criadas na T014, ajuste do R2) `ck_lancamentos_tipo_origem`: `tipo_origem IS NULL OR tipo_origem IN ('Transferencia',
@@ -207,14 +207,14 @@ trigger em cada fase.
     AND (tipo IN ('LiquidacaoRecebivel', 'AntecipacaoRecebivel')) = (tipo_origem IS NOT DISTINCT FROM 'Recebivel')
     ```
     (research R3).
-- [ ] T020 [US4] Em `infra/Persistencia/Sql/Consultas/InserirLancamentoDeAbertura.sql`, tirar
+- [X] T020 [US4] Em `infra/Persistencia/Sql/Consultas/InserirLancamentoDeAbertura.sql`, tirar
   `transferencia_id` da lista de colunas. Em `it/OrigemLancamentoGravacaoTests.cs`, conferir só a
   origem.
-- [ ] T021 [US4] Gerar `mig/RemoverColunasAntigasDeOrigem`.
+- [X] T021 [US4] Gerar `mig/RemoverColunasAntigasDeOrigem`.
   - O `Up` remove FKs, índices e colunas e cria os dois checks.
   - O `Down` recria as colunas, lê `PreencherColunasAntigasDeOrigem.sql` (que desliga e religa o
     trigger internamente), recria índices e FKs e remove os checks novos. A T017 passa.
-- [ ] T022 [US4] Conferir com `rg "TransferenciaId|FaturaId|RecebivelId" back/src/Bank.Domain/Transferencias/Lancamento.cs back/src/Bank.Infrastructure/Persistencia/Configuracoes/LancamentoConfiguracao.cs`
+- [X] T022 [US4] Conferir com `rg "TransferenciaId|FaturaId|RecebivelId" back/src/Bank.Domain/Transferencias/Lancamento.cs back/src/Bank.Infrastructure/Persistencia/Configuracoes/LancamentoConfiguracao.cs`
   (zero). Rodar `has-pending-model-changes` do `BankDbContext` (limpo), a suíte verde e fazer o
   commit `feat(contas): fase 4 da origem do lançamento (contrair)`.
 

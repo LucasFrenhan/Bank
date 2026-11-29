@@ -911,17 +911,9 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("direcao");
 
-                    b.Property<Guid?>("FaturaId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("fatura_id");
-
                     b.Property<Guid?>("OrigemId")
                         .HasColumnType("uuid")
                         .HasColumnName("origem_id");
-
-                    b.Property<Guid?>("RecebivelId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("recebivel_id");
 
                     b.Property<string>("Tipo")
                         .IsRequired()
@@ -934,10 +926,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("tipo_origem");
 
-                    b.Property<Guid?>("TransferenciaId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("transferencia_id");
-
                     b.Property<decimal>("Valor")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("valor");
@@ -949,19 +937,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_lancamentos_abertura_por_carteira")
                         .HasFilter("tipo = 'Abertura'");
-
-                    b.HasIndex("FaturaId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_lancamentos_fatura_id")
-                        .HasFilter("fatura_id IS NOT NULL");
-
-                    b.HasIndex("RecebivelId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_lancamentos_recebivel_id")
-                        .HasFilter("recebivel_id IS NOT NULL");
-
-                    b.HasIndex("TransferenciaId")
-                        .HasDatabaseName("ix_lancamentos_transferencia_id");
 
                     b.HasIndex("CarteiraId", "CriadoEm", "Id")
                         .IsDescending(false, true, true)
@@ -1267,24 +1242,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_lancamentos_carteiras");
-
-                    b.HasOne("Bank.Domain.Cartoes.Fatura", null)
-                        .WithMany()
-                        .HasForeignKey("FaturaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_lancamentos_faturas");
-
-                    b.HasOne("Bank.Domain.Recebiveis.Recebivel", null)
-                        .WithMany()
-                        .HasForeignKey("RecebivelId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_lancamentos_recebiveis");
-
-                    b.HasOne("Bank.Domain.Transferencias.Transferencia", null)
-                        .WithMany()
-                        .HasForeignKey("TransferenciaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_lancamentos_transferencias");
                 });
 
             modelBuilder.Entity("Bank.Domain.Transferencias.Transferencia", b =>

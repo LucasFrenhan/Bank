@@ -49,14 +49,7 @@ public sealed class Lancamento
 
     public decimal Valor { get; private set; }
 
-    // Colunas antigas de origem: não gravadas desde a fase 3; saem na fase 4 (specs/019-modulo-contas, research R2).
-    public TransferenciaId? TransferenciaId { get; private set; }
-
-    public FaturaId? FaturaId { get; private set; }
-
-    public RecebivelId? RecebivelId { get; private set; }
-
-    /// <summary>Tipo da operação de origem (specs/019-modulo-contas, research R2; preenchido pelas fábricas desde a fase 2).</summary>
+    /// <summary>Tipo da operação de origem (specs/019-modulo-contas, research R2; no lugar das antigas colunas transferencia_id, fatura_id e recebivel_id).</summary>
     public TipoOrigem? TipoOrigem { get; private set; }
 
     /// <summary>Identificador da operação de origem, sem chave estrangeira (specs/019-modulo-contas, FR-015).</summary>

@@ -57,7 +57,7 @@ public class OrigemLancamentoGravacaoTests(CartoesApiFactory factory) : IClassFi
         Assert.All(linhas, AssertGravacaoDaFase);
     }
 
-    /// <summary>Fase 3 (parar de gravar nas colunas antigas): só a origem preenchida.</summary>
+    /// <summary>Fase 4 (contrair): as colunas antigas não existem mais; a origem tem o tipo da operação e o identificador.</summary>
     private static void AssertGravacaoDaFase(Linha linha)
     {
         var tipoOrigem = linha.Tipo switch
@@ -66,7 +66,6 @@ public class OrigemLancamentoGravacaoTests(CartoesApiFactory factory) : IClassFi
             "PagamentoFatura" => "Fatura",
             _ => "Recebivel",
         };
-        Assert.Null(linha.ColunaAntiga);
         Assert.Equal(tipoOrigem, linha.TipoOrigem);
         Assert.NotNull(linha.OrigemId);
     }
@@ -76,7 +75,7 @@ public class OrigemLancamentoGravacaoTests(CartoesApiFactory factory) : IClassFi
         await using var conexao = new NpgsqlConnection(factory.ConnectionString);
         await conexao.OpenAsync(Ct);
         await using var comando = new NpgsqlCommand("""
-            SELECT tipo, COALESCE(transferencia_id, fatura_id, recebivel_id), tipo_origem, origem_id
+            SELECT tipo, tipo_origem, origem_id
             FROM lancamentos WHERE carteira_id = ANY(@carteiras) AND tipo <> 'Abertura'
             """, conexao);
         comando.Parameters.AddWithValue("carteiras", carteiras);
@@ -84,11 +83,7 @@ public class OrigemLancamentoGravacaoTests(CartoesApiFactory factory) : IClassFi
         var linhas = new List<Linha>();
         while (await leitor.ReadAsync(Ct))
         {
-            linhas.Add(new Linha(
-                leitor.GetString(0),
-                leitor.IsDBNull(1) ? null : leitor.GetGuid(1),
-                leitor.IsDBNull(2) ? null : leitor.GetString(2),
-                leitor.IsDBNull(3) ? null : leitor.GetGuid(3)));
+            linhas.Add(new Linha(leitor.GetString(0), leitor.IsDBNull(1) ? null : leitor.GetString(1), leitor.IsDBNull(2) ? null : leitor.GetGuid(2)));
         }
 
         return linhas;
@@ -114,6 +109,6 @@ public class OrigemLancamentoGravacaoTests(CartoesApiFactory factory) : IClassFi
         return (pj, await RecebivelDaCobrancaAsync(client, pj, cobranca));
     }
 
-    /// <summary>Um lançamento que não é de abertura; <c>ColunaAntiga</c> é a coluna de origem anterior à fase 4.</summary>
-    private sealed record Linha(string Tipo, Guid? ColunaAntiga, string? TipoOrigem, Guid? OrigemId);
+    /// <summary>Um lançamento que não é de abertura.</summary>
+    private sealed record Linha(string Tipo, string? TipoOrigem, Guid? OrigemId);
 }

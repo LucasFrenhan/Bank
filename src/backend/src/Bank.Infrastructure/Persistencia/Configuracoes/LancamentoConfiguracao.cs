@@ -1,6 +1,4 @@
 using Bank.Domain.Carteiras;
-using Bank.Domain.Cartoes;
-using Bank.Domain.Recebiveis;
 using Bank.Domain.Transferencias;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -40,9 +38,6 @@ internal sealed class LancamentoConfiguracao : IEntityTypeConfiguration<Lancamen
         builder.Property(l => l.Tipo).HasColumnName("tipo").HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(l => l.Direcao).HasColumnName("direcao").HasConversion<string>().HasMaxLength(10).IsRequired();
         builder.Property(l => l.Valor).HasColumnName("valor").HasColumnType("numeric(18,2)").IsRequired();
-        builder.Property(l => l.TransferenciaId).HasColumnName("transferencia_id");
-        builder.Property(l => l.FaturaId).HasColumnName("fatura_id");
-        builder.Property(l => l.RecebivelId).HasColumnName("recebivel_id");
         builder.Property(l => l.TipoOrigem).HasColumnName("tipo_origem").HasConversion<string>().HasMaxLength(20);
         builder.Property(l => l.OrigemId).HasColumnName("origem_id");
         builder.Property(l => l.Descricao).HasColumnName("descricao").HasMaxLength(DescricaoTransferencia.TamanhoMaximo);
@@ -55,22 +50,11 @@ internal sealed class LancamentoConfiguracao : IEntityTypeConfiguration<Lancamen
             .IsUnique()
             .HasFilter("tipo = 'Abertura'")
             .HasDatabaseName("ux_lancamentos_abertura_por_carteira");
-        builder.HasIndex(l => l.TransferenciaId).HasDatabaseName("ix_lancamentos_transferencia_id");
-
-        // Uma fatura é paga e um recebível é creditado no máximo uma vez (specs/014-cartao-credito-cobrancas, R7).
-        builder.HasIndex(l => l.FaturaId).IsUnique().HasFilter("fatura_id IS NOT NULL").HasDatabaseName("ux_lancamentos_fatura_id");
-        builder.HasIndex(l => l.RecebivelId).IsUnique().HasFilter("recebivel_id IS NOT NULL").HasDatabaseName("ux_lancamentos_recebivel_id");
 
         // Uma movimentação por origem e direção (specs/019-modulo-contas, FR-003; research R3).
         builder.HasIndex(l => new { l.TipoOrigem, l.OrigemId, l.Direcao }).IsUnique().HasFilter("origem_id IS NOT NULL").HasDatabaseName(IndiceOrigem);
 
         builder.HasOne<Carteira>().WithMany().HasForeignKey(l => l.CarteiraId)
             .HasConstraintName("fk_lancamentos_carteiras").OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Transferencia>().WithMany().HasForeignKey(l => l.TransferenciaId)
-            .HasConstraintName("fk_lancamentos_transferencias").OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Fatura>().WithMany().HasForeignKey(l => l.FaturaId)
-            .HasConstraintName("fk_lancamentos_faturas").OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Recebivel>().WithMany().HasForeignKey(l => l.RecebivelId)
-            .HasConstraintName("fk_lancamentos_recebiveis").OnDelete(DeleteBehavior.Restrict);
     }
 }

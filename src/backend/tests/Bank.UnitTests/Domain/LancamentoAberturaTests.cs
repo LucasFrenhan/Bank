@@ -15,7 +15,7 @@ public class LancamentoAberturaTests
         var usuario = UsuarioComCarteira.Criar("Lucas", Email.Criar("a@b.com.br").Valor, Documento.Criar("52998224725", TipoConta.PessoaFisica).Valor, "hash", ContasDeTeste.Corrente(), 10m, Agora);
 
         var abertura = usuario.LancamentoDeAbertura!;
-        Assert.Equal((usuario.Carteira.Id, TipoLancamento.Abertura, DirecaoLancamento.Entrada, 10m, null as TransferenciaId?), (abertura.CarteiraId, abertura.Tipo, abertura.Direcao, abertura.Valor, abertura.TransferenciaId));
+        Assert.Equal((usuario.Carteira.Id, TipoLancamento.Abertura, DirecaoLancamento.Entrada, 10m, null as OrigemId?), (abertura.CarteiraId, abertura.Tipo, abertura.Direcao, abertura.Valor, abertura.OrigemId));
         Assert.Equal("Saldo inicial de demonstração", abertura.Descricao);
         Assert.Equal(Agora, abertura.CriadoEm);
     }
