@@ -80,7 +80,9 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public List<AutorizacaoCartao> Autorizacoes { get; } = [];
 
-    public List<ExecucaoPagamento> Pagamentos { get; } = [];
+    public List<CompraCartao> Compras { get; } = [];
+
+    public List<CobrancaPaga> Eventos { get; } = [];
 
     public List<Fatura> Faturas { get; } = [];
 
@@ -144,7 +146,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     }
 
     /// <summary>Compra aprovada no dia do relógio, com a fatura do ciclo.</summary>
-    public ExecucaoPagamento Comprar(Cartao cartao, UsuarioComCarteira lojista, decimal valor)
+    public PagamentoComCartao Comprar(Cartao cartao, UsuarioComCarteira lojista, decimal valor)
     {
         var hoje = Calendario.Hoje(Relogio.Agora).Data;
         var fatura = ObterOuAbrirAsync(cartao.Id, CompetenciaFatura.De(hoje), Relogio.Agora, default).Result;
@@ -153,15 +155,22 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
             Faturas.Add(fatura);
         }
 
-        var execucao = PagamentoCobranca.Executar(CriarCobranca(lojista, valor), cartao, fatura, lojista.NomeCompleto, hoje, Guid.NewGuid(), Relogio.Agora).Valor;
-        Pagamentos.Add(execucao);
+        var execucao = PagamentoComCartao.Executar(CriarCobranca(lojista, valor), cartao, fatura, lojista.NomeCompleto, hoje, Guid.NewGuid(), Relogio.Agora).Valor;
+        Autorizacoes.Add(execucao.Autorizacao);
+        Compras.Add(execucao.Compra);
         Recebiveis.Add(execucao.Recebivel);
+        Eventos.Add(execucao.Evento);
         _pendentes.Clear();
         return execucao;
     }
 
+    /// <summary>Implementação do contrato de Cartões sobre este banco (specs/021-modulo-cartoes, research R4 a R6).</summary>
+    public PagamentosCartoes PagamentosCartoes() => new(this, this, Dados, Calendario, Relogio, MetricasCartoes);
+
+    public ConsultasCartoes Bandeiras { get; } = new();
+
     public PagarCobranca PagarCobranca(LoggerCapturado<PagarCobranca>? logger = null) =>
-        new(this, this, this, this, Dados, this, Calendario, Relogio, MetricasCartoes, logger ?? new LoggerCapturado<PagarCobranca>());
+        new(this, PagamentosCartoes(), this, this, logger ?? new LoggerCapturado<PagarCobranca>());
 
     public ObterFatura ObterFatura() => new(this, this, new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio);
 
@@ -250,17 +259,23 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public void Adicionar(AutorizacaoCartao autorizacao) => _pendentes.Add(() => Autorizacoes.Add(autorizacao));
 
+    public void Adicionar(CompraCartao compra) => _pendentes.Add(() => Compras.Add(compra));
+
     public void Adicionar(ExecucaoPagamento execucao) => _pendentes.Add(() =>
     {
-        Autorizacoes.Add(execucao.Autorizacao);
-        Pagamentos.Add(execucao);
         Recebiveis.Add(execucao.Recebivel);
+        Eventos.Add(execucao.Evento);
     });
 
-    public Task<PagamentoAprovado?> ObterPagamentoPorChaveAsync(UsuarioId pagador, Guid chaveIdempotencia, CancellationToken cancellationToken)
+    public bool EmTransacao => _emTransacao;
+
+    public Task<AutorizacaoAprovadaPorChave?> ObterAprovadoPorChaveAsync(UsuarioId pagador, Guid chaveIdempotencia, CancellationToken cancellationToken)
     {
-        var p = Pagamentos.Find(x => x.Autorizacao.PagadorUsuarioId == pagador && x.Autorizacao.ChaveIdempotencia == chaveIdempotencia);
-        return Task.FromResult(p is null ? null : new PagamentoAprovado(CobrancaId.De(p.Compra.CobrancaId.Valor), p.Compra.Valor, p.Autorizacao.CodigoBandeira!, p.Autorizacao.UltimosDigitos, p.Autorizacao.CodigoAutorizacao!, p.Compra.Estabelecimento, p.Autorizacao.CriadoEm));
+        var a = Autorizacoes.Find(x => x.PagadorUsuarioId == pagador && x.ChaveIdempotencia == chaveIdempotencia && x.Resultado == ResultadoAutorizacao.Aprovada);
+        var compra = a is null ? null : Compras.Find(c => c.AutorizacaoId == a.Id);
+        return Task.FromResult(a is null || compra is null
+            ? null
+            : new AutorizacaoAprovadaPorChave(a.CobrancaId, a.Valor, a.CodigoBandeira!, a.UltimosDigitos, a.CodigoAutorizacao!, compra.Estabelecimento, a.CriadoEm));
     }
 
     public Task<DadosCobranca?> ObterAsync(CobrancaId cobrancaId, CancellationToken cancellationToken) =>
@@ -376,7 +391,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         return Task.FromResult(entidade);
     }
 
-    private IEnumerable<CompraCartao> ALancar() => Pagamentos.Select(p => p.Compra).Where(c => !LancamentosFatura.Exists(l => l.CompraId == c.Id));
+    private IEnumerable<CompraCartao> ALancar() => Compras.Where(c => !LancamentosFatura.Exists(l => l.CompraId == c.Id));
 
     private UsuarioComCarteira Criar(string nome, string documento, TipoConta tipo, decimal saldo)
     {

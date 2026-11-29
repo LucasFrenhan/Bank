@@ -1,4 +1,3 @@
-using Bank.Domain.Cobrancas;
 using Bank.Modulos.Cartoes.Contratos;
 
 namespace Bank.Domain.Cartoes;
@@ -36,10 +35,18 @@ public sealed class CompraCartao
 
     public DateTimeOffset AutorizadaEm { get; private set; }
 
-    public static CompraCartao De(AutorizacaoCartao autorizacao, Cobranca cobranca, Fatura fatura, string estabelecimento, DateOnly dataCompra, DateTimeOffset agora)
+    public static CompraCartao De(
+        AutorizacaoCartao autorizacao,
+        ReferenciaCobranca cobranca,
+        string descricao,
+        decimal valor,
+        Fatura fatura,
+        string estabelecimento,
+        DateOnly dataCompra,
+        DateTimeOffset agora)
     {
         ArgumentNullException.ThrowIfNull(autorizacao);
-        ArgumentNullException.ThrowIfNull(cobranca);
+        ArgumentException.ThrowIfNullOrWhiteSpace(descricao);
         ArgumentNullException.ThrowIfNull(fatura);
         ArgumentException.ThrowIfNullOrWhiteSpace(estabelecimento);
         if (autorizacao.CartaoId != fatura.CartaoId)
@@ -51,12 +58,12 @@ public sealed class CompraCartao
         {
             Id = CompraCartaoId.Novo(agora),
             CartaoId = fatura.CartaoId,
-            CobrancaId = ReferenciaCobranca.De(cobranca.Id.Valor),
+            CobrancaId = cobranca,
             AutorizacaoId = autorizacao.Id,
             FaturaId = fatura.Id,
             Estabelecimento = estabelecimento,
-            Descricao = cobranca.Descricao,
-            Valor = cobranca.Valor,
+            Descricao = descricao,
+            Valor = valor,
             DataCompra = dataCompra,
             AutorizadaEm = agora,
         };

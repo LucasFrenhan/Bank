@@ -1,11 +1,10 @@
 using Bank.Application.Abstracoes;
-using Bank.Domain.Cartoes;
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 
 namespace Bank.Application.Cobrancas;
 
-public sealed record PagamentoDaCobranca(Bandeira Bandeira, string UltimosDigitosCartao, string CodigoAutorizacao);
+public sealed record PagamentoDaCobranca(BandeiraResposta Bandeira, string UltimosDigitosCartao, string CodigoAutorizacao);
 
 public sealed record RecusaDaCobranca(MotivoRecusa Motivo, DateTimeOffset Em);
 
@@ -15,9 +14,11 @@ public sealed record RecusaDaCobranca(MotivoRecusa Motivo, DateTimeOffset Em);
 /// </summary>
 public sealed record DetalheCobranca(DadosCobranca Dados, PagamentoDaCobranca? Pagamento, RecusaDaCobranca? UltimaRecusa)
 {
-    public static DetalheCobranca Para(UsuarioId quemConsulta, DadosCobranca dados)
+    /// <param name="bandeiras">Catálogo de bandeiras do contrato de Cartões (specs/021-modulo-cartoes, research R8).</param>
+    public static DetalheCobranca Para(UsuarioId quemConsulta, DadosCobranca dados, IConsultasCartoes bandeiras)
     {
         ArgumentNullException.ThrowIfNull(dados);
+        ArgumentNullException.ThrowIfNull(bandeiras);
 
         var ehEmissor = dados.LojistaUsuarioId == quemConsulta;
         var ehPagador = dados.PagadorUsuarioId == quemConsulta;
@@ -25,7 +26,7 @@ public sealed record DetalheCobranca(DadosCobranca Dados, PagamentoDaCobranca? P
         return new DetalheCobranca(
             dados,
             (ehEmissor || ehPagador) && dados.CodigoAutorizacao is { } codigo
-                ? new PagamentoDaCobranca(Bandeira.DeCodigo(dados.CodigoBandeira)!, dados.UltimosDigitosCartao!, codigo)
+                ? new PagamentoDaCobranca(bandeiras.ObterBandeira(dados.CodigoBandeira!)!, dados.UltimosDigitosCartao!, codigo)
                 : null,
             ehEmissor && dados.UltimaRecusaMotivo is { } motivo
                 ? new RecusaDaCobranca(motivo, dados.UltimaRecusaEm!.Value)

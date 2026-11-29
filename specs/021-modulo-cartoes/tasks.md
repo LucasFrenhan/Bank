@@ -275,7 +275,7 @@ fica, por enquanto, no núcleo antigo, sobre o `BankDbContext` (research R4 a R8
 
 ### Testes da US2 (escrever antes)
 
-- [ ] T028 [P] [US2] Criar `ut/Application/PagamentosCartoesTests.cs` (falha primeiro), com os dublês de
+- [X] T028 [P] [US2] Criar `ut/Application/PagamentosCartoesTests.cs` (falha primeiro), com os dublês de
   `ut/Application/DublesCartoes.cs`:
   - `ValidarDados` acumula, nesta ordem, titular ("Informe o nome do titular do cartão.", campo
     `nomeTitularCartao`), número, validade, "O cartão está vencido." e CVV;
@@ -291,7 +291,7 @@ fica, por enquanto, no núcleo antigo, sobre o `BankDbContext` (research R4 a R8
     (Princípio VI);
   - `ConsultasCartoes.ObterBandeira("001")` devolve `("001", "Visa")`, `"002"` devolve
     `("002", "Mastercard")` e um código inexistente devolve `null` (Princípio VII).
-- [ ] T029 [US2] Dividir `ut/Application/PagarCobrancaTests.cs` (unidade dividida, FR-026): trocar os
+- [X] T029 [US2] Dividir `ut/Application/PagarCobrancaTests.cs` (unidade dividida, FR-026): trocar os
   dublês de cartão, fatura e dados do cartão por um dublê de `IPagamentosCartoes`. Mantêm-se, com as
   mesmas asserções: validação acumulada (chave, identificador e os campos do cartão), cobrança não
   encontrada, não pendente, reenvio igual, reenvio divergente, chave duplicada na confirmação,
@@ -300,12 +300,12 @@ fica, por enquanto, no núcleo antigo, sobre o `BankDbContext` (research R4 a R8
 
 ### Implementação da US2
 
-- [ ] T030 [US2] Ajustar o domínio de Cartões ainda no núcleo antigo (research R15):
+- [X] T030 [US2] Ajustar o domínio de Cartões ainda no núcleo antigo (research R15):
   - `AutorizacaoCartao.Aprovar(ReferenciaCobranca, decimal valor, Cartao, Guid chave, DateTimeOffset)` e
     `Recusar(ReferenciaCobranca, decimal valor, UsuarioId, CartaoId?, NumeroCartao, MotivoRecusa, Guid, DateTimeOffset)`;
   - `CompraCartao.De(AutorizacaoCartao, ReferenciaCobranca, string descricao, decimal valor, Fatura, string estabelecimento, DateOnly, DateTimeOffset)`;
   - nenhum tipo de `dom/Cartoes` cita `Bank.Domain.Cobrancas` (`rg -n "Cobrancas" dom/Cartoes` vazio).
-- [ ] T031 [US2] Criar `app/Cartoes/PagamentosCartoes.cs` (implementa `IPagamentosCartoes`) e
+- [X] T031 [US2] Criar `app/Cartoes/PagamentosCartoes.cs` (implementa `IPagamentosCartoes`) e
   `app/Cartoes/ConsultasCartoes.cs` (implementa `IConsultasCartoes` sobre `Bandeira.Todas`), seguindo o
   research R4 a R6:
   - `ValidarDados` com `NumeroCartao`, `ValidadeCartao`, `Cvv`, `CalendarioBrasilia` e `TimeProvider`;
@@ -316,7 +316,7 @@ fica, por enquanto, no núcleo antigo, sobre o `BankDbContext` (research R4 a R8
     (bloqueio, relógio, `ExisteVencidaAsync`, `AutorizadorBandeira.Decidir`, `ObterFaturaAsync` com a
     virada de ciclo, consumo de limite, autorização, compra) e `MetricasCartoes.RegistrarAutorizacao`;
   - autorização e compra acrescentadas ao contexto sem gravar.
-- [ ] T032 [US2] Ajustar Cobranças (research R7):
+- [X] T032 [US2] Ajustar Cobranças (research R7):
   - `dom/Cobrancas/Cobranca.cs`: `RegistrarRecusa(MotivoRecusa, DateTimeOffset)` e
     `MarcarPaga(UsuarioId pagador, DecisaoBandeira aprovada)`, sem tipos de `Bank.Domain.Cartoes`;
   - `dom/Cobrancas/PagamentoCobranca.cs`: `ExecucaoPagamento(Recebivel, CobrancaPaga)` e
@@ -325,19 +325,19 @@ fica, por enquanto, no núcleo antigo, sobre o `BankDbContext` (research R4 a R8
   - `app/Abstracoes/ICobrancaRepositorio.cs` e `infra/Persistencia/CobrancaRepositorio.cs`: sem
     `Adicionar(AutorizacaoCartao)` e `ObterPagamentoPorChaveAsync`; `Adicionar(ExecucaoPagamento)` grava
     recebível e evento.
-- [ ] T033 [US2] Reescrever `app/Cobrancas/PagarCobranca.cs` pelo fluxo do research R7: dependências
+- [X] T033 [US2] Reescrever `app/Cobrancas/PagarCobranca.cs` pelo fluxo do research R7: dependências
   `ICobrancaRepositorio`, `IPagamentosCartoes`, `IConsultasIdentidade`, `IUnidadeDeTrabalhoNucleo` e o
   logger. Mensagens e campos dos dois logs iguais (`{CartaoId}` vem de `DecisaoBandeira.CartaoId`).
   `PagamentoAprovado` montado de `PagamentoAprovadoCartao` com `CobrancaId.De(...)`.
-- [ ] T034 [US2] Bandeira pelo contrato (research R8): `app/Cobrancas/DetalheCobranca.cs`
+- [X] T034 [US2] Bandeira pelo contrato (research R8): `app/Cobrancas/DetalheCobranca.cs`
   (`PagamentoDaCobranca` com `BandeiraResposta`) e `api/Endpoints/CobrancasEndpoints.cs` (resposta do
   pagamento) usam `IConsultasCartoes.ObterBandeira`.
-- [ ] T035 [US2] `infra/Persistencia/UnidadeDeTrabalho.cs`: `AutorizacaoCartaoConfiguracao.IndiceChave` sai do
+- [X] T035 [US2] `infra/Persistencia/UnidadeDeTrabalho.cs`: `AutorizacaoCartaoConfiguracao.IndiceChave` sai do
   `Traduzir` e entra `RestricoesCartoes.EhPagamentoDuplicado(restricao)` → `ChaveDuplicada`. Os demais
   índices de Cartões continuam aqui até a Phase 6.
-- [ ] T036 [US2] Registrar `IPagamentosCartoes` e `IConsultasCartoes` (scoped) em `app/DependencyInjection.cs`
+- [X] T036 [US2] Registrar `IPagamentosCartoes` e `IConsultasCartoes` (scoped) em `app/DependencyInjection.cs`
   e tirar de `PagarCobranca` o calendário e as métricas.
-- [ ] T037 [US2] Verificar: `rg -n "Domain\.Cartoes|ICartaoRepositorio|IFaturaRepositorio|IDadosCartao" app/Cobrancas dom/Cobrancas infra/Persistencia/Cobranca*`
+- [X] T037 [US2] Verificar: `rg -n "Domain\.Cartoes|ICartaoRepositorio|IFaturaRepositorio|IDadosCartao" app/Cobrancas dom/Cobrancas infra/Persistencia/Cobranca*`
   vazio; build e suíte verdes, com `ConcorrenciaPagamentoTests` e `it/PagamentoCobrancaTests.cs` sem
   mudança de asserção. Commit `refactor(cobrancas): pagamento de cobrança pelo contrato de Cartões`.
 

@@ -7,6 +7,7 @@ using Bank.Application.Observabilidade;
 using Bank.Application.Processamento;
 using Bank.Application.Recebiveis;
 using Bank.Application.Usuarios;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.SharedKernel.Calendario;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -43,6 +44,9 @@ public static class DependencyInjection
         services.AddScoped<ListarMinhasCobrancas>();
         services.AddScoped<CancelarCobranca>();
         services.AddScoped<PagarCobranca>();
+        // Contrato de Cartões, ainda implementado no núcleo antigo (specs/021-modulo-cartoes, research R4 a R8).
+        services.AddScoped<IPagamentosCartoes, PagamentosCartoes>();
+        services.AddSingleton<IConsultasCartoes, ConsultasCartoes>();
         services.AddScoped<ListarFaturas>();
         services.AddScoped<ObterFatura>();
         services.AddScoped<PagarFatura>();

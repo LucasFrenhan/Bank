@@ -1,4 +1,3 @@
-using Bank.Domain.Cartoes;
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
@@ -106,28 +105,28 @@ public sealed class Cobranca
     }
 
     /// <summary>Registra a recusa da bandeira; a cobrança continua pendente.</summary>
-    public void RegistrarRecusa(AutorizacaoCartao autorizacao)
+    public void RegistrarRecusa(MotivoRecusa motivo, DateTimeOffset em)
     {
-        ArgumentNullException.ThrowIfNull(autorizacao);
         ExigirPendente();
-        if (autorizacao.Motivo is null)
-        {
-            throw new ArgumentException("A autorização não é uma recusa.", nameof(autorizacao));
-        }
-
-        UltimaRecusaMotivo = autorizacao.Motivo;
-        UltimaRecusaEm = autorizacao.CriadoEm;
+        UltimaRecusaMotivo = motivo;
+        UltimaRecusaEm = em;
     }
 
-    internal void MarcarPaga(AutorizacaoCartao autorizacao)
+    internal void MarcarPaga(UsuarioId pagador, DecisaoBandeira aprovada)
     {
+        ArgumentNullException.ThrowIfNull(aprovada);
         ExigirPendente();
+        if (aprovada.Resultado != ResultadoDecisao.Aprovada)
+        {
+            throw new ArgumentException("A decisão da bandeira não é uma aprovação.", nameof(aprovada));
+        }
+
         Status = StatusCobranca.Paga;
-        PagadorUsuarioId = autorizacao.PagadorUsuarioId;
-        CodigoBandeira = autorizacao.CodigoBandeira;
-        UltimosDigitosCartao = autorizacao.UltimosDigitos;
-        CodigoAutorizacao = autorizacao.CodigoAutorizacao;
-        PagaEm = autorizacao.CriadoEm;
+        PagadorUsuarioId = pagador;
+        CodigoBandeira = aprovada.CodigoBandeira;
+        UltimosDigitosCartao = aprovada.UltimosDigitos;
+        CodigoAutorizacao = aprovada.CodigoAutorizacao;
+        PagaEm = aprovada.Em;
     }
 
     private void ExigirPendente()

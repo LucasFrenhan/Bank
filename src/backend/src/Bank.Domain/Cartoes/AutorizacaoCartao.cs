@@ -1,4 +1,3 @@
-using Bank.Domain.Cobrancas;
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
@@ -73,20 +72,19 @@ public sealed class AutorizacaoCartao
 
     public DateTimeOffset CriadoEm { get; private set; }
 
-    public static AutorizacaoCartao Aprovar(Cobranca cobranca, Cartao cartao, Guid chaveIdempotencia, DateTimeOffset agora)
+    public static AutorizacaoCartao Aprovar(ReferenciaCobranca cobranca, decimal valor, Cartao cartao, Guid chaveIdempotencia, DateTimeOffset agora)
     {
-        ArgumentNullException.ThrowIfNull(cobranca);
         ArgumentNullException.ThrowIfNull(cartao);
 
         return new AutorizacaoCartao
         {
             Id = AutorizacaoCartaoId.Novo(agora),
-            CobrancaId = ReferenciaCobranca.De(cobranca.Id.Valor),
+            CobrancaId = cobranca,
             PagadorUsuarioId = cartao.UsuarioId,
             CartaoId = cartao.Id,
             CodigoBandeira = cartao.CodigoBandeira,
             UltimosDigitos = cartao.UltimosDigitos,
-            Valor = cobranca.Valor,
+            Valor = valor,
             Resultado = ResultadoAutorizacao.Aprovada,
             CodigoAutorizacao = Cartoes.CodigoAutorizacao.Novo(),
             ChaveIdempotencia = chaveIdempotencia,
@@ -95,7 +93,8 @@ public sealed class AutorizacaoCartao
     }
 
     public static AutorizacaoCartao Recusar(
-        Cobranca cobranca,
+        ReferenciaCobranca cobranca,
+        decimal valor,
         UsuarioId pagadorUsuarioId,
         CartaoId? cartaoId,
         NumeroCartao numeroInformado,
@@ -103,18 +102,17 @@ public sealed class AutorizacaoCartao
         Guid chaveIdempotencia,
         DateTimeOffset agora)
     {
-        ArgumentNullException.ThrowIfNull(cobranca);
         ArgumentNullException.ThrowIfNull(numeroInformado);
 
         return new AutorizacaoCartao
         {
             Id = AutorizacaoCartaoId.Novo(agora),
-            CobrancaId = ReferenciaCobranca.De(cobranca.Id.Valor),
+            CobrancaId = cobranca,
             PagadorUsuarioId = pagadorUsuarioId,
             CartaoId = cartaoId,
             CodigoBandeira = Bandeira.DoNumero(numeroInformado)?.Codigo,
             UltimosDigitos = numeroInformado.UltimosDigitos,
-            Valor = cobranca.Valor,
+            Valor = valor,
             Resultado = ResultadoAutorizacao.Recusada,
             Motivo = motivo,
             ChaveIdempotencia = chaveIdempotencia,

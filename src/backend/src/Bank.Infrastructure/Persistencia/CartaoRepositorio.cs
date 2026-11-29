@@ -11,6 +11,8 @@ internal sealed class CartaoRepositorio(BankDbContext contexto) : ICartaoReposit
 {
     public const string ArquivoBloqueio = "Consultas/BloquearCartao.sql";
 
+    public bool EmTransacao => contexto.Database.CurrentTransaction is not null;
+
     public Task<Cartao?> ObterDoUsuarioAsync(UsuarioId usuarioId, CancellationToken cancellationToken) =>
         contexto.Cartoes.AsNoTracking().SingleOrDefaultAsync(c => c.UsuarioId == usuarioId, cancellationToken);
 
@@ -23,6 +25,28 @@ internal sealed class CartaoRepositorio(BankDbContext contexto) : ICartaoReposit
     }
 
     public void Adicionar(Cartao cartao) => contexto.Cartoes.Add(cartao);
+
+    public void Adicionar(AutorizacaoCartao autorizacao) => contexto.AutorizacoesCartao.Add(autorizacao);
+
+    public void Adicionar(CompraCartao compra) => contexto.ComprasCartao.Add(compra);
+
+    /// <summary>A consulta que era do pagamento de cobrança (specs/021-modulo-cartoes, research R6): autorização e compra, as duas de Cartões.</summary>
+    public Task<AutorizacaoAprovadaPorChave?> ObterAprovadoPorChaveAsync(UsuarioId pagador, Guid chaveIdempotencia, CancellationToken cancellationToken) =>
+        (
+            from autorizacao in contexto.AutorizacoesCartao.AsNoTracking()
+            where autorizacao.PagadorUsuarioId == pagador
+                && autorizacao.ChaveIdempotencia == chaveIdempotencia
+                && autorizacao.Resultado == ResultadoAutorizacao.Aprovada
+            join compra in contexto.ComprasCartao on autorizacao.Id equals compra.AutorizacaoId
+            select new AutorizacaoAprovadaPorChave(
+                autorizacao.CobrancaId,
+                autorizacao.Valor,
+                autorizacao.CodigoBandeira!,
+                autorizacao.UltimosDigitos,
+                autorizacao.CodigoAutorizacao!,
+                compra.Estabelecimento,
+                autorizacao.CriadoEm))
+            .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<decimal> SomarComprasALancarAsync(CartaoId cartaoId, CancellationToken cancellationToken) =>
         await (

@@ -1,5 +1,6 @@
 using Bank.Application.Abstracoes;
 using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
@@ -10,7 +11,7 @@ namespace Bank.Application.Cobrancas;
 public sealed record ConsultarCobrancaConsulta(UsuarioId UsuarioId, string? CobrancaId);
 
 /// <summary>Consulta de uma cobrança por qualquer usuário autenticado (specs/014-cartao-credito-cobrancas, FR-011).</summary>
-public sealed class ConsultarCobranca(ICobrancaConsultas consultas)
+public sealed class ConsultarCobranca(ICobrancaConsultas consultas, IConsultasCartoes bandeiras)
 {
     public const string CampoIdentificador = "cobrancaId";
 
@@ -27,7 +28,7 @@ public sealed class ConsultarCobranca(ICobrancaConsultas consultas)
         var dados = await consultas.ObterAsync(CobrancaId.De(id.Valor), cancellationToken);
         return dados is null
             ? Resultado.Falha<DetalheCobranca>(ErrosCobranca.NaoEncontrada)
-            : Resultado.Ok(DetalheCobranca.Para(consulta.UsuarioId, dados));
+            : Resultado.Ok(DetalheCobranca.Para(consulta.UsuarioId, dados, bandeiras));
     }
 }
 
@@ -35,7 +36,7 @@ public sealed class ConsultarCobranca(ICobrancaConsultas consultas)
 public sealed record ListarMinhasCobrancasConsulta(UsuarioId LojistaUsuarioId, string? Status, string? Pagina, string? TamanhoPagina);
 
 /// <summary>Cobranças emitidas pelo lojista (specs/014-cartao-credito-cobrancas, FR-012).</summary>
-public sealed class ListarMinhasCobrancas(ICobrancaConsultas consultas)
+public sealed class ListarMinhasCobrancas(ICobrancaConsultas consultas, IConsultasCartoes bandeiras)
 {
     public const string CampoStatus = "status";
 
@@ -53,6 +54,6 @@ public sealed class ListarMinhasCobrancas(ICobrancaConsultas consultas)
         var pagina = paginacao.Valor;
         var resultado = await consultas.ListarDoLojistaAsync(consulta.LojistaUsuarioId, status.Valor, pagina.Deslocamento, pagina.Tamanho, cancellationToken);
         return Resultado.Ok(new PaginaDe<DetalheCobranca>(
-            [.. resultado.Itens.Select(d => DetalheCobranca.Para(consulta.LojistaUsuarioId, d))], pagina.Numero, pagina.Tamanho, resultado.TotalItens));
+            [.. resultado.Itens.Select(d => DetalheCobranca.Para(consulta.LojistaUsuarioId, d, bandeiras))], pagina.Numero, pagina.Tamanho, resultado.TotalItens));
     }
 }

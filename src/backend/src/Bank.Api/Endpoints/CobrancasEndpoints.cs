@@ -164,6 +164,7 @@ public static class CobrancasEndpoints
         PagarCobrancaRequisicao requisicao,
         ClaimsPrincipal usuario,
         PagarCobranca casoDeUso,
+        IConsultasCartoes bandeiras,
         CancellationToken cancellationToken)
     {
         if (!usuario.TentarObterUsuarioId(out var usuarioId))
@@ -174,7 +175,7 @@ public static class CobrancasEndpoints
         var resultado = await casoDeUso.ExecutarAsync(
             new PagarCobrancaComando(usuarioId, cobrancaId, chaveIdempotencia, requisicao.NomeTitularCartao, requisicao.NumeroCartao, requisicao.Validade, requisicao.Cvv),
             cancellationToken);
-        return resultado.Sucesso ? TypedResults.Ok(PagamentoResposta.De(resultado.Valor.Pagamento)) : resultado.ParaProblema();
+        return resultado.Sucesso ? TypedResults.Ok(PagamentoResposta.De(resultado.Valor.Pagamento, bandeiras)) : resultado.ParaProblema();
     }
 
     /// <summary>Campos opcionais: ausências e valores inválidos viram erros por campo.</summary>
@@ -220,7 +221,7 @@ public static class CobrancasEndpoints
                 dados.CriadoEm,
                 dados.PagaEm,
                 dados.CanceladaEm,
-                detalhe.Pagamento is { } p ? new PagamentoDaCobrancaResposta(RespostaDe(p.Bandeira), p.UltimosDigitosCartao, p.CodigoAutorizacao) : null,
+                detalhe.Pagamento is { } p ? new PagamentoDaCobrancaResposta(p.Bandeira, p.UltimosDigitosCartao, p.CodigoAutorizacao) : null,
                 detalhe.UltimaRecusa is { } r ? new UltimaRecusaResposta(r.Motivo.ToString(), r.Em) : null);
         }
     }
@@ -237,26 +238,20 @@ public static class CobrancasEndpoints
         string LojistaNome,
         DateTimeOffset PagaEm)
     {
-        public static PagamentoResposta De(PagamentoAprovado pagamento)
+        public static PagamentoResposta De(PagamentoAprovado pagamento, IConsultasCartoes bandeiras)
         {
             ArgumentNullException.ThrowIfNull(pagamento);
+            ArgumentNullException.ThrowIfNull(bandeiras);
 
             return new PagamentoResposta(
                 pagamento.CobrancaId.Valor,
                 nameof(StatusCobranca.Paga),
                 pagamento.Valor,
-                RespostaDe(Domain.Cartoes.Bandeira.DeCodigo(pagamento.CodigoBandeira)!),
+                bandeiras.ObterBandeira(pagamento.CodigoBandeira)!,
                 pagamento.UltimosDigitos,
                 pagamento.CodigoAutorizacao,
                 pagamento.LojistaNome,
                 pagamento.PagaEm);
         }
-    }
-
-    /// <summary>Bandeira no formato HTTP do contrato de Cartões (specs/021-modulo-cartoes, research R14).</summary>
-    private static BandeiraResposta RespostaDe(Domain.Cartoes.Bandeira bandeira)
-    {
-        ArgumentNullException.ThrowIfNull(bandeira);
-        return new BandeiraResposta(bandeira.Codigo, bandeira.Nome);
     }
 }

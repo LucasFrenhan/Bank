@@ -63,9 +63,9 @@ public class CobrancaTests
     public void Recusa_MantemPendenteComMotivoEInstante()
     {
         var cobranca = CartoesDeTeste.Cobranca();
-        var recusa = AutorizacaoCartao.Recusar(cobranca, UsuarioId.Novo(Agora), null, CartoesDeTeste.Numero, MotivoRecusa.CartaoNaoAutorizado, Guid.NewGuid(), Agora);
+        var recusa = AutorizacaoCartao.Recusar(ReferenciaCobranca.De(cobranca.Id.Valor), cobranca.Valor, UsuarioId.Novo(Agora), null, CartoesDeTeste.Numero, MotivoRecusa.CartaoNaoAutorizado, Guid.NewGuid(), Agora);
 
-        cobranca.RegistrarRecusa(recusa);
+        cobranca.RegistrarRecusa(recusa.Motivo!.Value, recusa.CriadoEm);
 
         Assert.Equal(StatusCobranca.Pendente, cobranca.Status);
         Assert.Equal((MotivoRecusa.CartaoNaoAutorizado, Agora), (cobranca.UltimaRecusaMotivo, cobranca.UltimaRecusaEm));
@@ -108,7 +108,7 @@ public class CobrancaTests
         var cartao = CartoesDeTeste.Cartao(100m);
         var cobranca = CartoesDeTeste.Cobranca(100.01m);
 
-        var resultado = PagamentoCobranca.Executar(cobranca, cartao, CartoesDeTeste.Fatura(cartao), "Loja", CartoesDeTeste.Hoje, Guid.NewGuid(), Agora);
+        var resultado = PagamentoComCartao.Executar(cobranca, cartao, CartoesDeTeste.Fatura(cartao), "Loja", CartoesDeTeste.Hoje, Guid.NewGuid(), Agora);
 
         Assert.Equal(ErrosCartao.LimiteInsuficiente, Assert.Single(resultado.Erros));
         Assert.Equal((StatusCobranca.Pendente, 100m), (cobranca.Status, cartao.LimiteDisponivel));
@@ -121,7 +121,7 @@ public class CobrancaTests
         var cobranca = CartoesDeTeste.Cobranca();
         cobranca.Cancelar(Agora);
 
-        var resultado = PagamentoCobranca.Executar(cobranca, cartao, CartoesDeTeste.Fatura(cartao), "Loja", CartoesDeTeste.Hoje, Guid.NewGuid(), Agora);
+        var resultado = PagamentoComCartao.Executar(cobranca, cartao, CartoesDeTeste.Fatura(cartao), "Loja", CartoesDeTeste.Hoje, Guid.NewGuid(), Agora);
 
         Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(resultado.Erros));
         Assert.Equal(5000m, cartao.LimiteDisponivel);

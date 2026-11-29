@@ -1,5 +1,6 @@
 using Bank.Application.Abstracoes;
 using Bank.Infrastructure.Persistencia.Configuracoes;
+using Bank.Modulos.Cartoes.Contratos;
 using Generica = Bank.SharedKernel.Aplicacao.IUnidadeDeTrabalho;
 
 namespace Bank.Infrastructure.Persistencia;
@@ -25,7 +26,8 @@ internal sealed class UnidadeDeTrabalho(Generica generica) : IUnidadeDeTrabalhoN
     /// <summary>Restrição desconhecida: falha inesperada (500), como antes da unidade genérica.</summary>
     private static ResultadoGravacao Traduzir(string restricao) => restricao switch
     {
-        AutorizacaoCartaoConfiguracao.IndiceChave or FaturaConfiguracao.IndiceChave or RecebivelConfiguracao.IndiceChave => ResultadoGravacao.ChaveDuplicada,
+        _ when RestricoesCartoes.EhPagamentoDuplicado(restricao) => ResultadoGravacao.ChaveDuplicada, // specs/021-modulo-cartoes, FR-019
+        FaturaConfiguracao.IndiceChave or RecebivelConfiguracao.IndiceChave => ResultadoGravacao.ChaveDuplicada,
         CartaoConfiguracao.IndiceUsuario => ResultadoGravacao.CartaoDoUsuarioDuplicado,
         CartaoConfiguracao.IndiceImpressaoDigital => ResultadoGravacao.NumeroDeCartaoDuplicado,
         CobrancaConfiguracao.IndiceCodigo => ResultadoGravacao.CodigoDeCobrancaDuplicado,

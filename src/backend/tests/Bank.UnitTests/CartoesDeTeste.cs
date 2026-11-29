@@ -1,5 +1,7 @@
 using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
+using Bank.Domain.Recebiveis;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
@@ -24,6 +26,42 @@ internal static class CartoesDeTeste
     public static Fatura Fatura(Cartao cartao, DateOnly? dataCompra = null) =>
         Bank.Domain.Cartoes.Fatura.Abrir(cartao.Id, CompetenciaFatura.De(dataCompra ?? Hoje), Agora);
 
-    public static ExecucaoPagamento Pagar(Cobranca cobranca, Cartao cartao, Fatura fatura, DateOnly? dataCompra = null) =>
-        PagamentoCobranca.Executar(cobranca, cartao, fatura, "Cafeteria Ltda", dataCompra ?? Hoje, Guid.NewGuid(), Agora).Valor;
+    public static PagamentoComCartao Pagar(Cobranca cobranca, Cartao cartao, Fatura fatura, DateOnly? dataCompra = null) =>
+        PagamentoComCartao.Executar(cobranca, cartao, fatura, "Cafeteria Ltda", dataCompra ?? Hoje, Guid.NewGuid(), Agora).Valor;
+}
+
+/// <summary>
+/// Pagamento aprovado inteiro, como os testes da spec 014 o montavam num só passo: a parte de Cartões (limite,
+/// autorização e compra, como faz <c>PagamentosCartoes</c>) e a de Cobranças (<see cref="PagamentoCobranca"/>), que
+/// passaram a ser separadas pelo contrato de Cartões (specs/021-modulo-cartoes, research R7).
+/// </summary>
+internal sealed record PagamentoComCartao(AutorizacaoCartao Autorizacao, CompraCartao Compra, Recebivel Recebivel, CobrancaPaga Evento)
+{
+    public static Resultado<PagamentoComCartao> Executar(
+        Cobranca cobranca, Cartao cartao, Fatura fatura, string lojistaNome, DateOnly dataCompra, Guid chaveIdempotencia, DateTimeOffset agora)
+    {
+        ArgumentNullException.ThrowIfNull(cobranca);
+        ArgumentNullException.ThrowIfNull(cartao);
+
+        if (cobranca.Status != StatusCobranca.Pendente)
+        {
+            return Resultado.Falha<PagamentoComCartao>(ErrosCobranca.NaoPendente);
+        }
+
+        var limite = cartao.ConsumirLimite(cobranca.Valor);
+        if (!limite.Sucesso)
+        {
+            return Resultado.Falha<PagamentoComCartao>(limite.Erros);
+        }
+
+        var referencia = ReferenciaCobranca.De(cobranca.Id.Valor);
+        var autorizacao = AutorizacaoCartao.Aprovar(referencia, cobranca.Valor, cartao, chaveIdempotencia, agora);
+        var compra = CompraCartao.De(autorizacao, referencia, cobranca.Descricao, cobranca.Valor, fatura, lojistaNome, dataCompra, agora);
+        var decisao = new DecisaoBandeira(
+            ResultadoDecisao.Aprovada, null, autorizacao.CodigoBandeira, autorizacao.UltimosDigitos, autorizacao.CodigoAutorizacao,
+            cartao.Id.Valor, dataCompra, agora);
+        var execucao = PagamentoCobranca.Executar(cobranca, cartao.UsuarioId, decisao, lojistaNome).Valor;
+
+        return Resultado.Ok(new PagamentoComCartao(autorizacao, compra, execucao.Recebivel, execucao.Evento));
+    }
 }
