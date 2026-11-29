@@ -1,7 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Bank.Domain.Carteiras;
 using Bank.Modulos.Contas.Contratos;
 using Microsoft.EntityFrameworkCore;
 
@@ -72,7 +71,7 @@ public static class ApiTransferencias
     public static async Task<decimal> DiferencaSaldoRazaoAsync(BankApiFactory factory, Guid carteiraId)
     {
         var id = CarteiraId.De(carteiraId);
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
         var saldo = await contexto.Carteiras.Where(c => c.Id == id).Select(c => c.Saldo).SingleAsync(Ct);
         var razao = await contexto.Lancamentos.Where(l => l.CarteiraId == id)
             .SumAsync(l => l.Direcao == Bank.Modulos.Contas.Contratos.DirecaoLancamento.Entrada ? l.Valor : -l.Valor, Ct);

@@ -1,6 +1,5 @@
 using System.Net;
 using Bank.Application.Abstracoes;
-using Bank.Domain.Carteiras;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;

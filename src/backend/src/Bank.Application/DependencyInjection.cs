@@ -1,5 +1,4 @@
 using Bank.Application.Abstracoes;
-using Bank.Application.Carteiras;
 using Bank.Application.Cartoes;
 using Bank.Application.Cobrancas;
 using Bank.Application.Faturas;
@@ -18,17 +17,9 @@ namespace Bank.Application;
 /// <summary>Registro dos serviços da camada de aplicação.</summary>
 public static class DependencyInjection
 {
-    /// <param name="ambienteDeProducao">
-    /// Em produção, o saldo inicial de demonstração deve ser zero (FR-013; research R8).
-    /// </param>
-    public static IServiceCollection AddApplication(this IServiceCollection services, bool ambienteDeProducao)
+    public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-
-        services.AddOptions<SaldoInicialOptions>()
-            .BindConfiguration(SaldoInicialOptions.Secao)
-            .ValidateOnStart();
-        services.AddSingleton<IValidateOptions<SaldoInicialOptions>>(new ValidadorSaldoInicialOptions(ambienteDeProducao));
 
         services.AddOptions<LimitesTransferenciaOptions>()
             .BindConfiguration(LimitesTransferenciaOptions.Secao)
@@ -45,7 +36,6 @@ public static class DependencyInjection
         services.AddSingleton<MetricasCartoes>();
 
         services.AddScoped<RegistrarUsuario>();
-        services.AddScoped<ObterMinhaCarteira>();
         services.AddSingleton<MetricasTransferencias>();
         services.AddScoped<RealizarTransferencia>();
         services.AddScoped<ConsultarDestinatario>();

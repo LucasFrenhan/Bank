@@ -6,12 +6,14 @@ using Bank.Application.Observabilidade;
 using Bank.Application.Processamento;
 using Bank.Application.Recebiveis;
 using Bank.Application.Transferencias;
-using Bank.Domain.Carteiras;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Recebiveis;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Application.Abstracoes;
+using Bank.Modulos.Contas.Application.Movimentacoes;
 using Bank.Modulos.Contas.Contratos;
+using Bank.Modulos.Contas.Domain.Carteiras;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
@@ -50,7 +52,7 @@ internal sealed class DadosCartaoFalsos : IDadosCartao
 /// Banco em memória para os casos de uso da spec 014. Desfazer não reverte objetos já alterados (os testes
 /// verificam o que foi gravado em <see cref="ConfirmarAsync"/>); a atomicidade real é dos testes de integração.
 /// </summary>
-internal sealed class BancoCartoes : IConsultasIdentidade, ICarteiraConsultas, ICartaoRepositorio, ICobrancaRepositorio, ICobrancaConsultas, IFaturaRepositorio,
+internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICartaoRepositorio, ICobrancaRepositorio, ICobrancaConsultas, IFaturaRepositorio,
     IFaturaConsultas, IRecebivelRepositorio, IRecebivelConsultas, ICarteiraRepositorio, IUnidadeDeTrabalhoNucleo, IDisposable
 {
     private readonly List<Action> _pendentes = [];
@@ -154,13 +156,13 @@ internal sealed class BancoCartoes : IConsultasIdentidade, ICarteiraConsultas, I
     public ObterFatura ObterFatura() => new(this, this, new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio);
 
     public PagarFatura PagarFatura() =>
-        new(this, this, this, this, this, ObterFatura(), new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio, MetricasCartoes, new LoggerCapturado<PagarFatura>());
+        new(this, this, this, Movimentacao, this, ObterFatura(), new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio, MetricasCartoes, new LoggerCapturado<PagarFatura>());
 
     public AnteciparRecebivel AnteciparRecebivel() =>
-        new(this, this, this, this, Calendario, Relogio, MetricasCartoes, new LoggerCapturado<AnteciparRecebivel>());
+        new(this, this, Movimentacao, this, Calendario, Relogio, MetricasCartoes, new LoggerCapturado<AnteciparRecebivel>());
 
     public ProcessarDia ProcessarDia(LoggerCapturado<ProcessarDia>? logger = null) =>
-        new(this, this, this, this, this, Calendario, Relogio, MetricasProcessamento, logger ?? new LoggerCapturado<ProcessarDia>());
+        new(this, this, this, Movimentacao, this, Calendario, Relogio, MetricasProcessamento, logger ?? new LoggerCapturado<ProcessarDia>());
 
     public Task IniciarAsync(CancellationToken cancellationToken)
     {
@@ -207,11 +209,17 @@ internal sealed class BancoCartoes : IConsultasIdentidade, ICarteiraConsultas, I
 
     public string OcultarDocumento(string documento) => Documento.Ocultar(documento);
 
-    Task<DadosCarteira?> ICarteiraConsultas.ObterDoUsuarioAsync(UsuarioId usuarioId, CancellationToken cancellationToken)
+    Task<CarteiraDoUsuario?> IConsultasContas.ObterCarteiraDoUsuarioAsync(UsuarioId usuarioId, CancellationToken cancellationToken)
     {
         var u = Usuarios.Find(x => x.Id == usuarioId);
-        return Task.FromResult(u is null ? null : new DadosCarteira(u.Carteira.Id, u.Id, u.NomeCompleto, u.TipoConta, u.Carteira.Saldo, u.Carteira.Moeda, u.Carteira.AtualizadoEm, new DadosContaBancaria("001", "One Bank", "0001", "00000001", "6", u.Carteira.TipoContaBancaria)));
+        return Task.FromResult(u is null ? null : new CarteiraDoUsuario(u.Carteira.Id, u.Id, u.Carteira.Saldo, u.Carteira.Moeda, u.Carteira.AtualizadoEm, new DadosContaBancaria("001", "One Bank", "0001", "00000001", "6", u.Carteira.TipoContaBancaria)));
     }
+
+    Task<IReadOnlyDictionary<CarteiraId, UsuarioId>> IConsultasContas.ObterUsuariosDasCarteirasAsync(IReadOnlyCollection<CarteiraId> carteiras, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<CarteiraId, UsuarioId>>(Usuarios.Where(u => carteiras.Contains(u.Carteira.Id)).ToDictionary(u => u.Carteira.Id, u => u.Id));
+
+    Task<PaginaRazao> IConsultasContas.ObterRazaoAsync(CarteiraId carteiraId, DirecaoLancamento? direcao, int deslocamento, int quantidade, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 
     Task<Cartao?> ICartaoRepositorio.ObterDoUsuarioAsync(UsuarioId usuarioId, CancellationToken cancellationToken) =>
         Task.FromResult(Cartoes.Find(c => c.UsuarioId == usuarioId));
@@ -317,12 +325,30 @@ internal sealed class BancoCartoes : IConsultasIdentidade, ICarteiraConsultas, I
         return Task.FromResult(new Pagina<DadosRecebivel>([.. todos.Skip(deslocamento).Take(quantidade)], todos.Count));
     }
 
-    public Task<Carteira?> BloquearAsync(CarteiraId carteiraId, CancellationToken cancellationToken) =>
-        Bloquear(carteiraId.Valor, Usuarios.Find(u => u.Carteira.Id == carteiraId)?.Carteira);
+    bool ICarteiraRepositorio.EmTransacao => _emTransacao;
 
-    public void Adicionar(Lancamento lancamento) => _pendentes.Add(() => Lancamentos.Add(lancamento));
+    async Task<IReadOnlyList<Carteira>> ICarteiraRepositorio.BloquearAsync(IReadOnlyCollection<CarteiraId> carteiras, CancellationToken cancellationToken)
+    {
+        var bloqueadas = new List<Carteira>();
+        foreach (var carteiraId in carteiras.OrderBy(c => c.Valor))
+        {
+            if (await Bloquear(carteiraId.Valor, Usuarios.Find(u => u.Carteira.Id == carteiraId)?.Carteira) is { } carteira)
+            {
+                bloqueadas.Add(carteira);
+            }
+        }
 
-    public void AdicionarNova(Carteira carteira, Lancamento? abertura) => throw new NotSupportedException();
+        return bloqueadas;
+    }
+
+    Carteira? ICarteiraRepositorio.JaBloqueada(CarteiraId carteiraId) => null;
+
+    void ICarteiraRepositorio.Adicionar(Lancamento lancamento) => _pendentes.Add(() => Lancamentos.Add(lancamento));
+
+    void ICarteiraRepositorio.AdicionarNova(Carteira carteira, Lancamento? abertura) => throw new NotSupportedException();
+
+    /// <summary>Movimentação real de Contas sobre as carteiras em memória (specs/019-modulo-contas, research R4).</summary>
+    public IMovimentacaoContas Movimentacao => new MovimentacaoContas(this);
 
     private Task<T?> Bloquear<T>(Guid id, T? entidade)
         where T : class

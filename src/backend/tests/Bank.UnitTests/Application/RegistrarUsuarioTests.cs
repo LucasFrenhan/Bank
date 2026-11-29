@@ -1,9 +1,10 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Usuarios;
-using Bank.Domain.Bancos;
-using Bank.Domain.Carteiras;
-using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Application.Abertura;
+using Bank.Modulos.Contas.Application.Abstracoes;
 using Bank.Modulos.Contas.Contratos;
+using Bank.Modulos.Contas.Domain.Bancos;
+using Bank.Modulos.Contas.Domain.Carteiras;
 using Bank.Modulos.Identidade.Application.Usuarios;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
@@ -16,7 +17,8 @@ namespace Bank.UnitTests.Application;
 /// <summary>
 /// Cadastro orquestrado entre Identidade e Contas (specs/003-usuarios-carteiras US1; specs/018-modulo-identidade,
 /// research R6): a parte de Identidade é a real (<see cref="CadastroIdentidade"/>), sobre dublês do repositório, do
-/// hasher, da unidade de trabalho e da carteira.
+/// hasher e da unidade de trabalho; a abertura de conta é a real de Contas (<see cref="AberturaContas"/>), sobre dublês do
+/// gerador de número e das carteiras (specs/019-modulo-contas, research R7).
 /// </summary>
 public sealed class RegistrarUsuarioTests : IDisposable
 {
@@ -38,12 +40,10 @@ public sealed class RegistrarUsuarioTests : IDisposable
         var identidade = new CadastroIdentidade(
             _repositorio, _hasher, new RelogioFixo(Agora), _metricas.Metricas, NullLogger<CadastroIdentidade>.Instance);
 
-        _casoDeUso = new RegistrarUsuario(
-            identidade,
-            _unidade,
-            _gerador,
-            _carteiras,
-            Options.Create(new SaldoInicialOptions { PessoaFisica = 10m, PessoaJuridica = 0m }));
+        // Abertura de conta real do módulo Contas sobre dublês do gerador e das carteiras (specs/019-modulo-contas, research R7).
+        var contas = new AberturaContas(_gerador, _carteiras, Options.Create(new SaldoInicialOptions { PessoaFisica = 10m, PessoaJuridica = 0m }));
+
+        _casoDeUso = new RegistrarUsuario(identidade, _unidade, contas);
     }
 
     public void Dispose() => _metricas.Dispose();
@@ -230,7 +230,12 @@ public sealed class RegistrarUsuarioTests : IDisposable
 
         public List<Lancamento> Lancamentos { get; } = [];
 
-        public Task<Carteira?> BloquearAsync(CarteiraId carteiraId, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public bool EmTransacao => true;
+
+        public Task<IReadOnlyList<Carteira>> BloquearAsync(IReadOnlyCollection<CarteiraId> carteiras, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Carteira? JaBloqueada(CarteiraId carteiraId) => throw new NotSupportedException();
 
         public void Adicionar(Lancamento lancamento) => throw new NotSupportedException();
 

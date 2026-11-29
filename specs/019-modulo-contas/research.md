@@ -245,7 +245,9 @@ conhece transferências (FR-009).
 - O razão paginado (o extrato sem a contraparte) é de Contas. A contraparte é um dado de
   Transferências e fica com ela. Quando Transferências virar módulo (#64), essa composição vai junto.
 - `ConsultarLimites`, `EmitirCobranca`, `PagarFatura` e `RealizarTransferencia` trocam
-  `ICarteiraConsultas` por `IConsultasContas`. A transferência já lê o titular por Identidade e passa
+  `ICarteiraConsultas` por `IConsultasContas`. Antes, a consulta da carteira voltava vazia também quando o titular não
+  existia em Identidade; agora isso só é conferido onde o titular é lido (transferência e `/carteiras/minha`). Como
+  usuários não são excluídos, o caso não acontece pelos fluxos atuais (ajuste da implementação). A transferência já lê o titular por Identidade e passa
   a usar `titular.NomeCompleto` no lugar de `NomeTitular`. `ICarteiraConsultas` desaparece do núcleo
   antigo.
 

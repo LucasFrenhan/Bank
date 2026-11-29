@@ -22,207 +22,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.HasSequence("seq_numero_conta_one_bank")
-                .HasMax(99999999L);
-
-            modelBuilder.Entity("Bank.Domain.Bancos.Banco", b =>
-                {
-                    b.Property<string>("Codigo")
-                        .HasColumnType("char(3)")
-                        .HasColumnName("codigo");
-
-                    b.Property<string>("Nome")
-                        .IsRequired()
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
-                        .HasColumnName("nome");
-
-                    b.HasKey("Codigo")
-                        .HasName("pk_bancos");
-
-                    b.ToTable("bancos", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Codigo = "001",
-                            Nome = "One Bank"
-                        },
-                        new
-                        {
-                            Codigo = "002",
-                            Nome = "Banco Aurora"
-                        },
-                        new
-                        {
-                            Codigo = "003",
-                            Nome = "Banco Horizonte"
-                        },
-                        new
-                        {
-                            Codigo = "004",
-                            Nome = "Banco Atlântico"
-                        },
-                        new
-                        {
-                            Codigo = "005",
-                            Nome = "Banco Cerrado"
-                        });
-                });
-
-            modelBuilder.Entity("Bank.Domain.Bancos.ContaExterna", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<string>("Agencia")
-                        .IsRequired()
-                        .HasColumnType("char(4)")
-                        .HasColumnName("agencia");
-
-                    b.Property<string>("CodigoBanco")
-                        .IsRequired()
-                        .HasColumnType("char(3)")
-                        .HasColumnName("codigo_banco");
-
-                    b.Property<DateTimeOffset>("CriadoEm")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("criado_em");
-
-                    b.Property<string>("DigitoConta")
-                        .IsRequired()
-                        .HasColumnType("char(1)")
-                        .HasColumnName("digito_conta");
-
-                    b.Property<string>("NumeroConta")
-                        .IsRequired()
-                        .HasColumnType("char(8)")
-                        .HasColumnName("numero_conta");
-
-                    b.Property<string>("TipoContaBancaria")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("tipo_conta_bancaria");
-
-                    b.Property<string>("TitularDocumento")
-                        .IsRequired()
-                        .HasMaxLength(14)
-                        .HasColumnType("character varying(14)")
-                        .HasColumnName("titular_documento");
-
-                    b.Property<string>("TitularNome")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
-                        .HasColumnName("titular_nome");
-
-                    b.HasKey("Id")
-                        .HasName("pk_contas_externas");
-
-                    b.HasIndex("CodigoBanco", "Agencia", "NumeroConta")
-                        .IsUnique()
-                        .HasDatabaseName("ux_contas_externas_conta_bancaria");
-
-                    b.ToTable("contas_externas", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_contas_externas_codigo_banco", "codigo_banco <> '001'");
-
-                            t.HasCheckConstraint("ck_contas_externas_digito_conta", "digito_conta = calcular_digito_conta(agencia, numero_conta)");
-
-                            t.HasCheckConstraint("ck_contas_externas_formato_conta", "agencia ~ '^[0-9]{4}$' AND numero_conta ~ '^[0-9]{8}$' AND digito_conta ~ '^[0-9]$'");
-
-                            t.HasCheckConstraint("ck_contas_externas_tipo_conta_bancaria", "tipo_conta_bancaria IN ('conta_corrente', 'conta_poupanca')");
-
-                            t.HasCheckConstraint("ck_contas_externas_titular_documento", "titular_documento ~ '^([0-9]{11}|[0-9]{14})$'");
-                        });
-                });
-
-            modelBuilder.Entity("Bank.Domain.Carteiras.Carteira", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<string>("Agencia")
-                        .IsRequired()
-                        .HasColumnType("char(4)")
-                        .HasColumnName("agencia");
-
-                    b.Property<DateTimeOffset>("AtualizadoEm")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("atualizado_em");
-
-                    b.Property<string>("CodigoBanco")
-                        .IsRequired()
-                        .HasColumnType("char(3)")
-                        .HasColumnName("codigo_banco");
-
-                    b.Property<string>("DigitoConta")
-                        .IsRequired()
-                        .HasColumnType("char(1)")
-                        .HasColumnName("digito_conta");
-
-                    b.Property<string>("Moeda")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("char(3)")
-                        .HasColumnName("moeda")
-                        .HasDefaultValueSql("'BRL'");
-
-                    b.Property<string>("NumeroConta")
-                        .IsRequired()
-                        .HasColumnType("char(8)")
-                        .HasColumnName("numero_conta");
-
-                    b.Property<decimal>("Saldo")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("saldo");
-
-                    b.Property<string>("TipoContaBancaria")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("tipo_conta_bancaria");
-
-                    b.Property<Guid>("UsuarioId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("usuario_id");
-
-                    b.Property<uint>("Versao")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
-
-                    b.HasKey("Id")
-                        .HasName("pk_carteiras");
-
-                    b.HasIndex("UsuarioId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_carteiras_usuario_id");
-
-                    b.HasIndex("CodigoBanco", "Agencia", "NumeroConta")
-                        .IsUnique()
-                        .HasDatabaseName("ux_carteiras_conta_bancaria");
-
-                    b.ToTable("carteiras", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_carteiras_codigo_banco", "codigo_banco = '001'");
-
-                            t.HasCheckConstraint("ck_carteiras_digito_conta", "digito_conta = calcular_digito_conta(agencia, numero_conta)");
-
-                            t.HasCheckConstraint("ck_carteiras_formato_conta", "agencia ~ '^[0-9]{4}$' AND numero_conta ~ '^[0-9]{8}$' AND digito_conta ~ '^[0-9]$'");
-
-                            t.HasCheckConstraint("ck_carteiras_moeda", "moeda = 'BRL'");
-
-                            t.HasCheckConstraint("ck_carteiras_saldo_nao_negativo", "saldo >= 0");
-
-                            t.HasCheckConstraint("ck_carteiras_tipo_conta_bancaria", "tipo_conta_bancaria IN ('conta_corrente', 'conta_poupanca')");
-                        });
-                });
-
             modelBuilder.Entity("Bank.Domain.Cartoes.AutorizacaoCartao", b =>
                 {
                     b.Property<Guid>("Id")
@@ -886,81 +685,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Bank.Domain.Transferencias.Lancamento", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<Guid>("CarteiraId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("carteira_id");
-
-                    b.Property<DateTimeOffset>("CriadoEm")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("criado_em");
-
-                    b.Property<string>("Descricao")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("descricao");
-
-                    b.Property<string>("Direcao")
-                        .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("character varying(10)")
-                        .HasColumnName("direcao");
-
-                    b.Property<Guid?>("OrigemId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("origem_id");
-
-                    b.Property<string>("Tipo")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("tipo");
-
-                    b.Property<string>("TipoOrigem")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("tipo_origem");
-
-                    b.Property<decimal>("Valor")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("valor");
-
-                    b.HasKey("Id")
-                        .HasName("pk_lancamentos");
-
-                    b.HasIndex("CarteiraId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_lancamentos_abertura_por_carteira")
-                        .HasFilter("tipo = 'Abertura'");
-
-                    b.HasIndex("CarteiraId", "CriadoEm", "Id")
-                        .IsDescending(false, true, true)
-                        .HasDatabaseName("ix_lancamentos_extrato");
-
-                    b.HasIndex("TipoOrigem", "OrigemId", "Direcao")
-                        .IsUnique()
-                        .HasDatabaseName("ux_lancamentos_origem")
-                        .HasFilter("origem_id IS NOT NULL");
-
-                    b.ToTable("lancamentos", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_lancamentos_direcao", "direcao IN ('Entrada', 'Saida')");
-
-                            t.HasCheckConstraint("ck_lancamentos_origem", "(tipo = 'Abertura') = (origem_id IS NULL) AND (tipo_origem IS NULL) = (origem_id IS NULL) AND (tipo = 'Transferencia') = (tipo_origem IS NOT DISTINCT FROM 'Transferencia') AND (tipo = 'PagamentoFatura') = (tipo_origem IS NOT DISTINCT FROM 'Fatura') AND (tipo IN ('LiquidacaoRecebivel', 'AntecipacaoRecebivel')) = (tipo_origem IS NOT DISTINCT FROM 'Recebivel')");
-
-                            t.HasCheckConstraint("ck_lancamentos_tipo", "tipo IN ('Abertura', 'Transferencia', 'PagamentoFatura', 'LiquidacaoRecebivel', 'AntecipacaoRecebivel')");
-
-                            t.HasCheckConstraint("ck_lancamentos_tipo_origem", "tipo_origem IS NULL OR tipo_origem IN ('Transferencia', 'Fatura', 'Recebivel')");
-
-                            t.HasCheckConstraint("ck_lancamentos_valor_positivo", "valor > 0");
-                        });
-                });
-
             modelBuilder.Entity("Bank.Domain.Transferencias.Transferencia", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1091,26 +815,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                     b.ToTable("eventos_processados", (string)null);
                 });
 
-            modelBuilder.Entity("Bank.Domain.Bancos.ContaExterna", b =>
-                {
-                    b.HasOne("Bank.Domain.Bancos.Banco", null)
-                        .WithMany()
-                        .HasForeignKey("CodigoBanco")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_contas_externas_bancos_codigo_banco");
-                });
-
-            modelBuilder.Entity("Bank.Domain.Carteiras.Carteira", b =>
-                {
-                    b.HasOne("Bank.Domain.Bancos.Banco", null)
-                        .WithMany()
-                        .HasForeignKey("CodigoBanco")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_carteiras_bancos_codigo_banco");
-                });
-
             modelBuilder.Entity("Bank.Domain.Cartoes.AutorizacaoCartao", b =>
                 {
                     b.HasOne("Bank.Domain.Cartoes.Cartao", null)
@@ -1203,13 +907,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
 
             modelBuilder.Entity("Bank.Domain.Cobrancas.Cobranca", b =>
                 {
-                    b.HasOne("Bank.Domain.Carteiras.Carteira", null)
-                        .WithMany()
-                        .HasForeignKey("CarteiraDestinoId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_cobrancas_carteiras");
-
                     b.HasOne("Bank.Domain.Cartoes.Bandeira", null)
                         .WithMany()
                         .HasForeignKey("CodigoBandeira")
@@ -1219,46 +916,12 @@ namespace Bank.Infrastructure.Persistencia.Migrations
 
             modelBuilder.Entity("Bank.Domain.Recebiveis.Recebivel", b =>
                 {
-                    b.HasOne("Bank.Domain.Carteiras.Carteira", null)
-                        .WithMany()
-                        .HasForeignKey("CarteiraId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_recebiveis_carteiras");
-
                     b.HasOne("Bank.Domain.Cobrancas.Cobranca", null)
                         .WithMany()
                         .HasForeignKey("CobrancaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_recebiveis_cobrancas");
-                });
-
-            modelBuilder.Entity("Bank.Domain.Transferencias.Lancamento", b =>
-                {
-                    b.HasOne("Bank.Domain.Carteiras.Carteira", null)
-                        .WithMany()
-                        .HasForeignKey("CarteiraId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_lancamentos_carteiras");
-                });
-
-            modelBuilder.Entity("Bank.Domain.Transferencias.Transferencia", b =>
-                {
-                    b.HasOne("Bank.Domain.Carteiras.Carteira", null)
-                        .WithMany()
-                        .HasForeignKey("CarteiraDestinoId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_transferencias_carteira_destino");
-
-                    b.HasOne("Bank.Domain.Carteiras.Carteira", null)
-                        .WithMany()
-                        .HasForeignKey("CarteiraOrigemId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_transferencias_carteira_origem");
                 });
 #pragma warning restore 612, 618
         }

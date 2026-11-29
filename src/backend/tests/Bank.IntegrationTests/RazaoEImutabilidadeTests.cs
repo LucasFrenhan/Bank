@@ -28,7 +28,7 @@ public class RazaoEImutabilidadeTests(BankApiFactory factory) : IClassFixture<Ba
         var pj = await CriarPjAsync(client);
         (await TransferirAsync(client, pf, pj.Documento, 1m)).Dispose();
 
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
         var erro = await Assert.ThrowsAsync<PostgresException>(() => contexto.Database.ExecuteSqlRawAsync(comando, Ct));
 
         Assert.Equal(PostgresErrorCodes.RestrictViolation, erro.SqlState);
@@ -48,7 +48,7 @@ public class RazaoEImutabilidadeTests(BankApiFactory factory) : IClassFixture<Ba
             Enviar(a, pj.Documento, 2m), Enviar(b, pj.Documento, 50m), Enviar(c, b.Documento, 4.4m),
             Enviar(a, c.Documento, 1.11m), Enviar(b, a.Documento, 0.01m));
 
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
         var divergentes = await contexto.Carteiras
             .Where(cart => cart.Saldo != contexto.Lancamentos
                 .Where(l => l.CarteiraId == cart.Id)

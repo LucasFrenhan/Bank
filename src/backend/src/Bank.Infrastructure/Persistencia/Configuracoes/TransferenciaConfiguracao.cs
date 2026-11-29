@@ -1,4 +1,3 @@
-using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -35,10 +34,5 @@ internal sealed class TransferenciaConfiguracao : IEntityTypeConfiguration<Trans
 
         // Soma do dia por pagador sob bloqueio (specs/009-limite-transferencia, R3).
         builder.HasIndex(t => new { t.CarteiraOrigemId, t.CriadoEm }).HasDatabaseName("ix_transferencias_origem_criado_em");
-
-        builder.HasOne<Carteira>().WithMany().HasForeignKey(t => t.CarteiraOrigemId)
-            .HasConstraintName("fk_transferencias_carteira_origem").OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Carteira>().WithMany().HasForeignKey(t => t.CarteiraDestinoId)
-            .HasConstraintName("fk_transferencias_carteira_destino").OnDelete(DeleteBehavior.Restrict);
     }
 }

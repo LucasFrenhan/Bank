@@ -1,6 +1,6 @@
-using Bank.Domain.Bancos;
-using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Contratos;
+using Bank.Modulos.Contas.Domain.Bancos;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bank.IntegrationTests;
@@ -11,10 +11,10 @@ namespace Bank.IntegrationTests;
 /// </summary>
 internal static class ContasDeTeste
 {
-    public static async Task<ContaBancaria> ProximaCorrenteAsync(BankDbContext contexto, CancellationToken cancellationToken)
+    public static async Task<ContaBancaria> ProximaCorrenteAsync(ContasDbContext contexto, CancellationToken cancellationToken)
     {
         var numero = await contexto.Database
-            .SqlQueryRaw<long>("SELECT nextval('" + BankDbContext.SequenceNumeroConta + "') AS \"Value\"")
+            .SqlQueryRaw<long>("SELECT nextval('" + ContasDbContext.SequenceNumeroConta + "') AS \"Value\"")
             .SingleAsync(cancellationToken);
         return ContaBancaria.Nova(Banco.OneBank, ContaBancaria.AgenciaPadrao, numero, TipoContaBancaria.ContaCorrente);
     }

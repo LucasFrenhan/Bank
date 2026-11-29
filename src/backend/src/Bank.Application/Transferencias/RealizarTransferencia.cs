@@ -1,6 +1,5 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
-using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
@@ -23,11 +22,12 @@ public sealed record TransferenciaRealizada(Comprovante Comprovante, bool Replay
 
 /// <summary>
 /// Caso de uso de transferência (specs/006-transferencias US1–US3): validação, idempotência por
-/// pagador (R4), limites (spec 009), bloqueio ordenado das carteiras e gravação atômica (R3). As regras de saldo e
-/// autotransferência ficam no domínio.
+/// pagador (R4), limites (spec 009), bloqueio ordenado das carteiras e gravação atômica (R3). A autotransferência fica
+/// no domínio; saldo, débito, crédito e lançamentos ficam em Contas, pelo contrato (specs/019-modulo-contas, research R5).
 /// </summary>
 public sealed partial class RealizarTransferencia(
-    ICarteiraConsultas carteiras,
+    IConsultasContas contas,
+    IMovimentacaoContas movimentacao,
     IConsultasIdentidade identidade,
     ITransferenciaRepositorio transferencias,
     IUnidadeDeTransferencia unidade,
@@ -54,7 +54,7 @@ public sealed partial class RealizarTransferencia(
 
         var (chave, documento, valor, descricao) = validacao.Valor;
 
-        var pagador = await carteiras.ObterDoUsuarioAsync(comando.PagadorUsuarioId, cancellationToken);
+        var pagador = await contas.ObterCarteiraDoUsuarioAsync(comando.PagadorUsuarioId, cancellationToken);
         if (pagador is null)
         {
             return Recusar([ErrosIdentidade.UsuarioNaoEncontrado]);
@@ -69,7 +69,7 @@ public sealed partial class RealizarTransferencia(
 
         // Usuário pelo contrato de Identidade e carteira por Contas, sem join entre schemas (specs/018-modulo-identidade, R7).
         var destino = await identidade.ObterPorDocumentoAsync(documento, cancellationToken) is { } usuarioDestino
-            && await carteiras.ObterDoUsuarioAsync(usuarioDestino.UsuarioId, cancellationToken) is { } carteiraDoDestino
+            && await contas.ObterCarteiraDoUsuarioAsync(usuarioDestino.UsuarioId, cancellationToken) is { } carteiraDoDestino
             ? new Destinatario(usuarioDestino, carteiraDoDestino.CarteiraId)
             : null;
         if (destino is null)
@@ -101,9 +101,11 @@ public sealed partial class RealizarTransferencia(
         await unidade.IniciarAsync(cancellationToken);
         try
         {
-            var bloqueadas = await unidade.BloquearCarteirasAsync(pagador.CarteiraId, destino.CarteiraId, cancellationToken);
-            var origem = bloqueadas.FirstOrDefault(c => c.Id == pagador.CarteiraId);
-            var carteiraDestino = bloqueadas.FirstOrDefault(c => c.Id == destino.CarteiraId);
+            // As duas carteiras bloqueadas em ordem de identificador, antes de mexer em qualquer uma (research R3;
+            // specs/019-modulo-contas, research R5).
+            var bloqueadas = await movimentacao.BloquearAsync([pagador.CarteiraId, destino.CarteiraId], cancellationToken);
+            var origem = bloqueadas.FirstOrDefault(c => c.CarteiraId == pagador.CarteiraId);
+            var carteiraDestino = bloqueadas.FirstOrDefault(c => c.CarteiraId == destino.CarteiraId);
             if (origem is null || carteiraDestino is null)
             {
                 await unidade.DesfazerAsync(cancellationToken);
@@ -137,12 +139,25 @@ public sealed partial class RealizarTransferencia(
                 }
             }
 
-            var execucao = Transferencia.Executar(origem, carteiraDestino, valor, descricao, chave, agora, new NomesTitulares(pagador.NomeTitular, destino.Usuario.Nome));
+            var execucao = Transferencia.Executar(origem, carteiraDestino, valor, descricao, chave, agora, new NomesTitulares(titular.NomeCompleto, destino.Usuario.Nome));
             if (!execucao.Sucesso)
             {
                 await unidade.DesfazerAsync(cancellationToken);
                 return Recusar(execucao.Erros);
             }
+
+            // Saldo, débito, crédito e lançamentos por Contas, na mesma transação (specs/019-modulo-contas, research R5).
+            var transferenciaId = OrigemId.De(execucao.Valor.Transferencia.Id.Valor);
+            var debito = await movimentacao.DebitarAsync(
+                new Movimentacao(origem.CarteiraId, valor.Valor, TipoLancamento.Transferencia, transferenciaId, descricao, agora), cancellationToken);
+            if (!debito.Sucesso)
+            {
+                await unidade.DesfazerAsync(cancellationToken);
+                return Recusar(debito.Erros);
+            }
+
+            await movimentacao.CreditarAsync(
+                new Movimentacao(carteiraDestino.CarteiraId, valor.Valor, TipoLancamento.Transferencia, transferenciaId, descricao, agora), cancellationToken);
 
             unidade.Adicionar(execucao.Valor);
             if (await unidade.ConfirmarAsync(cancellationToken) == ResultadoConfirmacao.ChaveDuplicada)
@@ -162,7 +177,7 @@ public sealed partial class RealizarTransferencia(
                 new Comprovante(
                     transferencia.Id,
                     chave,
-                    new PagadorComprovante(comando.PagadorUsuarioId, pagador.NomeTitular, identidade.OcultarDocumento(titular.Documento)),
+                    new PagadorComprovante(comando.PagadorUsuarioId, titular.NomeCompleto, identidade.OcultarDocumento(titular.Documento)),
                     new RecebedorComprovante(destino.Usuario.UsuarioId, destino.Usuario.Nome, destino.Usuario.Documento, destino.Usuario.TipoConta),
                     transferencia.Valor,
                     transferencia.Descricao,

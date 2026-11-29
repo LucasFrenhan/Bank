@@ -1,6 +1,6 @@
 using System.Net;
-using Bank.Domain.Bancos;
 using Bank.Modulos.Contas.Contratos;
+using Bank.Modulos.Contas.Domain.Bancos;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -58,7 +58,7 @@ public class ScriptsDadosBancariosTests(BankApiFactory factory) : IClassFixture<
     public async Task ContasDeOutrosBancos_RegistradasUmaVezComDigitoValido()
     {
         await GarantirScriptsAsync();
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
         var contas = await contexto.ContasExternas.AsNoTracking().ToListAsync(Ct);
 
         Assert.Equal(8, contas.Count);
@@ -109,7 +109,7 @@ public class ScriptsDadosBancariosTests(BankApiFactory factory) : IClassFixture<
     [InlineData("001", PostgresErrorCodes.CheckViolation, "ck_contas_externas_codigo_banco")]
     public async Task ContaExterna_BancoInvalido_Recusada(string codigoBanco, string erroEsperado, string restricao)
     {
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
 
         var erro = await Assert.ThrowsAsync<PostgresException>(() => contexto.Database.ExecuteSqlRawAsync(
             """

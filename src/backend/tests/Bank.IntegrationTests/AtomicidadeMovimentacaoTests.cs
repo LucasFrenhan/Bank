@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Net;
 using System.Text.RegularExpressions;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,11 @@ public sealed class FalhaNoLancamentoApiFactory : CartoesApiFactory
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
-        builder.ConfigureTestServices(services => services.ConfigureDbContext<BankDbContext>(opcoes => opcoes.AddInterceptors(Interceptador)));
+        builder.ConfigureTestServices(services =>
+        {
+            services.ConfigureDbContext<BankDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
+            services.ConfigureDbContext<ContasDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
+        });
     }
 }
 

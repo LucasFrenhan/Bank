@@ -140,8 +140,9 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
         await migrator.MigrateAsync("AdicionarDadosBancariosCarteira", Ct);
         await migrator.MigrateAsync("AdicionarCartoesCobrancasERecebiveis", Ct);
 
-        Assert.Equal(10m, await contexto.Carteiras.Select(c => c.Saldo).SingleAsync(Ct));
-        Assert.Equal(TipoLancamento.Abertura, await contexto.Lancamentos.Select(l => l.Tipo).SingleAsync(Ct));
+        // Carteiras e lançamentos saíram do modelo do núcleo antigo (specs/019-modulo-contas): lidos por SQL de teste.
+        Assert.Equal(10m, await contexto.Database.SqlQueryRaw<decimal>("SELECT saldo AS \"Value\" FROM carteiras").SingleAsync(Ct));
+        Assert.Equal(nameof(TipoLancamento.Abertura), await contexto.Database.SqlQueryRaw<string>("SELECT tipo AS \"Value\" FROM lancamentos").SingleAsync(Ct));
     }
 
     /// <summary>Um pagamento completo, com a compra lançada.</summary>

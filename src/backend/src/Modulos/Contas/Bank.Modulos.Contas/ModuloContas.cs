@@ -1,6 +1,19 @@
+using Bank.Modulos.Contas.Application.Abertura;
+using Bank.Modulos.Contas.Application.Abstracoes;
+using Bank.Modulos.Contas.Application.Carteiras;
+using Bank.Modulos.Contas.Application.Movimentacoes;
+using Bank.Modulos.Contas.Contratos;
+using Bank.Modulos.Contas.Endpoints;
+using Bank.Modulos.Contas.Infrastructure.Identidade;
+using Bank.Modulos.Contas.Infrastructure.Persistencia;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 
 namespace Bank.Modulos.Contas;
 
@@ -16,19 +29,46 @@ public static class ModuloContas
         ArgumentNullException.ThrowIfNull(servicos);
         ArgumentNullException.ThrowIfNull(configuracao);
 
+        servicos.AddBancoCompartilhado(configuracao)
+            .AddContextoDeDados<ContasDbContext>(npgsql =>
+                npgsql.MigrationsHistoryTable("__EFMigrationsHistory", ContasDbContext.Schema));
+
+        // Saldo de demonstração por perfil, zero em Production (spec 003, FR-013; research R7 e R12).
+        servicos.AddOptions<SaldoInicialOptions>().BindConfiguration(SaldoInicialOptions.Secao).ValidateOnStart();
+        servicos.AddSingleton<IValidateOptions<SaldoInicialOptions>>(sp =>
+            new ValidadorSaldoInicialOptions(sp.GetRequiredService<IHostEnvironment>().IsProduction()));
+
+        servicos.TryAddSingleton(TimeProvider.System);
+
+        servicos.AddScoped<ICarteiraRepositorio, CarteiraRepositorio>();
+        servicos.AddScoped<IGeradorNumeroConta, GeradorNumeroConta>();
+        servicos.AddScoped<IConsultasContas, ConsultasContas>();
+        servicos.AddScoped<IMovimentacaoContas, MovimentacaoContas>();
+        servicos.AddScoped<IAberturaContas, AberturaContas>();
+
         return servicos;
     }
 
-    /// <summary>Só na API: carteira do titular, porta de Identidade, migrations e aberturas pendentes.</summary>
+    /// <summary>
+    /// Só na API: carteira do titular, a porta de Identidade para a claim <c>carteira_id</c>, as migrations do módulo e as
+    /// aberturas pendentes (nesta ordem, depois das migrations do núcleo antigo e de Identidade; research R12).
+    /// </summary>
     public static IServiceCollection AddModuloContasApi(this IServiceCollection servicos, IConfiguration configuracao)
     {
         ArgumentNullException.ThrowIfNull(servicos);
         ArgumentNullException.ThrowIfNull(configuracao);
 
+        servicos.AddScoped<ObterMinhaCarteira>();
+        servicos.AddScoped<ICarteiraDoTitular, CarteiraDoTitular>();
+
+        servicos.AddOptions<PersistenciaContasOptions>().BindConfiguration(PersistenciaContasOptions.Secao);
+        servicos.AddHostedService<MigracoesContasNaInicializacao>();
+        servicos.AddHostedService<LancamentosDeAberturaNaInicializacao>();
+
         return servicos;
     }
 
-    /// <summary>Só no Worker: nada próprio por enquanto (formato 1.1.0).</summary>
+    /// <summary>Só no Worker: nada próprio por enquanto (formato 1.1.0); a liquidação usa o registro comum.</summary>
     public static IServiceCollection AddModuloContasWorker(this IServiceCollection servicos, IConfiguration configuracao)
     {
         ArgumentNullException.ThrowIfNull(servicos);
@@ -42,6 +82,7 @@ public static class ModuloContas
     {
         ArgumentNullException.ThrowIfNull(rotas);
 
+        rotas.MapCarteiras();
         return rotas;
     }
 }

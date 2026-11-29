@@ -1,12 +1,9 @@
 using Bank.Application.Abstracoes;
-using Bank.Domain.Bancos;
-using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
-using Microsoft.Extensions.Options;
 
 namespace Bank.Application.Usuarios;
 
@@ -30,17 +27,13 @@ public sealed record UsuarioRegistrado(
 
 /// <summary>
 /// Caso de uso de cadastro (US1 da spec 003), orquestrado entre Identidade e Contas numa única transação
-/// (specs/018-modulo-identidade, research R6): Identidade valida e prepara o usuário; aqui nascem a carteira e o
-/// lançamento de abertura; a unidade de trabalho confirma tudo junto (RN-04). A carteira nasce sempre como conta
-/// corrente no banco 001, agência 0001, com o próximo número sequencial (specs/012-dados-bancarios-carteira, FR-005,
-/// FR-006).
+/// (specs/018-modulo-identidade, research R6): Identidade valida e prepara o usuário; Contas abre a conta, com a carteira
+/// e o lançamento de abertura (specs/019-modulo-contas, research R7); a unidade de trabalho confirma tudo junto (RN-04).
 /// </summary>
 public sealed class RegistrarUsuario(
     ICadastroIdentidade identidade,
     IUnidadeDeTrabalho unidade,
-    IGeradorNumeroConta geradorNumeroConta,
-    ICarteiraRepositorio carteiras,
-    IOptions<SaldoInicialOptions> saldoInicial)
+    IAberturaContas contas)
 {
     public async Task<Resultado<UsuarioRegistrado>> ExecutarAsync(RegistrarUsuarioComando comando, CancellationToken cancellationToken)
     {
@@ -55,20 +48,11 @@ public sealed class RegistrarUsuario(
         }
 
         var usuario = preparado.Valor;
-        var saldo = usuario.TipoConta == TipoConta.PessoaFisica
-            ? saldoInicial.Value.PessoaFisica
-            : saldoInicial.Value.PessoaJuridica;
-
         await unidade.IniciarAsync(cancellationToken);
 
-        // Só depois das validações e das verificações de duplicidade, para não gastar números à toa.
-        var numeroConta = await geradorNumeroConta.ProximoAsync(cancellationToken);
-        var conta = ContaBancaria.Nova(Banco.OneBank, ContaBancaria.AgenciaPadrao, numeroConta, TipoContaBancaria.ContaCorrente);
-        var carteira = Carteira.Criar(usuario.UsuarioId, conta, saldo, usuario.CriadoEm);
-
-        // Saldo de demonstração coberto por um lançamento, gravado junto (specs/006-transferencias, FR-016).
-        var abertura = carteira.Saldo > 0 ? Lancamento.Abertura(carteira.Id, carteira.Saldo, usuario.CriadoEm) : null;
-        carteiras.AdicionarNova(carteira, abertura);
+        // Só depois das validações e das verificações de duplicidade, para não gastar números à toa: Contas abre a conta
+        // (número, carteira e lançamento de abertura) na mesma unidade de trabalho (specs/019-modulo-contas, research R7).
+        var conta = await contas.AbrirAsync(new NovaConta(usuario.UsuarioId, usuario.TipoConta, usuario.CriadoEm), cancellationToken);
 
         // A verificação prévia não cobre cadastros simultâneos; a base é a garantia final (FR-008).
         var confirmacao = await unidade.ConfirmarAsync(cancellationToken);
@@ -83,12 +67,12 @@ public sealed class RegistrarUsuario(
 
         return Resultado.Ok(new UsuarioRegistrado(
             usuario.UsuarioId,
-            carteira.Id,
+            conta.CarteiraId,
             usuario.NomeCompleto,
             usuario.Email,
             usuario.Documento,
             usuario.TipoConta,
-            Dinheiro.NormalizarEscala(carteira.Saldo),
-            carteira.Moeda));
+            Dinheiro.NormalizarEscala(conta.Saldo),
+            conta.Moeda));
     }
 }

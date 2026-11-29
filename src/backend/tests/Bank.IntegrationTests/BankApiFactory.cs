@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -57,6 +58,16 @@ public class BankApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         _ = Server;
         return new IdentidadeDbContext(new DbContextOptionsBuilder<IdentidadeDbContext>().UseNpgsql(ConnectionString).Options);
+    }
+
+    /// <summary>
+    /// Abre um contexto de Contas direto no banco desta fábrica: carteiras, lançamentos, bancos e contas externas
+    /// (specs/019-modulo-contas, research R13).
+    /// </summary>
+    internal ContasDbContext CriarContextoContas()
+    {
+        _ = Server;
+        return new ContasDbContext(new DbContextOptionsBuilder<ContasDbContext>().UseNpgsql(ConnectionString).Options);
     }
 
     /// <summary>Escopo de serviços da API (para obter serviços registrados nos testes).</summary>

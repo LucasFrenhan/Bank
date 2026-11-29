@@ -1,5 +1,4 @@
 using Bank.Application.Abstracoes;
-using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
@@ -8,44 +7,31 @@ using Microsoft.EntityFrameworkCore;
 namespace Bank.Infrastructure.Persistencia;
 
 /// <summary>
-/// Extrato paginado sobre o razão (specs/006-transferencias, research R8): índice
-/// <c>ix_lancamentos_extrato</c>; contrapartes buscadas em lote para a página, com nome, documento e tipo de conta vindos
-/// do contrato de Identidade (specs/018-modulo-identidade, research R7).
+/// Extrato paginado (specs/006-transferencias, research R8) composto do lado de Transferências
+/// (specs/019-modulo-contas, research R8): a página do razão vem do contrato de Contas; as transferências da página, em
+/// lote, dão a carteira da contraparte (a outra ponta); o usuário dela vem do contrato de Contas e nome, documento e tipo
+/// de conta, do contrato de Identidade. Sem join entre schemas, e Contas não conhece transferências.
 /// </summary>
-internal sealed class ExtratoConsultas(BankDbContext contexto, IConsultasIdentidade identidade) : IExtratoConsultas
+internal sealed class ExtratoConsultas(BankDbContext contexto, IConsultasContas contas, IConsultasIdentidade identidade) : IExtratoConsultas
 {
     public async Task<PaginaExtrato> ObterAsync(CarteiraId carteiraId, DirecaoLancamento? direcao, int deslocamento, int quantidade, CancellationToken cancellationToken)
     {
-        var consulta = contexto.Lancamentos.AsNoTracking().Where(l => l.CarteiraId == carteiraId);
-        if (direcao is { } filtro)
-        {
-            consulta = consulta.Where(l => l.Direcao == filtro);
-        }
+        var razao = await contas.ObterRazaoAsync(carteiraId, direcao, deslocamento, quantidade, cancellationToken);
 
-        var total = await consulta.CountAsync(cancellationToken);
-        var lancamentos = await consulta
-            .OrderByDescending(l => l.CriadoEm)
-            .ThenByDescending(l => l.Id)
-            .Skip(deslocamento)
-            .Take(quantidade)
+        var transferencias = razao.Itens.Select(DaTransferencia).OfType<TransferenciaId>().Distinct().ToList();
+        var outrasPontas = await contexto.Transferencias.AsNoTracking()
+            .Where(t => transferencias.Contains(t.Id))
+            .Select(t => new { t.Id, Carteira = t.CarteiraOrigemId == carteiraId ? t.CarteiraDestinoId : t.CarteiraOrigemId })
             .ToListAsync(cancellationToken);
+        var usuarios = await contas.ObterUsuariosDasCarteirasAsync([.. outrasPontas.Select(p => p.Carteira)], cancellationToken);
+        var titulares = await identidade.ObterTitularesAsync([.. usuarios.Values], cancellationToken);
+        var contrapartes = outrasPontas
+            .Where(p => usuarios.TryGetValue(p.Carteira, out var usuario) && titulares.ContainsKey(usuario))
+            .ToDictionary(p => p.Id, p => titulares[usuarios[p.Carteira]]);
 
-        // Transferências da página pela origem do lançamento (specs/019-modulo-contas, research R2, fase 2).
-        var transferencias = lancamentos.Select(DaTransferencia).OfType<TransferenciaId>().ToList();
-        var usuariosContraparte = await (
-            from t in contexto.Transferencias.AsNoTracking()
-            where transferencias.Contains(t.Id)
-            join carteira in contexto.Carteiras on (t.CarteiraOrigemId == carteiraId ? t.CarteiraDestinoId : t.CarteiraOrigemId) equals carteira.Id
-            select new { t.Id, carteira.UsuarioId })
-            .ToListAsync(cancellationToken);
-        var titulares = await identidade.ObterTitularesAsync([.. usuariosContraparte.Select(c => c.UsuarioId)], cancellationToken);
-        var contrapartes = usuariosContraparte
-            .Where(c => titulares.ContainsKey(c.UsuarioId))
-            .ToDictionary(c => c.Id, c => titulares[c.UsuarioId]);
-
-        var itens = lancamentos
+        var itens = razao.Itens
             .Select(l => new ItemExtrato(
-                l.Id,
+                l.LancamentoId,
                 l.Tipo,
                 l.Direcao,
                 DaTransferencia(l),
@@ -57,9 +43,9 @@ internal sealed class ExtratoConsultas(BankDbContext contexto, IConsultasIdentid
                 l.CriadoEm))
             .ToList();
 
-        return new PaginaExtrato(itens, total);
+        return new PaginaExtrato(itens, razao.TotalItens);
     }
 
-    private static TransferenciaId? DaTransferencia(Lancamento lancamento) =>
-        lancamento.TipoOrigem == TipoOrigem.Transferencia ? TransferenciaId.De(lancamento.OrigemId!.Value.Valor) : null;
+    private static TransferenciaId? DaTransferencia(ItemRazao item) =>
+        item.Origem is { Tipo: TipoOrigem.Transferencia } origem ? TransferenciaId.De(origem.Id.Valor) : null;
 }

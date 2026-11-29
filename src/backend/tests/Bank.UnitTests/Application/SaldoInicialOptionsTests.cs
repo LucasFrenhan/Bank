@@ -1,4 +1,4 @@
-using Bank.Application.Usuarios;
+using Bank.Modulos.Contas.Application.Abertura;
 
 namespace Bank.UnitTests.Application;
 

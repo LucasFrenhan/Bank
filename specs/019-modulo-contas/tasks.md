@@ -295,13 +295,13 @@ T067), e o OpenAPI igual ao da `main` (T068).
 
 ### Testes da US2 (escritos antes)
 
-- [ ] T033 [P] [US2] Criar `ut/Domain/Contas/CarteiraTests.cs`:
+- [X] T033 [P] [US2] Criar `ut/Domain/Contas/CarteiraTests.cs`:
   - débito com saldo suficiente;
   - débito recusado com `saldo-insuficiente` sem alterar saldo nem `AtualizadoEm`;
   - crédito;
   - escala 2;
   - essas asserções saem de `ut/Domain/TransferenciaTests.cs` (unidade dividida, FR-025).
-- [ ] T034 [P] [US2] Criar `it/MovimentacaoContasTests.cs`, usando `IUnidadeDeTrabalho`,
+- [X] T034 [P] [US2] Criar `it/MovimentacaoContasTests.cs`, usando `IUnidadeDeTrabalho`,
   `IMovimentacaoContas` e `IAberturaContas` de um escopo do `BankApiFactory`:
   - débito e crédito confirmados juntos;
   - saldo insuficiente sem efeito;
@@ -315,7 +315,7 @@ T067), e o OpenAPI igual ao da `main` (T068).
 
 ### Domínio e aplicação no módulo
 
-- [ ] T035 [US2] Mover `dom/Carteiras/Carteira.cs` → `mc/Domain/Carteiras/Carteira.cs` e
+- [X] T035 [US2] Mover `dom/Carteiras/Carteira.cs` → `mc/Domain/Carteiras/Carteira.cs` e
   `dom/Transferencias/Lancamento.cs` → `mc/Domain/Carteiras/Lancamento.cs`. Em `Lancamento`:
   - manter `Abertura` e `DescricaoAbertura`;
   - criar `DeMovimentacao(Movimentacao movimentacao, DirecaoLancamento direcao)`, que deriva o
@@ -324,14 +324,14 @@ T067), e o OpenAPI igual ao da `main` (T068).
     `Abertura`;
   - remover `DeTransferencia`, `DePagamentoFatura` e `DeRecebivel`. As descrições vão para a T053 e
     a T054.
-- [ ] T036 [P] [US2] Mover `dom/Bancos/` (`Banco`, `ContaBancaria`, `ContaExterna`, `ContaExternaId`)
+- [X] T036 [P] [US2] Mover `dom/Bancos/` (`Banco`, `ContaBancaria`, `ContaExterna`, `ContaExternaId`)
   → `mc/Domain/Bancos/`. Mover `ut/Domain/LancamentoAberturaTests.cs` e
   `ut/Domain/ContaBancariaTests.cs` para `ut/Domain/Contas/` (só as referências mudam).
-- [ ] T037 [US2] Em `mc/Application/Abstracoes/`:
+- [X] T037 [US2] Em `mc/Application/Abstracoes/`:
   - `ICarteiraRepositorio` interno, com `BloquearAsync(IReadOnlyCollection<CarteiraId>)`,
     `Adicionar(Lancamento)` e `AdicionarNova(Carteira, Lancamento?)`;
   - mover `app/Abstracoes/IGeradorNumeroConta.cs` para cá.
-- [ ] T038 [US2] Criar `mc/Application/Movimentacao/MovimentacaoContas.cs` (`IMovimentacaoContas`):
+- [X] T038 [US2] Criar `mc/Application/Movimentacao/MovimentacaoContas.cs` (`IMovimentacaoContas`):
   - valida `Movimentacao` (valor > 0 com até 2 casas, tipo diferente de `Abertura`, descrição ≤ 200);
   - exige transação em andamento no `ContasDbContext` (`Database.CurrentTransaction`), senão
     `InvalidOperationException`;
@@ -339,7 +339,7 @@ T067), e o OpenAPI igual ao da `main` (T068).
   - `DebitarAsync` bloqueia se a carteira ainda não estiver rastreada, chama `Carteira.Debitar` e,
     se der certo, adiciona `Lancamento.DeMovimentacao(…, Saida)`;
   - `CreditarAsync` faz o mesmo com `Entrada` (research R4).
-- [ ] T039 [US2] Criar `mc/Application/Abertura/AberturaContas.cs` (`IAberturaContas`), com a lógica
+- [X] T039 [US2] Criar `mc/Application/Abertura/AberturaContas.cs` (`IAberturaContas`), com a lógica
   que hoje está em `app/Usuarios/RegistrarUsuario.cs`:
   - próximo número;
   - `ContaBancaria.Nova(Banco.OneBank, AgenciaPadrao, numero, ContaCorrente)`;
@@ -349,47 +349,47 @@ T067), e o OpenAPI igual ao da `main` (T068).
 
   Mover `app/Usuarios/SaldoInicialOptions.cs` (com o validador e a seção `Carteiras:SaldoInicial`)
   para `mc/Application/Abertura/`.
-- [ ] T040 [US2] Mover `app/Carteiras/ObterMinhaCarteira.cs` → `mc/Application/Carteiras/`. Ele
+- [X] T040 [US2] Mover `app/Carteiras/ObterMinhaCarteira.cs` → `mc/Application/Carteiras/`. Ele
   compõe `IConsultasContas.ObterCarteiraDoUsuarioAsync` com `IConsultasIdentidade.ObterTitularAsync`
   (nome e tipo de conta) num `MinhaCarteira` interno, com os campos do antigo `DadosCarteira`.
   Ajustar `ut/Application/ObterMinhaCarteiraTests.cs` (dublês das duas interfaces).
 
 ### Infraestrutura e endpoints no módulo
 
-- [ ] T041 [US2] Criar `mc/Infrastructure/Persistencia/ContasDbContext.cs`:
+- [X] T041 [US2] Criar `mc/Infrastructure/Persistencia/ContasDbContext.cs`:
   - `DbSet` de carteiras, lançamentos, bancos e contas externas;
   - a sequência `seq_numero_conta_one_bank` (mesma configuração de `infra/Persistencia/BankDbContext.cs`);
   - a convenção de identificadores tipados igual à de `IdentidadeDbContext`;
   - `const string Schema = "contas"`, sem `HasDefaultSchema` (US5).
-- [ ] T042 [US2] Mover para `mc/Infrastructure/Persistencia/Configuracoes/`:
+- [X] T042 [US2] Mover para `mc/Infrastructure/Persistencia/Configuracoes/`:
   - `CarteiraConfiguracao`, `LancamentoConfiguracao`, `BancoConfiguracao` (com a semente),
     `ContaExternaConfiguracao` e `ConversoresBancarios`;
   - nada de mapeamento muda.
-- [ ] T043 [US2] Em `mc/Infrastructure/Persistencia/`:
+- [X] T043 [US2] Em `mc/Infrastructure/Persistencia/`:
   - mover `CarteiraRepositorio.cs` e `GeradorNumeroConta.cs`, que passam a usar `ContasDbContext`;
   - criar `SqlContas.cs` sobre `LeitorSqlEmbutido`, como `SqlIdentidade`;
   - mover para `Sql/Consultas/`: `BloquearCarteirasParaTransferencia.sql` (renomeado
     `BloquearCarteiras.sql`), `ObterProximoNumeroConta.sql`, `CarteirasSemAbertura.sql` e
     `InserirLancamentoDeAbertura.sql`.
-- [ ] T044 [US2] Criar `mc/Infrastructure/Persistencia/ConsultasContas.cs` (`IConsultasContas`):
+- [X] T044 [US2] Criar `mc/Infrastructure/Persistencia/ConsultasContas.cs` (`IConsultasContas`):
   - `ObterCarteiraDoUsuarioAsync`: carteira + banco do mesmo contexto, como o join atual de
     `infra/Persistencia/CarteiraConsultas.cs`, sem Identidade;
   - `ObterUsuariosDasCarteirasAsync`: uma leitura pela chave primária;
   - `ObterRazaoAsync`: a consulta paginada de hoje de `infra/Persistencia/ExtratoConsultas.cs`
     (índice `ix_lancamentos_extrato`, total com o filtro de direção), devolvendo `OrigemLancamento`.
-- [ ] T045 [US2] Mover `infra/Persistencia/LancamentosDeAberturaNaInicializacao.cs` para o módulo,
+- [X] T045 [US2] Mover `infra/Persistencia/LancamentosDeAberturaNaInicializacao.cs` para o módulo,
   sobre `ContasDbContext`. Criar `PersistenciaContasOptions` (seção `Persistencia`:
   `AplicarMigracoesNaInicializacao` e `CriarLancamentosDeAberturaNaInicializacao`) e
   `MigracoesContasNaInicializacao.cs`, no padrão de `MigracoesIdentidadeNaInicializacao`.
-- [ ] T046 [US2] Mover `infra/Persistencia/CarteiraDoTitular.cs` →
+- [X] T046 [US2] Mover `infra/Persistencia/CarteiraDoTitular.cs` →
   `mc/Infrastructure/Identidade/CarteiraDoTitular.cs`, sobre `ContasDbContext` (research R9).
-- [ ] T047 [US2] Mover `api/Endpoints/CarteirasEndpoints.cs` → `mc/Endpoints/CarteirasEndpoints.cs`
+- [X] T047 [US2] Mover `api/Endpoints/CarteirasEndpoints.cs` → `mc/Endpoints/CarteirasEndpoints.cs`
   (interno, `MapCarteiras`):
   - mesma rota, tag, `WithName`, `WithSummary`, `Produces` e records de resposta
     (`MinhaCarteiraResposta`, `ContaBancariaResposta`, `BancoResposta`);
   - erro por `ResultadoHttp.ParaProblema(resultado, ErrosContas.Titulos)`;
   - remover `MapCarteirasEndpoints` de `api/Program.cs`.
-- [ ] T048 [US2] Preencher `mc/ModuloContas.cs` conforme a research R12:
+- [X] T048 [US2] Preencher `mc/ModuloContas.cs` conforme a research R12:
   - **comum**: `AddBancoCompartilhado`,
     `AddContextoDeDados<ContasDbContext>(npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory",
     ContasDbContext.Schema))`, `IConsultasContas`, `IMovimentacaoContas`, `IAberturaContas`,
@@ -407,7 +407,7 @@ T067), e o OpenAPI igual ao da `main` (T068).
 
 ### Migrations da extração (o modelo e as migrations andam juntos)
 
-- [ ] T049 [US2] Ajustar o `BankDbContext`:
+- [X] T049 [US2] Ajustar o `BankDbContext`:
   - tirar de `infra/Persistencia/BankDbContext.cs` os `DbSet` de Contas e a sequência;
   - tirar `HasOne<Carteira>()` de `TransferenciaConfiguracao` (origem e destino),
     `CobrancaConfiguracao` e `RecebivelConfiguracao`, mantendo os índices.
@@ -416,9 +416,9 @@ T067), e o OpenAPI igual ao da `main` (T068).
     `fk_cobrancas_carteiras`, `fk_recebiveis_carteiras`). Saem os `DropTable`, `DropSequence` e
     `DeleteData` gerados.
   - O `Down` recria as 4 FKs (research R13).
-- [ ] T050 [US2] Gerar `LinhaDeBase` do `ContasDbContext` em `mc/Infrastructure/Persistencia/Migrations/`
+- [X] T050 [US2] Gerar `LinhaDeBase` do `ContasDbContext` em `mc/Infrastructure/Persistencia/Migrations/`
   e esvaziar `Up` e `Down`, que só registram o modelo atual. Classes `internal`.
-- [ ] T051 [P] [US2] Em `it/BankApiFactory.cs`, criar `CriarContextoContas()`, como
+- [X] T051 [P] [US2] Em `it/BankApiFactory.cs`, criar `CriarContextoContas()`, como
   `CriarContextoIdentidade()`.
 
 ---
@@ -432,13 +432,13 @@ na unidade compartilhada, com a mesma ordem de bloqueio (research R4, R5, R6).
 processamento diário passam sem mudar asserções, e a `MovimentacaoContasTests` (T034) passa. A
 verificação acontece na T067.
 
-- [ ] T052 [US1] Em `dom/Transferencias/Transferencia.cs`:
+- [X] T052 [US1] Em `dom/Transferencias/Transferencia.cs`:
   - `Executar` passa a receber `CarteiraId` e `UsuarioId` da origem e do destino, no lugar de
     `Carteira`;
   - checa a autotransferência e cria a transferência e o evento;
   - `ExecucaoTransferencia` passa a ter só `Transferencia` e `Evento`;
   - ajustar `ut/Domain/TransferenciaTests.cs` (sem as asserções de saldo, que foram para a T033).
-- [ ] T053 [US1] Criar `Fatura.DescricaoPagamento()` em `dom/Cartoes/Fatura.cs`, com o texto atual
+- [X] T053 [US1] (Implementado como `Fatura.DebitoDoPagamento(carteiraId, agora)`, que já devolve a `Movimentacao`.) Criar `Fatura.DescricaoPagamento()` em `dom/Cartoes/Fatura.cs`, com o texto atual
   ("Pagamento da fatura MM/AAAA"). Em `app/Faturas/PagarFatura.cs`, trocar bloqueio, débito e
   lançamento por:
   ```csharp
@@ -446,7 +446,7 @@ verificação acontece na T067.
   ```
   A falha continua virando `ErrosFatura.SaldoInsuficiente`. Ajustar os dublês em
   `ut/Application/PagarFaturaTests.cs`.
-- [ ] T054 [US1] Criar `Recebivel.DescricaoLancamento(string descricaoCobranca)` em
+- [X] T054 [US1] (Implementado como `Recebivel.CreditoNaCarteira(descricaoCobranca, agora)`, que já devolve a `Movimentacao`.) Criar `Recebivel.DescricaoLancamento(string descricaoCobranca)` em
   `dom/Recebiveis/Recebivel.cs`: "Recebimento: …" ou "Antecipação: …", cortado em
   `Movimentacao.TamanhoMaximoDescricao`. Em `app/Recebiveis/AnteciparRecebivel.cs` e
   `app/Processamento/ProcessarDia.cs`, trocar bloqueio, crédito e lançamento por
@@ -455,7 +455,7 @@ verificação acontece na T067.
   - origem igual ao id do recebível.
 
   Ajustar `ut/Application/ProcessarDiaTests.cs`.
-- [ ] T055 [US1] Em `app/Abstracoes/ITransferencias.cs`, tirar `BloquearCarteirasAsync` de
+- [X] T055 [US1] Em `app/Abstracoes/ITransferencias.cs`, tirar `BloquearCarteirasAsync` de
   `IUnidadeDeTransferencia` e `Saida`/`Entrada` de `Adicionar`. Reescrever
   `infra/Persistencia/UnidadeDeTransferencia.cs` como adaptador de `Bank.SharedKernel.Aplicacao.IUnidadeDeTrabalho`,
   no padrão de `infra/Persistencia/UnidadeDeTrabalho.cs`:
@@ -463,7 +463,7 @@ verificação acontece na T067.
   - `Adicionar` grava transferência e outbox no `BankDbContext`;
   - `TransferenciaConfiguracao.IndiceChave` → `ResultadoConfirmacao.ChaveDuplicada`;
   - qualquer outra restrição → `InvalidOperationException`.
-- [ ] T056 [US1] Em `app/Transferencias/RealizarTransferencia.cs`, seguir a research R5:
+- [X] T056 [US1] Em `app/Transferencias/RealizarTransferencia.cs`, seguir a research R5:
   - `IConsultasContas` no lugar de `ICarteiraConsultas`;
   - o nome do pagador vem de `titular.NomeCompleto`;
   - dentro da transação:
@@ -509,19 +509,19 @@ com a lista vazia (research R7, R8).
 **Independent Test**: `FronteirasTests` passa com `ExcecoesConhecidas.Todas` vazia, e toda a suíte
 fica verde (T067).
 
-- [ ] T058 [US3] Em `app/Usuarios/RegistrarUsuario.cs`:
+- [X] T058 [US3] Em `app/Usuarios/RegistrarUsuario.cs`:
   - `IAberturaContas.AbrirAsync(new NovaConta(usuario.UsuarioId, usuario.TipoConta, usuario.CriadoEm))`
     depois de `IniciarAsync`, no lugar do gerador, de `Carteira.Criar`, de `Lancamento.Abertura` e do
     repositório;
   - `UsuarioRegistrado` com `CarteiraId`, `Saldo` e `Moeda` de `ContaAberta`;
   - ajustar `ut/Application/RegistrarUsuarioTests.cs`.
-- [ ] T059 [P] [US3] Em `app/Transferencias/ConsultarLimites.cs` e `app/Cobrancas/EmitirCobranca.cs`,
+- [X] T059 [P] [US3] Em `app/Transferencias/ConsultarLimites.cs` e `app/Cobrancas/EmitirCobranca.cs`,
   trocar `ICarteiraConsultas` por `IConsultasContas.ObterCarteiraDoUsuarioAsync`, mantendo os mesmos
   erros.
-- [ ] T060 [P] [US3] Em `infra/Persistencia/TransferenciaRepositorio.cs`, trocar os joins com
+- [X] T060 [P] [US3] Em `infra/Persistencia/TransferenciaRepositorio.cs`, trocar os joins com
   `Carteiras` por `IConsultasContas.ObterUsuariosDasCarteirasAsync([origem, destino])`. Se faltar um
   dos dois, devolve `null`, como hoje.
-- [ ] T061 [US3] Em `infra/Persistencia/ExtratoConsultas.cs`, compor o extrato (research R8):
+- [X] T061 [US3] Em `infra/Persistencia/ExtratoConsultas.cs`, compor o extrato (research R8):
   1. a página vem de `IConsultasContas.ObterRazaoAsync`;
   2. as transferências das origens `Transferencia` vêm de `contexto.Transferencias`, em lote;
   3. a carteira da contraparte é a outra ponta;
@@ -529,27 +529,27 @@ fica verde (T067).
   5. o titular vem de `IConsultasIdentidade.ObterTitularesAsync`.
 
   `IExtratoConsultas` e `ItemExtrato` não mudam de forma.
-- [ ] T062 [US3] Remover de `app/Abstracoes/` os arquivos `ICarteiraConsultas.cs`,
+- [X] T062 [US3] Remover de `app/Abstracoes/` os arquivos `ICarteiraConsultas.cs`,
   `ICarteiraRepositorio.cs` e `IGeradorNumeroConta.cs`. Remover `infra/Persistencia/CarteiraConsultas.cs`.
   Conferir com `rg "Bank\.Domain\.(Carteiras|Bancos)|ICarteiraConsultas|ICarteiraRepositorio" back/src`
   (zero).
-- [ ] T063 [P] [US3] Ajustar só as referências em `ut/` e `it/`:
+- [X] T063 [P] [US3] Ajustar só as referências em `ut/` e `it/`:
   - `UsuarioComCarteira`, `ContasDeTeste` e `AberturaNaInicializacaoTests` passam a usar
     `CriarContextoContas`;
   - `CarteiraDoTitularTests`, `MinhaCarteiraTests`, `ExtratoTests`, `RazaoEImutabilidadeTests` e
     `DadosBancariosMigracaoTests` só mudam de referência;
   - nenhuma asserção muda (FR-025).
-- [ ] T064 [P] [US3] Atualizar o comentário da porta em
+- [X] T064 [P] [US3] Atualizar o comentário da porta em
   `specs/018-modulo-identidade/contracts/contrato-publico-identidade.md`, seção "Porta implementada
   fora do módulo": agora quem implementa é o módulo Contas (documentação viva, research R9). Corrigir
   também o XML doc de `AddModuloIdentidadeApi` em
   `back/src/Modulos/Identidade/Bank.Modulos.Identidade/ModuloIdentidade.cs`, que ainda diz
   "implementada pelo núcleo antigo".
-- [ ] T065 [US3] Rodar `dotnet ef migrations has-pending-model-changes` no `BankDbContext` e no
+- [X] T065 [US3] Rodar `dotnet ef migrations has-pending-model-changes` no `BankDbContext` e no
   `ContasDbContext` (os dois limpos).
-- [ ] T066 [US3] Conferir que `arq/Modulos/ExcecoesConhecidas.cs` continua vazio e que nenhum tipo
+- [X] T066 [US3] Conferir que `arq/Modulos/ExcecoesConhecidas.cs` continua vazio e que nenhum tipo
   do módulo além de `ModuloContas` é público fora de `mcc/`.
-- [ ] T067 [US3] **Primeira verificação completa da extração**:
+- [X] T067 [US3] **Primeira verificação completa da extração**:
   - `dotnet build back/Bank.slnx -warnaserror`;
   - `dotnet test --solution back/Bank.slnx -c Release` (tudo verde, inclusive T033, T034,
     concorrência, idempotência e atomicidade);
@@ -557,7 +557,7 @@ fica verde (T067).
   - os testes de mensageria (`LeitorTransferenciaConcluidaTests`, `PublicacaoOutboxTests` e
     `NotificacoesAuditoriaTests`) verdes sem mudança: são a prova do SC-002 para eventos;
   - commits `refactor(contas): …` em etapas, conforme a ordem do plano (etapas 6 e 7).
-- [ ] T068 [US3] Criar `it/ContratoHttpContasTests.cs`: o trecho normalizado do OpenAPI de
+- [X] T068 [US3] Criar `it/ContratoHttpContasTests.cs`: o trecho normalizado do OpenAPI de
   `/api/v1/carteiras/minha` e `/api/v1/transferencias/extrato` é igual a
   `it/Contratos/openapi-contas.main.json` (T001), no padrão de `ContratoHttpIdentidadeTests`.
 

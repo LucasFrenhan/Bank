@@ -1,5 +1,5 @@
-using Bank.Domain.Bancos;
 using Bank.Modulos.Contas.Contratos;
+using Bank.Modulos.Contas.Domain.Bancos;
 
 namespace Bank.UnitTests;
 

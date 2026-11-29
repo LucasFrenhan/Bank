@@ -1,4 +1,3 @@
-using Bank.Domain.Carteiras;
 using Bank.Domain.Cobrancas;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
@@ -97,5 +96,27 @@ public sealed class Recebivel
         RecebidoEm = agora;
         ChaveIdempotencia = chaveIdempotencia;
         return Resultado.Ok();
+    }
+
+    /// <summary>
+    /// Crédito na carteira do lojista pelo valor líquido de um recebível liquidado ou antecipado, pedido a Contas na
+    /// transação da liquidação ou da antecipação (spec 014, FR-031 e FR-032; specs/019-modulo-contas, research R6). A
+    /// descrição é cortada no tamanho do lançamento.
+    /// </summary>
+    public Movimentacao CreditoNaCarteira(string descricaoCobranca, DateTimeOffset agora)
+    {
+        var (tipo, rotulo) = Situacao switch
+        {
+            SituacaoRecebivel.Liquidado => (TipoLancamento.LiquidacaoRecebivel, "Recebimento"),
+            SituacaoRecebivel.Antecipado => (TipoLancamento.AntecipacaoRecebivel, "Antecipação"),
+            _ => throw new InvalidOperationException("O recebível ainda não foi pago."),
+        };
+        var descricao = $"{rotulo}: {descricaoCobranca}";
+        if (descricao.Length > Movimentacao.TamanhoMaximoDescricao)
+        {
+            descricao = descricao[..Movimentacao.TamanhoMaximoDescricao];
+        }
+
+        return new Movimentacao(CarteiraId, ValorLiquido, tipo, OrigemId.De(Id.Valor), descricao, agora);
     }
 }

@@ -1,6 +1,5 @@
-using Bank.Domain.Carteiras;
-using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;
+using Bank.Modulos.Contas.Domain.Carteiras;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -25,7 +24,7 @@ public class AberturaNaInicializacaoTests(BankApiFactory factory) : IClassFixtur
         Carteira legado;
         var criadoEm = DateTimeOffset.UtcNow;
         await using (var identidade = factory.CriarContextoIdentidade())
-        await using (var contexto = factory.CriarContexto())
+        await using (var contexto = factory.CriarContextoContas())
         {
             var usuario = Usuario.Criar(
                 "Conta Antiga",
@@ -47,7 +46,7 @@ public class AberturaNaInicializacaoTests(BankApiFactory factory) : IClassFixtur
         await ReiniciarAsync(flag: true);
         await ReiniciarAsync(flag: true);
 
-        await using var verificacao = factory.CriarContexto();
+        await using var verificacao = factory.CriarContextoContas();
         var abertura = await verificacao.Lancamentos.SingleAsync(l => l.CarteiraId == legado.Id, Ct);
         Assert.Equal((TipoLancamento.Abertura, DirecaoLancamento.Entrada, 10m, Lancamento.DescricaoAbertura),
             (abertura.Tipo, abertura.Direcao, abertura.Valor, abertura.Descricao));
@@ -67,7 +66,7 @@ public class AberturaNaInicializacaoTests(BankApiFactory factory) : IClassFixtur
 
     private async Task<int> AberturasAsync(CarteiraId carteiraId)
     {
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
         return await contexto.Lancamentos.CountAsync(l => l.CarteiraId == carteiraId && l.Tipo == TipoLancamento.Abertura, Ct);
     }
 }

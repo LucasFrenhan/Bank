@@ -15,12 +15,12 @@ public sealed record AnteciparRecebivelComando(UsuarioId LojistaUsuarioId, strin
 
 /// <summary>
 /// Antecipa um recebível com taxa fixa e crédito imediato (specs/014-cartao-credito-cobrancas, US6; FR-032):
-/// bloqueio recebível → carteira, crédito e lançamento numa transação.
+/// bloqueio recebível → carteira, crédito e lançamento (contrato de Contas) numa transação.
 /// </summary>
 public sealed partial class AnteciparRecebivel(
     IRecebivelRepositorio recebiveis,
     IRecebivelConsultas consultas,
-    ICarteiraRepositorio carteiras,
+    IMovimentacaoContas movimentacao,
     IUnidadeDeTrabalhoNucleo unidade,
     CalendarioBrasilia calendario,
     TimeProvider relogio,
@@ -69,10 +69,8 @@ public sealed partial class AnteciparRecebivel(
                 return await FalharAsync(antecipacao.Erros[0]);
             }
 
-            var carteira = await carteiras.BloquearAsync(recebivel.CarteiraId, cancellationToken)
-                ?? throw new InvalidOperationException("A carteira do lojista não foi encontrada para bloqueio.");
-            carteira.Creditar(recebivel.ValorLiquido, agora);
-            carteiras.Adicionar(Lancamento.DeRecebivel(recebivel, bloqueado.DescricaoCobranca, agora));
+            // Crédito pelo contrato de Contas, no mesmo ponto do bloqueio de antes (specs/019-modulo-contas, research R6).
+            await movimentacao.CreditarAsync(recebivel.CreditoNaCarteira(bloqueado.DescricaoCobranca, agora), cancellationToken);
             if (await unidade.ConfirmarAsync(cancellationToken) == ResultadoGravacao.ChaveDuplicada)
             {
                 existente = await recebiveis.ObterPorChaveAsync(comando.LojistaUsuarioId, chave.Valor, cancellationToken);

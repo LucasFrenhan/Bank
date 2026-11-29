@@ -1,5 +1,4 @@
 using System.Net;
-using Bank.Domain.Carteiras;
 using Bank.Modulos.Contas.Contratos;
 using Microsoft.EntityFrameworkCore;
 using static Bank.IntegrationTests.ApiTransferencias;

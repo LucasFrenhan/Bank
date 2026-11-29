@@ -1,4 +1,3 @@
-using Bank.Domain.Carteiras;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Transferencias;

@@ -1,5 +1,6 @@
-using Bank.Domain.Bancos;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Contas.Domain.Bancos;
+using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -155,7 +156,7 @@ public class DadosBancariosMigracaoTests
 
     private static async Task<long> ProximoNumeroAsync(NpgsqlConnection conexao)
     {
-        await using var comando = new NpgsqlCommand($"SELECT nextval('{BankDbContext.SequenceNumeroConta}')", conexao);
+        await using var comando = new NpgsqlCommand($"SELECT nextval('{ContasDbContext.SequenceNumeroConta}')", conexao);
         return (long)(await comando.ExecuteScalarAsync(Ct))!;
     }
 

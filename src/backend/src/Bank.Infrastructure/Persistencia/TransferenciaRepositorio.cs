@@ -1,5 +1,4 @@
 using Bank.Application.Abstracoes;
-using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
@@ -10,10 +9,10 @@ namespace Bank.Infrastructure.Persistencia;
 /// <summary>
 /// Leitura de transferências gravadas: idempotência (specs/006-transferencias, R4) e consulta por
 /// identificador (specs/008-consulta-transferencia, R1) e soma do dia (specs/009, R3). Uma única projeção garante o mesmo
-/// comprovante nos dois casos; os documentos saem sem máscara. Pagador e recebedor vêm do contrato de Identidade, sem
-/// join entre schemas (specs/018-modulo-identidade, research R7).
+/// comprovante nos dois casos; os documentos saem sem máscara. Os usuários das carteiras vêm do contrato de Contas e
+/// os titulares do de Identidade, sem join entre schemas (specs/018-modulo-identidade, research R7; specs/019, R8).
 /// </summary>
-internal sealed class TransferenciaRepositorio(BankDbContext contexto, IConsultasIdentidade identidade) : ITransferenciaRepositorio
+internal sealed class TransferenciaRepositorio(BankDbContext contexto, IConsultasContas contas, IConsultasIdentidade identidade) : ITransferenciaRepositorio
 {
     public Task<Comprovante?> ObterComprovantePorChaveAsync(CarteiraId carteiraOrigemId, Guid chaveIdempotencia, CancellationToken cancellationToken) =>
         ObterAsync(contexto.Transferencias.Where(t => t.CarteiraOrigemId == carteiraOrigemId && t.ChaveIdempotencia == chaveIdempotencia), cancellationToken);
@@ -28,30 +27,30 @@ internal sealed class TransferenciaRepositorio(BankDbContext contexto, IConsulta
 
     private async Task<Comprovante?> ObterAsync(IQueryable<Transferencia> transferencias, CancellationToken cancellationToken)
     {
-        var dados = await (
-            from t in transferencias.AsNoTracking()
-            join origem in contexto.Carteiras on t.CarteiraOrigemId equals origem.Id
-            join destino in contexto.Carteiras on t.CarteiraDestinoId equals destino.Id
-            select new { Transferencia = t, PagadorId = origem.UsuarioId, RecebedorId = destino.UsuarioId })
-            .SingleOrDefaultAsync(cancellationToken);
-
-        if (dados is null)
+        var transferencia = await transferencias.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+        if (transferencia is null)
         {
             return null;
         }
 
-        var titulares = await identidade.ObterTitularesAsync([dados.PagadorId, dados.RecebedorId], cancellationToken);
-        if (!titulares.TryGetValue(dados.PagadorId, out var pagador) || !titulares.TryGetValue(dados.RecebedorId, out var recebedor))
+        // Usuários das carteiras pelo contrato de Contas, sem join entre schemas (specs/019-modulo-contas, research R8).
+        var usuarios = await contas.ObterUsuariosDasCarteirasAsync([transferencia.CarteiraOrigemId, transferencia.CarteiraDestinoId], cancellationToken);
+        if (!usuarios.TryGetValue(transferencia.CarteiraOrigemId, out var pagadorId) || !usuarios.TryGetValue(transferencia.CarteiraDestinoId, out var recebedorId))
         {
             return null;
         }
 
-        var transferencia = dados.Transferencia;
+        var titulares = await identidade.ObterTitularesAsync([pagadorId, recebedorId], cancellationToken);
+        if (!titulares.TryGetValue(pagadorId, out var pagador) || !titulares.TryGetValue(recebedorId, out var recebedor))
+        {
+            return null;
+        }
+
         return new Comprovante(
             transferencia.Id,
             transferencia.ChaveIdempotencia,
-            new PagadorComprovante(dados.PagadorId, pagador.NomeCompleto, pagador.Documento),
-            new RecebedorComprovante(dados.RecebedorId, recebedor.NomeCompleto, recebedor.Documento, recebedor.TipoConta),
+            new PagadorComprovante(pagadorId, pagador.NomeCompleto, pagador.Documento),
+            new RecebedorComprovante(recebedorId, recebedor.NomeCompleto, recebedor.Documento, recebedor.TipoConta),
             transferencia.Valor,
             transferencia.Descricao,
             transferencia.Status,

@@ -30,7 +30,7 @@ public sealed class RealizarTransferenciaTests : IDisposable
 
     public RealizarTransferenciaTests()
     {
-        _casoDeUso = new RealizarTransferencia(_banco, _banco, _banco, _banco, new MonitorDeOpcoes<LimitesTransferenciaOptions>(_limites), new CalendarioBrasilia(), Relogio, _metricas.Metricas, _logger);
+        _casoDeUso = new RealizarTransferencia(_banco, _banco, _banco, _banco, _banco, new MonitorDeOpcoes<LimitesTransferenciaOptions>(_limites), new CalendarioBrasilia(), Relogio, _metricas.Metricas, _logger);
         _pf = _banco.Criar("Lucas Silva", "52998224725", TipoConta.PessoaFisica, 10m);
         _pj = _banco.Criar("Cafeteria Ltda", "12ABC34501DE35", TipoConta.PessoaJuridica, 0m);
     }
@@ -141,7 +141,7 @@ public sealed class RealizarTransferenciaTests : IDisposable
     public async Task ChaveGravadaPorOutraRequisicaoNaConfirmacao_DevolveReplay()
     {
         var chave = Guid.NewGuid();
-        var outra = Transferencia.Executar(_pf.Carteira, _pj.Carteira, ValorTransferencia.Criar(2m).Valor, null, chave, DateTimeOffset.UtcNow, Nomes).Valor;
+        var outra = Transferencia.Executar(BancoFalso.Bloqueada(_pf), BancoFalso.Bloqueada(_pj), ValorTransferencia.Criar(2m).Valor, null, chave, DateTimeOffset.UtcNow, Nomes).Valor;
         _banco.ForcarChaveDuplicada = true;
         _banco.AntesDeConfirmar = () => _banco.Gravadas.Add(outra);
 
@@ -280,7 +280,7 @@ public sealed class RealizarTransferenciaTests : IDisposable
     public async Task Replay_DentroDoBloqueio_NaoSomaODia()
     {
         var chave = Guid.NewGuid();
-        var outra = Transferencia.Executar(_pf.Carteira, _pj.Carteira, ValorTransferencia.Criar(2m).Valor, null, chave, Relogio.GetUtcNow(), Nomes).Valor;
+        var outra = Transferencia.Executar(BancoFalso.Bloqueada(_pf), BancoFalso.Bloqueada(_pj), ValorTransferencia.Criar(2m).Valor, null, chave, Relogio.GetUtcNow(), Nomes).Valor;
         _limites.PessoaFisica.Diario = 1m;
         _banco.AntesDeBloquear = () => _banco.Gravadas.Add(outra);
 

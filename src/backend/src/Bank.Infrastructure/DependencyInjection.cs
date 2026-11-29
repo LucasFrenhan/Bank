@@ -23,12 +23,8 @@ public static class DependencyInjection
 
         services.AddPersistencia(configuration);
 
-        // Só a API aplica migrations e lançamentos de abertura (specs/010-mensageria-rabbitmq, R9).
+        // Só a API aplica migrations (specs/010-mensageria-rabbitmq, R9). Os módulos registram as deles depois (research R12).
         services.AddHostedService<MigracoesNaInicializacao>();
-        services.AddHostedService<LancamentosDeAberturaNaInicializacao>(); // depois das migrations
-
-        // Porta de Identidade: carteira do titular para o token (specs/018-modulo-identidade, research R5)
-        services.AddScoped<ICarteiraDoTitular, CarteiraDoTitular>();
 
         // Dados do cartão derivados, nunca gravados (specs/014-cartao-credito-cobrancas, research R1)
         services.AddOptions<ChaveCartoesOptions>().BindConfiguration(ChaveCartoesOptions.Secao).ValidateOnStart();
@@ -48,8 +44,6 @@ public static class DependencyInjection
         // Conexão do escopo compartilhada com os contextos dos módulos (specs/018-modulo-identidade, research R2).
         services.AddBancoCompartilhado(configuration).AddContextoDeDados<BankDbContext>();
         services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<IGeradorNumeroConta, GeradorNumeroConta>(); // spec 012, R2
-        services.AddScoped<ICarteiraConsultas, CarteiraConsultas>();
         services.AddScoped<ITransferenciaRepositorio, TransferenciaRepositorio>();
         services.AddScoped<IUnidadeDeTransferencia, UnidadeDeTransferencia>();
         services.AddScoped<IExtratoConsultas, ExtratoConsultas>();
@@ -57,7 +51,6 @@ public static class DependencyInjection
 
         // Cartão de crédito (specs/014-cartao-credito-cobrancas, research R9)
         services.AddScoped<IUnidadeDeTrabalhoNucleo, UnidadeDeTrabalho>();
-        services.AddScoped<ICarteiraRepositorio, CarteiraRepositorio>();
         services.AddScoped<ICartaoRepositorio, CartaoRepositorio>();
         services.AddScoped<ICobrancaRepositorio, CobrancaRepositorio>();
         services.AddScoped<ICobrancaConsultas, CobrancaConsultas>();

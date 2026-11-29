@@ -137,8 +137,8 @@ public interface ICarteiraDoTitular
 }
 ```
 
-Implementada pelo núcleo antigo (`Bank.Infrastructure`) e registrada na API. `null` faz o login
-ou a renovação falhar com 500, sem emitir token.
+Implementada pelo módulo Contas desde a specs/019-modulo-contas (research R9; antes, pelo núcleo antigo) e registrada
+na API por `AddModuloContasApi`. `null` faz o login ou a renovação falhar com 500, sem emitir token.
 
 ## Erros e telemetria
 
@@ -193,4 +193,4 @@ public static class ModuloIdentidade
 ```
 
 A divisão dos registros está na research R8. A API também precisa de uma implementação de
-`ICarteiraDoTitular` (o núcleo antigo registra a dele em `AddInfrastructure`).
+`ICarteiraDoTitular` (o módulo Contas registra a dele em `AddModuloContasApi`).

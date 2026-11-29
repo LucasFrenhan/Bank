@@ -1,4 +1,4 @@
-using Bank.Domain.Bancos;
+using Bank.Modulos.Contas.Domain.Bancos;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -22,7 +22,7 @@ public class DadosBancariosRestricoesTests(BankApiFactory factory) : IClassFixtu
     [InlineData("9876", "54321098")]
     public async Task FunctionSql_IgualAoCalculoEmCSharp(string agencia, string numero)
     {
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
 
         var digito = await contexto.Database
             .SqlQueryRaw<string>("SELECT calcular_digito_conta({0}, {1})::text AS \"Value\"", agencia, numero)
@@ -34,7 +34,7 @@ public class DadosBancariosRestricoesTests(BankApiFactory factory) : IClassFixtu
     [Fact]
     public async Task Bancos_ExatamenteOsCinco()
     {
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
 
         var bancos = await contexto.Bancos.AsNoTracking().OrderBy(b => b.Codigo).Select(b => new { b.Codigo, b.Nome }).ToListAsync(Ct);
 
@@ -62,7 +62,7 @@ public class DadosBancariosRestricoesTests(BankApiFactory factory) : IClassFixtu
     {
         var primeira = await NovaCarteiraAsync();
         var segunda = await NovaCarteiraAsync();
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
         var numero = await contexto.Database
             .SqlQueryRaw<string>("SELECT numero_conta::text AS \"Value\" FROM carteiras WHERE id = {0}", primeira)
             .SingleAsync(Ct);
@@ -82,7 +82,7 @@ public class DadosBancariosRestricoesTests(BankApiFactory factory) : IClassFixtu
 
     private async Task<PostgresException> AlterarAsync(Guid carteiraId, string alteracao)
     {
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
 #pragma warning disable EF1002 // SQL de teste com alterações fixas das InlineData
         return await Assert.ThrowsAsync<PostgresException>(() =>
             contexto.Database.ExecuteSqlRawAsync($"UPDATE carteiras SET {alteracao} WHERE id = {{0}}", [carteiraId], Ct));

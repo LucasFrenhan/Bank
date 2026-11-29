@@ -1,3 +1,4 @@
+using Bank.Modulos.Contas.Contratos;
 using Bank.SharedKernel;
 
 namespace Bank.Domain.Cartoes;
@@ -147,5 +148,17 @@ public sealed class Fatura
         ValorPago = pagamento.ValorAPagar;
         ChaveIdempotencia = chaveIdempotencia;
         return Resultado.Ok(pagamento);
+    }
+
+    /// <summary>
+    /// Débito na carteira pelo valor pago (com juros, se houver), pedido a Contas na transação do pagamento
+    /// (specs/014-cartao-credito-cobrancas, FR-028; specs/019-modulo-contas, research R6).
+    /// </summary>
+    public Movimentacao DebitoDoPagamento(CarteiraId carteiraId, DateTimeOffset agora)
+    {
+        var valor = ValorPago ?? throw new InvalidOperationException("A fatura não foi paga.");
+        var competencia = CompetenciaFatura.DoMes(Competencia);
+        var descricao = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Pagamento da fatura {competencia.Mes:D2}/{competencia.Ano:D4}");
+        return new Movimentacao(carteiraId, valor, TipoLancamento.PagamentoFatura, OrigemId.De(Id.Valor), descricao, agora);
     }
 }
