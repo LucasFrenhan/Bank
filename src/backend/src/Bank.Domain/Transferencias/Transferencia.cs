@@ -1,5 +1,6 @@
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Transferencias.Contratos;
 using Bank.SharedKernel;
 
 namespace Bank.Domain.Transferencias;
@@ -22,11 +23,7 @@ public sealed record TransferenciaConcluida(
     DateTimeOffset OcorridoEm,
     string PagadorNome,
     string RecebedorNome,
-    string? Descricao)
-{
-    public const string Tipo = "transferencia.concluida";
-    public const int Versao = 1;
-}
+    string? Descricao);
 
 /// <summary>
 /// Nomes do pagador e do recebedor no momento da transferência, para o evento

@@ -3,6 +3,7 @@ using Bank.Api.ErrorHandling;
 using Bank.Application.Abstracoes;
 using Bank.Application.Recebiveis;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.SharedKernel.Web;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bank.Api.Endpoints;
@@ -81,7 +82,7 @@ public static class RecebiveisEndpoints
 
     private static async Task<IResult> AnteciparAsync(
         string recebivelId,
-        [FromHeader(Name = EndpointsComuns.CabecalhoIdempotencia)] string? chaveIdempotencia,
+        [FromHeader(Name = EndpointsIdempotentes.CabecalhoIdempotencia)] string? chaveIdempotencia,
         ClaimsPrincipal usuario,
         AnteciparRecebivel casoDeUso,
         CancellationToken cancellationToken)

@@ -2,6 +2,7 @@ using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Transferencias;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Transferencias.Contratos;
 using Bank.SharedKernel;
 
 namespace Bank.Application.Transferencias;

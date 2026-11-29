@@ -4,6 +4,7 @@ using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Contas.Domain.Carteiras;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.Modulos.Transferencias.Contratos;
 using Bank.SharedKernel;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

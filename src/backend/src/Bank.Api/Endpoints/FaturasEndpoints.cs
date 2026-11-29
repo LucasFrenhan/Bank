@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Bank.Api.ErrorHandling;
 using Bank.Application.Faturas;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.SharedKernel.Web;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bank.Api.Endpoints;
@@ -79,7 +80,7 @@ public static class FaturasEndpoints
 
     private static async Task<IResult> PagarAsync(
         string competencia,
-        [FromHeader(Name = EndpointsComuns.CabecalhoIdempotencia)] string? chaveIdempotencia,
+        [FromHeader(Name = EndpointsIdempotentes.CabecalhoIdempotencia)] string? chaveIdempotencia,
         ClaimsPrincipal usuario,
         PagarFatura casoDeUso,
         CancellationToken cancellationToken)

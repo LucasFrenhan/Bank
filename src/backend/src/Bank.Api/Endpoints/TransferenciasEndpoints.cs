@@ -4,6 +4,7 @@ using Bank.Application.Abstracoes;
 using Bank.Application.Transferencias;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.SharedKernel.Web;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bank.Api.Endpoints;
@@ -16,7 +17,7 @@ namespace Bank.Api.Endpoints;
 public static class TransferenciasEndpoints
 {
     public const string Grupo = "/api/v1/transferencias";
-    public const string CabecalhoIdempotencia = EndpointsComuns.CabecalhoIdempotencia;
+    public const string CabecalhoIdempotencia = EndpointsIdempotentes.CabecalhoIdempotencia;
 
     public static IEndpointRouteBuilder MapTransferenciasEndpoints(this IEndpointRouteBuilder app)
     {

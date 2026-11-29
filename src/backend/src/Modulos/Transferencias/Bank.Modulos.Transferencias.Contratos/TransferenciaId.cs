@@ -1,8 +1,8 @@
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Transferencias;
+namespace Bank.Modulos.Transferencias.Contratos;
 
-/// <summary>Identificador de uma <see cref="Transferencia"/>.</summary>
+/// <summary>Identificador de uma transferência (UUIDv7; specs/020-modulo-transferencias, research R6).</summary>
 public readonly record struct TransferenciaId(Guid Valor) : IIdentificador<TransferenciaId>
 {
     public static TransferenciaId De(Guid valor) => new(valor);

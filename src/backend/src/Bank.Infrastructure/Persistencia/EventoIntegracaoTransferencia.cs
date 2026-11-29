@@ -1,6 +1,5 @@
-using System.Text.Json;
 using Bank.Domain.Transferencias;
-using Bank.Infrastructure.Mensageria.Contratos;
+using Bank.Modulos.Transferencias.Contratos;
 using Bank.SharedKernel.Aplicacao;
 
 namespace Bank.Infrastructure.Persistencia;
@@ -19,7 +18,7 @@ internal static class EventoIntegracaoTransferencia
         return new TransferenciaConcluidaV1(
             evento.EventoId.Valor,
             TransferenciaConcluidaV1.TipoEventoValor,
-            TransferenciaConcluida.Versao,
+            TransferenciaConcluidaV1.VersaoAtual,
             evento.TransferenciaId.Valor,
             evento.PagadorUsuarioId.Valor,
             evento.PagadorNome,
@@ -31,6 +30,6 @@ internal static class EventoIntegracaoTransferencia
     }
 
     public static EventoDeIntegracao De(TransferenciaConcluida evento) =>
-        new(evento.EventoId, TransferenciaConcluida.Tipo, TransferenciaConcluida.Versao,
-            JsonSerializer.Serialize(Mensagem(evento), TransferenciaConcluidaV1.Json), evento.OcorridoEm);
+        new(evento.EventoId, TransferenciaConcluidaV1.Tipo, TransferenciaConcluidaV1.VersaoAtual,
+            Mensagem(evento).Serializar(), evento.OcorridoEm);
 }

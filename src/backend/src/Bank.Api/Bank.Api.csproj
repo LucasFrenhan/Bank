@@ -10,6 +10,7 @@
     <!-- Módulos, registrados em Modulos/RegistroModulos.cs (specs/017-modulos-fundacao; specs/018-modulo-identidade) -->
     <ProjectReference Include="..\Modulos\Identidade\Bank.Modulos.Identidade\Bank.Modulos.Identidade.csproj" />
     <ProjectReference Include="..\Modulos\Contas\Bank.Modulos.Contas\Bank.Modulos.Contas.csproj" />
+    <ProjectReference Include="..\Modulos\Transferencias\Bank.Modulos.Transferencias\Bank.Modulos.Transferencias.csproj" />
     <ProjectReference Include="..\SharedKernel\Bank.SharedKernel.Web\Bank.SharedKernel.Web.csproj" />
   </ItemGroup>
   <ItemGroup>

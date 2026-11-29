@@ -201,10 +201,10 @@ os itens dos kernels que o módulo e o host vão compartilhar. Tudo com build e 
 
 **⚠️ CRITICAL**: nenhuma tarefa das fases 5 e 6 começa antes desta fase terminar.
 
-- [ ] T018 [P] Criar `mtc/Bank.Modulos.Transferencias.Contratos.csproj`, no padrão do
+- [X] T018 [P] Criar `mtc/Bank.Modulos.Transferencias.Contratos.csproj`, no padrão do
   `Bank.Modulos.Contas.Contratos.csproj`: referência só a `Bank.SharedKernel`, comentário de cabeçalho
   citando a spec 020.
-- [ ] T019 [P] Criar `mt/Bank.Modulos.Transferencias.csproj`, no padrão de
+- [X] T019 [P] Criar `mt/Bank.Modulos.Transferencias.csproj`, no padrão de
   `mc/Bank.Modulos.Contas.csproj`:
   - `FrameworkReference` `Microsoft.AspNetCore.App`;
   - referências a `.Contratos` de Transferências, Identidade e Contas, e aos três projetos do Shared Kernel;
@@ -212,15 +212,15 @@ os itens dos kernels que o módulo e o host vão compartilhar. Tudo com build e 
   - `EmbeddedResource Include="Infrastructure/Persistencia/Sql/**/*.sql"`;
   - `InternalsVisibleTo` de `Bank.UnitTests`, `Bank.IntegrationTests`, `Bank.ArchitectureTests` e
     `DynamicProxyGenAssembly2`.
-- [ ] T020 Incluir os dois projetos em `back/Bank.slnx` (pasta `Modulos/Transferencias`) e nos `COPY` de
+- [X] T020 Incluir os dois projetos em `back/Bank.slnx` (pasta `Modulos/Transferencias`) e nos `COPY` de
   `.csproj` do `back/Dockerfile`. Referenciar `.Contratos` em `dom`, `app` e `infra` (quem precisar) e o
   módulo em `api`, `wrk`, `ut`, `it` e `arq`.
-- [ ] T021 `git mv dom/Transferencias/TransferenciaId.cs mtc/TransferenciaId.cs`, namespace
+- [X] T021 `git mv dom/Transferencias/TransferenciaId.cs mtc/TransferenciaId.cs`, namespace
   `Bank.Modulos.Transferencias.Contratos`, público. Trocar os usings em `dom/Transferencias/Transferencia.cs`,
   `infra/Persistencia/BankDbContext.cs` (conversor), `infra/Persistencia/TransferenciaRepositorio.cs`,
   `app/Abstracoes/INotificadorTransferencia.cs` (onde está o `NotificacaoTransferencia`),
   `app/Notificacoes/NotificarTransferenciaConcluida.cs` e nos testes (`rg -l "TransferenciaId" back`).
-- [ ] T022 `git mv infra/Mensageria/Contratos/TransferenciaConcluidaV1.cs mtc/TransferenciaConcluidaV1.cs`,
+- [X] T022 `git mv infra/Mensageria/Contratos/TransferenciaConcluidaV1.cs mtc/TransferenciaConcluidaV1.cs`,
   namespace `Bank.Modulos.Transferencias.Contratos`, público, com as propriedades **na mesma ordem**
   e o acréscimo de:
   - `public const string Tipo = "transferencia.concluida";`
@@ -235,24 +235,24 @@ os itens dos kernels que o módulo e o host vão compartilhar. Tudo com build e 
     fora do domínio (remover se ficarem sem uso);
   - `ut/Infrastructure/LeitorTransferenciaConcluidaTests.cs`, `ContratoEventosTests.cs` e
     `TopologiaMensageriaTests.cs` só nas referências.
-- [ ] T023 Criar `mt/ModuloTransferencias.cs` (`public static class`, único tipo público do assembly):
+- [X] T023 Criar `mt/ModuloTransferencias.cs` (`public static class`, único tipo público do assembly):
   - `public const string NomeMedidor = "Bank.Transferencias";`
   - `AddModuloTransferencias`, `AddModuloTransferenciasApi`, `AddModuloTransferenciasWorker` (vazios por
     enquanto) e `MapModuloTransferencias` (sem rotas por enquanto);
   - registrar em `api/Modulos/RegistroModulos.cs` (`AddModuloTransferencias().AddModuloTransferenciasApi()`
     e `MapModuloTransferencias()`, depois de Contas) e em `wrk/Modulos/RegistroModulos.cs`
     (`AddModuloTransferencias().AddModuloTransferenciasWorker()`).
-- [ ] T024 [P] Em `sk/Aplicacao/Entradas.cs`, acrescentar `ErrosIdempotencia.Titulos` com o título de
+- [X] T024 [P] Em `sk/Aplicacao/Entradas.cs`, acrescentar `ErrosIdempotencia.Titulos` com o título de
   `idempotencia-divergente` (texto atual do `TitulosNucleo`). Em `api/ErrorHandling/ResultadoHttpExtensions.cs`,
   tirar o título do `TitulosNucleo` e combinar `ErrosIdempotencia.Titulos`.
   `ut/ErrorHandling/ResultadoHttpExtensionsTests.cs` sem mudança de asserção.
-- [ ] T025 [P] Criar `skw/EndpointsIdempotentes.cs` com `CabecalhoIdempotencia` e
+- [X] T025 [P] Criar `skw/EndpointsIdempotentes.cs` com `CabecalhoIdempotencia` e
   `ComChaveIdempotencia`, movidos de `api/Endpoints/EndpointsComuns.cs` sem mudança (o transformador do
   OpenAPI continua igual). `skw/Bank.SharedKernel.Web.csproj` passa a referenciar
   `Microsoft.AspNetCore.OpenApi` (já no `Directory.Packages.props`, R14). `BandeiraResposta` fica em
   `EndpointsComuns`. Trocar os usos em `api/Endpoints/CobrancasEndpoints.cs`, `FaturasEndpoints.cs`,
   `RecebiveisEndpoints.cs` e `TransferenciasEndpoints.cs`.
-- [ ] T026 Verificar: build, suíte verde, `OpenApiTests` sem mudança. Commit
+- [X] T026 Verificar: build, suíte verde, `OpenApiTests` sem mudança. Commit
   `feat(transferencias): esqueleto do módulo e contrato público`.
 
 **Checkpoint**: o núcleo antigo já lê a mensagem e a notificação pelo contrato de Transferências.

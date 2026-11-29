@@ -6,6 +6,7 @@ using Bank.Domain.Transferencias;
 using Bank.Infrastructure.Mensageria;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Transferencias.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;

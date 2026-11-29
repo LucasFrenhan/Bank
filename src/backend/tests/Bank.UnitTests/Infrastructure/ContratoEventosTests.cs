@@ -4,6 +4,7 @@ using Bank.Infrastructure.Mensageria;
 using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.Modulos.Transferencias.Contratos;
 using Bank.SharedKernel;
 
 namespace Bank.UnitTests.Infrastructure;

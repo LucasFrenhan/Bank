@@ -2,6 +2,7 @@ using Bank.Application.Abstracoes;
 using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Transferencias.Contratos;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bank.Infrastructure.Persistencia;
