@@ -1,6 +1,7 @@
 using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Infrastructure.Persistencia;
+using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
 
 namespace Bank.ArchitectureTests;
 
@@ -50,6 +51,16 @@ public class SqlEmbutidoTests
 
         Assert.Equal(esperados, SqlContas.Disponiveis().Order(StringComparer.Ordinal));
         Assert.All(esperados, caminho => Assert.StartsWith("-- Origem:", SqlContas.Ler(caminho), StringComparison.Ordinal));
+    }
+
+    /// <summary>SQL do módulo Transferências, no assembly dele (specs/020-modulo-transferencias, R11).</summary>
+    [Fact]
+    public void ModuloTransferencias_ArquivosSqlEstaoEmbutidosEPodemSerLidos()
+    {
+        string[] esperados = ["Procedures/ProtegerTransferencias.sql", "Procedures/RemoverProtecaoTransferencias.sql"];
+
+        Assert.Equal(esperados, SqlTransferencias.Disponiveis().Order(StringComparer.Ordinal));
+        Assert.All(esperados, caminho => Assert.StartsWith("-- Origem:", SqlTransferencias.Ler(caminho), StringComparison.Ordinal));
     }
 
     [Fact]

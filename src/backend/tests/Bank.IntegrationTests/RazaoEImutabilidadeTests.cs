@@ -15,8 +15,8 @@ public class RazaoEImutabilidadeTests(BankApiFactory factory) : IClassFixture<Ba
     {
         "UPDATE contas.lancamentos SET valor = valor + 1",
         "DELETE FROM contas.lancamentos",
-        "UPDATE transferencias SET descricao = 'alterada'",
-        "DELETE FROM transferencias",
+        "UPDATE transferencias.transferencias SET descricao = 'alterada'",
+        "DELETE FROM transferencias.transferencias",
     };
 
     [Theory]

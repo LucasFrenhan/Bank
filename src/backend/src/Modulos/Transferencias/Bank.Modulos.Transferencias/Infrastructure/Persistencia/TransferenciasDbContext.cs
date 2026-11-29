@@ -13,7 +13,7 @@ namespace Bank.Modulos.Transferencias.Infrastructure.Persistencia;
 /// </summary>
 internal sealed class TransferenciasDbContext(DbContextOptions<TransferenciasDbContext> options) : DbContext(options)
 {
-    /// <summary>Schema do histórico de migrations (e, a partir de <c>MoverParaSchemaTransferencias</c>, das tabelas).</summary>
+    /// <summary>Schema do módulo e do histórico de migrations.</summary>
     public const string Schema = "transferencias";
 
     public DbSet<Transferencia> Transferencias => Set<Transferencia>();
@@ -29,6 +29,7 @@ internal sealed class TransferenciasDbContext(DbContextOptions<TransferenciasDbC
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+        modelBuilder.HasDefaultSchema(Schema); // dados do módulo no schema próprio (FR-018)
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(TransferenciasDbContext).Assembly,
             tipo => tipo.Namespace == typeof(Configuracoes.TransferenciaConfiguracao).Namespace);

@@ -422,7 +422,7 @@ limpo nos quatro contextos.
 
 ### Testes da US5 (escrever antes)
 
-- [ ] T047 [US5] Criar `it/MigracaoTransferenciasTests.cs`, no padrão de `it/MigracaoContasTests.cs`
+- [X] T047 [US5] Criar `it/MigracaoTransferenciasTests.cs`, no padrão de `it/MigracaoContasTests.cs`
   (falha primeiro):
   - **banco vazio**: todas as migrations; tabela em `transferencias`; histórico
     `transferencias.__EFMigrationsHistory` com `LinhaDeBase` e `MoverParaSchemaTransferencias`;
@@ -438,14 +438,14 @@ limpo nos quatro contextos.
   - os três triggers de Cartões ainda com `public.impedir_alteracao_de_registro_imutavel` (FR-021);
   - reenvio pela API com a chave de uma transferência antiga devolve o comprovante original;
   - o `Down` de `MoverParaSchemaTransferencias` devolve tabela e trigger a `public`.
-- [ ] T048 [US3] Em `it/PublicacaoOutboxTests.cs`, acrescentar um caso com um evento
+- [X] T048 [US3] Em `it/PublicacaoOutboxTests.cs`, acrescentar um caso com um evento
   `transferencia.concluida` gravado direto em `outbox_eventos` com o payload da referência da T001
   (formato anterior à mudança): é publicado e consumido, com notificação do pagador e do recebedor uma
   vez cada.
 
 ### Implementação da US5
 
-- [ ] T049 [P] [US5] Criar os SQL do módulo, com cabeçalho de origem:
+- [X] T049 [P] [US5] Criar os SQL do módulo, com cabeçalho de origem:
   - `mt/Infrastructure/Persistencia/Sql/Procedures/ProtegerTransferencias.sql`: cria
     `transferencias.impedir_alteracao_de_transferencia()` (mesma mensagem "Registro imutável") e recria
     `tg_transferencias_imutavel` (`BEFORE UPDATE OR DELETE`) apontando para ela;
@@ -453,17 +453,17 @@ limpo nos quatro contextos.
     com `public.impedir_alteracao_de_registro_imutavel()` e apaga a função do schema;
   - `mt/Infrastructure/Persistencia/SqlTransferencias.cs`, no padrão de `mc/Infrastructure/Persistencia/SqlContas.cs`.
   A função `public.impedir_alteracao_de_registro_imutavel()` **não** é apagada.
-- [ ] T050 [US5] Em `TransferenciasDbContext`, `HasDefaultSchema("transferencias")`. Gerar
+- [X] T050 [US5] Em `TransferenciasDbContext`, `HasDefaultSchema("transferencias")`. Gerar
   `MoverParaSchemaTransferencias` e editar:
   - `Up`: `EnsureSchema("transferencias")`, `RenameTable("transferencias", newSchema: "transferencias")`
     (linhas, índices, checks e trigger vão junto) e `Sql(ProtegerTransferencias.sql)`;
   - `Down` explícito: `Sql(RemoverProtecaoTransferencias.sql)` e `RenameTable` de volta a `public`.
-- [ ] T051 [P] [US5] Qualificar o SQL dos testes com `transferencias.transferencias` em
+- [X] T051 [P] [US5] Qualificar o SQL dos testes com `transferencias.transferencias` em
   `it/RazaoEImutabilidadeTests.cs` e `it/AtomicidadeMovimentacaoTests.cs`. `DadosBancariosMigracaoTests`,
   `MigracaoOrigemLancamentoTests` e `MigracaoContasTests` não mudam (rodam numa versão anterior do banco).
-- [ ] T052 [P] [US5] Confirmar que `fe/e2e/` e `scripts/sql/` não citam a tabela
+- [X] T052 [P] [US5] Confirmar que `fe/e2e/` e `scripts/sql/` não citam a tabela
   (`rg -n "transferencias" fe/e2e scripts/sql` só com rotas HTTP). Nada a mudar, só registrar no PR.
-- [ ] T053 [US5] Verificar:
+- [X] T053 [US5] Verificar:
   - `has-pending-model-changes` nos quatro contextos (quickstart, passo 3), todos limpos;
   - `rg -n "FROM transferencias|JOIN transferencias|INTO transferencias|UPDATE transferencias" back/src`
     só no módulo ou em migrations históricas;

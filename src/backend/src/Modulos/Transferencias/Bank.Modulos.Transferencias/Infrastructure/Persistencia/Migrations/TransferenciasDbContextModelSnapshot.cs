@@ -17,6 +17,7 @@ namespace Bank.Modulos.Transferencias.Infrastructure.Persistencia.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("transferencias")
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -72,7 +73,7 @@ namespace Bank.Modulos.Transferencias.Infrastructure.Persistencia.Migrations
                     b.HasIndex("CarteiraOrigemId", "CriadoEm")
                         .HasDatabaseName("ix_transferencias_origem_criado_em");
 
-                    b.ToTable("transferencias", null, t =>
+                    b.ToTable("transferencias", "transferencias", t =>
                         {
                             t.HasCheckConstraint("ck_transferencias_origem_diferente_destino", "carteira_origem_id <> carteira_destino_id");
 
