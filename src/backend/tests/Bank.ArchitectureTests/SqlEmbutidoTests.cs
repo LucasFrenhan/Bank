@@ -1,4 +1,5 @@
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Infrastructure.Persistencia;
 using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
@@ -18,7 +19,6 @@ public class SqlEmbutidoTests
         "Procedures/ImpedirAlteracaoDeRegistrosDeCartao.sql",
         "Procedures/RemoverImpedimentoDeRegistrosDeCartao.sql",
         "Consultas/BloquearCobranca.sql",
-        "Consultas/BloquearCartao.sql",
         "Consultas/BloquearRecebivel.sql",
     ];
 
@@ -61,6 +61,16 @@ public class SqlEmbutidoTests
 
         Assert.Equal(esperados, SqlTransferencias.Disponiveis().Order(StringComparer.Ordinal));
         Assert.All(esperados, caminho => Assert.StartsWith("-- Origem:", SqlTransferencias.Ler(caminho), StringComparison.Ordinal));
+    }
+
+    /// <summary>SQL do módulo Cartões, no assembly dele e só das tabelas de Cartões (specs/021-modulo-cartoes, R16, R17).</summary>
+    [Fact]
+    public void ModuloCartoes_ArquivosSqlEstaoEmbutidosEPodemSerLidos()
+    {
+        string[] esperados = ["Consultas/BloquearCartao.sql", "Procedures/ProtegerRegistrosDeCartao.sql", "Procedures/RemoverProtecaoRegistrosDeCartao.sql"];
+
+        Assert.Equal(esperados, SqlCartoes.Disponiveis().Order(StringComparer.Ordinal));
+        Assert.All(esperados, caminho => Assert.StartsWith("-- Origem:", SqlCartoes.Ler(caminho), StringComparison.Ordinal));
     }
 
     [Fact]

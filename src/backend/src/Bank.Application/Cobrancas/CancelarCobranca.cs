@@ -1,6 +1,7 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
@@ -14,9 +15,10 @@ public sealed record CancelarCobrancaComando(UsuarioId LojistaUsuarioId, string?
 public sealed partial class CancelarCobranca(
     ICobrancaRepositorio cobrancas,
     ICobrancaConsultas consultas,
+    IConsultasCartoes catalogo,
     IUnidadeDeTrabalhoNucleo unidade,
     TimeProvider relogio,
-    MetricasCartoes metricas,
+    MetricasCobrancas metricas,
     ILogger<CancelarCobranca> logger)
 {
     public async Task<Resultado<DetalheCobranca>> ExecutarAsync(CancelarCobrancaComando comando, CancellationToken cancellationToken)
@@ -56,7 +58,7 @@ public sealed partial class CancelarCobranca(
 
         var dados = await consultas.ObterAsync(id, cancellationToken)
             ?? throw new InvalidOperationException("A cobrança cancelada não foi encontrada.");
-        return Resultado.Ok(DetalheCobranca.Para(comando.LojistaUsuarioId, dados));
+        return Resultado.Ok(DetalheCobranca.Para(comando.LojistaUsuarioId, dados, catalogo));
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Cobrança {CobrancaId} cancelada pelo lojista")]

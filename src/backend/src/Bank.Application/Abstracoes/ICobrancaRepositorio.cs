@@ -1,6 +1,4 @@
-using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
-using Bank.Modulos.Identidade.Contratos;
 
 namespace Bank.Application.Abstracoes;
 
@@ -22,11 +20,6 @@ public interface ICobrancaRepositorio
     /// <summary>Bloqueia a cobrança; exige transação.</summary>
     Task<Cobranca?> BloquearAsync(CobrancaId cobrancaId, CancellationToken cancellationToken);
 
-    /// <summary>Registra uma decisão da bandeira (recusa).</summary>
-    void Adicionar(AutorizacaoCartao autorizacao);
-
-    /// <summary>Registra autorização, compra, recebível e evento (outbox) de uma aprovação.</summary>
+    /// <summary>Registra o recebível e o evento (outbox) de uma aprovação; autorização e compra são de Cartões.</summary>
     void Adicionar(ExecucaoPagamento execucao);
-
-    Task<PagamentoAprovado?> ObterPagamentoPorChaveAsync(UsuarioId pagador, Guid chaveIdempotencia, CancellationToken cancellationToken);
 }

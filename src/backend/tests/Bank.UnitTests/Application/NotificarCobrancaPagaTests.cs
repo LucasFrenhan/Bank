@@ -3,9 +3,12 @@ using Bank.Application.Notificacoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Notificacoes;
+using Bank.Modulos.Cartoes.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
+using Bank.UnitTests.Application.Cartoes;
 using Bank.UnitTests.Application.Transferencias;
 
 namespace Bank.UnitTests.Application;

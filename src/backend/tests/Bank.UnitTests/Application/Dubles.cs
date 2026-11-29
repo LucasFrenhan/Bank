@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Diagnostics.Metrics;
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
+using Bank.Modulos.Cartoes.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Contas.Application.Abstracoes;
 using Bank.Modulos.Identidade.Application.Abstracoes;
 using Bank.Modulos.Identidade.Application.Observabilidade;

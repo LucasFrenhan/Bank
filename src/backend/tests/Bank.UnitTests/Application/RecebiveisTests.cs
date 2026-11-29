@@ -1,10 +1,11 @@
 using Bank.Application.Recebiveis;
 using Bank.Domain.Recebiveis;
-using Bank.Modulos.Transferencias.Domain;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.Modulos.Transferencias.Domain;
 using Bank.SharedKernel.Aplicacao;
+using Bank.UnitTests.Application.Cartoes;
 
 namespace Bank.UnitTests.Application;
 

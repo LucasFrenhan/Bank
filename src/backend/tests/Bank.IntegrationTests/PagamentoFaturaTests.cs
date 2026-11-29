@@ -67,7 +67,7 @@ public class PagamentoFaturaTests(CartoesApiFactory factory) : IClassFixture<Car
         var paga = await FaturaAsync(client, cartao, "2028-03");
         Assert.Equal(("Paga", 10, 50m, 1050m),
             (paga.GetProperty("situacao").GetString(), paga.GetProperty("diasAtraso").GetInt32(), paga.GetProperty("juros").GetDecimal(), paga.GetProperty("valorPago").GetDecimal()));
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoCartoes();
         Assert.Equal(15m, await contexto.Faturas.Where(f => f.Competencia == new DateOnly(2028, 3, 1) && f.PagaEm != null).Select(f => f.TaxaJurosMensal).SingleAsync(Ct));
     }
 
@@ -187,7 +187,7 @@ public class PagamentoFaturaTests(CartoesApiFactory factory) : IClassFixture<Car
         var cartao = await CriarPfComCartaoAsync(factory, client);
         // Validade do cartão a partir do ano do teste.
         factory.Relogio.Agora = Brasilia(ano, 3, 1, 10);
-        if (Bank.Domain.Cartoes.ValidadeCartao.Criar(cartao.Validade).Valor.EstaVencida(new DateOnly(ano, 3, 1)))
+        if (Bank.Modulos.Cartoes.Domain.ValidadeCartao.Criar(cartao.Validade).Valor.EstaVencida(new DateOnly(ano, 3, 1)))
         {
             factory.Relogio.Agora = null;
             var conta = await CriarPfAsync(client);

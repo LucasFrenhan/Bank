@@ -1,13 +1,15 @@
 using Bank.Application.Abstracoes;
 using Bank.Infrastructure.Persistencia;
 using Bank.Infrastructure.Persistencia.Configuracoes;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.SharedKernel.Aplicacao;
 
 namespace Bank.UnitTests.Infrastructure;
 
 /// <summary>
 /// Adaptador do núcleo antigo sobre a unidade genérica (specs/018-modulo-identidade, research R3;
-/// contracts/unidade-de-trabalho.md, tabela de tradução).
+/// contracts/unidade-de-trabalho.md, tabela de tradução). As restrições de Cartões são traduzidas por
+/// <see cref="Cartoes.UnidadeDeCartoesTests"/> (specs/021-modulo-cartoes, research R12).
 /// </summary>
 public class UnidadeDeTrabalhoNucleoTests
 {
@@ -15,11 +17,8 @@ public class UnidadeDeTrabalhoNucleoTests
 
     public static TheoryData<string, ResultadoGravacao> Traducoes => new()
     {
-        { AutorizacaoCartaoConfiguracao.IndiceChave, ResultadoGravacao.ChaveDuplicada },
-        { FaturaConfiguracao.IndiceChave, ResultadoGravacao.ChaveDuplicada },
+        { RestricoesCartoes.IndicePagamentoAprovado, ResultadoGravacao.ChaveDuplicada }, // pelo contrato de Cartões (spec 021, FR-019)
         { RecebivelConfiguracao.IndiceChave, ResultadoGravacao.ChaveDuplicada },
-        { CartaoConfiguracao.IndiceUsuario, ResultadoGravacao.CartaoDoUsuarioDuplicado },
-        { CartaoConfiguracao.IndiceImpressaoDigital, ResultadoGravacao.NumeroDeCartaoDuplicado },
         { CobrancaConfiguracao.IndiceCodigo, ResultadoGravacao.CodigoDeCobrancaDuplicado },
     };
 

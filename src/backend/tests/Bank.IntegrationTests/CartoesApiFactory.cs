@@ -1,5 +1,7 @@
 using Bank.Application;
 using Bank.Application.Processamento;
+using Bank.Modulos.Cartoes.Application.Observabilidade;
+using Bank.Modulos.Cartoes.Application.Processamento;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -15,15 +17,20 @@ public class CartoesApiFactory : BankApiFactory
 {
     public RelogioAjustavel Relogio { get; } = new();
 
-    /// <summary>Uma rodada do processamento diário no horário do relógio.</summary>
-    public async Task<ResumoProcessamento> ProcessarAsync()
+    /// <summary>
+    /// Uma rodada do processamento diário no horário do relógio: a rotina de Cartões e depois a de recebíveis, como o
+    /// Worker faz numa rodada (specs/021-modulo-cartoes, research R9).
+    /// </summary>
+    public async Task<ResumoRodada> ProcessarAsync()
     {
         await using var escopo = CriarEscopo();
-        return await escopo.ServiceProvider.GetRequiredService<ProcessarDia>().ExecutarAsync(TestContext.Current.CancellationToken);
+        var cartoes = await escopo.ServiceProvider.GetRequiredService<ProcessarCartoesDoDia>().ExecutarAsync(TestContext.Current.CancellationToken);
+        var recebiveis = await escopo.ServiceProvider.GetRequiredService<ProcessarDia>().ExecutarAsync(TestContext.Current.CancellationToken);
+        return new ResumoRodada(cartoes.ComprasLancadas, cartoes.FaturasLiberadas, recebiveis.RecebiveisLiquidados, cartoes.Falhas + recebiveis.Falhas);
     }
 
     /// <summary>Ajusta o relógio e roda o processamento.</summary>
-    public Task<ResumoProcessamento> ProcessarEmAsync(DateTimeOffset instante)
+    public Task<ResumoRodada> ProcessarEmAsync(DateTimeOffset instante)
     {
         Relogio.Agora = instante;
         return ProcessarAsync();
@@ -42,6 +49,15 @@ public class CartoesApiFactory : BankApiFactory
         {
             servicos.AddSingleton<TimeProvider>(Relogio);
             servicos.AddProcessamento();
+            // Rotina de Cartões sem o serviço hospedado do Worker (specs/021-modulo-cartoes, research R9).
+            servicos.AddSingleton<MetricasProcessamentoCartoes>();
+            servicos.AddScoped<ProcessarCartoesDoDia>();
         });
     }
+}
+
+/// <summary>O que as duas rotinas do processamento diário fizeram numa rodada.</summary>
+public sealed record ResumoRodada(int ComprasLancadas, int FaturasLiberadas, int RecebiveisLiquidados, int Falhas)
+{
+    public static readonly ResumoRodada Vazio = new(0, 0, 0, 0);
 }

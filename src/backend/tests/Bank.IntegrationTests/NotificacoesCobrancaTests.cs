@@ -4,6 +4,7 @@ using System.Net;
 using System.Text;
 using Bank.Application.Abstracoes;
 using Bank.Domain.Notificacoes;
+using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

@@ -1,6 +1,7 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
@@ -18,10 +19,11 @@ public sealed record EmitirCobrancaComando(UsuarioId LojistaUsuarioId, decimal? 
 public sealed partial class EmitirCobranca(
     ICobrancaRepositorio cobrancas,
     ICobrancaConsultas consultas,
+    IConsultasCartoes catalogo,
     IConsultasContas carteiras,
     IUnidadeDeTrabalhoNucleo unidade,
     TimeProvider relogio,
-    MetricasCartoes metricas,
+    MetricasCobrancas metricas,
     ILogger<EmitirCobranca> logger)
 {
     public const int MaximoTentativas = 5;
@@ -57,7 +59,7 @@ public sealed partial class EmitirCobranca(
 
             var dados = await consultas.ObterAsync(cobranca.Id, cancellationToken)
                 ?? throw new InvalidOperationException("A cobrança emitida não foi encontrada.");
-            return Resultado.Ok(DetalheCobranca.Para(comando.LojistaUsuarioId, dados));
+            return Resultado.Ok(DetalheCobranca.Para(comando.LojistaUsuarioId, dados, catalogo));
         }
 
         throw new InvalidOperationException("Não foi possível gerar um código de cobrança inédito.");

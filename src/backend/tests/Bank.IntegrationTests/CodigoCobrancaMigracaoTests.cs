@@ -1,4 +1,5 @@
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;

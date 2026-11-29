@@ -1,0 +1,212 @@
+using Bank.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.Cartoes;
+using Bank.Modulos.Cartoes.Contratos;
+using Bank.Modulos.Cartoes.Domain;
+using Bank.Modulos.Identidade.Contratos;
+
+namespace Bank.UnitTests.Application.Cartoes;
+
+/// <summary>
+/// Contrato de pagamento de Cartões (specs/021-modulo-cartoes, US2; FR-006, FR-007, FR-009, FR-010; research R4 a R6,
+/// R8, R11): validação, pagamento aprovado por chave, decisão da bandeira com autorização, limite e compra, métrica
+/// e catálogo de bandeiras. Os casos vêm da decisão que estava em <c>PagarCobrancaTests</c> (spec 014, US3).
+/// </summary>
+public sealed class PagamentosCartoesTests : IDisposable
+{
+    private readonly BancoCartoes _banco = new();
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public void Dispose() => _banco.Dispose();
+
+    private PagamentosCartoes Pagamentos() => _banco.PagamentosCartoes();
+
+    private DadosCartaoInformados Dados(Cartao cartao, DadosDerivados dados, string? numero = null, string? validade = null, string? cvv = null) =>
+        Pagamentos().ValidarDados("LUCAS", numero ?? dados.Numero.Valor, validade ?? cartao.Validade.ToString(), cvv ?? dados.Cvv.Valor).Valor;
+
+    private static PedidoAutorizacao Pedido(UsuarioId pagador, DadosCartaoInformados dados, decimal valor = 299.90m, Guid? chave = null) =>
+        new(pagador, dados, ReferenciaCobranca.Novo(CartoesDeTeste.Agora), valor, "Café", "Cafeteria Ltda", chave ?? Guid.NewGuid());
+
+    /// <summary>Autoriza dentro de uma unidade de trabalho e confirma, como faz quem chama.</summary>
+    private async Task<DecisaoBandeira> AutorizarAsync(PedidoAutorizacao pedido)
+    {
+        await _banco.IniciarAsync(Ct);
+        var decisao = await Pagamentos().AutorizarAsync(pedido, Ct);
+        await _banco.ConfirmarAsync(Ct);
+        return decisao;
+    }
+
+    [Fact]
+    public void ValidarDados_AcumulaNaOrdem()
+    {
+        var resultado = Pagamentos().ValidarDados(" ", "1", "99", "1");
+
+        Assert.Equal(["nomeTitularCartao", "numeroCartao", "validade", "cvv"], resultado.Erros.Select(e => e.Campo));
+        Assert.Equal("Informe o nome do titular do cartão.", resultado.Erros[0].Mensagem);
+    }
+
+    [Fact]
+    public void ValidarDados_CartaoVencido_NoDiaDeBrasilia()
+    {
+        var (_, cartao, dados) = _banco.CriarPfComCartao();
+        _banco.Relogio.Agora = new DateTimeOffset(2031, 12, 1, 3, 0, 0, TimeSpan.Zero); // 00:00 de Brasília
+
+        var erro = Assert.Single(Pagamentos().ValidarDados("LUCAS", dados.Numero.Valor, cartao.Validade.ToString(), dados.Cvv.Valor).Erros);
+
+        Assert.Equal(("validade", "O cartão está vencido."), (erro.Campo, erro.Mensagem));
+    }
+
+    [Fact]
+    public async Task AutorizarAsync_SemUnidadeIniciada_Lanca()
+    {
+        var (pf, cartao, dados) = _banco.CriarPfComCartao();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Pagamentos().AutorizarAsync(Pedido(pf.Id, Dados(cartao, dados)), Ct));
+        Assert.Empty(_banco.Autorizacoes);
+    }
+
+    [Fact]
+    public async Task Aprovacao_ConsomeLimite_CriaAutorizacaoECompraNaFaturaDoCiclo()
+    {
+        var (pf, cartao, dados) = _banco.CriarPfComCartao();
+        var pedido = Pedido(pf.Id, Dados(cartao, dados));
+
+        var decisao = await AutorizarAsync(pedido);
+
+        Assert.Equal((ResultadoDecisao.Aprovada, (MotivoRecusa?)null, "001", dados.Numero.UltimosDigitos), (decisao.Resultado, decisao.Motivo, decisao.CodigoBandeira, decisao.UltimosDigitos));
+        Assert.Equal((cartao.Id.Valor, CartoesDeTeste.Hoje, CartoesDeTeste.Agora), (decisao.CartaoId, decisao.DataCompra, decisao.Em));
+        Assert.Matches("^[A-Z0-9]{6}$", decisao.CodigoAutorizacao);
+        Assert.Equal(4700.10m, cartao.LimiteDisponivel);
+
+        var autorizacao = Assert.Single(_banco.Autorizacoes);
+        Assert.Equal((ResultadoAutorizacao.Aprovada, pedido.Cobranca, decisao.CodigoAutorizacao), (autorizacao.Resultado, autorizacao.CobrancaId, autorizacao.CodigoAutorizacao));
+        var compra = Assert.Single(_banco.Compras);
+        Assert.Equal((pedido.Cobranca, autorizacao.Id, "Café", "Cafeteria Ltda", 299.90m), (compra.CobrancaId, compra.AutorizacaoId, compra.Descricao, compra.Estabelecimento, compra.Valor));
+        Assert.Equal(new DateOnly(2026, 12, 1), Assert.Single(_banco.Faturas).Competencia);
+        Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.cobrancas.autorizacoes" && m.Tags["resultado"] == "aprovada" && m.Tags["bandeira"] == "001");
+    }
+
+    [Fact]
+    public async Task FaturaDoCicloJaLiberada_CompraVaiParaOCicloSeguinte()
+    {
+        var pj = _banco.CriarPj();
+        var (pf, cartao, dados) = _banco.CriarPfComCartao();
+        var anterior = _banco.Comprar(cartao, pj, 1m);
+        _banco.Faturas[0].Lancar(anterior.Compra, _banco.Relogio.Agora);
+        _banco.Faturas[0].Liberar(new DateOnly(2026, 12, 8), _banco.Relogio.Agora);
+
+        var decisao = await AutorizarAsync(Pedido(pf.Id, Dados(cartao, dados))); // relógio ainda em 24/11
+
+        var compra = _banco.Compras[^1];
+        Assert.Equal((new DateOnly(2026, 12, 8), CartoesDeTeste.Agora), (compra.DataCompra, compra.AutorizadaEm));
+        Assert.Equal(new DateOnly(2026, 12, 8), decisao.DataCompra);
+        Assert.Equal(new DateOnly(2027, 1, 1), _banco.Faturas[^1].Competencia);
+    }
+
+    [Fact]
+    public async Task DadosErrados_OuSemCartao_RecusaSemCartao_ComBandeiraDoNumeroInformado()
+    {
+        var (pf, cartao, dados) = _banco.CriarPfComCartao();
+        var semCartao = _banco.CriarPf();
+        var pedidos = new[]
+        {
+            Pedido(pf.Id, Dados(cartao, dados, cvv: "999")),
+            Pedido(pf.Id, Dados(cartao, dados, numero: CartoesDeTeste.Numero.Valor)),
+            Pedido(pf.Id, Dados(cartao, dados, validade: "12/99")),
+            Pedido(semCartao.Id, Dados(cartao, dados)),
+        };
+
+        foreach (var pedido in pedidos)
+        {
+            var decisao = await AutorizarAsync(pedido);
+            Assert.Equal((ResultadoDecisao.Recusada, MotivoRecusa.CartaoNaoAutorizado, null, null), (decisao.Resultado, decisao.Motivo, decisao.CodigoAutorizacao, decisao.CartaoId));
+        }
+
+        Assert.Equal(4, _banco.Autorizacoes.Count);
+        Assert.All(_banco.Autorizacoes, a => Assert.Equal((MotivoRecusa.CartaoNaoAutorizado, null, "001"), (a.Motivo, a.CartaoId, a.CodigoBandeira)));
+        Assert.Empty(_banco.Compras);
+        Assert.Equal(5000m, cartao.LimiteDisponivel);
+    }
+
+    [Fact]
+    public async Task NumeroDeBandeiraDesconhecida_RecusaSemBandeira()
+    {
+        var (pf, cartao, dados) = _banco.CriarPfComCartao();
+
+        var decisao = await AutorizarAsync(Pedido(pf.Id, Dados(cartao, dados, numero: NumeroCartao.DePrefixo("300000123456789").Valor)));
+
+        Assert.Equal((MotivoRecusa.CartaoNaoAutorizado, null), (decisao.Motivo, decisao.CodigoBandeira));
+        Assert.Null(Assert.Single(_banco.Autorizacoes).CodigoBandeira);
+        Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.cobrancas.autorizacoes" && m.Tags["resultado"] == "cartao-nao-autorizado" && m.Tags["bandeira"] == "nenhuma");
+    }
+
+    [Fact]
+    public async Task LimiteInsuficiente_Recusa_ENaoAbreFatura()
+    {
+        var (pf, cartao, dados) = _banco.CriarPfComCartao(limite: 100m);
+
+        var decisao = await AutorizarAsync(Pedido(pf.Id, Dados(cartao, dados), 100.01m));
+
+        Assert.Equal(MotivoRecusa.LimiteInsuficiente, decisao.Motivo);
+        Assert.Empty(_banco.Faturas);
+        Assert.Equal(cartao.Id, Assert.Single(_banco.Autorizacoes).CartaoId);
+        Assert.Equal(100m, cartao.LimiteDisponivel);
+        Assert.Contains(_banco.Medicoes, m => m.Tags.GetValueOrDefault("resultado") == "limite-cartao-insuficiente");
+    }
+
+    [Fact]
+    public async Task FaturaVencida_Recusa_AntesDoLimite()
+    {
+        var pj = _banco.CriarPj();
+        var (pf, cartao, dados) = _banco.CriarPfComCartao(limite: 100m);
+        var anterior = _banco.Comprar(cartao, pj, 100m);
+        var fatura = _banco.Faturas[0];
+        fatura.Lancar(anterior.Compra, _banco.Relogio.Agora);
+        fatura.Liberar(new DateOnly(2026, 12, 8), _banco.Relogio.Agora);
+        _banco.Relogio.Agora = new DateTimeOffset(2026, 12, 11, 12, 0, 0, TimeSpan.Zero);
+
+        var decisao = await AutorizarAsync(Pedido(pf.Id, Dados(cartao, dados)));
+
+        Assert.Equal(MotivoRecusa.FaturaVencida, decisao.Motivo);
+    }
+
+    [Fact]
+    public async Task ObterAprovadoPorChave_DevolveOPagamento_EDizSeOsDadosConferem()
+    {
+        var (pf, cartao, dados) = _banco.CriarPfComCartao();
+        var chave = Guid.NewGuid();
+        var pedido = Pedido(pf.Id, Dados(cartao, dados), chave: chave);
+        var decisao = await AutorizarAsync(pedido);
+
+        var aprovado = await Pagamentos().ObterAprovadoPorChaveAsync(pf.Id, chave, Dados(cartao, dados), Ct);
+
+        Assert.NotNull(aprovado);
+        Assert.Equal(
+            new PagamentoAprovadoCartao(pedido.Cobranca, 299.90m, "001", dados.Numero.UltimosDigitos, decisao.CodigoAutorizacao!, "Cafeteria Ltda", decisao.Em, true),
+            aprovado);
+        Assert.False((await Pagamentos().ObterAprovadoPorChaveAsync(pf.Id, chave, Dados(cartao, dados, cvv: "999"), Ct))!.DadosConferem);
+        Assert.Null(await Pagamentos().ObterAprovadoPorChaveAsync(pf.Id, Guid.NewGuid(), Dados(cartao, dados), Ct));
+    }
+
+    [Fact]
+    public void DadosInformados_TextoMascarado()
+    {
+        var (_, cartao, dados) = _banco.CriarPfComCartao();
+
+        var texto = Dados(cartao, dados).ToString();
+
+        Assert.DoesNotContain(dados.Numero.Valor, texto, StringComparison.Ordinal);
+        Assert.DoesNotContain(cartao.Validade.ToString(), texto, StringComparison.Ordinal);
+        Assert.DoesNotContain(dados.Cvv.Valor, texto, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("001", "Visa")]
+    [InlineData("002", "Mastercard")]
+    public void ConsultasCartoes_BandeiraDoCatalogo(string codigo, string nome) =>
+        Assert.Equal(new BandeiraResposta(codigo, nome), new ConsultasCartoes().ObterBandeira(codigo));
+
+    [Fact]
+    public void ConsultasCartoes_CodigoInexistente_Nulo() => Assert.Null(new ConsultasCartoes().ObterBandeira("999"));
+}

@@ -18,6 +18,8 @@ COPY src/Modulos/Contas/Bank.Modulos.Contas.Contratos/Bank.Modulos.Contas.Contra
 COPY src/Modulos/Contas/Bank.Modulos.Contas/Bank.Modulos.Contas.csproj src/Modulos/Contas/Bank.Modulos.Contas/
 COPY src/Modulos/Transferencias/Bank.Modulos.Transferencias.Contratos/Bank.Modulos.Transferencias.Contratos.csproj src/Modulos/Transferencias/Bank.Modulos.Transferencias.Contratos/
 COPY src/Modulos/Transferencias/Bank.Modulos.Transferencias/Bank.Modulos.Transferencias.csproj src/Modulos/Transferencias/Bank.Modulos.Transferencias/
+COPY src/Modulos/Cartoes/Bank.Modulos.Cartoes.Contratos/Bank.Modulos.Cartoes.Contratos.csproj src/Modulos/Cartoes/Bank.Modulos.Cartoes.Contratos/
+COPY src/Modulos/Cartoes/Bank.Modulos.Cartoes/Bank.Modulos.Cartoes.csproj src/Modulos/Cartoes/Bank.Modulos.Cartoes/
 COPY src/Bank.Domain/Bank.Domain.csproj src/Bank.Domain/
 COPY src/Bank.Application/Bank.Application.csproj src/Bank.Application/
 COPY src/Bank.Infrastructure/Bank.Infrastructure.csproj src/Bank.Infrastructure/

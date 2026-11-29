@@ -1,10 +1,11 @@
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
-using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
-using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.Modulos.Cartoes.Contratos;
+using Bank.Modulos.Cartoes.Domain;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Microsoft.EntityFrameworkCore;
 using static Bank.IntegrationTests.ApiCartoes;
 using static Bank.IntegrationTests.ApiTransferencias;
@@ -126,8 +127,8 @@ public class PagamentoCobrancaTests(CartoesApiFactory factory) : IClassFixture<C
         var json = await ApiBank.AssertProblemaAsync(resposta, HttpStatusCode.BadRequest, Tipo("validacao"));
         Assert.Equal(campo, Assert.Single(json.GetProperty("errors").EnumerateObject()).Name);
         Assert.DoesNotContain("4000001234567890", json.GetRawText(), StringComparison.Ordinal);
-        await using var contexto = factory.CriarContexto();
-        Assert.False(await contexto.AutorizacoesCartao.AnyAsync(a => a.CobrancaId == CobrancaId.De(cobranca), Ct));
+        await using var contexto = factory.CriarContextoCartoes();
+        Assert.False(await contexto.AutorizacoesCartao.AnyAsync(a => a.CobrancaId == ReferenciaCobranca.De(cobranca), Ct));
     }
 
     [Fact]
@@ -174,8 +175,8 @@ public class PagamentoCobrancaTests(CartoesApiFactory factory) : IClassFixture<C
 
         Assert.Single(detalhes);
         Assert.Equal(5000m, await LimiteDisponivelAsync(client, cartao));
-        await using var contexto = factory.CriarContexto();
-        var registros = await contexto.AutorizacoesCartao.Where(a => a.CobrancaId == CobrancaId.De(cobranca)).ToListAsync(Ct);
+        await using var contexto = factory.CriarContextoCartoes();
+        var registros = await contexto.AutorizacoesCartao.Where(a => a.CobrancaId == ReferenciaCobranca.De(cobranca)).ToListAsync(Ct);
         Assert.Equal(tentativas.Length, registros.Count);
         Assert.All(registros, r =>
         {
@@ -340,8 +341,8 @@ public class PagamentoCobrancaTests(CartoesApiFactory factory) : IClassFixture<C
         factory.Relogio.Agora = Brasilia(2029, 5, 7, 23, 59, 59);
         var cobranca = await ComprarAsync(client, cartao, pj, 20m);
 
-        await using var contexto = factory.CriarContexto();
-        var compra = await contexto.ComprasCartao.SingleAsync(c => c.CobrancaId == CobrancaId.De(cobranca), Ct);
+        await using var contexto = factory.CriarContextoCartoes();
+        var compra = await contexto.ComprasCartao.SingleAsync(c => c.CobrancaId == ReferenciaCobranca.De(cobranca), Ct);
         Assert.Equal((new DateOnly(2029, 5, 8), Brasilia(2029, 5, 7, 23, 59, 59)), (compra.DataCompra, compra.AutorizadaEm));
         Assert.Equal(new DateOnly(2029, 6, 1), await contexto.Faturas.Where(f => f.Id == compra.FaturaId).Select(f => f.Competencia).SingleAsync(Ct));
         Assert.Equal(10m, (await FaturaAsync(client, cartao, "2029-05")).GetProperty("total").GetDecimal());

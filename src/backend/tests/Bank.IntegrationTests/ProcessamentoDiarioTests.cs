@@ -1,7 +1,9 @@
 using Bank.Application.Processamento;
-using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Cartoes.Application.Processamento;
+using Bank.Modulos.Cartoes.Domain;
+using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -84,8 +86,8 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
         factory.Relogio.Agora = Brasilia(2027, 5, 7, 18); // sexta-feira
         await ComprarAsync(client, cartao, pj, 100m);
 
-        Assert.Equal(ResumoProcessamento.Vazio, await factory.ProcessarEmAsync(Brasilia(2027, 5, 8, 0, 0, 0)));
-        Assert.Equal(ResumoProcessamento.Vazio, await factory.ProcessarEmAsync(Brasilia(2027, 5, 9, 12)));
+        Assert.Equal(ResumoRodada.Vazio, await factory.ProcessarEmAsync(Brasilia(2027, 5, 8, 0, 0, 0)));
+        Assert.Equal(ResumoRodada.Vazio, await factory.ProcessarEmAsync(Brasilia(2027, 5, 9, 12)));
         Assert.Equal(("Fechada", 0m), Resumo(await FaturaAsync(client, cartao, "2027-05")));
 
         await factory.ProcessarEmAsync(Brasilia(2027, 5, 10, 0, 0, 0));
@@ -116,7 +118,7 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
         factory.Relogio.Agora = Brasilia(2028, 4, 20, 10); // quinta-feira, véspera de Tiradentes
         await ComprarAsync(client, cartao, pj, 100m);
 
-        Assert.Equal(ResumoProcessamento.Vazio, await factory.ProcessarEmAsync(Brasilia(2028, 4, 21, 12)));
+        Assert.Equal(ResumoRodada.Vazio, await factory.ProcessarEmAsync(Brasilia(2028, 4, 21, 12)));
         await factory.ProcessarEmAsync(Brasilia(2028, 4, 24, 0, 0, 0));
 
         Assert.Equal(100m, (await FaturaAsync(client, cartao, "2028-05")).GetProperty("total").GetDecimal());
@@ -243,7 +245,7 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
         await contexto.Database.ExecuteSqlRawAsync(
             """
             CREATE FUNCTION falhar_lancamento_de_teste() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'falha de teste'; END; $$;
-            CREATE TRIGGER tg_falha_de_teste BEFORE INSERT ON lancamentos_fatura FOR EACH ROW WHEN (NEW.descricao = 'FALHAR') EXECUTE FUNCTION falhar_lancamento_de_teste();
+            CREATE TRIGGER tg_falha_de_teste BEFORE INSERT ON cartoes.lancamentos_fatura FOR EACH ROW WHEN (NEW.descricao = 'FALHAR') EXECUTE FUNCTION falhar_lancamento_de_teste();
             """, Ct);
 
         try
@@ -256,7 +258,7 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
         }
         finally
         {
-            await contexto.Database.ExecuteSqlRawAsync("DROP TRIGGER tg_falha_de_teste ON lancamentos_fatura; DROP FUNCTION falhar_lancamento_de_teste();", Ct);
+            await contexto.Database.ExecuteSqlRawAsync("DROP TRIGGER tg_falha_de_teste ON cartoes.lancamentos_fatura; DROP FUNCTION falhar_lancamento_de_teste();", Ct);
         }
 
         Assert.Equal(0, (await factory.ProcessarAsync()).Falhas);
@@ -281,7 +283,7 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
     /// <summary>Compras de faturas liberadas lançadas exatamente uma vez, na própria fatura, e totais coerentes (SC-005, SC-006).</summary>
     private async Task AssertCadaCompraLancadaUmaVezAsync()
     {
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoCartoes();
         Assert.Equal(0, await contexto.ComprasCartao.CountAsync(
             c => contexto.Faturas.Any(f => f.Id == c.FaturaId && f.LiberadaEm != null) && contexto.LancamentosFatura.Count(l => l.CompraId == c.Id && l.FaturaId == c.FaturaId) != 1, Ct));
         Assert.Equal(0, await contexto.Faturas.CountAsync(
@@ -342,7 +344,7 @@ public sealed class AmbienteProcessamento : IAsyncLifetime
         _worker = new BankWorkerFactory(Api.ConnectionString, _broker!, servicos =>
         {
             servicos.AddSingleton<TimeProvider>(Api.Relogio);
-            servicos.PostConfigure<Bank.Infrastructure.Processamento.ProcessamentoDiarioOptions>(o =>
+            servicos.PostConfigure<Bank.SharedKernel.Infrastructure.Hospedagem.RotinaDiariaOptions>(o =>
             {
                 o.Habilitado = true;
                 o.IntervaloSegundos = 1;

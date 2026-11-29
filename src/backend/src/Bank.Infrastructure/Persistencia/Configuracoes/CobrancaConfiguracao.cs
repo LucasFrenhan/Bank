@@ -1,4 +1,3 @@
-using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +8,9 @@ namespace Bank.Infrastructure.Persistencia.Configuracoes;
 /// <summary>Tabela <c>cobrancas</c> (specs/014-cartao-credito-cobrancas, data-model; FR-009 a FR-013) e o código curto (specs/015, FR-009a).</summary>
 internal sealed class CobrancaConfiguracao : IEntityTypeConfiguration<Cobranca>
 {
+    /// <summary>Código de autorização da bandeira, copiado da decisão de Cartões (6 caracteres; specs/021-modulo-cartoes, research R7).</summary>
+    private const int TamanhoCodigoAutorizacao = 6;
+
     public const string IndiceCodigo = "ux_cobrancas_codigo";
 
     public void Configure(EntityTypeBuilder<Cobranca> builder)
@@ -39,7 +41,7 @@ internal sealed class CobrancaConfiguracao : IEntityTypeConfiguration<Cobranca>
         builder.Property(c => c.PagadorUsuarioId).HasColumnName("pagador_usuario_id");
         builder.Property(c => c.CodigoBandeira).HasColumnName("codigo_bandeira").HasColumnType("char(3)");
         builder.Property(c => c.UltimosDigitosCartao).HasColumnName("ultimos_digitos_cartao").HasColumnType("char(4)");
-        builder.Property(c => c.CodigoAutorizacao).HasColumnName("codigo_autorizacao").HasMaxLength(CodigoAutorizacao.Tamanho);
+        builder.Property(c => c.CodigoAutorizacao).HasColumnName("codigo_autorizacao").HasMaxLength(TamanhoCodigoAutorizacao);
         builder.Property(c => c.PagaEm).HasColumnName("paga_em");
         builder.Property(c => c.UltimaRecusaMotivo).HasColumnName("ultima_recusa_motivo").HasConversion<string>().HasMaxLength(30);
         builder.Property(c => c.UltimaRecusaEm).HasColumnName("ultima_recusa_em");
@@ -54,7 +56,5 @@ internal sealed class CobrancaConfiguracao : IEntityTypeConfiguration<Cobranca>
         builder.HasIndex(c => c.PagadorUsuarioId).HasDatabaseName("ix_cobrancas_pagador_usuario_id");
         builder.HasIndex(c => c.CodigoBandeira).HasDatabaseName("ix_cobrancas_codigo_bandeira");
 
-        builder.HasOne<Bandeira>().WithMany().HasForeignKey(c => c.CodigoBandeira)
-            .HasConstraintName("fk_cobrancas_bandeiras").OnDelete(DeleteBehavior.Restrict);
     }
 }

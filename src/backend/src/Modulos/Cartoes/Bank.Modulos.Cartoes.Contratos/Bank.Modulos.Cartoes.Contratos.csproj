@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Contrato público do módulo Cartões (constituição, Princípio VIII; specs/021-modulo-cartoes,
+    contracts/contrato-publico-cartoes.md): pagamento com o cartão, consulta de bandeira, referência da cobrança e os
+    tipos de apoio. Só a BCL, o Shared Kernel puro e o contrato de Identidade (UsuarioId), sem pacotes (regra MOD-04
+    de .Contratos).
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\SharedKernel\Bank.SharedKernel\Bank.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\Identidade\Bank.Modulos.Identidade.Contratos\Bank.Modulos.Identidade.Contratos.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Construtor de DadosCartaoInformados e nome do índice de pagamento aprovado (research R4, R6). -->
+    <InternalsVisibleTo Include="Bank.Modulos.Cartoes" />
+    <InternalsVisibleTo Include="Bank.UnitTests" />
+    <InternalsVisibleTo Include="Bank.IntegrationTests" />
+    <InternalsVisibleTo Include="Bank.ArchitectureTests" />
+  </ItemGroup>
+</Project>

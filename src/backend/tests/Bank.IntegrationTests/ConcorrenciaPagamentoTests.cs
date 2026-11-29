@@ -108,7 +108,7 @@ public class ConcorrenciaPagamentoTests(CartoesApiFactory factory) : IClassFixtu
 
     private async Task AssertLimiteIgualAsComprasAsync()
     {
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoCartoes();
         var divergentes = await contexto.Cartoes.CountAsync(
             c => c.LimiteUtilizado != (contexto.ComprasCartao
                 .Where(compra => compra.CartaoId == c.Id && contexto.Faturas.Any(f => f.Id == compra.FaturaId && f.PagaEm == null))

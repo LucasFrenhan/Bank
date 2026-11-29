@@ -1,3 +1,4 @@
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
@@ -21,9 +22,6 @@ public static class ResultadoHttpExtensions
         // Cartão de crédito (specs/014-cartao-credito-cobrancas, FR-036)
         ["cartao-ja-existente"] = "Cartão já existente",
         ["cartao-nao-encontrado"] = "Cartão não encontrado",
-        ["cartao-nao-autorizado"] = "Cartão não autorizado",
-        ["cartao-bloqueado-fatura-vencida"] = "Cartão bloqueado por fatura vencida",
-        ["limite-cartao-insuficiente"] = "Limite do cartão insuficiente",
         ["cobranca-nao-encontrada"] = "Cobrança não encontrada",
         ["cobranca-nao-pendente"] = "Cobrança já paga ou cancelada",
         ["fatura-nao-encontrada"] = "Fatura não encontrada",
@@ -32,7 +30,7 @@ public static class ResultadoHttpExtensions
         ["recebivel-nao-antecipavel"] = "Recebível não pode ser antecipado",
     });
 
-    private static readonly TitulosProblema Titulos = TitulosNucleo.Combinar(ErrosIdempotencia.Titulos).Combinar(ErrosIdentidade.Titulos).Combinar(ErrosContas.Titulos);
+    private static readonly TitulosProblema Titulos = TitulosNucleo.Combinar(ErrosCartoes.Titulos).Combinar(ErrosIdempotencia.Titulos).Combinar(ErrosIdentidade.Titulos).Combinar(ErrosContas.Titulos);
 
     public static string Tipo(string codigo) => ResultadoHttp.Tipo(codigo);
 

@@ -34,7 +34,7 @@ public class CartoesTests(CartoesApiFactory factory) : IClassFixture<CartoesApiF
 
         var dados = await GetOkAsync(client, pf.Token, MeusDados);
         Assert.StartsWith(primeiroDigito, dados.GetProperty("numero").GetString(), StringComparison.Ordinal);
-        Assert.True(Bank.Domain.Cartoes.NumeroCartao.Criar(dados.GetProperty("numero").GetString()).Sucesso);
+        Assert.True(Bank.Modulos.Cartoes.Domain.NumeroCartao.Criar(dados.GetProperty("numero").GetString()).Sucesso);
         Assert.Matches("^[0-9]{3}$", dados.GetProperty("cvv").GetString());
         Assert.Equal(json.GetProperty("validade").GetString(), dados.GetProperty("validade").GetString());
         Assert.EndsWith(json.GetProperty("ultimosDigitos").GetString()!, dados.GetProperty("numero").GetString(), StringComparison.Ordinal);
@@ -64,7 +64,7 @@ public class CartoesTests(CartoesApiFactory factory) : IClassFixture<CartoesApiF
 
         Assert.Single(respostas, r => r.StatusCode == HttpStatusCode.Created);
         Assert.Equal(49, respostas.Count(r => r.StatusCode == HttpStatusCode.Conflict));
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoCartoes();
         Assert.Equal(1, await contexto.Cartoes.CountAsync(c => c.UsuarioId == Bank.Modulos.Identidade.Contratos.UsuarioId.De(pf.UsuarioId), Ct));
         foreach (var r in respostas)
         {
@@ -135,7 +135,7 @@ public class CartoesTests(CartoesApiFactory factory) : IClassFixture<CartoesApiF
         var cartao = await CriarPfComCartaoAsync(factory, client);
 
         await using var outra = factory.WithWebHostBuilder(b => b.UseSetting("Cartoes:LimitePadrao", "123.45"));
-        Assert.Equal(123.45m, outra.Services.GetRequiredService<IOptions<Bank.Application.Cartoes.CartoesOptions>>().Value.LimitePadrao);
+        Assert.Equal(123.45m, outra.Services.GetRequiredService<IOptions<Bank.Modulos.Cartoes.Application.Cartoes.CartoesOptions>>().Value.LimitePadrao);
         using var outroClient = outra.CreateClient();
 
         Assert.Equal(5000m, await LimiteDisponivelAsync(outroClient, cartao));

@@ -113,17 +113,17 @@ export function prepararFatura(email: string, situacao: keyof typeof DATAS): str
   const sql = `
     BEGIN;
     CREATE TEMP TABLE alvo ON COMMIT DROP AS
-      SELECT f.id FROM faturas f JOIN cartoes c ON c.id = f.cartao_id JOIN identidade.usuarios u ON u.id = c.usuario_id
+      SELECT f.id FROM cartoes.faturas f JOIN cartoes.cartoes c ON c.id = f.cartao_id JOIN identidade.usuarios u ON u.id = c.usuario_id
       WHERE u.email = '${email}' AND f.liberada_em IS NULL;
-    INSERT INTO lancamentos_fatura (id, fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em)
+    INSERT INTO cartoes.lancamentos_fatura (id, fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em)
       SELECT uuidv7(), k.fatura_id, k.id, k.estabelecimento, k.descricao, k.valor, k.data_compra, now()
-      FROM compras_cartao k WHERE k.fatura_id IN (SELECT id FROM alvo);
-    UPDATE faturas SET
+      FROM cartoes.compras_cartao k WHERE k.fatura_id IN (SELECT id FROM alvo);
+    UPDATE cartoes.faturas SET
       competencia = (date_trunc('month', ${hoje}) - interval '${mes} months')::date,
       inicio = ${hoje} - ${inicio}, fechamento = ${hoje} - ${fechamento}, vencimento = ${hoje} + (${vencimento}),
-      total = (SELECT sum(valor) FROM compras_cartao k WHERE k.fatura_id = faturas.id), liberada_em = now()
+      total = (SELECT sum(valor) FROM cartoes.compras_cartao k WHERE k.fatura_id = cartoes.faturas.id), liberada_em = now()
       WHERE id IN (SELECT id FROM alvo);
-    SELECT to_char(competencia, 'YYYY-MM') FROM faturas WHERE id IN (SELECT id FROM alvo);
+    SELECT to_char(competencia, 'YYYY-MM') FROM cartoes.faturas WHERE id IN (SELECT id FROM alvo);
     COMMIT;`;
   const saida = execFileSync('docker', ['compose', 'exec', '-T', 'postgres', 'sh', '-c', 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -Atq'], {
     cwd: '../..',

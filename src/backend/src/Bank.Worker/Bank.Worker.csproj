@@ -11,6 +11,7 @@
     <ProjectReference Include="..\Modulos\Identidade\Bank.Modulos.Identidade\Bank.Modulos.Identidade.csproj" />
     <ProjectReference Include="..\Modulos\Contas\Bank.Modulos.Contas\Bank.Modulos.Contas.csproj" />
     <ProjectReference Include="..\Modulos\Transferencias\Bank.Modulos.Transferencias\Bank.Modulos.Transferencias.csproj" />
+    <ProjectReference Include="..\Modulos\Cartoes\Bank.Modulos.Cartoes\Bank.Modulos.Cartoes.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />

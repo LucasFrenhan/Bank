@@ -23,7 +23,7 @@ public sealed partial class AnteciparRecebivel(
     IUnidadeDeTrabalhoNucleo unidade,
     CalendarioBrasilia calendario,
     TimeProvider relogio,
-    MetricasCartoes metricas,
+    MetricasCobrancas metricas,
     ILogger<AnteciparRecebivel> logger)
 {
     public async Task<Resultado<DadosRecebivel>> ExecutarAsync(AnteciparRecebivelComando comando, CancellationToken cancellationToken)
