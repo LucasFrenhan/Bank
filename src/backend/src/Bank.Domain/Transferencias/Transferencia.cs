@@ -1,4 +1,4 @@
-using Bank.Domain.Carteiras;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
@@ -34,17 +34,16 @@ public sealed record TransferenciaConcluida(
 /// </summary>
 public sealed record NomesTitulares(string Pagador, string Recebedor);
 
-/// <summary>Tudo o que uma transferência concluída grava, numa única transação (FR-006).</summary>
-public sealed record ExecucaoTransferencia(
-    Transferencia Transferencia,
-    Lancamento Saida,
-    Lancamento Entrada,
-    TransferenciaConcluida Evento);
+/// <summary>
+/// O que a transferência grava no núcleo antigo, na mesma transação dos lançamentos de Contas (FR-006;
+/// specs/019-modulo-contas, research R5).
+/// </summary>
+public sealed record ExecucaoTransferencia(Transferencia Transferencia, TransferenciaConcluida Evento);
 
 /// <summary>
-/// Transferência imutável entre carteiras (RN-02 a RN-06 da #8). As carteiras chegam já
-/// bloqueadas pela infraestrutura; aqui ficam as regras: autotransferência, saldo, débito,
-/// crédito, lançamentos e evento.
+/// Transferência imutável entre carteiras (RN-02 a RN-06 da #8). As carteiras chegam já bloqueadas pelo contrato de
+/// Contas; aqui ficam a regra de autotransferência, a transferência e o evento. Saldo, débito, crédito e lançamentos são
+/// de Contas (specs/019-modulo-contas, research R5).
 /// </summary>
 public sealed class Transferencia
 {
@@ -69,8 +68,8 @@ public sealed class Transferencia
     public DateTimeOffset CriadoEm { get; private set; }
 
     public static Resultado<ExecucaoTransferencia> Executar(
-        Carteira origem,
-        Carteira destino,
+        CarteiraBloqueada origem,
+        CarteiraBloqueada destino,
         ValorTransferencia valor,
         string? descricao,
         Guid chaveIdempotencia,
@@ -82,25 +81,17 @@ public sealed class Transferencia
         ArgumentNullException.ThrowIfNull(valor);
         ArgumentNullException.ThrowIfNull(titulares);
 
-        if (origem.Id == destino.Id)
+        if (origem.CarteiraId == destino.CarteiraId)
         {
             return Resultado.Falha<ExecucaoTransferencia>(ErrosTransferencia.Autotransferencia);
         }
-
-        var debito = origem.Debitar(valor.Valor, agora);
-        if (!debito.Sucesso)
-        {
-            return Resultado.Falha<ExecucaoTransferencia>(debito.Erros);
-        }
-
-        destino.Creditar(valor.Valor, agora);
 
         var transferencia = new Transferencia
         {
             Id = TransferenciaId.Novo(agora),
             ChaveIdempotencia = chaveIdempotencia,
-            CarteiraOrigemId = origem.Id,
-            CarteiraDestinoId = destino.Id,
+            CarteiraOrigemId = origem.CarteiraId,
+            CarteiraDestinoId = destino.CarteiraId,
             Valor = valor.Valor,
             Descricao = descricao,
             Status = StatusTransferencia.Concluida,
@@ -109,8 +100,6 @@ public sealed class Transferencia
 
         return Resultado.Ok(new ExecucaoTransferencia(
             transferencia,
-            Lancamento.DeTransferencia(origem.Id, DirecaoLancamento.Saida, valor.Valor, transferencia.Id, descricao, agora),
-            Lancamento.DeTransferencia(destino.Id, DirecaoLancamento.Entrada, valor.Valor, transferencia.Id, descricao, agora),
             new TransferenciaConcluida(
                 EventoId.Novo(agora), transferencia.Id, origem.UsuarioId, destino.UsuarioId, valor.Valor, agora,
                 titulares.Pagador, titulares.Recebedor, descricao)));

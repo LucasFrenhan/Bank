@@ -3,6 +3,7 @@ using Bank.Domain.Cobrancas;
 using Bank.Domain.Recebiveis;
 using Bank.Domain.Transferencias;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Contas.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -89,9 +90,9 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
         { "INSERT INTO cobrancas (id, lojista_usuario_id, carteira_destino_id, valor, descricao, status, criado_em, codigo) SELECT gen_random_uuid(), lojista_usuario_id, carteira_destino_id, 1, 'x', 'Pendente', now(), codigo FROM cobrancas LIMIT 1", "ux_cobrancas_codigo" },
         { "INSERT INTO recebiveis SELECT gen_random_uuid(), cobranca_id, lojista_usuario_id, carteira_id, valor_bruto, taxa, valor_liquido, data_prevista, situacao, criado_em, recebido_em, chave_idempotencia FROM recebiveis LIMIT 1", "ux_recebiveis_cobranca_id" },
         { "INSERT INTO autorizacoes_cartao SELECT gen_random_uuid(), cobranca_id, pagador_usuario_id, cartao_id, codigo_bandeira, ultimos_digitos, valor, resultado, motivo, codigo_autorizacao, gen_random_uuid(), criado_em FROM autorizacoes_cartao LIMIT 1", "ux_autorizacoes_cartao_cobranca_aprovada" },
-        { "INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, recebivel_id, criado_em) SELECT gen_random_uuid(), carteira_id, 'LiquidacaoRecebivel', 'Entrada', 1, id, now() FROM recebiveis CROSS JOIN generate_series(1, 2)", "ux_lancamentos_recebivel_id" },
-        { "INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, criado_em) SELECT gen_random_uuid(), carteira_id, 'LiquidacaoRecebivel', 'Entrada', 1, now() FROM recebiveis LIMIT 1", "ck_lancamentos_origem_coerente" },
-        { "INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, recebivel_id, criado_em) SELECT gen_random_uuid(), carteira_id, 'PagamentoFatura', 'Saida', 1, id, now() FROM recebiveis LIMIT 1", "ck_lancamentos_origem_coerente" },
+        { "INSERT INTO contas.lancamentos (id, carteira_id, tipo, direcao, valor, tipo_origem, origem_id, criado_em) SELECT gen_random_uuid(), carteira_id, 'LiquidacaoRecebivel', 'Entrada', 1, 'Recebivel', id, now() FROM recebiveis CROSS JOIN generate_series(1, 2)", "ux_lancamentos_origem" },
+        { "INSERT INTO contas.lancamentos (id, carteira_id, tipo, direcao, valor, criado_em) SELECT gen_random_uuid(), carteira_id, 'LiquidacaoRecebivel', 'Entrada', 1, now() FROM recebiveis LIMIT 1", "ck_lancamentos_origem" },
+        { "INSERT INTO contas.lancamentos (id, carteira_id, tipo, direcao, valor, tipo_origem, origem_id, criado_em) SELECT gen_random_uuid(), carteira_id, 'PagamentoFatura', 'Saida', 1, 'Recebivel', id, now() FROM recebiveis LIMIT 1", "ck_lancamentos_origem" },
     };
 
     [Theory]
@@ -139,8 +140,9 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
         await migrator.MigrateAsync("AdicionarDadosBancariosCarteira", Ct);
         await migrator.MigrateAsync("AdicionarCartoesCobrancasERecebiveis", Ct);
 
-        Assert.Equal(10m, await contexto.Carteiras.Select(c => c.Saldo).SingleAsync(Ct));
-        Assert.Equal(TipoLancamento.Abertura, await contexto.Lancamentos.Select(l => l.Tipo).SingleAsync(Ct));
+        // Carteiras e lançamentos saíram do modelo do núcleo antigo (specs/019-modulo-contas): lidos por SQL de teste.
+        Assert.Equal(10m, await contexto.Database.SqlQueryRaw<decimal>("SELECT saldo AS \"Value\" FROM carteiras").SingleAsync(Ct));
+        Assert.Equal(nameof(TipoLancamento.Abertura), await contexto.Database.SqlQueryRaw<string>("SELECT tipo AS \"Value\" FROM lancamentos").SingleAsync(Ct));
     }
 
     /// <summary>Um pagamento completo, com a compra lançada.</summary>
@@ -159,7 +161,7 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
         var hoje = DateOnly.FromDateTime(agora.UtcDateTime);
 
         var cartao = Cartao.Emitir(CartaoId.Novo(agora), Bank.Modulos.Identidade.Contratos.UsuarioId.De(pf.UsuarioId), Bandeira.Visa, "Lucas Silva", ValidadeCartao.DaEmissao(hoje), 0, "7899", "impressao", 5000m, agora);
-        var cobranca = Cobranca.Emitir(Bank.Modulos.Identidade.Contratos.UsuarioId.De(pj.UsuarioId), Bank.Domain.Carteiras.CarteiraId.De(pj.CarteiraId), ValorTransferencia.Criar(100m).Valor, "Café", CodigoCobranca.Novo(), agora);
+        var cobranca = Cobranca.Emitir(Bank.Modulos.Identidade.Contratos.UsuarioId.De(pj.UsuarioId), Bank.Modulos.Contas.Contratos.CarteiraId.De(pj.CarteiraId), ValorTransferencia.Criar(100m).Valor, "Café", CodigoCobranca.Novo(), agora);
         var fatura = Fatura.Abrir(cartao.Id, CompetenciaFatura.De(hoje), agora);
         var execucao = PagamentoCobranca.Executar(cobranca, cartao, fatura, "Loja", hoje, Guid.NewGuid(), agora).Valor;
         contexto.AddRange(cartao, cobranca, fatura, execucao.Autorizacao, execucao.Compra, execucao.Recebivel, fatura.Lancar(execucao.Compra, agora));

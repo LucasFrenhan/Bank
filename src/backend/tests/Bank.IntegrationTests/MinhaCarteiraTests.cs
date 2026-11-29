@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net;
 using System.Text.Json;
-using Bank.Domain.Bancos;
-using Bank.Domain.Carteiras;
+using Bank.Modulos.Contas.Contratos;
+using Bank.Modulos.Contas.Domain.Bancos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -44,7 +44,7 @@ public class MinhaCarteiraTests(BankApiFactory factory) : IClassFixture<BankApiF
         var email = Dados.Email();
         var cadastro = await ApiBank.RegistrarAsync(client, Dados.CadastroPf(email));
         var token = await ApiBank.ObterTokenAsync(client, email);
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
         var carteira = await contexto.Carteiras.AsNoTracking()
             .SingleAsync(c => c.Id == CarteiraId.De(Guid.Parse(cadastro.GetProperty("carteiraId").GetString()!)), Ct);
 
@@ -99,7 +99,7 @@ public class MinhaCarteiraTests(BankApiFactory factory) : IClassFixture<BankApiF
         var token = await ApiBank.ObterTokenAsync(client, email);
         var carteiraId = cadastro.GetProperty("carteiraId").GetGuid();
 
-        await using (var contexto = factory.CriarContexto())
+        await using (var contexto = factory.CriarContextoContas())
         {
             await contexto.Carteiras.Where(c => c.Id == CarteiraId.De(carteiraId)).ExecuteUpdateAsync(s => s.SetProperty(c => c.Saldo, 123.45m), Ct);
         }

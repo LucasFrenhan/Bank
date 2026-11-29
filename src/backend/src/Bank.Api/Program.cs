@@ -14,7 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddTelemetria();
 
 builder.Services
-    .AddApplication(ambienteDeProducao: builder.Environment.IsProduction())
+    .AddApplication()
     .AddInfrastructure(builder.Configuration)
     .AddTratamentoDeErros()
     .AddDocumentacaoApi()
@@ -33,8 +33,7 @@ app.UseAuthorization();
 app.MapDocumentacaoApi();
 app.MapHealthEndpoints();
 app.MapAutenticacaoEndpoints();
-app.MapModulos(); // logo depois do cadastro: login, renovação, saída e /usuarios/me (specs/018-modulo-identidade, R9)
-app.MapCarteirasEndpoints();
+app.MapModulos(); // logo depois do cadastro: autenticação e /usuarios/me (spec 018, R9), depois /carteiras/minha (spec 019, R10)
 app.MapTransferenciasEndpoints();
 app.MapCartoesEndpoints();
 app.MapCobrancasEndpoints();

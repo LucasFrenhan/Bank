@@ -12,9 +12,6 @@ public static class ErrosTransferencia
     public static readonly Erro Autotransferencia =
         new("autotransferencia", "Não é possível transferir para a própria conta.", TipoErro.RegraDeNegocio);
 
-    public static readonly Erro SaldoInsuficiente =
-        new("saldo-insuficiente", "O saldo disponível não cobre o valor da transferência.", TipoErro.RegraDeNegocio);
-
     public static readonly Erro IdempotenciaDivergente =
         new(ErrosIdempotencia.CodigoDivergente, "Esta chave de idempotência já foi usada com outro destinatário ou valor.", TipoErro.Conflito);
 

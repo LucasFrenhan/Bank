@@ -1,5 +1,6 @@
-using Bank.Domain.Bancos;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Contas.Domain.Bancos;
+using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -23,6 +24,9 @@ public class DadosBancariosMigracaoTests
     // Só as colunas daquela versão: a spec 014 acrescentou fatura_id e recebivel_id (nulas).
     private const string ConsultaLancamentos = "SELECT (id, carteira_id, tipo, direcao, valor, transferencia_id, descricao, criado_em)::text FROM lancamentos ORDER BY id";
 
+    // Depois da fase 4 da origem do lançamento (specs/019-modulo-contas, research R2), a transferência vem da origem.
+    private const string ConsultaLancamentosDepois = "SELECT (id, carteira_id, tipo, direcao, valor, CASE WHEN tipo_origem = 'Transferencia' THEN origem_id END, descricao, criado_em)::text FROM lancamentos ORDER BY id";
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -32,11 +36,11 @@ public class DadosBancariosMigracaoTests
         await MigrarAsync(connectionString, MigracaoAnterior);
 
         var carteiras = await PopularVersaoAnteriorAsync(connectionString);
-        var antes = await FotografarAsync(connectionString);
+        var antes = await FotografarAsync(connectionString, ConsultaLancamentos);
 
         await MigrarAsync(connectionString, null);
 
-        Assert.Equal(antes, await FotografarAsync(connectionString));
+        Assert.Equal(antes, await FotografarAsync(connectionString, ConsultaLancamentosDepois));
 
         await using var conexao = await AbrirAsync(connectionString);
         for (var i = 0; i < carteiras.Count; i++)
@@ -133,11 +137,11 @@ public class DadosBancariosMigracaoTests
         return carteiras;
     }
 
-    private static async Task<string> FotografarAsync(string connectionString)
+    private static async Task<string> FotografarAsync(string connectionString, string consultaLancamentos)
     {
         await using var conexao = await AbrirAsync(connectionString);
         var partes = new List<string>();
-        foreach (var consulta in new[] { ConsultaCarteiras, ConsultaTransferencias, ConsultaLancamentos })
+        foreach (var consulta in new[] { ConsultaCarteiras, ConsultaTransferencias, consultaLancamentos })
         {
             await using var comando = new NpgsqlCommand(consulta, conexao);
             await using var leitor = await comando.ExecuteReaderAsync(Ct);
@@ -152,7 +156,7 @@ public class DadosBancariosMigracaoTests
 
     private static async Task<long> ProximoNumeroAsync(NpgsqlConnection conexao)
     {
-        await using var comando = new NpgsqlCommand($"SELECT nextval('{BankDbContext.SequenceNumeroConta}')", conexao);
+        await using var comando = new NpgsqlCommand($"SELECT nextval('{ContasDbContext.SequenceNumeroConta}')", conexao);
         return (long)(await comando.ExecuteScalarAsync(Ct))!;
     }
 

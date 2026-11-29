@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Bank.Modulos.Contas.Contratos;
 using Microsoft.EntityFrameworkCore;
 using static Bank.IntegrationTests.ApiCartoes;
 using static Bank.IntegrationTests.ApiTransferencias;

@@ -5,6 +5,7 @@ using Bank.Application.Transferencias;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Recebiveis;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Contratos;
 using Bank.SharedKernel.Aplicacao;
 using Bank.SharedKernel.Calendario;
 using Microsoft.Extensions.Logging;
@@ -26,7 +27,7 @@ public sealed partial class ProcessarDia(
     ICartaoRepositorio cartoes,
     IFaturaRepositorio faturas,
     IRecebivelRepositorio recebiveis,
-    ICarteiraRepositorio carteiras,
+    IMovimentacaoContas movimentacao,
     IUnidadeDeTrabalhoNucleo unidade,
     CalendarioBrasilia calendario,
     TimeProvider relogio,
@@ -147,10 +148,8 @@ public sealed partial class ProcessarDia(
                 return false;
             }
 
-            var carteira = await carteiras.BloquearAsync(bloqueado.Recebivel.CarteiraId, cancellationToken)
-                ?? throw new InvalidOperationException("A carteira do lojista não foi encontrada para bloqueio.");
-            carteira.Creditar(bloqueado.Recebivel.ValorLiquido, agora);
-            carteiras.Adicionar(Lancamento.DeRecebivel(bloqueado.Recebivel, bloqueado.DescricaoCobranca, agora));
+            // Crédito pelo contrato de Contas (specs/019-modulo-contas, research R6).
+            await movimentacao.CreditarAsync(bloqueado.Recebivel.CreditoNaCarteira(bloqueado.DescricaoCobranca, agora), cancellationToken);
             await unidade.ConfirmarAsync(cancellationToken);
             return true;
         }

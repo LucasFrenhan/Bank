@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Contrato público do módulo Contas (constituição v1.3.0, Princípio VIII; specs/019-modulo-contas,
+    contracts/contrato-publico-contas.md). Só a BCL, o Shared Kernel puro e o contrato de Identidade (UsuarioId,
+    TipoConta), sem pacotes (regra MOD-04 de .Contratos).
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\SharedKernel\Bank.SharedKernel\Bank.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\Identidade\Bank.Modulos.Identidade.Contratos\Bank.Modulos.Identidade.Contratos.csproj" />
+  </ItemGroup>
+</Project>

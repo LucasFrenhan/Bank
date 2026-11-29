@@ -4,6 +4,7 @@
     <ProjectReference Include="..\SharedKernel\Bank.SharedKernel\Bank.SharedKernel.csproj" />
     <!-- Contrato público de Identidade: o núcleo antigo usa só o contrato (MOD-06; specs/018-modulo-identidade) -->
     <ProjectReference Include="..\Modulos\Identidade\Bank.Modulos.Identidade.Contratos\Bank.Modulos.Identidade.Contratos.csproj" />
+    <ProjectReference Include="..\Modulos\Contas\Bank.Modulos.Contas.Contratos\Bank.Modulos.Contas.Contratos.csproj" />
   </ItemGroup>
 
 </Project>

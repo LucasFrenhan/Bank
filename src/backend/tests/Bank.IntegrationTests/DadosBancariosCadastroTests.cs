@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
-using Bank.Domain.Bancos;
-using Bank.Domain.Carteiras;
+using Bank.Modulos.Contas.Contratos;
+using Bank.Modulos.Contas.Domain.Bancos;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bank.IntegrationTests;
@@ -54,7 +54,7 @@ public class DadosBancariosCadastroTests(BankApiFactory factory) : IClassFixture
         largada.Release(Simultaneos);
         var carteiras = (await Task.WhenAll(tarefas)).Select(CarteiraId.De).ToList();
 
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
         var numeros = await contexto.Carteiras
             .Where(c => carteiras.Contains(c.Id))
             .Select(c => c.NumeroConta)
@@ -70,13 +70,13 @@ public class DadosBancariosCadastroTests(BankApiFactory factory) : IClassFixture
         using var client = factory.CreateClient();
         var email = Dados.Email();
         await ApiBank.RegistrarAsync(client, Dados.CadastroPf(email));
-        await using var antes = factory.CriarContexto();
+        await using var antes = factory.CriarContextoContas();
         var quantidade = await antes.Carteiras.CountAsync(Ct);
 
         using var resposta = await client.PostAsJsonAsync(ApiBank.Registrar, Dados.CadastroPf(email), Ct);
 
         Assert.Equal(HttpStatusCode.Conflict, resposta.StatusCode);
-        await using var depois = factory.CriarContexto();
+        await using var depois = factory.CriarContextoContas();
         Assert.Equal(quantidade, await depois.Carteiras.CountAsync(Ct));
     }
 
@@ -102,7 +102,7 @@ public class DadosBancariosCadastroTests(BankApiFactory factory) : IClassFixture
 
     private async Task<ContaBancaria> ContaAsync(Guid carteiraId)
     {
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
         var carteira = await contexto.Carteiras.AsNoTracking().SingleAsync(c => c.Id == CarteiraId.De(carteiraId), Ct);
         return carteira.ContaBancaria;
     }

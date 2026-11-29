@@ -1,4 +1,3 @@
-using Bank.Domain.Carteiras;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Modulos.Identidade.Contratos;
@@ -55,8 +54,6 @@ internal sealed class CobrancaConfiguracao : IEntityTypeConfiguration<Cobranca>
         builder.HasIndex(c => c.PagadorUsuarioId).HasDatabaseName("ix_cobrancas_pagador_usuario_id");
         builder.HasIndex(c => c.CodigoBandeira).HasDatabaseName("ix_cobrancas_codigo_bandeira");
 
-        builder.HasOne<Carteira>().WithMany().HasForeignKey(c => c.CarteiraDestinoId)
-            .HasConstraintName("fk_cobrancas_carteiras").OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Bandeira>().WithMany().HasForeignKey(c => c.CodigoBandeira)
             .HasConstraintName("fk_cobrancas_bandeiras").OnDelete(DeleteBehavior.Restrict);
     }

@@ -4,6 +4,7 @@ using Bank.Application.Observabilidade;
 using Bank.Application.Transferencias;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
@@ -16,13 +17,13 @@ public sealed record PagarFaturaComando(UsuarioId UsuarioId, string? Competencia
 
 /// <summary>
 /// Pagamento total da fatura com o saldo da carteira (specs/014-cartao-credito-cobrancas, US5; FR-028, FR-028a):
-/// bloqueio cartão → carteira, juros do dia, débito, lançamento e liberação do limite numa transação.
+/// bloqueio cartão → carteira, juros do dia, débito (contrato de Contas), lançamento e liberação do limite numa transação.
 /// </summary>
 public sealed partial class PagarFatura(
     ICartaoRepositorio cartoes,
     IFaturaRepositorio faturas,
-    ICarteiraConsultas carteirasConsultas,
-    ICarteiraRepositorio carteiras,
+    IConsultasContas contas,
+    IMovimentacaoContas movimentacao,
     IUnidadeDeTrabalhoNucleo unidade,
     ObterFatura obterFatura,
     IOptionsMonitor<CartoesOptions> opcoes,
@@ -48,7 +49,7 @@ public sealed partial class PagarFatura(
             return Resultado.Falha<DetalheFatura>(ErrosCartao.NaoEncontrado);
         }
 
-        var carteiraDoUsuario = await carteirasConsultas.ObterDoUsuarioAsync(comando.UsuarioId, cancellationToken);
+        var carteiraDoUsuario = await contas.ObterCarteiraDoUsuarioAsync(comando.UsuarioId, cancellationToken);
         if (carteiraDoUsuario is null)
         {
             return Resultado.Falha<DetalheFatura>(ErrosIdentidade.UsuarioNaoEncontrado);
@@ -87,15 +88,13 @@ public sealed partial class PagarFatura(
                 return await FalharAsync(pagamento.Erros[0]);
             }
 
-            var carteira = await carteiras.BloquearAsync(carteiraDoUsuario.CarteiraId, cancellationToken)
-                ?? throw new InvalidOperationException("A carteira não foi encontrada para bloqueio.");
-            if (!carteira.Debitar(pagamento.Valor.ValorAPagar, agora).Sucesso)
+            // Débito pelo contrato de Contas, no mesmo ponto do bloqueio de antes (specs/019-modulo-contas, research R6).
+            if (!(await movimentacao.DebitarAsync(fatura.DebitoDoPagamento(carteiraDoUsuario.CarteiraId, agora), cancellationToken)).Sucesso)
             {
                 return await FalharAsync(ErrosFatura.SaldoInsuficiente);
             }
 
             cartao.LiberarLimite(pagamento.Valor.Total);
-            carteiras.Adicionar(Lancamento.DePagamentoFatura(carteira.Id, fatura, agora));
             if (await unidade.ConfirmarAsync(cancellationToken) == ResultadoGravacao.ChaveDuplicada)
             {
                 existente = await faturas.ObterCompetenciaPorChaveAsync(cartao.Id, chave.Valor, cancellationToken);

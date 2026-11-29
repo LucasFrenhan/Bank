@@ -1,4 +1,4 @@
-using Bank.Domain.Bancos;
+using Bank.Modulos.Contas.Domain.Bancos;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -22,10 +22,10 @@ public class DadosBancariosRestricoesTests(BankApiFactory factory) : IClassFixtu
     [InlineData("9876", "54321098")]
     public async Task FunctionSql_IgualAoCalculoEmCSharp(string agencia, string numero)
     {
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
 
         var digito = await contexto.Database
-            .SqlQueryRaw<string>("SELECT calcular_digito_conta({0}, {1})::text AS \"Value\"", agencia, numero)
+            .SqlQueryRaw<string>("SELECT contas.calcular_digito_conta({0}, {1})::text AS \"Value\"", agencia, numero)
             .SingleAsync(Ct);
 
         Assert.Equal(ContaBancaria.CalcularDigito(agencia, numero), digito);
@@ -34,7 +34,7 @@ public class DadosBancariosRestricoesTests(BankApiFactory factory) : IClassFixtu
     [Fact]
     public async Task Bancos_ExatamenteOsCinco()
     {
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
 
         var bancos = await contexto.Bancos.AsNoTracking().OrderBy(b => b.Codigo).Select(b => new { b.Codigo, b.Nome }).ToListAsync(Ct);
 
@@ -62,12 +62,12 @@ public class DadosBancariosRestricoesTests(BankApiFactory factory) : IClassFixtu
     {
         var primeira = await NovaCarteiraAsync();
         var segunda = await NovaCarteiraAsync();
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
         var numero = await contexto.Database
-            .SqlQueryRaw<string>("SELECT numero_conta::text AS \"Value\" FROM carteiras WHERE id = {0}", primeira)
+            .SqlQueryRaw<string>("SELECT numero_conta::text AS \"Value\" FROM contas.carteiras WHERE id = {0}", primeira)
             .SingleAsync(Ct);
 
-        var erro = await AlterarAsync(segunda, $"numero_conta = '{numero}', digito_conta = calcular_digito_conta(agencia, '{numero}')");
+        var erro = await AlterarAsync(segunda, $"numero_conta = '{numero}', digito_conta = contas.calcular_digito_conta(agencia, '{numero}')");
 
         Assert.Equal(PostgresErrorCodes.UniqueViolation, erro.SqlState);
         Assert.Equal("ux_carteiras_conta_bancaria", erro.ConstraintName);
@@ -82,10 +82,10 @@ public class DadosBancariosRestricoesTests(BankApiFactory factory) : IClassFixtu
 
     private async Task<PostgresException> AlterarAsync(Guid carteiraId, string alteracao)
     {
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
 #pragma warning disable EF1002 // SQL de teste com alterações fixas das InlineData
         return await Assert.ThrowsAsync<PostgresException>(() =>
-            contexto.Database.ExecuteSqlRawAsync($"UPDATE carteiras SET {alteracao} WHERE id = {{0}}", [carteiraId], Ct));
+            contexto.Database.ExecuteSqlRawAsync($"UPDATE contas.carteiras SET {alteracao} WHERE id = {{0}}", [carteiraId], Ct));
 #pragma warning restore EF1002
     }
 }

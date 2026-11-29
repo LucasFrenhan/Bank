@@ -1,3 +1,4 @@
+using Bank.Modulos.Contas;
 using Bank.Modulos.Identidade;
 
 namespace Bank.Worker.Modulos;
@@ -19,6 +20,7 @@ public static class RegistroModulos
         ArgumentNullException.ThrowIfNull(configuracao);
 
         servicos.AddModuloIdentidade(configuracao).AddModuloIdentidadeWorker(configuracao); // specs/018-modulo-identidade
+        servicos.AddModuloContas(configuracao).AddModuloContasWorker(configuracao); // specs/019-modulo-contas
 
         return servicos;
     }

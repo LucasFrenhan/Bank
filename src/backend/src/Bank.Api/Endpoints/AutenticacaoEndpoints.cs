@@ -1,5 +1,6 @@
 using Bank.Api.ErrorHandling;
 using Bank.Application.Usuarios;
+using Bank.Modulos.Contas.Contratos;
 
 namespace Bank.Api.Endpoints;
 
@@ -12,6 +13,9 @@ namespace Bank.Api.Endpoints;
 public static class AutenticacaoEndpoints
 {
     public const string Grupo = "/api/v1/autenticacao";
+
+    /// <summary>Location do cadastro: a carteira do titular, rota mapeada pelo módulo Contas (specs/019-modulo-contas, R10).</summary>
+    public const string RotaCarteiraDoTitular = "/api/v1/carteiras/minha";
 
     public static IEndpointRouteBuilder MapAutenticacaoEndpoints(this IEndpointRouteBuilder app)
     {
@@ -39,7 +43,7 @@ public static class AutenticacaoEndpoints
 
         var usuario = resultado.Valor;
         return TypedResults.Created(
-            CarteirasEndpoints.RotaMinha,
+            RotaCarteiraDoTitular,
             new UsuarioRegistradoResposta(
                 usuario.UsuarioId.Valor,
                 usuario.CarteiraId.Valor,

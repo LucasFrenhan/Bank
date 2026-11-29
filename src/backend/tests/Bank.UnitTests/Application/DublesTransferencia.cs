@@ -1,6 +1,7 @@
 using Bank.Application.Abstracoes;
-using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Contratos;
+using Bank.Modulos.Contas.Domain.Carteiras;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
@@ -10,7 +11,7 @@ using Microsoft.Extensions.Options;
 namespace Bank.UnitTests.Application;
 
 /// <summary>Banco em memória para os casos de uso de transferência.</summary>
-internal sealed class BancoFalso : ICarteiraConsultas, IConsultasIdentidade, ITransferenciaRepositorio, IUnidadeDeTransferencia
+internal sealed class BancoFalso : IConsultasContas, IMovimentacaoContas, IConsultasIdentidade, ITransferenciaRepositorio, IUnidadeDeTransferencia
 {
     private static readonly DateTimeOffset Agora = new(2026, 11, 17, 18, 0, 0, TimeSpan.Zero);
 
@@ -39,11 +40,44 @@ internal sealed class BancoFalso : ICarteiraConsultas, IConsultasIdentidade, ITr
         return usuario;
     }
 
-    public Task<DadosCarteira?> ObterDoUsuarioAsync(UsuarioId usuarioId, CancellationToken cancellationToken)
+    public Task<CarteiraDoUsuario?> ObterCarteiraDoUsuarioAsync(UsuarioId usuarioId, CancellationToken cancellationToken)
     {
         var u = Usuarios.Find(x => x.Id == usuarioId);
-        return Task.FromResult(u is null ? null : new DadosCarteira(u.Carteira.Id, u.Id, u.NomeCompleto, u.TipoConta, u.Carteira.Saldo, u.Carteira.Moeda, u.Carteira.AtualizadoEm, new DadosContaBancaria(u.Carteira.CodigoBanco, "One Bank", u.Carteira.Agencia, u.Carteira.NumeroConta, u.Carteira.DigitoConta, u.Carteira.TipoContaBancaria)));
+        return Task.FromResult(u is null ? null : new CarteiraDoUsuario(u.Carteira.Id, u.Id, u.Carteira.Saldo, u.Carteira.Moeda, u.Carteira.AtualizadoEm, new DadosContaBancaria(u.Carteira.CodigoBanco, "One Bank", u.Carteira.Agencia, u.Carteira.NumeroConta, u.Carteira.DigitoConta, u.Carteira.TipoContaBancaria)));
     }
+
+    public Task<IReadOnlyDictionary<CarteiraId, UsuarioId>> ObterUsuariosDasCarteirasAsync(IReadOnlyCollection<CarteiraId> carteiras, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<CarteiraId, UsuarioId>>(
+            Usuarios.Where(u => carteiras.Contains(u.Carteira.Id)).ToDictionary(u => u.Carteira.Id, u => u.Id));
+
+    public Task<PaginaRazao> ObterRazaoAsync(CarteiraId carteiraId, DirecaoLancamento? direcao, int deslocamento, int quantidade, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    /// <summary>Débitos e créditos pedidos a Contas (specs/019-modulo-contas, research R5).</summary>
+    public List<(DirecaoLancamento Direcao, Movimentacao Movimentacao)> Movimentacoes { get; } = [];
+
+    public Task<Resultado> DebitarAsync(Movimentacao movimentacao, CancellationToken cancellationToken)
+    {
+        var debito = CarteiraDe(movimentacao.CarteiraId).Debitar(movimentacao.Valor, movimentacao.Em);
+        if (debito.Sucesso)
+        {
+            Movimentacoes.Add((DirecaoLancamento.Saida, movimentacao));
+        }
+
+        return Task.FromResult(debito);
+    }
+
+    public Task CreditarAsync(Movimentacao movimentacao, CancellationToken cancellationToken)
+    {
+        CarteiraDe(movimentacao.CarteiraId).Creditar(movimentacao.Valor, movimentacao.Em);
+        Movimentacoes.Add((DirecaoLancamento.Entrada, movimentacao));
+        return Task.CompletedTask;
+    }
+
+    /// <summary>A carteira como o bloqueio de Contas a devolve.</summary>
+    public static CarteiraBloqueada Bloqueada(UsuarioComCarteira u) => new(u.Carteira.Id, u.Id, u.Carteira.Saldo);
+
+    private Carteira CarteiraDe(CarteiraId carteiraId) => Usuarios.Single(u => u.Carteira.Id == carteiraId).Carteira;
 
     private static TitularIdentidade Titular(UsuarioComCarteira u) => new(u.Id, u.NomeCompleto, u.Email, u.Documento, u.TipoConta, Agora);
 
@@ -124,13 +158,13 @@ internal sealed class BancoFalso : ICarteiraConsultas, IConsultasIdentidade, ITr
         return Task.CompletedTask;
     }
 
-    public Task<IReadOnlyList<Carteira>> BloquearCarteirasAsync(CarteiraId carteiraA, CarteiraId carteiraB, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<CarteiraBloqueada>> BloquearAsync(IReadOnlyCollection<CarteiraId> carteiras, CancellationToken cancellationToken)
     {
         Chamadas.Add("Bloquear");
         AntesDeBloquear?.Invoke();
-        return Task.FromResult<IReadOnlyList<Carteira>>(OmitirCarteirasNoBloqueio
+        return Task.FromResult<IReadOnlyList<CarteiraBloqueada>>(OmitirCarteirasNoBloqueio
             ? []
-            : [.. Usuarios.Select(u => u.Carteira).Where(c => c.Id == carteiraA || c.Id == carteiraB).OrderBy(c => c.Id.Valor)]);
+            : [.. Usuarios.Where(u => carteiras.Contains(u.Carteira.Id)).OrderBy(u => u.Carteira.Id.Valor).Select(Bloqueada)]);
     }
 
     public void Adicionar(ExecucaoTransferencia execucao) => _pendente = execucao;

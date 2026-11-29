@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -28,6 +29,7 @@ public sealed class FalhaNaCarteiraApiFactory : BankApiFactory
         {
             services.ConfigureDbContext<BankDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
             services.ConfigureDbContext<IdentidadeDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
+            services.ConfigureDbContext<ContasDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
         });
     }
 }
@@ -128,7 +130,7 @@ public class AtomicidadeCadastroTests(FalhaNaCarteiraApiFactory factory) : IClas
 
         // Sem join entre schemas: cada contexto lê o seu, e a comparação é feita em memória (FR-019).
         await using var identidade = factory.CriarContextoIdentidade();
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
         var ids = await identidade.Usuarios.Select(u => u.Id).ToListAsync(Ct);
         var donos = await contexto.Carteiras.Select(c => c.UsuarioId).ToListAsync(Ct);
         var usuarios = ids.Count;

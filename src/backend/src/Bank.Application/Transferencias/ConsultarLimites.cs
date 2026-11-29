@@ -1,5 +1,6 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Microsoft.Extensions.Options;
@@ -22,7 +23,7 @@ public sealed record ResumoLimites(
 /// verificação que vale é a do envio.
 /// </summary>
 public sealed class ConsultarLimites(
-    ICarteiraConsultas carteiras,
+    IConsultasContas carteiras,
     ITransferenciaRepositorio transferencias,
     IOptionsMonitor<LimitesTransferenciaOptions> limites,
     CalendarioBrasilia calendario,
@@ -31,7 +32,7 @@ public sealed class ConsultarLimites(
 {
     public async Task<Resultado<ResumoLimites>> ExecutarAsync(UsuarioId usuarioId, CancellationToken cancellationToken)
     {
-        var carteira = await carteiras.ObterDoUsuarioAsync(usuarioId, cancellationToken);
+        var carteira = await carteiras.ObterCarteiraDoUsuarioAsync(usuarioId, cancellationToken);
         if (carteira is null)
         {
             metricas.RegistrarConsultaLimites("usuario-nao-encontrado");

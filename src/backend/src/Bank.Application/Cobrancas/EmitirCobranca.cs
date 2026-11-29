@@ -2,6 +2,7 @@ using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
@@ -18,7 +19,7 @@ public sealed record EmitirCobrancaComando(UsuarioId LojistaUsuarioId, decimal? 
 public sealed partial class EmitirCobranca(
     ICobrancaRepositorio cobrancas,
     ICobrancaConsultas consultas,
-    ICarteiraConsultas carteiras,
+    IConsultasContas carteiras,
     IUnidadeDeTrabalhoNucleo unidade,
     TimeProvider relogio,
     MetricasCartoes metricas,
@@ -37,7 +38,7 @@ public sealed partial class EmitirCobranca(
             return Resultado.Falha<DetalheCobranca>([.. valor.Erros, .. descricao.Erros]);
         }
 
-        var carteira = await carteiras.ObterDoUsuarioAsync(comando.LojistaUsuarioId, cancellationToken);
+        var carteira = await carteiras.ObterCarteiraDoUsuarioAsync(comando.LojistaUsuarioId, cancellationToken);
         if (carteira is null)
         {
             return Resultado.Falha<DetalheCobranca>(ErrosIdentidade.UsuarioNaoEncontrado);

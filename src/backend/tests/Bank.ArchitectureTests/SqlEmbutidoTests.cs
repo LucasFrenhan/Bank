@@ -1,4 +1,5 @@
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Infrastructure.Persistencia;
 
 namespace Bank.ArchitectureTests;
@@ -13,9 +14,6 @@ public class SqlEmbutidoTests
     [
         "Procedures/ImpedirAlteracaoDeRegistrosImutaveis.sql",
         "Procedures/RemoverImpedimentoDeAlteracao.sql",
-        "Consultas/BloquearCarteirasParaTransferencia.sql",
-        "Consultas/CarteirasSemAbertura.sql",
-        "Consultas/InserirLancamentoDeAbertura.sql",
         "Procedures/ImpedirAlteracaoDeRegistrosDeCartao.sql",
         "Procedures/RemoverImpedimentoDeRegistrosDeCartao.sql",
         "Consultas/BloquearCobranca.sql",
@@ -37,6 +35,21 @@ public class SqlEmbutidoTests
     {
         Assert.Equal(["Consultas/BloquearSessao.sql"], SqlIdentidade.Disponiveis());
         Assert.StartsWith("-- Origem:", SqlIdentidade.Ler("Consultas/BloquearSessao.sql"), StringComparison.Ordinal);
+    }
+
+    /// <summary>SQL do módulo Contas, no assembly dele (specs/019-modulo-contas, R14).</summary>
+    [Fact]
+    public void ModuloContas_ArquivosSqlEstaoEmbutidosEPodemSerLidos()
+    {
+        string[] esperados =
+        [
+            "Consultas/BloquearCarteiras.sql", "Consultas/CarteirasSemAbertura.sql", "Consultas/InserirLancamentoDeAbertura.sql",
+            "Consultas/ObterProximoNumeroConta.sql", "Procedures/DevolverFuncaoDigitoParaPublic.sql", "Procedures/MoverFuncaoDigitoParaContas.sql",
+            "Procedures/ProtegerLancamentosEmContas.sql", "Procedures/RemoverProtecaoLancamentosEmContas.sql",
+        ];
+
+        Assert.Equal(esperados, SqlContas.Disponiveis().Order(StringComparer.Ordinal));
+        Assert.All(esperados, caminho => Assert.StartsWith("-- Origem:", SqlContas.Ler(caminho), StringComparison.Ordinal));
     }
 
     [Fact]

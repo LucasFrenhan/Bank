@@ -1,5 +1,5 @@
-using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 
 namespace Bank.Application.Abstracoes;

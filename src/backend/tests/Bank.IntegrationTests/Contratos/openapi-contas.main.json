@@ -1,0 +1,350 @@
+{
+  "paths": {
+    "/api/v1/carteiras/minha": {
+      "get": {
+        "operationId": "ObterMinhaCarteira",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinhaCarteiraResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Retorna a carteira e o saldo atual do usuário autenticado.",
+        "tags": [
+          "Carteiras"
+        ]
+      }
+    },
+    "/api/v1/transferencias/extrato": {
+      "get": {
+        "operationId": "ObterExtrato",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pagina",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tamanhoPagina",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "direcao",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtratoResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Lista os lançamentos da carteira do usuário (PF e PJ), do mais recente para o mais antigo.",
+        "tags": [
+          "Transferências"
+        ]
+      }
+    }
+  },
+  "schemas": {
+    "BancoResposta": {
+      "properties": {
+        "codigo": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "codigo",
+        "nome"
+      ],
+      "type": "object"
+    },
+    "ContaBancariaResposta": {
+      "properties": {
+        "agencia": {
+          "type": "string"
+        },
+        "banco": {
+          "$ref": "#/components/schemas/BancoResposta"
+        },
+        "digito": {
+          "type": "string"
+        },
+        "numero": {
+          "type": "string"
+        },
+        "tipo": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "banco",
+        "agencia",
+        "numero",
+        "digito",
+        "tipo"
+      ],
+      "type": "object"
+    },
+    "ContraparteResposta": {
+      "properties": {
+        "documento": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "tipoConta": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "nome",
+        "documento",
+        "tipoConta"
+      ],
+      "type": "object"
+    },
+    "ExtratoResposta": {
+      "properties": {
+        "itens": {
+          "items": {
+            "$ref": "#/components/schemas/ItemExtratoResposta"
+          },
+          "type": "array"
+        },
+        "paginaAtual": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "tamanhoPagina": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "totalItens": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "itens",
+        "paginaAtual",
+        "tamanhoPagina",
+        "totalItens"
+      ],
+      "type": "object"
+    },
+    "ItemExtratoResposta": {
+      "properties": {
+        "contraparte": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/components/schemas/ContraparteResposta"
+            }
+          ]
+        },
+        "criadoEm": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "descricao": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "direcao": {
+          "type": "string"
+        },
+        "lancamentoId": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "tipo": {
+          "type": "string"
+        },
+        "transferenciaId": {
+          "format": "uuid",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "valor": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "lancamentoId",
+        "tipo",
+        "direcao",
+        "transferenciaId",
+        "contraparte",
+        "valor",
+        "descricao",
+        "criadoEm"
+      ],
+      "type": "object"
+    },
+    "MinhaCarteiraResposta": {
+      "properties": {
+        "atualizadoEm": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "carteiraId": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "contaBancaria": {
+          "$ref": "#/components/schemas/ContaBancariaResposta"
+        },
+        "moeda": {
+          "type": "string"
+        },
+        "nomeTitular": {
+          "type": "string"
+        },
+        "saldo": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "tipoConta": {
+          "type": "string"
+        },
+        "usuarioId": {
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "carteiraId",
+        "usuarioId",
+        "nomeTitular",
+        "tipoConta",
+        "saldo",
+        "moeda",
+        "atualizadoEm",
+        "contaBancaria"
+      ],
+      "type": "object"
+    }
+  }
+}

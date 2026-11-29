@@ -2,15 +2,16 @@
 -- Registra contas fictícias nos bancos 002 a 005 (uma corrente e uma poupança por banco), só
 -- para simular a integração com outros bancos: sem usuário, login nem saldo.
 -- Reexecutável: contas já registradas (mesmo banco, agência e número) são ignoradas.
+-- Desde specs/019-modulo-contas, contas_externas e a função de dígito ficam no schema contas (módulo Contas).
 -- Uso (na raiz do repositório, com o Compose em execução):
 --   docker compose exec -T postgres psql -U bank -d bank -v ON_ERROR_STOP=1 < scripts/sql/dados-bancarios/registrar-contas-outros-bancos.sql
 
 BEGIN;
 
-INSERT INTO contas_externas
+INSERT INTO contas.contas_externas
     (id, codigo_banco, agencia, numero_conta, digito_conta, tipo_conta_bancaria, titular_nome, titular_documento, criado_em)
 SELECT uuidv7(), c.codigo_banco, c.agencia, c.numero_conta,
-       calcular_digito_conta(c.agencia, c.numero_conta), c.tipo, c.titular_nome, c.titular_documento, now()
+       contas.calcular_digito_conta(c.agencia, c.numero_conta), c.tipo, c.titular_nome, c.titular_documento, now()
 FROM (VALUES
     ('002', '0102', '20000001', 'conta_corrente', 'Ana Aurora Ribeiro',        '21098765494'),
     ('002', '0102', '20000002', 'conta_poupanca', 'Aurora Comércio Ltda',      '21234567000100'),

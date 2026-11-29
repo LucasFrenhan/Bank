@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using Bank.Modulos.Contas.Contratos;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using static Bank.IntegrationTests.ApiTransferencias;

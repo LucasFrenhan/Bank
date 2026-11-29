@@ -1,5 +1,6 @@
 using System.Net;
-using Bank.Domain.Bancos;
+using Bank.Modulos.Contas.Contratos;
+using Bank.Modulos.Contas.Domain.Bancos;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -57,7 +58,7 @@ public class ScriptsDadosBancariosTests(BankApiFactory factory) : IClassFixture<
     public async Task ContasDeOutrosBancos_RegistradasUmaVezComDigitoValido()
     {
         await GarantirScriptsAsync();
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
         var contas = await contexto.ContasExternas.AsNoTracking().ToListAsync(Ct);
 
         Assert.Equal(8, contas.Count);
@@ -108,12 +109,12 @@ public class ScriptsDadosBancariosTests(BankApiFactory factory) : IClassFixture<
     [InlineData("001", PostgresErrorCodes.CheckViolation, "ck_contas_externas_codigo_banco")]
     public async Task ContaExterna_BancoInvalido_Recusada(string codigoBanco, string erroEsperado, string restricao)
     {
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
 
         var erro = await Assert.ThrowsAsync<PostgresException>(() => contexto.Database.ExecuteSqlRawAsync(
             """
-            INSERT INTO contas_externas (id, codigo_banco, agencia, numero_conta, digito_conta, tipo_conta_bancaria, titular_nome, titular_documento, criado_em)
-            VALUES (uuidv7(), {0}, '0999', '99000001', calcular_digito_conta('0999', '99000001'), 'conta_corrente', 'Teste', '21098765494', now())
+            INSERT INTO contas.contas_externas (id, codigo_banco, agencia, numero_conta, digito_conta, tipo_conta_bancaria, titular_nome, titular_documento, criado_em)
+            VALUES (uuidv7(), {0}, '0999', '99000001', contas.calcular_digito_conta('0999', '99000001'), 'conta_corrente', 'Teste', '21098765494', now())
             """,
             [codigoBanco],
             Ct));

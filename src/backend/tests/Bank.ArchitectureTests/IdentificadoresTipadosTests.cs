@@ -2,6 +2,7 @@ using System.Reflection;
 using Bank.Application;
 using Bank.Domain;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Contas.Contratos;
 using Bank.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 

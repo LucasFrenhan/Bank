@@ -51,7 +51,8 @@ public static class ModuloIdentidade
 
     /// <summary>
     /// Só na API: JWT (a chave só existe na API), hash de senha, casos de uso, autenticação, políticas e migrations do
-    /// módulo. A API registra também a porta <see cref="ICarteiraDoTitular"/>, implementada pelo núcleo antigo.
+    /// módulo. A API registra também a porta <see cref="ICarteiraDoTitular"/>, implementada pelo módulo Contas
+    /// (specs/019-modulo-contas, research R9).
     /// </summary>
     public static IServiceCollection AddModuloIdentidadeApi(this IServiceCollection servicos, IConfiguration configuracao)
     {

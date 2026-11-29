@@ -1,3 +1,4 @@
+using Bank.Modulos.Contas.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using static Bank.IntegrationTests.ApiTransferencias;
@@ -12,8 +13,8 @@ public class RazaoEImutabilidadeTests(BankApiFactory factory) : IClassFixture<Ba
     // SQL só de teste (isento da regra de arquivos .sql — constituição v1.1.0).
     public static TheoryData<string> Comandos() => new()
     {
-        "UPDATE lancamentos SET valor = valor + 1",
-        "DELETE FROM lancamentos",
+        "UPDATE contas.lancamentos SET valor = valor + 1",
+        "DELETE FROM contas.lancamentos",
         "UPDATE transferencias SET descricao = 'alterada'",
         "DELETE FROM transferencias",
     };
@@ -27,7 +28,7 @@ public class RazaoEImutabilidadeTests(BankApiFactory factory) : IClassFixture<Ba
         var pj = await CriarPjAsync(client);
         (await TransferirAsync(client, pf, pj.Documento, 1m)).Dispose();
 
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
         var erro = await Assert.ThrowsAsync<PostgresException>(() => contexto.Database.ExecuteSqlRawAsync(comando, Ct));
 
         Assert.Equal(PostgresErrorCodes.RestrictViolation, erro.SqlState);
@@ -47,11 +48,11 @@ public class RazaoEImutabilidadeTests(BankApiFactory factory) : IClassFixture<Ba
             Enviar(a, pj.Documento, 2m), Enviar(b, pj.Documento, 50m), Enviar(c, b.Documento, 4.4m),
             Enviar(a, c.Documento, 1.11m), Enviar(b, a.Documento, 0.01m));
 
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoContas();
         var divergentes = await contexto.Carteiras
             .Where(cart => cart.Saldo != contexto.Lancamentos
                 .Where(l => l.CarteiraId == cart.Id)
-                .Sum(l => l.Direcao == Bank.Domain.Transferencias.DirecaoLancamento.Entrada ? l.Valor : -l.Valor))
+                .Sum(l => l.Direcao == Bank.Modulos.Contas.Contratos.DirecaoLancamento.Entrada ? l.Valor : -l.Valor))
             .CountAsync(Ct);
         Assert.Equal(0, divergentes);
 

@@ -38,7 +38,8 @@ public class ConsultaTransferenciaTests(BankApiFactory factory) : IClassFixture<
         var novoToken = await ApiBank.ObterTokenAsync(client, pagador.Email);
 
         await using var antes = factory.CriarContexto();
-        var (lancamentosAntes, eventosAntes) = (await antes.Lancamentos.CountAsync(Ct), await antes.EventosOutbox.CountAsync(Ct));
+        await using var contasAntes = factory.CriarContextoContas();
+        var (lancamentosAntes, eventosAntes) = (await contasAntes.Lancamentos.CountAsync(Ct), await antes.EventosOutbox.CountAsync(Ct));
         var saldosAntes = (await SaldoAsync(client, pagador), await SaldoAsync(client, recebedor));
 
         using var primeira = await GetComTokenAsync(client, novoToken, Caminho(id));
@@ -52,7 +53,8 @@ public class ConsultaTransferenciaTests(BankApiFactory factory) : IClassFixture<
 
         // SC-006: somente leitura.
         await using var depois = factory.CriarContexto();
-        Assert.Equal((lancamentosAntes, eventosAntes), (await depois.Lancamentos.CountAsync(Ct), await depois.EventosOutbox.CountAsync(Ct)));
+        await using var contasDepois = factory.CriarContextoContas();
+        Assert.Equal((lancamentosAntes, eventosAntes), (await contasDepois.Lancamentos.CountAsync(Ct), await depois.EventosOutbox.CountAsync(Ct)));
         Assert.Equal(saldosAntes, (await SaldoAsync(client, pagador), await SaldoAsync(client, recebedor)));
     }
 

@@ -1,3 +1,4 @@
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
@@ -9,7 +10,7 @@ namespace Bank.Api.ErrorHandling;
 /// Tradução de falhas em <c>ProblemDetails</c> nos endpoints do host (constituição, Princípio III; research R6;
 /// contracts/usuarios-carteiras-api.md). A lógica é a comum de <see cref="ResultadoHttp"/>
 /// (specs/018-modulo-identidade, research R10); aqui ficam os títulos dos códigos do núcleo antigo, somados aos que
-/// Identidade publica no contrato.
+/// Identidade e Contas publicam nos contratos (specs/019-modulo-contas, research R11).
 /// </summary>
 public static class ResultadoHttpExtensions
 {
@@ -17,10 +18,8 @@ public static class ResultadoHttpExtensions
 
     private static readonly TitulosProblema TitulosNucleo = new(new Dictionary<string, string>
     {
-        ["carteira-nao-encontrada"] = "Carteira não encontrada",
         ["destinatario-nao-encontrado"] = "Destinatário não encontrado",
         ["autotransferencia"] = "Transferência para a própria conta",
-        ["saldo-insuficiente"] = "Saldo insuficiente",
         ["idempotencia-divergente"] = "Chave de idempotência já usada com outros dados",
         ["limite-excedido"] = "Limite de transferência excedido",
 
@@ -38,7 +37,7 @@ public static class ResultadoHttpExtensions
         ["recebivel-nao-antecipavel"] = "Recebível não pode ser antecipado",
     });
 
-    private static readonly TitulosProblema Titulos = TitulosNucleo.Combinar(ErrosIdentidade.Titulos);
+    private static readonly TitulosProblema Titulos = TitulosNucleo.Combinar(ErrosIdentidade.Titulos).Combinar(ErrosContas.Titulos);
 
     public static string Tipo(string codigo) => ResultadoHttp.Tipo(codigo);
 

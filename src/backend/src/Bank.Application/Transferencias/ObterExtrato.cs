@@ -1,5 +1,6 @@
 using Bank.Application.Abstracoes;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
@@ -15,7 +16,7 @@ public sealed record Extrato(IReadOnlyList<ItemExtrato> Itens, int PaginaAtual, 
 /// Extrato da própria carteira (spec 006, US4; FR-012 a FR-014): lançamentos paginados, filtro
 /// de direção e documento de terceiros mascarado quando for CPF.
 /// </summary>
-public sealed class ObterExtrato(ICarteiraConsultas carteiras, IExtratoConsultas extrato, IConsultasIdentidade identidade)
+public sealed class ObterExtrato(IConsultasContas carteiras, IExtratoConsultas extrato, IConsultasIdentidade identidade)
 {
     public async Task<Resultado<Extrato>> ExecutarAsync(ObterExtratoConsulta consulta, CancellationToken cancellationToken)
     {
@@ -29,7 +30,7 @@ public sealed class ObterExtrato(ICarteiraConsultas carteiras, IExtratoConsultas
 
         var (paginacao, direcao) = validacao.Valor;
 
-        var carteira = await carteiras.ObterDoUsuarioAsync(consulta.UsuarioId, cancellationToken);
+        var carteira = await carteiras.ObterCarteiraDoUsuarioAsync(consulta.UsuarioId, cancellationToken);
         if (carteira is null)
         {
             return Resultado.Falha<Extrato>(ErrosIdentidade.UsuarioNaoEncontrado);

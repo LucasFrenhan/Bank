@@ -1,5 +1,5 @@
-using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 
 namespace Bank.Application.Abstracoes;
@@ -52,18 +52,15 @@ public enum ResultadoConfirmacao
 }
 
 /// <summary>
-/// Transação de uma transferência (specs/006-transferencias, research R3): bloqueio das
-/// carteiras em ordem determinística, gravação atômica e confirmação. Implementada na
-/// Infrastructure; as regras ficam no domínio.
+/// Transação de uma transferência (specs/006-transferencias, research R3), agora a unidade de trabalho compartilhada com
+/// Contas (specs/019-modulo-contas, research R5): o bloqueio das carteiras, o débito e o crédito vêm do contrato de
+/// Contas; aqui ficam a gravação da transferência e do evento e a confirmação. Implementada na Infrastructure.
 /// </summary>
 public interface IUnidadeDeTransferencia
 {
     Task IniciarAsync(CancellationToken cancellationToken);
 
-    /// <summary>Bloqueia as carteiras na ordem do identificador; devolve só as que existem.</summary>
-    Task<IReadOnlyList<Carteira>> BloquearCarteirasAsync(CarteiraId carteiraA, CarteiraId carteiraB, CancellationToken cancellationToken);
-
-    /// <summary>Registra transferência, lançamentos e evento (outbox) para gravação.</summary>
+    /// <summary>Registra a transferência e o evento (outbox) para gravação.</summary>
     void Adicionar(ExecucaoTransferencia execucao);
 
     Task<ResultadoConfirmacao> ConfirmarAsync(CancellationToken cancellationToken);

@@ -14,6 +14,8 @@ COPY src/SharedKernel/Bank.SharedKernel.Infrastructure/Bank.SharedKernel.Infrast
 COPY src/SharedKernel/Bank.SharedKernel.Web/Bank.SharedKernel.Web.csproj src/SharedKernel/Bank.SharedKernel.Web/
 COPY src/Modulos/Identidade/Bank.Modulos.Identidade.Contratos/Bank.Modulos.Identidade.Contratos.csproj src/Modulos/Identidade/Bank.Modulos.Identidade.Contratos/
 COPY src/Modulos/Identidade/Bank.Modulos.Identidade/Bank.Modulos.Identidade.csproj src/Modulos/Identidade/Bank.Modulos.Identidade/
+COPY src/Modulos/Contas/Bank.Modulos.Contas.Contratos/Bank.Modulos.Contas.Contratos.csproj src/Modulos/Contas/Bank.Modulos.Contas.Contratos/
+COPY src/Modulos/Contas/Bank.Modulos.Contas/Bank.Modulos.Contas.csproj src/Modulos/Contas/Bank.Modulos.Contas/
 COPY src/Bank.Domain/Bank.Domain.csproj src/Bank.Domain/
 COPY src/Bank.Application/Bank.Application.csproj src/Bank.Application/
 COPY src/Bank.Infrastructure/Bank.Infrastructure.csproj src/Bank.Infrastructure/
