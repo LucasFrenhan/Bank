@@ -104,18 +104,26 @@ dotnet user-secrets set "Cartoes:ChaveDerivacao" "bank-dev-only-card-derivation-
 O backend está migrando do monólito em camadas para o **monólito modular** (constituição v1.3.0,
 Princípio VIII; issue #58). A fundação está em
 [`specs/017-modulos-fundacao`](../specs/017-modulos-fundacao/spec.md) , o primeiro módulo, **Identidade**,
-em [`specs/018-modulo-identidade`](../specs/018-modulo-identidade/spec.md), e o segundo, **Contas**, em
-[`specs/019-modulo-contas`](../specs/019-modulo-contas/spec.md). Enquanto a migração não termina,
+em [`specs/018-modulo-identidade`](../specs/018-modulo-identidade/spec.md), o segundo, **Contas**, em
+[`specs/019-modulo-contas`](../specs/019-modulo-contas/spec.md), e o terceiro, **Transferências**, em
+[`specs/020-modulo-transferencias`](../specs/020-modulo-transferencias/spec.md). Enquanto a migração não termina,
 os projetos `Bank.Domain`, `Bank.Application` e `Bank.Infrastructure` formam o **núcleo antigo** e
 convivem com os módulos.
 
 - **Shared Kernel** (`src/backend/src/SharedKernel/`):
   - `Bank.SharedKernel` não tem nenhuma dependência e contém:
-    - `Dinheiro`, `Erro`, `Resultado`, `IIdentificador` e `EventoId`;
-    - `CalendarioBancario` (namespace `.Calendario`);
-    - `Paginacao`, `PaginaDe`, `Entradas` e `ErrosIdempotencia` (namespace `.Aplicacao`);
+    - `Dinheiro`, `ValorMonetario` (valor positivo informado pelo cliente; spec 020), `Erro`, `Resultado`,
+      `IIdentificador` e `EventoId`;
+    - `CalendarioBancario` e `CalendarioBrasilia` (dia civil de Brasília; spec 020) (namespace `.Calendario`);
+    - `Paginacao`, `PaginaDe`, `Entradas` e `ErrosIdempotencia`, com o título de `idempotencia-divergente`
+      (namespace `.Aplicacao`);
     - `IUnidadeDeTrabalho` e `Confirmacao` (a restrição única violada volta por nome) e `TitulosProblema`
-      (namespace `.Aplicacao`; spec 018).
+      (namespace `.Aplicacao`; spec 018);
+    - `ISaidaDeEventos` e `EventoDeIntegracao` (namespace `.Aplicacao`; spec 020): um módulo grava um evento de
+      integração no outbox, na unidade de trabalho em andamento, sem usar o contexto de dados do núcleo antigo. O núcleo
+      antigo a implementa sobre `outbox_eventos` (`SaidaDeEventosOutbox`), e o evento só existe se a unidade for
+      confirmada. O módulo dono do evento define e serializa o formato no próprio contrato (por exemplo,
+      `TransferenciaConcluidaV1`).
   - `Bank.SharedKernel.Infrastructure` só pode ser usado por Infrastructure e contém:
     - o `IdentificadorConverter`;
     - `AddBancoCompartilhado` e `AddContextoDeDados<T>`: uma conexão por escopo, compartilhada por todos os
@@ -124,7 +132,8 @@ convivem com os módulos.
   - `Bank.SharedKernel.Web` (ASP.NET Core) traduz `Resultado` em ProblemDetails
     (`ResultadoHttp.ParaProblema(resultado, titulos)`). É usado por endpoints e hosts, nunca por domínio,
     aplicação ou contrato. Os títulos de cada código ficam com o contexto dono dele (por exemplo,
-    `ErrosIdentidade.Titulos`, no contrato de Identidade).
+    `ErrosIdentidade.Titulos`, no contrato de Identidade). Também tem `EndpointsIdempotentes`: o cabeçalho
+    `Idempotency-Key` obrigatório no OpenAPI, usado pelos módulos e pelo host (spec 020).
   - Não entram no kernel os identificadores de cada contexto (`UsuarioId`, `CarteiraId`…), que ficam no
     contexto dono: `UsuarioId` é do contrato de Identidade e `CarteiraId`, do de Contas.
   - Para incluir algo no kernel, a justificativa vai no `plan.md` da spec que o inclui.
@@ -147,7 +156,7 @@ convivem com os módulos.
   antes de `ConfirmarAsync`. Uma movimentação repetida (mesma origem e direção) volta como
   `Confirmacao.Duplicidade(RestricoesContas.OrigemDuplicada)`. A ordem de bloqueio de cada caso de uso não muda:
   o débito ou o crédito é pedido no mesmo ponto em que a carteira era bloqueada.
-- **Dados de um módulo**: schema próprio no PostgreSQL (`identidade` e `contas`), `DbContext` e migrations
+- **Dados de um módulo**: schema próprio no PostgreSQL (`identidade`, `contas` e `transferencias`), `DbContext` e migrations
   na Infrastructure do módulo, com histórico em `<schema>.__EFMigrationsHistory`. O contexto é registrado por
   `AddContextoDeDados<T>` para participar da transação compartilhada. Não há chave estrangeira, join nem SQL
   entre schemas: o núcleo antigo lê dados de Identidade e de Contas pelos contratos (`IConsultasIdentidade`,
@@ -162,10 +171,11 @@ convivem com os módulos.
 
     As classes geradas pelo EF são `public`; troque para `internal` (o formato de módulo exige). O EF encontra
     tipos não públicos.
-  - Ordem na inicialização: o núcleo antigo migra primeiro e os módulos depois. O serviço de migrations de cada
+  - Ordem na inicialização: o núcleo antigo migra primeiro e os módulos depois (Identidade → Contas →
+    Transferências, na ordem do `RegistroModulos`). O serviço de migrations de cada
     módulo é registrado no `AddModulo<Nome>Api`, depois do `AddInfrastructure`.
-  - `has-pending-model-changes` precisa ficar limpo em todos os contextos (`BankDbContext`, `IdentidadeDbContext`
-    e `ContasDbContext`).
+  - `has-pending-model-changes` precisa ficar limpo em todos os contextos (`BankDbContext`, `IdentidadeDbContext`,
+    `ContasDbContext` e `TransferenciasDbContext`).
   - Para trocar uma chave estrangeira por uma referência sem chave (como a origem do lançamento, spec 019), use
     expandir e contrair, um commit por fase: (1) coluna nova preenchida pela migration; (2) código grava nos dois
     formatos e lê da nova; (3) código para de gravar na antiga, com a restrição nova no lugar da antiga; (4) a
@@ -277,6 +287,10 @@ Definidos em [`specs/006-transferencias`](../specs/006-transferencias/spec.md) �
     `LIMITE_PF_POR_OPERACAO=4.00 LIMITE_PF_DIARIO=6.00 docker compose up -d --build --wait`.
   - O dia de Brasília usa o fuso `America/Sao_Paulo` (imagem com `tzdata`) ou, no Windows,
     `E. South America Standard Time`; sem nenhum dos dois, a API não sobe.
+- **Módulo**: tudo acima é do módulo **Transferências** (`src/backend/src/Modulos/Transferencias/`; spec 020), que
+  mapeia as rotas de `/api/v1/transferencias`. O contrato público só tem `TransferenciaId` e o formato V1 da
+  mensagem `transferencia.concluida`; o leitor de Notificações (núcleo antigo) lê a mensagem por ele. A tabela fica
+  em `transferencias.transferencias`, com o trigger de imutabilidade em `transferencias.impedir_alteracao_de_transferencia`.
 - **Razão**: transferências e lançamentos são imutáveis (trigger no banco) e toda carteira tem
   saldo = soma dos lançamentos. Cada lançamento guarda a origem (`tipo_origem` + `origem_id`, sem chave estrangeira;
   spec 019), e o banco aceita uma só movimentação por origem e direção. O evento `transferencia.concluida` é gravado em `outbox_eventos`
@@ -286,8 +300,9 @@ Definidos em [`specs/006-transferencias`](../specs/006-transferencias/spec.md) �
   (`Persistencia:CriarLancamentosDeAberturaNaInicializacao`).
 - **SQL puro** (bloqueio `FOR UPDATE`, trigger, abertura) fica em arquivos `.sql` embutidos no assembly do dono
   (constituição v1.1.0): o de carteiras e lançamentos em
-  `src/backend/src/Modulos/Contas/Bank.Modulos.Contas/Infrastructure/Persistencia/Sql/` (schema `contas`), o
-  restante em `src/backend/src/Bank.Infrastructure/Persistencia/Sql/`.
+  `src/backend/src/Modulos/Contas/Bank.Modulos.Contas/Infrastructure/Persistencia/Sql/` (schema `contas`), o de
+  transferências em `src/backend/src/Modulos/Transferencias/Bank.Modulos.Transferencias/Infrastructure/Persistencia/Sql/`
+  (schema `transferencias`), o restante em `src/backend/src/Bank.Infrastructure/Persistencia/Sql/`.
 
 ### Cartão de crédito, cobranças, faturas e recebíveis
 

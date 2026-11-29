@@ -476,28 +476,28 @@ limpo nos quatro contextos.
 
 ## Phase 8: Polish & Cross-Cutting Concerns — etapa 7
 
-- [ ] T054 [P] Atualizar `docs/desenvolvimento.md`, seção de módulos:
+- [X] T054 [P] Atualizar `docs/desenvolvimento.md`, seção de módulos:
   - Transferências e o contrato público (`TransferenciaId`, `TransferenciaConcluidaV1`);
   - `ISaidaDeEventos` como forma de um módulo gravar no outbox;
   - os itens novos do Shared Kernel (calendário, valor monetário, idempotência);
   - a ordem dos serviços hospedados e o schema `transferencias`.
-- [ ] T055 [P] Aplicar na `spec.md` as precisões do research R15:
+- [X] T055 [P] Aplicar na `spec.md` as precisões do research R15:
   - FR-013 com o contrato só com `TransferenciaId` e `TransferenciaConcluidaV1`;
   - Assumptions com o título de `idempotencia-divergente` no Shared Kernel;
   - FR-022 e US5, cenário 5: o e2e não tem SQL sobre a tabela, então a exceção do SQL de apoio do e2e
     sai do texto.
-- [ ] T056 Seguir o [quickstart.md](quickstart.md), passo 4:
+- [X] T056 Seguir o [quickstart.md](quickstart.md), passo 4:
   - OpenAPI normalizado igual ao `openapi-main.json`;
   - `npm --prefix src/frontend run api:tipos`, com o diff de `fe/src/api/schema.d.ts` limitado à
     posição dos blocos de `/api/v1/transferencias`; commit `chore(frontend): …` se o arquivo mudar;
   - métricas: transferência, recusa por limite e reenvio no medidor `Bank.Transferencias`, com os
     mesmos instrumentos e tags.
-- [ ] T057 Banco populado (quickstart, passo 3): Compose da `main` com transferências (uma com
+- [X] T057 Banco populado (quickstart, passo 3): Compose da `main` com transferências (uma com
   descrição), subir a branch sobre o mesmo volume e conferir linhas, schema, FKs, triggers, histórico,
   imutabilidade e o reenvio com a chave guardada.
-- [ ] T058 Testes e2e com os prazos de sessão do CI (quickstart, passo 5), com o mesmo resultado da
+- [X] T058 Testes e2e com os prazos de sessão do CI (quickstart, passo 5), com o mesmo resultado da
   spec 019.
-- [ ] T059 Fechamento:
+- [X] T059 Fechamento:
   - comentar na #67 o que foi migrado (quickstart, passo 6);
   - marcar na #64 os checkboxes efetivamente concluídos;
   - pôr `**Status**: Implemented` em `spec.md`;

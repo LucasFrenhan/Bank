@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-29
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: Issue #64, "Monólito modular: módulo Transferências". O objetivo é extrair o contexto
 Transferências (transferências, limites por operação e diário, consulta por identificador,
@@ -211,8 +211,8 @@ mesmo PR, depois das US1 a US4.
    operação é recusada, como hoje.
 5. **Given** o banco migrado, **When** se procuram consultas no código e nos scripts, **Then**
    nenhuma consulta fora do módulo, inclusive SQL puro, lê ou escreve a tabela de
-   transferências. A exceção é o SQL de apoio dos testes e2e, que passa a usar o schema
-   `transferencias`. Nenhuma consulta junta tabelas de schemas diferentes.
+   transferências. Os testes e2e não têm SQL sobre essa tabela (research R12). Nenhuma consulta
+   junta tabelas de schemas diferentes.
 6. **Given** o PR desta spec, **When** a migração de dados estiver pronta, **Then** a issue #67
    recebe um comentário com o que foi migrado neste módulo: schema, tabela e objetos movidos,
    linha de base, histórico de migrations próprio, chaves estrangeiras removidas e o que sobrou
@@ -300,8 +300,9 @@ mesmo PR, depois das US1 a US4.
 **Contrato público (US4)**
 
 - **FR-013**: O contrato público de Transferências MUST expor só o que outros contextos usam,
-  com dados próprios: o identificador tipado da transferência, o formato V1 da mensagem de
-  transferência concluída (campos, tipo e versão) e o que mais o plano mostrar necessário.
+  com dados próprios: o identificador tipado da transferência e o formato V1 da mensagem de
+  transferência concluída (campos, tipo e versão). Nada mais: nenhum código fora do módulo lê
+  transferências (research R6).
 - **FR-014**: Nenhum código fora do módulo MUST usar entidades, repositórios, casos de uso,
   contexto de dados ou mapeamento de Transferências. A verificação de arquitetura MUST passar
   com a lista de exceções conhecidas vazia.
@@ -330,8 +331,9 @@ mesmo PR, depois das US1 a US4.
 - **FR-021**: A proteção contra alteração das demais tabelas do núcleo antigo MUST continuar
   valendo depois que a de transferências sair dela.
 - **FR-022**: Nenhuma consulta fora do módulo, inclusive SQL puro, MUST tocar a tabela de
-  transferências, e nenhuma MUST juntar tabelas de schemas diferentes. O SQL de apoio dos
-  testes e2e MUST passar a usar o schema `transferencias`.
+  transferências, e nenhuma MUST juntar tabelas de schemas diferentes. O SQL de teste que
+  toca a tabela (testes de integração) MUST usar o schema `transferencias`; os testes e2e não
+  têm SQL sobre ela (research R12).
 - **FR-023**: O PR MUST comentar na issue #67 a migração feita por este módulo: schema, tabela
   e objetos movidos, linha de base, histórico de migrations próprio, chaves estrangeiras
   removidas e o que sobrou no contexto de dados do núcleo antigo.
@@ -399,6 +401,8 @@ mesmo PR, depois das US1 a US4.
 - A chave estrangeira das transferências para carteiras já foi removida na spec 019. Esta spec
   não remove nenhuma outra, só confirma que não sobra nenhuma.
 - As permissões de transferência continuam no contrato de Identidade.
+- O título do erro `idempotencia-divergente` vai para o Shared Kernel, ao lado do código, porque
+  Transferências e Cobranças o usam (research R7).
 - Fora de escopo: extrair Cartões, Cobranças ou Notificações; mudar regras de transferência,
   limites, idempotência ou extrato; separar as tabelas do outbox e de eventos processados;
   novos eventos; extrair serviços.
