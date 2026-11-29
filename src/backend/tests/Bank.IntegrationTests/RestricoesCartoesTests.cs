@@ -89,9 +89,9 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
         { "INSERT INTO cobrancas (id, lojista_usuario_id, carteira_destino_id, valor, descricao, status, criado_em, codigo) SELECT gen_random_uuid(), lojista_usuario_id, carteira_destino_id, 1, 'x', 'Pendente', now(), codigo FROM cobrancas LIMIT 1", "ux_cobrancas_codigo" },
         { "INSERT INTO recebiveis SELECT gen_random_uuid(), cobranca_id, lojista_usuario_id, carteira_id, valor_bruto, taxa, valor_liquido, data_prevista, situacao, criado_em, recebido_em, chave_idempotencia FROM recebiveis LIMIT 1", "ux_recebiveis_cobranca_id" },
         { "INSERT INTO autorizacoes_cartao SELECT gen_random_uuid(), cobranca_id, pagador_usuario_id, cartao_id, codigo_bandeira, ultimos_digitos, valor, resultado, motivo, codigo_autorizacao, gen_random_uuid(), criado_em FROM autorizacoes_cartao LIMIT 1", "ux_autorizacoes_cartao_cobranca_aprovada" },
-        { "INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, recebivel_id, criado_em) SELECT gen_random_uuid(), carteira_id, 'LiquidacaoRecebivel', 'Entrada', 1, id, now() FROM recebiveis CROSS JOIN generate_series(1, 2)", "ux_lancamentos_recebivel_id" },
-        { "INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, criado_em) SELECT gen_random_uuid(), carteira_id, 'LiquidacaoRecebivel', 'Entrada', 1, now() FROM recebiveis LIMIT 1", "ck_lancamentos_origem_coerente" },
-        { "INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, recebivel_id, criado_em) SELECT gen_random_uuid(), carteira_id, 'PagamentoFatura', 'Saida', 1, id, now() FROM recebiveis LIMIT 1", "ck_lancamentos_origem_coerente" },
+        { "INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, tipo_origem, origem_id, criado_em) SELECT gen_random_uuid(), carteira_id, 'LiquidacaoRecebivel', 'Entrada', 1, 'Recebivel', id, now() FROM recebiveis CROSS JOIN generate_series(1, 2)", "ux_lancamentos_origem" },
+        { "INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, criado_em) SELECT gen_random_uuid(), carteira_id, 'LiquidacaoRecebivel', 'Entrada', 1, now() FROM recebiveis LIMIT 1", "ck_lancamentos_origem" },
+        { "INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, tipo_origem, origem_id, criado_em) SELECT gen_random_uuid(), carteira_id, 'PagamentoFatura', 'Saida', 1, 'Recebivel', id, now() FROM recebiveis LIMIT 1", "ck_lancamentos_origem" },
     };
 
     [Theory]

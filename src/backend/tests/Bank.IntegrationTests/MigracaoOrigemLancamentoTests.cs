@@ -17,6 +17,7 @@ public class MigracaoOrigemLancamentoTests
 {
     private const string AntesDaFase1 = "20261128205710_RemoverDependenciasDeIdentidade";
     private const string Fase1 = "_AdicionarOrigemAosLancamentos";
+    private const string Fase3 = "_DeixarDeExigirColunasAntigasDeOrigem";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -39,6 +40,60 @@ public class MigracaoOrigemLancamentoTests
         Assert.False(await ColunaExisteAsync(connectionString, "tipo_origem"));
         Assert.Equal(antes, await FotografarAsync(connectionString));
         await AssertTriggerAtivoAsync(connectionString);
+    }
+
+    [Fact]
+    public async Task Fase3_DeixaDeExigirAsColunasAntigas()
+    {
+        var connectionString = await PostgresCompartilhado.CriarConnectionStringAsync();
+        await MigrarAsync(connectionString, AntesDaFase1);
+        var dados = await PopularAsync(connectionString);
+        var antes = await FotografarAsync(connectionString);
+        var fase1 = await MigracaoAsync(connectionString, Fase1);
+
+        await MigrarAsync(connectionString, await MigracaoAsync(connectionString, Fase3));
+
+        await AssertOrigemAsync(connectionString, dados);
+        Assert.Equal(antes, await FotografarAsync(connectionString));
+        await AssertTriggerAtivoAsync(connectionString);
+        Assert.False(await RestricaoExisteAsync(connectionString, "ck_lancamentos_origem_coerente"));
+        Assert.True(await RestricaoExisteAsync(connectionString, "ck_lancamentos_origem"));
+        Assert.True(await RestricaoExisteAsync(connectionString, "ck_lancamentos_tipo_origem"));
+
+        // Um lançamento de uma transferência nova, gravado só com a origem, como o código grava desde a fase 3.
+        var novo = Guid.CreateVersion7();
+        var transferencia = Guid.CreateVersion7();
+        await using (var conexao = await AbrirAsync(connectionString))
+        {
+            await ExecutarAsync(conexao, """
+                INSERT INTO transferencias (id, chave_idempotencia, carteira_origem_id, carteira_destino_id, valor, status, criado_em)
+                SELECT @transferencia, gen_random_uuid(), a.carteira_id, b.carteira_id, 0.01, 'Concluida', now()
+                FROM lancamentos a, lancamentos b WHERE a.id = @aberturaA AND b.id = @aberturaB
+                """, ("transferencia", transferencia), ("aberturaA", dados.AberturaA), ("aberturaB", dados.AberturaB));
+            await ExecutarAsync(conexao, """
+                INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, tipo_origem, origem_id, descricao, criado_em)
+                SELECT @id, carteira_id, 'Transferencia', 'Saida', 0.01, 'Transferencia', @transferencia, 'Fase 3', now()
+                FROM lancamentos WHERE id = @abertura
+                """, ("id", novo), ("transferencia", transferencia), ("abertura", dados.AberturaA));
+
+            // A coerência continua garantida, agora pela origem.
+            var incoerente = await Assert.ThrowsAsync<PostgresException>(() => ExecutarAsync(conexao, """
+                INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, criado_em)
+                SELECT gen_random_uuid(), carteira_id, 'Transferencia', 'Saida', 0.01, now() FROM lancamentos WHERE id = @abertura
+                """, ("abertura", dados.AberturaA)));
+            Assert.Equal("ck_lancamentos_origem", incoerente.ConstraintName);
+        }
+
+        // O Down preenche a coluna antiga a partir da origem e recria a restrição antiga.
+        await MigrarAsync(connectionString, fase1);
+        Assert.True(await RestricaoExisteAsync(connectionString, "ck_lancamentos_origem_coerente"));
+        await AssertTriggerAtivoAsync(connectionString);
+        await using (var conexao = await AbrirAsync(connectionString))
+        await using (var comando = new NpgsqlCommand("SELECT transferencia_id FROM lancamentos WHERE id = @id", conexao))
+        {
+            comando.Parameters.AddWithValue("id", novo);
+            Assert.Equal(transferencia, (Guid?)await comando.ExecuteScalarAsync(Ct));
+        }
     }
 
     /// <summary>Identificadores gravados por <see cref="PopularAsync"/>.</summary>
@@ -187,6 +242,14 @@ public class MigracaoOrigemLancamentoTests
         await using var conexao = await AbrirAsync(connectionString);
         await using var comando = new NpgsqlCommand("SELECT tgenabled::text FROM pg_trigger WHERE tgname = 'tg_lancamentos_imutavel'", conexao);
         Assert.Equal("O", (string?)await comando.ExecuteScalarAsync(Ct));
+    }
+
+    internal static async Task<bool> RestricaoExisteAsync(string connectionString, string nome)
+    {
+        await using var conexao = await AbrirAsync(connectionString);
+        await using var comando = new NpgsqlCommand("SELECT count(*) FROM pg_constraint WHERE conname = @nome", conexao);
+        comando.Parameters.AddWithValue("nome", nome);
+        return (long)(await comando.ExecuteScalarAsync(Ct))! > 0;
     }
 
     internal static async Task<bool> ColunaExisteAsync(string connectionString, string coluna)

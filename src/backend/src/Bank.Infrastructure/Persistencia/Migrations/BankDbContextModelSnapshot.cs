@@ -976,9 +976,11 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         {
                             t.HasCheckConstraint("ck_lancamentos_direcao", "direcao IN ('Entrada', 'Saida')");
 
-                            t.HasCheckConstraint("ck_lancamentos_origem_coerente", "(tipo = 'Transferencia') = (transferencia_id IS NOT NULL) AND (tipo = 'PagamentoFatura') = (fatura_id IS NOT NULL) AND (tipo IN ('LiquidacaoRecebivel', 'AntecipacaoRecebivel')) = (recebivel_id IS NOT NULL)");
+                            t.HasCheckConstraint("ck_lancamentos_origem", "(tipo = 'Abertura') = (origem_id IS NULL) AND (tipo_origem IS NULL) = (origem_id IS NULL) AND (tipo = 'Transferencia') = (tipo_origem IS NOT DISTINCT FROM 'Transferencia') AND (tipo = 'PagamentoFatura') = (tipo_origem IS NOT DISTINCT FROM 'Fatura') AND (tipo IN ('LiquidacaoRecebivel', 'AntecipacaoRecebivel')) = (tipo_origem IS NOT DISTINCT FROM 'Recebivel')");
 
                             t.HasCheckConstraint("ck_lancamentos_tipo", "tipo IN ('Abertura', 'Transferencia', 'PagamentoFatura', 'LiquidacaoRecebivel', 'AntecipacaoRecebivel')");
+
+                            t.HasCheckConstraint("ck_lancamentos_tipo_origem", "tipo_origem IS NULL OR tipo_origem IN ('Transferencia', 'Fatura', 'Recebivel')");
 
                             t.HasCheckConstraint("ck_lancamentos_valor_positivo", "valor > 0");
                         });

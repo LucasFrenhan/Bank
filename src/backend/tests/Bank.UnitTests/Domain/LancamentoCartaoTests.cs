@@ -24,9 +24,7 @@ public class LancamentoCartaoTests
 
         Assert.Equal((TipoLancamento.PagamentoFatura, DirecaoLancamento.Saida, 1050.00m, "Pagamento da fatura 12/2026"),
             (lancamento.Tipo, lancamento.Direcao, lancamento.Valor, lancamento.Descricao));
-        Assert.Equal((carteira, fatura.Id), (lancamento.CarteiraId, lancamento.FaturaId!.Value));
-        Assert.Null(lancamento.RecebivelId);
-        Assert.Null(lancamento.TransferenciaId);
+        Assert.Equal((carteira, TipoOrigem.Fatura, OrigemId.De(fatura.Id.Valor)), (lancamento.CarteiraId, lancamento.TipoOrigem!.Value, lancamento.OrigemId!.Value));
     }
 
     [Fact]
@@ -43,7 +41,7 @@ public class LancamentoCartaoTests
 
         Assert.Equal((TipoLancamento.LiquidacaoRecebivel, DirecaoLancamento.Entrada, 299.90m, "Recebimento: Café"), (l.Tipo, l.Direcao, l.Valor, l.Descricao));
         Assert.Equal((TipoLancamento.AntecipacaoRecebivel, DirecaoLancamento.Entrada, 293.90m, "Antecipação: Café"), (a.Tipo, a.Direcao, a.Valor, a.Descricao));
-        Assert.Equal(liquidado.Id, l.RecebivelId);
+        Assert.Equal((TipoOrigem.Recebivel, OrigemId.De(liquidado.Id.Valor)), (l.TipoOrigem!.Value, l.OrigemId!.Value));
     }
 
     [Fact]

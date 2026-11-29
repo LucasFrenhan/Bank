@@ -37,8 +37,8 @@ núcleo antigo, e a suíte fica verde ao fim de cada uma.
 | --- | --- | --- |
 | 1. Expandir | `AdicionarOrigemAosLancamentos`: adiciona `tipo_origem varchar(20) NULL` e `origem_id uuid NULL`. Preenche a origem a partir das três colunas e cria `ux_lancamentos_origem` | `Lancamento` ganha `TipoOrigem?` e `OrigemId?`, ainda não preenchidos pelas fábricas |
 | 2. Gravar nos dois formatos | nenhuma | As fábricas preenchem a origem e as colunas antigas. O extrato passa a achar a transferência por `origem_id` |
-| 3. Parar de gravar nas antigas | `DeixarDeExigirColunasAntigasDeOrigem`: remove `ck_lancamentos_origem_coerente`, a restrição que exige as colunas antigas | As fábricas deixam de preencher as colunas antigas. As propriedades continuam mapeadas, sem escrita |
-| 4. Contrair | `RemoverColunasAntigasDeOrigem`: remove as 3 FKs, os índices `ix_lancamentos_transferencia_id`, `ux_lancamentos_fatura_id` e `ux_lancamentos_recebivel_id` e as 3 colunas. Cria `ck_lancamentos_origem` e `ck_lancamentos_tipo_origem` | As propriedades antigas saem do `Lancamento`. `InserirLancamentoDeAbertura.sql` deixa de citar `transferencia_id` |
+| 3. Parar de gravar nas antigas | `DeixarDeExigirColunasAntigasDeOrigem`: troca `ck_lancamentos_origem_coerente`, a restrição que exige as colunas antigas, por `ck_lancamentos_origem` e `ck_lancamentos_tipo_origem` | As fábricas deixam de preencher as colunas antigas. As propriedades continuam mapeadas, sem escrita |
+| 4. Contrair | `RemoverColunasAntigasDeOrigem`: remove as 3 FKs, os índices `ix_lancamentos_transferencia_id`, `ux_lancamentos_fatura_id` e `ux_lancamentos_recebivel_id` e as 3 colunas | As propriedades antigas saem do `Lancamento`. `InserirLancamentoDeAbertura.sql` deixa de citar `transferencia_id` |
 
 Detalhes:
 
@@ -55,10 +55,14 @@ Detalhes:
   antigos continuam até a fase 4, e as duas regras convivem sem conflito.
 - **Fase 3**: sem remover a restrição antiga, um lançamento de transferência sem
   `transferencia_id` violaria `ck_lancamentos_origem_coerente`. Ela sai antes de o código parar de
-  gravar. A coerência fica garantida pela restrição nova, criada na fase 4.
-- **Fase 4**: as duas restrições novas só entram aqui (RN-03, passo 4), quando todo lançamento
-  gravado desde a fase 2 já tem origem. A migration valida as linhas existentes ao criar os
-  `CHECK`. Se houver uma linha sem origem, ela falha e nada muda.
+  gravar, e na mesma migration entram `ck_lancamentos_origem` e `ck_lancamentos_tipo_origem`. A
+  migration valida as linhas existentes ao criar os `CHECK`: todo lançamento já tem origem desde a
+  fase 1 (preenchimento) e a fase 2 (escrita dupla). Se houver uma linha sem origem, ela falha e
+  nada muda.
+- **Ajuste da implementação**: o plano punha as duas restrições novas na fase 4 (RN-03, passo 4).
+  Isso deixaria a coerência sem nenhuma restrição entre as fases 3 e 4, e `RestricoesCartoesTests`
+  mostrou o buraco. Elas foram antecipadas para a fase 3 (Princípio IV). A fase 4 fica só com a
+  contração: colunas, FKs e índices antigos.
 - **Commits**: um por fase, nesta ordem. É assim que as fases 2 e 3 aparecem no histórico, como
   decidido na clarificação.
 

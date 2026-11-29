@@ -11,6 +11,8 @@ namespace Bank.Infrastructure.Persistencia.Configuracoes;
 internal sealed class LancamentoConfiguracao : IEntityTypeConfiguration<Lancamento>
 {
     public const string IndiceOrigem = "ux_lancamentos_origem";
+    public const string CheckOrigem = "ck_lancamentos_origem";
+    public const string CheckTipoOrigem = "ck_lancamentos_tipo_origem";
 
     public void Configure(EntityTypeBuilder<Lancamento> builder)
     {
@@ -19,8 +21,16 @@ internal sealed class LancamentoConfiguracao : IEntityTypeConfiguration<Lancamen
             tabela.HasCheckConstraint("ck_lancamentos_valor_positivo", "valor > 0");
             tabela.HasCheckConstraint("ck_lancamentos_tipo", "tipo IN ('Abertura', 'Transferencia', 'PagamentoFatura', 'LiquidacaoRecebivel', 'AntecipacaoRecebivel')");
             tabela.HasCheckConstraint("ck_lancamentos_direcao", "direcao IN ('Entrada', 'Saida')");
-            tabela.HasCheckConstraint("ck_lancamentos_origem_coerente",
-                "(tipo = 'Transferencia') = (transferencia_id IS NOT NULL) AND (tipo = 'PagamentoFatura') = (fatura_id IS NOT NULL) AND (tipo IN ('LiquidacaoRecebivel', 'AntecipacaoRecebivel')) = (recebivel_id IS NOT NULL)");
+
+            // Origem do lançamento (specs/019-modulo-contas, FR-015; research R3): só a abertura fica sem origem, e o tipo
+            // de origem combina com o tipo. IS NOT DISTINCT FROM para um NULL não passar por acidente.
+            tabela.HasCheckConstraint(CheckTipoOrigem, "tipo_origem IS NULL OR tipo_origem IN ('Transferencia', 'Fatura', 'Recebivel')");
+            tabela.HasCheckConstraint(CheckOrigem,
+                "(tipo = 'Abertura') = (origem_id IS NULL)"
+                + " AND (tipo_origem IS NULL) = (origem_id IS NULL)"
+                + " AND (tipo = 'Transferencia') = (tipo_origem IS NOT DISTINCT FROM 'Transferencia')"
+                + " AND (tipo = 'PagamentoFatura') = (tipo_origem IS NOT DISTINCT FROM 'Fatura')"
+                + " AND (tipo IN ('LiquidacaoRecebivel', 'AntecipacaoRecebivel')) = (tipo_origem IS NOT DISTINCT FROM 'Recebivel')");
         });
 
         builder.HasKey(l => l.Id).HasName("pk_lancamentos");

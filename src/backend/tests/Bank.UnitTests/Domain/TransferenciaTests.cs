@@ -61,8 +61,8 @@ public class TransferenciaTests
         Assert.Equal(chave, transferencia.ChaveIdempotencia);
         Assert.Equal((origem.Id, destino.Id, 4.5m, "Almoço", Agora), (transferencia.CarteiraOrigemId, transferencia.CarteiraDestinoId, transferencia.Valor, transferencia.Descricao, transferencia.CriadoEm));
 
-        Assert.Equal((origem.Id, DirecaoLancamento.Saida, TipoLancamento.Transferencia, transferencia.Id), (execucao.Saida.CarteiraId, execucao.Saida.Direcao, execucao.Saida.Tipo, execucao.Saida.TransferenciaId));
-        Assert.Equal((destino.Id, DirecaoLancamento.Entrada, transferencia.Id), (execucao.Entrada.CarteiraId, execucao.Entrada.Direcao, execucao.Entrada.TransferenciaId));
+        Assert.Equal((origem.Id, DirecaoLancamento.Saida, TipoLancamento.Transferencia, transferencia.Id), (execucao.Saida.CarteiraId, execucao.Saida.Direcao, execucao.Saida.Tipo, TransferenciaId.De(execucao.Saida.OrigemId!.Value.Valor)));
+        Assert.Equal((destino.Id, DirecaoLancamento.Entrada, transferencia.Id), (execucao.Entrada.CarteiraId, execucao.Entrada.Direcao, TransferenciaId.De(execucao.Entrada.OrigemId!.Value.Valor)));
         Assert.All([execucao.Saida, execucao.Entrada], l => Assert.Equal((4.5m, "Almoço", Agora), (l.Valor, l.Descricao, l.CriadoEm)));
 
         var evento = execucao.Evento;

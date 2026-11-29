@@ -57,7 +57,7 @@ O identificador é copiado como está, sem consultar a outra tabela.
 | (antes) | `transferencia_id`, `fatura_id`, `recebivel_id` + 3 FKs | `ck_lancamentos_origem_coerente`, `ux_lancamentos_fatura_id`, `ux_lancamentos_recebivel_id` | antigas |
 | 1 | antigas + `tipo_origem`, `origem_id` (nulas) | as antigas + `ux_lancamentos_origem` | antigas |
 | 2 | idem | idem | antigas e origem |
-| 3 | idem | sem `ck_lancamentos_origem_coerente` | origem |
+| 3 | idem | `ck_lancamentos_origem` e `ck_lancamentos_tipo_origem` no lugar de `ck_lancamentos_origem_coerente`; índices antigos e `ux_lancamentos_origem` | origem |
 | 4 | só `tipo_origem` e `origem_id` | `ck_lancamentos_origem`, `ck_lancamentos_tipo_origem`, `ux_lancamentos_origem` | origem |
 
 ## Banco depois da migração

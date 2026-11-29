@@ -49,13 +49,14 @@ public sealed class Lancamento
 
     public decimal Valor { get; private set; }
 
+    // Colunas antigas de origem: não gravadas desde a fase 3; saem na fase 4 (specs/019-modulo-contas, research R2).
     public TransferenciaId? TransferenciaId { get; private set; }
 
     public FaturaId? FaturaId { get; private set; }
 
     public RecebivelId? RecebivelId { get; private set; }
 
-    /// <summary>Tipo da operação de origem (specs/019-modulo-contas, research R2; desde a fase 2, preenchido pelas fábricas junto com a coluna antiga).</summary>
+    /// <summary>Tipo da operação de origem (specs/019-modulo-contas, research R2; preenchido pelas fábricas desde a fase 2).</summary>
     public TipoOrigem? TipoOrigem { get; private set; }
 
     /// <summary>Identificador da operação de origem, sem chave estrangeira (specs/019-modulo-contas, FR-015).</summary>
@@ -96,7 +97,6 @@ public sealed class Lancamento
             Tipo = TipoLancamento.PagamentoFatura,
             Direcao = DirecaoLancamento.Saida,
             Valor = valor,
-            FaturaId = fatura.Id,
             TipoOrigem = Transferencias.TipoOrigem.Fatura,
             OrigemId = Transferencias.OrigemId.De(fatura.Id.Valor),
             Descricao = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Pagamento da fatura {competencia.Mes:D2}/{competencia.Ano:D4}"),
@@ -124,7 +124,6 @@ public sealed class Lancamento
             Tipo = tipo,
             Direcao = DirecaoLancamento.Entrada,
             Valor = recebivel.ValorLiquido,
-            RecebivelId = recebivel.Id,
             TipoOrigem = Transferencias.TipoOrigem.Recebivel,
             OrigemId = Transferencias.OrigemId.De(recebivel.Id.Valor),
             Descricao = descricao.Length > DescricaoTransferencia.TamanhoMaximo ? descricao[..DescricaoTransferencia.TamanhoMaximo] : descricao,
@@ -145,7 +144,6 @@ public sealed class Lancamento
             Tipo = TipoLancamento.Transferencia,
             Direcao = direcao,
             Valor = valor,
-            TransferenciaId = transferenciaId,
             TipoOrigem = Transferencias.TipoOrigem.Transferencia,
             OrigemId = Transferencias.OrigemId.De(transferenciaId.Valor),
             Descricao = descricao,

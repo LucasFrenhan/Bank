@@ -161,17 +161,17 @@ trigger em cada fase.
 
 ### Fase 3 — parar de gravar nas colunas antigas
 
-- [ ] T013 [US4] Em `MigracaoOrigemLancamentoTests`, escrever `Fase3_DeixaDeExigirAsColunasAntigas`
+- [X] T013 [US4] Em `MigracaoOrigemLancamentoTests`, escrever `Fase3_DeixaDeExigirAsColunasAntigas`
   (falha primeiro):
   - um lançamento de transferência só com origem é aceito;
   - o `Down` preenche as colunas antigas a partir da origem (trigger desligado só dentro dele) e
     recria `ck_lancamentos_origem_coerente`.
-- [ ] T014 [US4] Em `LancamentoConfiguracao`, remover `ck_lancamentos_origem_coerente`. Em
+- [X] T014 [US4] Em `LancamentoConfiguracao`, remover `ck_lancamentos_origem_coerente` e criar `ck_lancamentos_origem` e `ck_lancamentos_tipo_origem` (o texto da T019; antecipados da fase 4, ajuste da implementação no R2). Em
   `Lancamento`, as três fábricas deixam de preencher `TransferenciaId`, `FaturaId` e `RecebivelId`.
   As propriedades continuam mapeadas e marcadas com um comentário de "não gravadas desde a fase 3".
-- [ ] T015 [US4] Em `it/OrigemLancamentoGravacaoTests.cs`: as colunas antigas ficam nulas e a origem
+- [X] T015 [US4] Em `it/OrigemLancamentoGravacaoTests.cs`: as colunas antigas ficam nulas e a origem
   preenchida.
-- [ ] T016 [US4] Gerar `mig/DeixarDeExigirColunasAntigasDeOrigem` (só o `DropCheckConstraint`).
+- [X] T016 [US4] Gerar `mig/DeixarDeExigirColunasAntigasDeOrigem` (troca a restrição antiga pelas duas novas).
   - O `Down` lê `infra/Persistencia/Sql/Migracoes/PreencherColunasAntigasDeOrigem.sql` (novo, o
     inverso do T007, com o `DISABLE`/`ENABLE TRIGGER` dentro do próprio arquivo) e recria a
     restrição com o texto atual.
@@ -196,9 +196,9 @@ trigger em cada fase.
 - [ ] T019 [US4] Em `LancamentoConfiguracao`:
   - remover as 3 propriedades, os índices `ix_lancamentos_transferencia_id`, `ux_lancamentos_fatura_id`
     e `ux_lancamentos_recebivel_id` e os 3 `HasOne` (transferência, fatura e recebível);
-  - criar `ck_lancamentos_tipo_origem`: `tipo_origem IS NULL OR tipo_origem IN ('Transferencia',
+  - (já criadas na T014, ajuste do R2) `ck_lancamentos_tipo_origem`: `tipo_origem IS NULL OR tipo_origem IN ('Transferencia',
     'Fatura', 'Recebivel')`;
-  - criar `ck_lancamentos_origem`:
+  - (já criada na T014) `ck_lancamentos_origem`:
     ```sql
     (tipo = 'Abertura') = (origem_id IS NULL)
     AND (tipo_origem IS NULL) = (origem_id IS NULL)
