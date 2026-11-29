@@ -575,7 +575,7 @@ histórico próprio, sem FK nem consulta atravessando schemas (research R13, R14
 
 ### Testes da US5 (escritos antes, falham primeiro)
 
-- [ ] T069 [US5] Criar `it/MigracaoContasTests.cs`, no padrão de `it/MigracaoIdentidadeTests.cs`.
+- [X] T069 [US5] Criar `it/MigracaoContasTests.cs`, no padrão de `it/MigracaoIdentidadeTests.cs`.
 
   **Banco populado**:
   - migrar até antes de `RemoverDependenciasDeContas`;
@@ -601,10 +601,10 @@ histórico próprio, sem FK nem consulta atravessando schemas (research R13, R14
 
 ### Implementação da US5
 
-- [ ] T070 [US5] Em `ContasDbContext`, ligar `HasDefaultSchema(Schema)`. Em
+- [X] T070 [US5] Em `ContasDbContext`, ligar `HasDefaultSchema(Schema)`. Em
   `ConversoresBancarios.CheckDigito`, usar `digito_conta = contas.calcular_digito_conta(agencia,
   numero_conta)`.
-- [ ] T071 [US5] Gerar `MoverParaSchemaContas` e conferir o `Up`:
+- [X] T071 [US5] Gerar `MoverParaSchemaContas` e conferir o `Up`:
   - `EnsureSchema("contas")`;
   - `RenameTable` com `newSchema: "contas"` para `bancos`, `carteiras`, `lancamentos` e
     `contas_externas`;
@@ -623,13 +623,13 @@ histórico próprio, sem FK nem consulta atravessando schemas (research R13, R14
   - `DevolverFuncaoDigitoParaPublic.sql`.
 
   Os checks voltam sem schema. Nenhum SQL como string no C#. Classe `internal`. A T069 passa.
-- [ ] T072 [US5] Qualificar com `contas.` as 4 SQL de `mc/Infrastructure/Persistencia/Sql/Consultas/`,
+- [X] T072 [US5] Qualificar com `contas.` as 4 SQL de `mc/Infrastructure/Persistencia/Sql/Consultas/`,
   inclusive `nextval('contas.seq_numero_conta_one_bank')`.
-- [ ] T073 [P] [US5] Qualificar `scripts/sql/dados-bancarios/criar-conta-poupanca.sql` e
+- [X] T073 [P] [US5] Qualificar `scripts/sql/dados-bancarios/criar-conta-poupanca.sql` e
   `registrar-contas-outros-bancos.sql` (`contas.carteiras`, `contas.contas_externas`,
   `contas.bancos`, `contas.calcular_digito_conta`, `contas.seq_numero_conta_one_bank`).
   `it/ScriptsDadosBancariosTests.cs` passa.
-- [ ] T074 [P] [US5] Qualificar o SQL de teste em `it/` que cita `carteiras`, `lancamentos`,
+- [X] T074 [P] [US5] Qualificar o SQL de teste em `it/` que cita `carteiras`, `lancamentos`,
   `bancos`, `contas_externas` ou `calcular_digito_conta` (cerca de 27 arquivos, por
   `rg -l "carteiras|lancamentos|contas_externas|bancos|calcular_digito_conta" back/tests --type cs`).
   Critério, verificado caso a caso: qualificar toda consulta que roda **depois** de
@@ -637,9 +637,9 @@ histórico próprio, sem FK nem consulta atravessando schemas (research R13, R14
   `DadosBancariosMigracaoTests` e `MigracaoIdentidadeTests`. Fica sem qualificar só o SQL que roda
   num banco parado antes dessa migration (a preparação de `MigracaoOrigemLancamentoTests`,
   `MigracaoContasTests` e `CodigoCobrancaMigracaoTests`).
-- [ ] T075 [P] [US5] Qualificar o SQL de apoio dos testes e2e em `fe/e2e/apoio.ts`,
+- [X] T075 [P] [US5] (Nada a mudar: o e2e só cita `lancamentos_fatura`, de Cartões, e as rotas HTTP.) Qualificar o SQL de apoio dos testes e2e em `fe/e2e/apoio.ts`,
   `fe/e2e/apoioCartao.ts`, `fe/e2e/inicio.spec.ts` e `fe/e2e/telemetria.spec.ts`.
-- [ ] T076 [US5] Verificar:
+- [X] T076 [US5] Verificar:
   - `has-pending-model-changes` nos três contextos (limpos);
   - `rg -n "FROM carteiras|JOIN carteiras|FROM lancamentos|INTO lancamentos" back/src` só com
     resultados qualificados ou em migrations históricas;

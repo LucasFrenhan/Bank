@@ -42,6 +42,7 @@ internal sealed class ContasDbContext(DbContextOptions<ContasDbContext> options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+        modelBuilder.HasDefaultSchema(Schema); // dados do módulo no schema próprio (FR-019)
         modelBuilder.HasSequence<long>(SequenceNumeroConta)
             .StartsAt(1)
             .IncrementsBy(1)

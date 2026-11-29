@@ -14,7 +14,7 @@ internal static class ContasDeTeste
     public static async Task<ContaBancaria> ProximaCorrenteAsync(ContasDbContext contexto, CancellationToken cancellationToken)
     {
         var numero = await contexto.Database
-            .SqlQueryRaw<long>("SELECT nextval('" + ContasDbContext.SequenceNumeroConta + "') AS \"Value\"")
+            .SqlQueryRaw<long>("SELECT nextval('" + ContasDbContext.Schema + "." + ContasDbContext.SequenceNumeroConta + "') AS \"Value\"")
             .SingleAsync(cancellationToken);
         return ContaBancaria.Nova(Banco.OneBank, ContaBancaria.AgenciaPadrao, numero, TipoContaBancaria.ContaCorrente);
     }

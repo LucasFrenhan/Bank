@@ -147,8 +147,8 @@ public class SessaoTests(BankApiFactory factory) : IClassFixture<BankApiFactory>
 
         // Só para o teste: o domínio não exclui usuários; a carteira e os lançamentos de abertura saem antes.
         await contexto.Database.ExecuteSqlRawAsync(
-            "ALTER TABLE lancamentos DISABLE TRIGGER USER; DELETE FROM lancamentos WHERE carteira_id = @c; ALTER TABLE lancamentos ENABLE TRIGGER USER;"
-            + "DELETE FROM carteiras WHERE id = @c; DELETE FROM identidade.usuarios WHERE id = @u;",
+            "ALTER TABLE contas.lancamentos DISABLE TRIGGER USER; DELETE FROM contas.lancamentos WHERE carteira_id = @c; ALTER TABLE contas.lancamentos ENABLE TRIGGER USER;"
+            + "DELETE FROM contas.carteiras WHERE id = @c; DELETE FROM identidade.usuarios WHERE id = @u;",
             [new NpgsqlParameter("c", carteiraId), new NpgsqlParameter("u", usuarioId)],
             Ct);
 

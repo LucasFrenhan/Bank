@@ -113,8 +113,8 @@ public class ScriptsDadosBancariosTests(BankApiFactory factory) : IClassFixture<
 
         var erro = await Assert.ThrowsAsync<PostgresException>(() => contexto.Database.ExecuteSqlRawAsync(
             """
-            INSERT INTO contas_externas (id, codigo_banco, agencia, numero_conta, digito_conta, tipo_conta_bancaria, titular_nome, titular_documento, criado_em)
-            VALUES (uuidv7(), {0}, '0999', '99000001', calcular_digito_conta('0999', '99000001'), 'conta_corrente', 'Teste', '21098765494', now())
+            INSERT INTO contas.contas_externas (id, codigo_banco, agencia, numero_conta, digito_conta, tipo_conta_bancaria, titular_nome, titular_documento, criado_em)
+            VALUES (uuidv7(), {0}, '0999', '99000001', contas.calcular_digito_conta('0999', '99000001'), 'conta_corrente', 'Teste', '21098765494', now())
             """,
             [codigoBanco],
             Ct));

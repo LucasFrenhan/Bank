@@ -5,8 +5,9 @@
 -- Login de demonstração: e-mail poupanca.demo@exemplo.com.br / senha Poupanca@123
 -- (senha_hash no formato V3 do ASP.NET Core Identity, PBKDF2-HMAC-SHA512, 100.000 iterações).
 -- Reexecutável: se o e-mail já existir, nada é criado.
--- Desde specs/018-modulo-identidade, o titular fica no schema identidade (módulo Identidade) e a carteira no núcleo
--- antigo; o script, só de demonstração, grava os dois numa transação, como o cadastro.
+-- Desde specs/018-modulo-identidade, o titular fica no schema identidade (módulo Identidade) e, desde
+-- specs/019-modulo-contas, a carteira, a sequence e a função de dígito no schema contas (módulo Contas); o script, só
+-- de demonstração, grava os dois numa transação, como o cadastro.
 -- Uso (na raiz do repositório, com o Compose em execução):
 --   docker compose exec -T postgres psql -U bank -d bank -v ON_ERROR_STOP=1 < scripts/sql/dados-bancarios/criar-conta-poupanca.sql
 
@@ -25,13 +26,13 @@ WITH novo_usuario AS (
     RETURNING id
 ),
 numero AS (
-    SELECT lpad(nextval('seq_numero_conta_one_bank')::text, 8, '0') AS numero_conta
+    SELECT lpad(nextval('contas.seq_numero_conta_one_bank')::text, 8, '0') AS numero_conta
     FROM novo_usuario
 )
-INSERT INTO carteiras
+INSERT INTO contas.carteiras
     (id, usuario_id, saldo, moeda, atualizado_em, codigo_banco, agencia, numero_conta, digito_conta, tipo_conta_bancaria)
 SELECT uuidv7(), u.id, 0, 'BRL', now(), '001', '0001', n.numero_conta,
-       calcular_digito_conta('0001', n.numero_conta), 'conta_poupanca'
+       contas.calcular_digito_conta('0001', n.numero_conta), 'conta_poupanca'
 FROM novo_usuario AS u
 CROSS JOIN numero AS n;
 

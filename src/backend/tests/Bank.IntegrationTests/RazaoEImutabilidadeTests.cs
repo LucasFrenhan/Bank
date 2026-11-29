@@ -13,8 +13,8 @@ public class RazaoEImutabilidadeTests(BankApiFactory factory) : IClassFixture<Ba
     // SQL só de teste (isento da regra de arquivos .sql — constituição v1.1.0).
     public static TheoryData<string> Comandos() => new()
     {
-        "UPDATE lancamentos SET valor = valor + 1",
-        "DELETE FROM lancamentos",
+        "UPDATE contas.lancamentos SET valor = valor + 1",
+        "DELETE FROM contas.lancamentos",
         "UPDATE transferencias SET descricao = 'alterada'",
         "DELETE FROM transferencias",
     };

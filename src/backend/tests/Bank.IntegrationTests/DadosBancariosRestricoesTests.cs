@@ -25,7 +25,7 @@ public class DadosBancariosRestricoesTests(BankApiFactory factory) : IClassFixtu
         await using var contexto = factory.CriarContextoContas();
 
         var digito = await contexto.Database
-            .SqlQueryRaw<string>("SELECT calcular_digito_conta({0}, {1})::text AS \"Value\"", agencia, numero)
+            .SqlQueryRaw<string>("SELECT contas.calcular_digito_conta({0}, {1})::text AS \"Value\"", agencia, numero)
             .SingleAsync(Ct);
 
         Assert.Equal(ContaBancaria.CalcularDigito(agencia, numero), digito);
@@ -64,10 +64,10 @@ public class DadosBancariosRestricoesTests(BankApiFactory factory) : IClassFixtu
         var segunda = await NovaCarteiraAsync();
         await using var contexto = factory.CriarContextoContas();
         var numero = await contexto.Database
-            .SqlQueryRaw<string>("SELECT numero_conta::text AS \"Value\" FROM carteiras WHERE id = {0}", primeira)
+            .SqlQueryRaw<string>("SELECT numero_conta::text AS \"Value\" FROM contas.carteiras WHERE id = {0}", primeira)
             .SingleAsync(Ct);
 
-        var erro = await AlterarAsync(segunda, $"numero_conta = '{numero}', digito_conta = calcular_digito_conta(agencia, '{numero}')");
+        var erro = await AlterarAsync(segunda, $"numero_conta = '{numero}', digito_conta = contas.calcular_digito_conta(agencia, '{numero}')");
 
         Assert.Equal(PostgresErrorCodes.UniqueViolation, erro.SqlState);
         Assert.Equal("ux_carteiras_conta_bancaria", erro.ConstraintName);
@@ -85,7 +85,7 @@ public class DadosBancariosRestricoesTests(BankApiFactory factory) : IClassFixtu
         await using var contexto = factory.CriarContextoContas();
 #pragma warning disable EF1002 // SQL de teste com alterações fixas das InlineData
         return await Assert.ThrowsAsync<PostgresException>(() =>
-            contexto.Database.ExecuteSqlRawAsync($"UPDATE carteiras SET {alteracao} WHERE id = {{0}}", [carteiraId], Ct));
+            contexto.Database.ExecuteSqlRawAsync($"UPDATE contas.carteiras SET {alteracao} WHERE id = {{0}}", [carteiraId], Ct));
 #pragma warning restore EF1002
     }
 }

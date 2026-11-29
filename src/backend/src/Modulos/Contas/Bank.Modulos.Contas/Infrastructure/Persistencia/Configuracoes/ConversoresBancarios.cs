@@ -23,5 +23,6 @@ internal static class ConversoresBancarios
     public const string CheckFormato =
         "agencia ~ '^[0-9]{4}$' AND numero_conta ~ '^[0-9]{8}$' AND digito_conta ~ '^[0-9]$'";
 
-    public const string CheckDigito = "digito_conta = calcular_digito_conta(agencia, numero_conta)";
+    /// <summary>Função qualificada: ela fica no schema contas, fora do search_path (specs/019-modulo-contas, research R13).</summary>
+    public const string CheckDigito = "digito_conta = contas.calcular_digito_conta(agencia, numero_conta)";
 }

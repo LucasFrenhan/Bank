@@ -77,7 +77,7 @@ public class OrigemLancamentoGravacaoTests(CartoesApiFactory factory) : IClassFi
         await conexao.OpenAsync(Ct);
         await using var comando = new NpgsqlCommand("""
             SELECT tipo, tipo_origem, origem_id
-            FROM lancamentos WHERE carteira_id = ANY(@carteiras) AND tipo <> 'Abertura'
+            FROM contas.lancamentos WHERE carteira_id = ANY(@carteiras) AND tipo <> 'Abertura'
             """, conexao);
         comando.Parameters.AddWithValue("carteiras", carteiras);
         await using var leitor = await comando.ExecuteReaderAsync(Ct);

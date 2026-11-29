@@ -44,7 +44,8 @@ public class SqlEmbutidoTests
         string[] esperados =
         [
             "Consultas/BloquearCarteiras.sql", "Consultas/CarteirasSemAbertura.sql", "Consultas/InserirLancamentoDeAbertura.sql",
-            "Consultas/ObterProximoNumeroConta.sql",
+            "Consultas/ObterProximoNumeroConta.sql", "Procedures/DevolverFuncaoDigitoParaPublic.sql", "Procedures/MoverFuncaoDigitoParaContas.sql",
+            "Procedures/ProtegerLancamentosEmContas.sql", "Procedures/RemoverProtecaoLancamentosEmContas.sql",
         ];
 
         Assert.Equal(esperados, SqlContas.Disponiveis().Order(StringComparer.Ordinal));

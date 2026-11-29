@@ -191,7 +191,7 @@ public class AtomicidadeMovimentacaoTests(FalhaNoLancamentoApiFactory factory) :
     {
         foreach (var carteira in carteiras)
         {
-            Assert.Equal(0, await ContarAsync($"SELECT count(*) FROM lancamentos WHERE carteira_id = '{carteira}' AND tipo <> 'Abertura'"));
+            Assert.Equal(0, await ContarAsync($"SELECT count(*) FROM contas.lancamentos WHERE carteira_id = '{carteira}' AND tipo <> 'Abertura'"));
             Assert.Equal(0m, await DiferencaSaldoRazaoAsync(factory, carteira));
         }
     }

@@ -11,12 +11,13 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Bank.Modulos.Contas.Infrastructure.Persistencia.Migrations
 {
     [DbContext(typeof(ContasDbContext))]
-    internal partial class ContasDbContextModelSnapshot : ModelSnapshot
+    partial class ContasDbContextModelSnapshot : ModelSnapshot
     {
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("contas")
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -40,7 +41,7 @@ namespace Bank.Modulos.Contas.Infrastructure.Persistencia.Migrations
                     b.HasKey("Codigo")
                         .HasName("pk_bancos");
 
-                    b.ToTable("bancos", (string)null);
+                    b.ToTable("bancos", "contas");
 
                     b.HasData(
                         new
@@ -125,11 +126,11 @@ namespace Bank.Modulos.Contas.Infrastructure.Persistencia.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_contas_externas_conta_bancaria");
 
-                    b.ToTable("contas_externas", null, t =>
+                    b.ToTable("contas_externas", "contas", t =>
                         {
                             t.HasCheckConstraint("ck_contas_externas_codigo_banco", "codigo_banco <> '001'");
 
-                            t.HasCheckConstraint("ck_contas_externas_digito_conta", "digito_conta = calcular_digito_conta(agencia, numero_conta)");
+                            t.HasCheckConstraint("ck_contas_externas_digito_conta", "digito_conta = contas.calcular_digito_conta(agencia, numero_conta)");
 
                             t.HasCheckConstraint("ck_contas_externas_formato_conta", "agencia ~ '^[0-9]{4}$' AND numero_conta ~ '^[0-9]{8}$' AND digito_conta ~ '^[0-9]$'");
 
@@ -207,11 +208,11 @@ namespace Bank.Modulos.Contas.Infrastructure.Persistencia.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_carteiras_conta_bancaria");
 
-                    b.ToTable("carteiras", null, t =>
+                    b.ToTable("carteiras", "contas", t =>
                         {
                             t.HasCheckConstraint("ck_carteiras_codigo_banco", "codigo_banco = '001'");
 
-                            t.HasCheckConstraint("ck_carteiras_digito_conta", "digito_conta = calcular_digito_conta(agencia, numero_conta)");
+                            t.HasCheckConstraint("ck_carteiras_digito_conta", "digito_conta = contas.calcular_digito_conta(agencia, numero_conta)");
 
                             t.HasCheckConstraint("ck_carteiras_formato_conta", "agencia ~ '^[0-9]{4}$' AND numero_conta ~ '^[0-9]{8}$' AND digito_conta ~ '^[0-9]$'");
 
@@ -284,7 +285,7 @@ namespace Bank.Modulos.Contas.Infrastructure.Persistencia.Migrations
                         .HasDatabaseName("ux_lancamentos_origem")
                         .HasFilter("origem_id IS NOT NULL");
 
-                    b.ToTable("lancamentos", null, t =>
+                    b.ToTable("lancamentos", "contas", t =>
                         {
                             t.HasCheckConstraint("ck_lancamentos_direcao", "direcao IN ('Entrada', 'Saida')");
 
