@@ -1,3 +1,4 @@
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.SharedKernel;
 
 namespace Bank.Domain.Cartoes;
@@ -11,13 +12,10 @@ public static class ErrosCartao
     public static readonly Erro NaoEncontrado =
         new("cartao-nao-encontrado", "Você ainda não tem um cartão de crédito.", TipoErro.NaoEncontrado);
 
-    /// <summary>Único para qualquer dado que não corresponda ao cartão do pagador (FR-016).</summary>
-    public static readonly Erro NaoAutorizado =
-        new("cartao-nao-autorizado", "O cartão não foi autorizado pela bandeira.", TipoErro.RegraDeNegocio);
+    /// <summary>Recusas da bandeira, no contrato de Cartões (specs/021-modulo-cartoes, research R14).</summary>
+    public static readonly Erro NaoAutorizado = ErrosCartoes.NaoAutorizado;
 
-    public static readonly Erro BloqueadoPorFaturaVencida =
-        new("cartao-bloqueado-fatura-vencida", "O cartão está bloqueado por fatura vencida. Pague a fatura para voltar a usá-lo.", TipoErro.RegraDeNegocio);
+    public static readonly Erro BloqueadoPorFaturaVencida = ErrosCartoes.BloqueadoPorFaturaVencida;
 
-    public static readonly Erro LimiteInsuficiente =
-        new("limite-cartao-insuficiente", "O limite disponível do cartão não cobre o valor.", TipoErro.RegraDeNegocio);
+    public static readonly Erro LimiteInsuficiente = ErrosCartoes.LimiteInsuficiente;
 }

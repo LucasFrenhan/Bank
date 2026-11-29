@@ -3,6 +3,7 @@ using Bank.Domain.Cobrancas;
 using Bank.Domain.Notificacoes;
 using Bank.Domain.Recebiveis;
 using Bank.Infrastructure.Mensageria;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
@@ -50,6 +51,7 @@ public sealed class BankDbContext(DbContextOptions<BankDbContext> options) : DbC
         configurationBuilder.Properties<NotificacaoAuditoriaId>().HaveConversion<IdentificadorConverter<NotificacaoAuditoriaId>>();
         configurationBuilder.Properties<CartaoId>().HaveConversion<IdentificadorConverter<CartaoId>>();
         configurationBuilder.Properties<CobrancaId>().HaveConversion<IdentificadorConverter<CobrancaId>>();
+        configurationBuilder.Properties<ReferenciaCobranca>().HaveConversion<IdentificadorConverter<ReferenciaCobranca>>(); // spec 021, R3
         configurationBuilder.Properties<AutorizacaoCartaoId>().HaveConversion<IdentificadorConverter<AutorizacaoCartaoId>>();
         configurationBuilder.Properties<FaturaId>().HaveConversion<IdentificadorConverter<FaturaId>>();
         configurationBuilder.Properties<CompraCartaoId>().HaveConversion<IdentificadorConverter<CompraCartaoId>>();

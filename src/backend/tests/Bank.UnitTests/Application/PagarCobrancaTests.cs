@@ -2,6 +2,7 @@ using Bank.Application.Abstracoes;
 using Bank.Application.Cobrancas;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
 using Bank.UnitTests.Application.Transferencias;

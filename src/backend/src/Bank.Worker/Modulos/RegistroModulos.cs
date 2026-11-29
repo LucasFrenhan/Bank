@@ -1,3 +1,4 @@
+using Bank.Modulos.Cartoes;
 using Bank.Modulos.Contas;
 using Bank.Modulos.Identidade;
 using Bank.Modulos.Transferencias;
@@ -23,6 +24,7 @@ public static class RegistroModulos
         servicos.AddModuloIdentidade(configuracao).AddModuloIdentidadeWorker(configuracao); // specs/018-modulo-identidade
         servicos.AddModuloContas(configuracao).AddModuloContasWorker(configuracao); // specs/019-modulo-contas
         servicos.AddModuloTransferencias(configuracao).AddModuloTransferenciasWorker(configuracao); // specs/020-modulo-transferencias
+        servicos.AddModuloCartoes(configuracao).AddModuloCartoesWorker(configuracao); // specs/021-modulo-cartoes
 
         return servicos;
     }

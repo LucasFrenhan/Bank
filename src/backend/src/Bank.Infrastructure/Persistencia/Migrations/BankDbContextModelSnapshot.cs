@@ -763,13 +763,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_autorizacoes_cartao_cartoes");
 
-                    b.HasOne("Bank.Domain.Cobrancas.Cobranca", null)
-                        .WithMany()
-                        .HasForeignKey("CobrancaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_autorizacoes_cartao_cobrancas");
-
                     b.HasOne("Bank.Domain.Cartoes.Bandeira", null)
                         .WithMany()
                         .HasForeignKey("CodigoBandeira")
@@ -802,13 +795,6 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_compras_cartao_cartoes");
-
-                    b.HasOne("Bank.Domain.Cobrancas.Cobranca", null)
-                        .WithMany()
-                        .HasForeignKey("CobrancaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_compras_cartao_cobrancas");
 
                     b.HasOne("Bank.Domain.Cartoes.Fatura", null)
                         .WithMany()

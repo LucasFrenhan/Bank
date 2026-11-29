@@ -195,47 +195,47 @@ medidor, instrumentos nem tags (research R11).
 
 **⚠️ CRITICAL**: as Phases 5 a 8 dependem desta.
 
-- [ ] T016 [P] Criar `mcc/Bank.Modulos.Cartoes.Contratos.csproj`: referências a `Bank.SharedKernel` e
+- [X] T016 [P] Criar `mcc/Bank.Modulos.Cartoes.Contratos.csproj`: referências a `Bank.SharedKernel` e
   `Bank.Modulos.Identidade.Contratos`; `InternalsVisibleTo` para `Bank.Modulos.Cartoes`,
   `Bank.UnitTests`, `Bank.IntegrationTests` e `Bank.ArchitectureTests`. Sem pacotes (MOD-04).
-- [ ] T017 [P] Criar `mca/Bank.Modulos.Cartoes.csproj` no formato de
+- [X] T017 [P] Criar `mca/Bank.Modulos.Cartoes.csproj` no formato de
   `Bank.Modulos.Transferencias.csproj`: `Microsoft.AspNetCore.App`; referências ao contrato próprio, aos
   contratos de Identidade e Contas e aos três kernels; Npgsql, EF Relational e EF Design; recurso
   embutido `Infrastructure/Persistencia/Sql/**/*.sql`; `InternalsVisibleTo` dos três projetos de teste e
   `DynamicProxyGenAssembly2`.
-- [ ] T018 Incluir os dois projetos em `back/Bank.slnx` e os `COPY` dos dois `.csproj` em
+- [X] T018 Incluir os dois projetos em `back/Bank.slnx` e os `COPY` dos dois `.csproj` em
   `back/Dockerfile`; referências do núcleo antigo (`Bank.Domain`, `Bank.Application`,
   `Bank.Infrastructure`, `Bank.Api`) ao contrato e dos hosts e projetos de teste ao módulo.
-- [ ] T019 Criar `mca/ModuloCartoes.cs` com `NomeMedidor = "Bank.Cartoes"`,
+- [X] T019 Criar `mca/ModuloCartoes.cs` com `NomeMedidor = "Bank.Cartoes"`,
   `NomeMedidorProcessamento = "Bank.Processamento"`, `NomeFonteProcessamento = "Bank.Processamento"` e
   `AddModuloCartoes`, `AddModuloCartoesApi`, `AddModuloCartoesWorker` e `MapModuloCartoes` vazios.
   Registrar nos hosts: `api/Modulos/RegistroModulos.cs`
   (`AddModuloCartoes().AddModuloCartoesApi()`, `MapModuloCartoes()`) e `wrk/Modulos/RegistroModulos.cs`
   (`AddModuloCartoes().AddModuloCartoesWorker()`), depois de Transferências.
-- [ ] T020 [P] Criar no contrato `mcc/ReferenciaCobranca.cs`
+- [X] T020 [P] Criar no contrato `mcc/ReferenciaCobranca.cs`
   (`readonly record struct ReferenciaCobranca(Guid Valor) : IIdentificador<ReferenciaCobranca>`, com
   `De`, `Novo(agora)` e `ToString`) e `mcc/MotivoRecusa.cs` (`MotivoRecusa` com
   `CartaoNaoAutorizado = 1`, `FaturaVencida = 2`, `LimiteInsuficiente = 3`; `ResultadoDecisao` com
   `Aprovada = 1`, `Recusada = 2`).
-- [ ] T021 [P] Criar `mcc/ErrosCartoes.cs`: `NaoAutorizado`, `BloqueadoPorFaturaVencida` e
+- [X] T021 [P] Criar `mcc/ErrosCartoes.cs`: `NaoAutorizado`, `BloqueadoPorFaturaVencida` e
   `LimiteInsuficiente` com códigos, mensagens e tipos copiados de `dom/Cartoes/ErrosCartao.cs`;
   `De(MotivoRecusa)` (copiado de `AutorizadorBandeira.ErroDe`); `Titulos` com
   `cartao-nao-autorizado` → "Cartão não autorizado", `cartao-bloqueado-fatura-vencida` → "Cartão
   bloqueado por fatura vencida" e `limite-cartao-insuficiente` → "Limite do cartão insuficiente".
-- [ ] T022 [P] Criar `mcc/RestricoesCartoes.cs` com a constante **interna**
+- [X] T022 [P] Criar `mcc/RestricoesCartoes.cs` com a constante **interna**
   `IndicePagamentoAprovado = "ux_autorizacoes_cartao_chave"` e
   `EhPagamentoDuplicado(string restricao) => restricao == IndicePagamentoAprovado`. O nome fica escrito
   só aqui: `AutorizacaoCartaoConfiguracao.IndiceChave` passa a ser
   `RestricoesCartoes.IndicePagamentoAprovado` (visível ao núcleo antigo agora e ao módulo depois, pelo
   `InternalsVisibleTo` do contrato; acrescentar `Bank.Infrastructure` à lista da T016 enquanto a
   configuração estiver no núcleo antigo e tirá-lo na T043).
-- [ ] T023 [P] Criar `mcc/BandeiraResposta.cs` (`sealed record BandeiraResposta(string Codigo, string Nome)`)
+- [X] T023 [P] Criar `mcc/BandeiraResposta.cs` (`sealed record BandeiraResposta(string Codigo, string Nome)`)
   e `mcc/IConsultasCartoes.cs` (`BandeiraResposta? ObterBandeira(string codigo)`).
-- [ ] T024 [P] Criar `mcc/IPagamentosCartoes.cs` com `DadosCartaoInformados` (classe selada, construtor
+- [X] T024 [P] Criar `mcc/IPagamentosCartoes.cs` com `DadosCartaoInformados` (classe selada, construtor
   e propriedades `internal`: número, validade `MM/AA` e CVV; `ToString` mascarado), `PedidoAutorizacao`,
   `DecisaoBandeira`, `PagamentoAprovadoCartao` e a interface com `ValidarDados`,
   `ObterAprovadoPorChaveAsync` e `AutorizarAsync`, com os comentários do contrato.
-- [ ] T025 Usar o contrato no núcleo antigo, sem mudar comportamento:
+- [X] T025 Usar o contrato no núcleo antigo, sem mudar comportamento:
   - `dom/Cartoes/AutorizacaoCartao.cs`: remover o enum `MotivoRecusa` local; usar o do contrato;
   - `dom/Cartoes/ErrosCartao.cs`: os três erros de recusa passam a apontar para `ErrosCartoes`;
   - `dom/Cobrancas/Cobranca.cs` (`UltimaRecusaMotivo`) e `infra/Persistencia/Configuracoes/CobrancaConfiguracao.cs`
@@ -244,7 +244,7 @@ medidor, instrumentos nem tags (research R11).
     `CobrancasEndpoints.cs` usam a do contrato, com um auxiliar `De(Bandeira)` local;
   - `api/ErrorHandling/ResultadoHttpExtensions.cs`: tirar os três títulos de recusa do `TitulosNucleo` e
     combinar `ErrosCartoes.Titulos`.
-- [ ] T026 `ReferenciaCobranca` nas autorizações e compras, sem FK para cobranças (research R3, R16):
+- [X] T026 `ReferenciaCobranca` nas autorizações e compras, sem FK para cobranças (research R3, R16):
   - em `dom/Cartoes/AutorizacaoCartao.cs` e `dom/Cartoes/CompraCartao.cs`, `CobrancaId` passa a ser
     `ReferenciaCobranca` (mesma coluna `cobranca_id`, mesmo `IdentificadorConverter`; registrar o
     conversor em `infra/Persistencia/BankDbContext.cs`);
@@ -256,7 +256,7 @@ medidor, instrumentos nem tags (research R11).
     `DropForeignKey` (`autorizacoes_cartao → cobrancas` e `compras_cartao → cobrancas`, nomes do
     snapshot), com `Down` recriando as duas;
   - ajustar `CobrancaRepositorio.ObterPagamentoPorChaveAsync` com `CobrancaId.De(autorizacao.CobrancaId.Valor)`.
-- [ ] T027 Verificar: build e suíte verdes; `dotnet ef migrations has-pending-model-changes` do
+- [X] T027 Verificar: build e suíte verdes; `dotnet ef migrations has-pending-model-changes` do
   `BankDbContext` sem mudança depois da migration da T026. Commit
   `refactor(cartoes): projetos e contrato público do módulo Cartões`.
 

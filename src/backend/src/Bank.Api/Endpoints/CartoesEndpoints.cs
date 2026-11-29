@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Bank.Api.ErrorHandling;
 using Bank.Application.Cartoes;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 
 namespace Bank.Api.Endpoints;
@@ -101,7 +102,7 @@ public static class CartoesEndpoints
             var cartao = meuCartao.Cartao;
             return new CartaoResposta(
                 cartao.Id.Valor,
-                BandeiraResposta.De(meuCartao.Bandeira),
+                RespostaDe(meuCartao.Bandeira),
                 cartao.NomeImpresso,
                 cartao.UltimosDigitos,
                 cartao.Validade.ToString(),
@@ -118,9 +119,16 @@ public static class CartoesEndpoints
         public static DadosCartaoResposta De(DadosCompletosCartao dados)
         {
             ArgumentNullException.ThrowIfNull(dados);
-            return new DadosCartaoResposta(dados.NomeImpresso, dados.Numero.Valor, dados.Validade.ToString(), dados.Cvv.Valor, BandeiraResposta.De(dados.Bandeira));
+            return new DadosCartaoResposta(dados.NomeImpresso, dados.Numero.Valor, dados.Validade.ToString(), dados.Cvv.Valor, RespostaDe(dados.Bandeira));
         }
 
         public override string ToString() => $"{nameof(DadosCartaoResposta)} {{ *** }}";
+    }
+
+    /// <summary>Bandeira no formato HTTP do contrato de Cartões (specs/021-modulo-cartoes, research R14).</summary>
+    private static BandeiraResposta RespostaDe(Domain.Cartoes.Bandeira bandeira)
+    {
+        ArgumentNullException.ThrowIfNull(bandeira);
+        return new BandeiraResposta(bandeira.Codigo, bandeira.Nome);
     }
 }

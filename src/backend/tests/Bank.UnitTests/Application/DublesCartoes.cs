@@ -260,7 +260,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public Task<PagamentoAprovado?> ObterPagamentoPorChaveAsync(UsuarioId pagador, Guid chaveIdempotencia, CancellationToken cancellationToken)
     {
         var p = Pagamentos.Find(x => x.Autorizacao.PagadorUsuarioId == pagador && x.Autorizacao.ChaveIdempotencia == chaveIdempotencia);
-        return Task.FromResult(p is null ? null : new PagamentoAprovado(p.Compra.CobrancaId, p.Compra.Valor, p.Autorizacao.CodigoBandeira!, p.Autorizacao.UltimosDigitos, p.Autorizacao.CodigoAutorizacao!, p.Compra.Estabelecimento, p.Autorizacao.CriadoEm));
+        return Task.FromResult(p is null ? null : new PagamentoAprovado(CobrancaId.De(p.Compra.CobrancaId.Valor), p.Compra.Valor, p.Autorizacao.CodigoBandeira!, p.Autorizacao.UltimosDigitos, p.Autorizacao.CodigoAutorizacao!, p.Compra.Estabelecimento, p.Autorizacao.CriadoEm));
     }
 
     public Task<DadosCobranca?> ObterAsync(CobrancaId cobrancaId, CancellationToken cancellationToken) =>

@@ -43,7 +43,7 @@ internal sealed class CobrancaRepositorio(BankDbContext contexto) : ICobrancaRep
                 && autorizacao.Resultado == ResultadoAutorizacao.Aprovada
             join compra in contexto.ComprasCartao on autorizacao.Id equals compra.AutorizacaoId
             select new PagamentoAprovado(
-                autorizacao.CobrancaId,
+                CobrancaId.De(autorizacao.CobrancaId.Valor),
                 autorizacao.Valor,
                 autorizacao.CodigoBandeira!,
                 autorizacao.UltimosDigitos,

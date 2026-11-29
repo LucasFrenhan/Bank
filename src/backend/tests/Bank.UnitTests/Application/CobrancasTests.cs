@@ -2,6 +2,7 @@ using Bank.Application.Abstracoes;
 using Bank.Application.Cobrancas;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.UnitTests.Application.Transferencias;
@@ -74,7 +75,7 @@ public sealed class CobrancasTests : IDisposable
         var (pf, cartao, _) = _banco.CriarPfComCartao();
         var outraPj = _banco.CriarPj();
         var paga = _banco.Comprar(cartao, pj, 10m);
-        var codigo = _banco.Cobrancas.Single(c => c.Id == paga.Compra.CobrancaId).Codigo;
+        var codigo = _banco.Cobrancas.Single(c => c.Id.Valor == paga.Compra.CobrancaId.Valor).Codigo;
         var casoDeUso = new ConsultarCobrancaPorCodigo(_banco);
 
         foreach (var forma in new[] { codigo.ToString(), codigo.Valor, codigo.Valor.ToLowerInvariant() })
@@ -108,9 +109,9 @@ public sealed class CobrancasTests : IDisposable
         var recusada = _banco.CriarCobranca(pj);
         recusada.RegistrarRecusa(AutorizacaoCartao.Recusar(recusada, pf.Id, null, CartoesDeTeste.Numero, MotivoRecusa.LimiteInsuficiente, Guid.NewGuid(), CartoesDeTeste.Agora));
 
-        Assert.NotNull((await ConsultarAsync(pj.Id, pagamento.Compra.CobrancaId)).Pagamento);
-        Assert.NotNull((await ConsultarAsync(pf.Id, pagamento.Compra.CobrancaId)).Pagamento);
-        Assert.Null((await ConsultarAsync(terceiro.Id, pagamento.Compra.CobrancaId)).Pagamento);
+        Assert.NotNull((await ConsultarAsync(pj.Id, CobrancaId.De(pagamento.Compra.CobrancaId.Valor))).Pagamento);
+        Assert.NotNull((await ConsultarAsync(pf.Id, CobrancaId.De(pagamento.Compra.CobrancaId.Valor))).Pagamento);
+        Assert.Null((await ConsultarAsync(terceiro.Id, CobrancaId.De(pagamento.Compra.CobrancaId.Valor))).Pagamento);
         Assert.Equal(MotivoRecusa.LimiteInsuficiente, (await ConsultarAsync(pj.Id, recusada.Id)).UltimaRecusa!.Motivo);
         Assert.Null((await ConsultarAsync(pf.Id, recusada.Id)).UltimaRecusa);
         Assert.Null((await ConsultarAsync(pj.Id, recusada.Id)).Pagamento);

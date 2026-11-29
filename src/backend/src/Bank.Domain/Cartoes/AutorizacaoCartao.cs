@@ -1,4 +1,5 @@
 using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
@@ -8,13 +9,6 @@ public enum ResultadoAutorizacao
 {
     Aprovada = 1,
     Recusada = 2,
-}
-
-public enum MotivoRecusa
-{
-    CartaoNaoAutorizado = 1,
-    FaturaVencida = 2,
-    LimiteInsuficiente = 3,
 }
 
 /// <summary>
@@ -39,13 +33,7 @@ public static class AutorizadorBandeira
         return valor > limiteDisponivel ? MotivoRecusa.LimiteInsuficiente : null;
     }
 
-    public static Erro ErroDe(MotivoRecusa motivo) => motivo switch
-    {
-        MotivoRecusa.CartaoNaoAutorizado => ErrosCartao.NaoAutorizado,
-        MotivoRecusa.FaturaVencida => ErrosCartao.BloqueadoPorFaturaVencida,
-        MotivoRecusa.LimiteInsuficiente => ErrosCartao.LimiteInsuficiente,
-        _ => throw new ArgumentOutOfRangeException(nameof(motivo), motivo, "Motivo de recusa desconhecido."),
-    };
+    public static Erro ErroDe(MotivoRecusa motivo) => ErrosCartoes.De(motivo);
 }
 
 /// <summary>
@@ -60,7 +48,8 @@ public sealed class AutorizacaoCartao
 
     public AutorizacaoCartaoId Id { get; private set; }
 
-    public CobrancaId CobrancaId { get; private set; }
+    /// <summary>Cobrança paga ou tentada, sem chave estrangeira (specs/021-modulo-cartoes, FR-008; research R3).</summary>
+    public ReferenciaCobranca CobrancaId { get; private set; }
 
     public UsuarioId PagadorUsuarioId { get; private set; }
 
@@ -92,7 +81,7 @@ public sealed class AutorizacaoCartao
         return new AutorizacaoCartao
         {
             Id = AutorizacaoCartaoId.Novo(agora),
-            CobrancaId = cobranca.Id,
+            CobrancaId = ReferenciaCobranca.De(cobranca.Id.Valor),
             PagadorUsuarioId = cartao.UsuarioId,
             CartaoId = cartao.Id,
             CodigoBandeira = cartao.CodigoBandeira,
@@ -120,7 +109,7 @@ public sealed class AutorizacaoCartao
         return new AutorizacaoCartao
         {
             Id = AutorizacaoCartaoId.Novo(agora),
-            CobrancaId = cobranca.Id,
+            CobrancaId = ReferenciaCobranca.De(cobranca.Id.Valor),
             PagadorUsuarioId = pagadorUsuarioId,
             CartaoId = cartaoId,
             CodigoBandeira = Bandeira.DoNumero(numeroInformado)?.Codigo,

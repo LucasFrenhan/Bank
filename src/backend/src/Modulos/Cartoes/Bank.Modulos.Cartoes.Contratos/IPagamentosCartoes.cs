@@ -1,0 +1,100 @@
+using Bank.Modulos.Identidade.Contratos;
+using Bank.SharedKernel;
+
+namespace Bank.Modulos.Cartoes.Contratos;
+
+/// <summary>
+/// Número, validade (MM/AA) e CVV já validados por <see cref="IPagamentosCartoes.ValidarDados"/> (specs/021-modulo-cartoes,
+/// research R4). Só o módulo cria instâncias (construtor interno). Nunca é gravado nem escrito em log: o
+/// <see cref="ToString"/> sai mascarado (specs/014-cartao-credito-cobrancas, FR-008; research R2).
+/// </summary>
+public sealed class DadosCartaoInformados
+{
+    internal DadosCartaoInformados(string numero, string validade, string cvv)
+    {
+        Numero = numero;
+        Validade = validade;
+        Cvv = cvv;
+    }
+
+    /// <summary>Os 16 dígitos, sem espaços.</summary>
+    internal string Numero { get; }
+
+    /// <summary>Validade no formato MM/AA.</summary>
+    internal string Validade { get; }
+
+    internal string Cvv { get; }
+
+    public override string ToString() => "**** **** **** ****, **/**, ***";
+}
+
+/// <summary>Pedido de autorização de um pagamento com o cartão (specs/021-modulo-cartoes, FR-006; research R5).</summary>
+/// <param name="Estabelecimento">Nome do lojista no momento da compra.</param>
+public sealed record PedidoAutorizacao(
+    UsuarioId PagadorUsuarioId,
+    DadosCartaoInformados Dados,
+    ReferenciaCobranca Cobranca,
+    decimal Valor,
+    string Descricao,
+    string Estabelecimento,
+    Guid ChaveIdempotencia);
+
+/// <summary>Decisão da bandeira sobre um pedido de autorização (specs/021-modulo-cartoes, research R5).</summary>
+/// <param name="Motivo">Só na recusa.</param>
+/// <param name="CodigoBandeira">Nulo se o número não for de bandeira conhecida.</param>
+/// <param name="CodigoAutorizacao">Só na aprovação.</param>
+/// <param name="CartaoId">Só na aprovação; usado apenas no log de cobrança paga (research R7).</param>
+/// <param name="DataCompra">Dia do ciclo da compra (pode ser o 1º dia do ciclo seguinte).</param>
+/// <param name="Em">Instante da decisão, lido com o cartão bloqueado.</param>
+public sealed record DecisaoBandeira(
+    ResultadoDecisao Resultado,
+    MotivoRecusa? Motivo,
+    string? CodigoBandeira,
+    string UltimosDigitos,
+    string? CodigoAutorizacao,
+    Guid? CartaoId,
+    DateOnly DataCompra,
+    DateTimeOffset Em);
+
+/// <summary>Pagamento aprovado do pagador com uma chave de idempotência (specs/021-modulo-cartoes, FR-009; research R6).</summary>
+/// <param name="DadosConferem">Os dados informados são do cartão do pagador.</param>
+public sealed record PagamentoAprovadoCartao(
+    ReferenciaCobranca Cobranca,
+    decimal Valor,
+    string CodigoBandeira,
+    string UltimosDigitos,
+    string CodigoAutorizacao,
+    string Estabelecimento,
+    DateTimeOffset Em,
+    bool DadosConferem);
+
+/// <summary>
+/// Pagamento com o cartão, usado pelo pagamento de cobrança (specs/021-modulo-cartoes, FR-006, FR-007, FR-009, FR-015;
+/// contracts/contrato-publico-cartoes.md). Quem chama bloqueia a própria entidade antes de
+/// <see cref="AutorizarAsync"/>, que bloqueia o cartão (FR-011).
+/// </summary>
+public interface IPagamentosCartoes
+{
+    /// <summary>
+    /// Titular, número, validade, cartão vencido (dia de Brasília) e CVV, acumulando os erros nessa ordem, com os campos
+    /// nomeTitularCartao, numeroCartao, validade e cvv (FR-007).
+    /// </summary>
+    Resultado<DadosCartaoInformados> ValidarDados(string? nomeTitular, string? numero, string? validade, string? cvv);
+
+    /// <summary>
+    /// Pagamento aprovado do pagador com a chave, se houver, e se os dados informados conferem. Leitura sem
+    /// rastreamento, sem transação (FR-009).
+    /// </summary>
+    Task<PagamentoAprovadoCartao?> ObterAprovadoPorChaveAsync(
+        UsuarioId pagador, Guid chaveIdempotencia, DadosCartaoInformados dados, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Confere os dados, bloqueia o cartão (se conferem), decide pela bandeira (dados, fatura vencida, limite) e acrescenta
+    /// à unidade de trabalho de quem chama a autorização aprovada com o consumo do limite e a compra na fatura do ciclo,
+    /// ou a autorização recusada. Emite bank.cobrancas.autorizacoes. Nada é gravado antes da confirmação da unidade de
+    /// trabalho; um pagamento aprovado repetido aparece na confirmação como duplicidade reconhecida por
+    /// <see cref="RestricoesCartoes.EhPagamentoDuplicado"/>. Sem unidade de trabalho iniciada, lança
+    /// <see cref="InvalidOperationException"/> (FR-006).
+    /// </summary>
+    Task<DecisaoBandeira> AutorizarAsync(PedidoAutorizacao pedido, CancellationToken cancellationToken);
+}

@@ -1,4 +1,5 @@
 using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cartoes.Contratos;
 
 namespace Bank.Domain.Cartoes;
 
@@ -16,7 +17,8 @@ public sealed class CompraCartao
 
     public CartaoId CartaoId { get; private set; }
 
-    public CobrancaId CobrancaId { get; private set; }
+    /// <summary>Cobrança paga ou tentada, sem chave estrangeira (specs/021-modulo-cartoes, FR-008; research R3).</summary>
+    public ReferenciaCobranca CobrancaId { get; private set; }
 
     public AutorizacaoCartaoId AutorizacaoId { get; private set; }
 
@@ -49,7 +51,7 @@ public sealed class CompraCartao
         {
             Id = CompraCartaoId.Novo(agora),
             CartaoId = fatura.CartaoId,
-            CobrancaId = cobranca.Id,
+            CobrancaId = ReferenciaCobranca.De(cobranca.Id.Valor),
             AutorizacaoId = autorizacao.Id,
             FaturaId = fatura.Id,
             Estabelecimento = estabelecimento,

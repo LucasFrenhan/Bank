@@ -1,6 +1,7 @@
 using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Recebiveis;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
@@ -89,7 +90,7 @@ public class CobrancaTests
         Assert.Equal(4700.10m, cartao.LimiteDisponivel);
         Assert.Equal(0m, fatura.Total); // só o processamento lança
 
-        Assert.Equal((fatura.Id, cobranca.Id, 299.90m, CartoesDeTeste.Hoje, "Cafeteria Ltda"),
+        Assert.Equal((fatura.Id, ReferenciaCobranca.De(cobranca.Id.Valor), 299.90m, CartoesDeTeste.Hoje, "Cafeteria Ltda"),
             (execucao.Compra.FaturaId, execucao.Compra.CobrancaId, execucao.Compra.Valor, execucao.Compra.DataCompra, execucao.Compra.Estabelecimento));
 
         Assert.Equal((299.90m, 0m, 299.90m, SituacaoRecebivel.Pendente, new DateOnly(2027, 1, 7)),

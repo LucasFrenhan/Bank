@@ -3,6 +3,7 @@ using Bank.Api.ErrorHandling;
 using Bank.Application.Abstracoes;
 using Bank.Application.Cobrancas;
 using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel.Web;
 using Microsoft.AspNetCore.Mvc;
@@ -219,7 +220,7 @@ public static class CobrancasEndpoints
                 dados.CriadoEm,
                 dados.PagaEm,
                 dados.CanceladaEm,
-                detalhe.Pagamento is { } p ? new PagamentoDaCobrancaResposta(BandeiraResposta.De(p.Bandeira), p.UltimosDigitosCartao, p.CodigoAutorizacao) : null,
+                detalhe.Pagamento is { } p ? new PagamentoDaCobrancaResposta(RespostaDe(p.Bandeira), p.UltimosDigitosCartao, p.CodigoAutorizacao) : null,
                 detalhe.UltimaRecusa is { } r ? new UltimaRecusaResposta(r.Motivo.ToString(), r.Em) : null);
         }
     }
@@ -244,11 +245,18 @@ public static class CobrancasEndpoints
                 pagamento.CobrancaId.Valor,
                 nameof(StatusCobranca.Paga),
                 pagamento.Valor,
-                BandeiraResposta.De(Domain.Cartoes.Bandeira.DeCodigo(pagamento.CodigoBandeira)!),
+                RespostaDe(Domain.Cartoes.Bandeira.DeCodigo(pagamento.CodigoBandeira)!),
                 pagamento.UltimosDigitos,
                 pagamento.CodigoAutorizacao,
                 pagamento.LojistaNome,
                 pagamento.PagaEm);
         }
+    }
+
+    /// <summary>Bandeira no formato HTTP do contrato de Cartões (specs/021-modulo-cartoes, research R14).</summary>
+    private static BandeiraResposta RespostaDe(Domain.Cartoes.Bandeira bandeira)
+    {
+        ArgumentNullException.ThrowIfNull(bandeira);
+        return new BandeiraResposta(bandeira.Codigo, bandeira.Nome);
     }
 }

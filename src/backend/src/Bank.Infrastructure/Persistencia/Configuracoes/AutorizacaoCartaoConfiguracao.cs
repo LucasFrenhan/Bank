@@ -1,5 +1,5 @@
 using Bank.Domain.Cartoes;
-using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -12,7 +12,7 @@ namespace Bank.Infrastructure.Persistencia.Configuracoes;
 /// </summary>
 internal sealed class AutorizacaoCartaoConfiguracao : IEntityTypeConfiguration<AutorizacaoCartao>
 {
-    public const string IndiceChave = "ux_autorizacoes_cartao_chave";
+    public const string IndiceChave = RestricoesCartoes.IndicePagamentoAprovado;
 
     private const string SoAprovadas = "resultado = 'Aprovada'";
 
@@ -48,8 +48,6 @@ internal sealed class AutorizacaoCartaoConfiguracao : IEntityTypeConfiguration<A
         builder.HasIndex(a => a.CartaoId).HasDatabaseName("ix_autorizacoes_cartao_cartao_id");
         builder.HasIndex(a => a.CodigoBandeira).HasDatabaseName("ix_autorizacoes_cartao_codigo_bandeira");
 
-        builder.HasOne<Cobranca>().WithMany().HasForeignKey(a => a.CobrancaId)
-            .HasConstraintName("fk_autorizacoes_cartao_cobrancas").OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Cartao>().WithMany().HasForeignKey(a => a.CartaoId)
             .HasConstraintName("fk_autorizacoes_cartao_cartoes").OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Bandeira>().WithMany().HasForeignKey(a => a.CodigoBandeira)

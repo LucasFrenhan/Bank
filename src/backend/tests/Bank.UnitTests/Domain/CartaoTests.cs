@@ -1,4 +1,5 @@
 using Bank.Domain.Cartoes;
+using Bank.Modulos.Cartoes.Contratos;
 
 namespace Bank.UnitTests.Domain;
 

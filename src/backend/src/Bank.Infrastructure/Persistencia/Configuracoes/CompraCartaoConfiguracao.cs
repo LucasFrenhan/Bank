@@ -33,8 +33,6 @@ internal sealed class CompraCartaoConfiguracao : IEntityTypeConfiguration<Compra
 
         builder.HasOne<Cartao>().WithMany().HasForeignKey(c => c.CartaoId)
             .HasConstraintName("fk_compras_cartao_cartoes").OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Cobranca>().WithMany().HasForeignKey(c => c.CobrancaId)
-            .HasConstraintName("fk_compras_cartao_cobrancas").OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AutorizacaoCartao>().WithMany().HasForeignKey(c => c.AutorizacaoId)
             .HasConstraintName("fk_compras_cartao_autorizacoes").OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Fatura>().WithMany().HasForeignKey(c => c.FaturaId)
