@@ -11,6 +11,7 @@ using Bank.Modulos.Cartoes.Application.Faturas;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Application.Processamento;
 using Bank.Modulos.Cartoes.Domain;
+using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Contas.Application.Abstracoes;
 using Bank.Modulos.Contas.Application.Movimentacoes;
 using Bank.Modulos.Contas.Contratos;

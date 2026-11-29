@@ -1,5 +1,6 @@
 using Bank.Domain.Recebiveis;
 using Bank.Modulos.Cartoes.Contratos;
+using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 

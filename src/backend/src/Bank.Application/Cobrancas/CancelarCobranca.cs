@@ -2,6 +2,7 @@ using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Cobrancas;
 using Bank.Modulos.Cartoes.Contratos;
+using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;

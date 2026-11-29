@@ -1,4 +1,4 @@
-using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 

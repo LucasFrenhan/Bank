@@ -1,4 +1,5 @@
 using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cobrancas.Contratos;
 
 namespace Bank.Application.Abstracoes;
 

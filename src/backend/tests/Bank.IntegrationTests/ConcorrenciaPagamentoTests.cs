@@ -1,5 +1,6 @@
 using System.Net;
 using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cobrancas.Contratos;
 using Microsoft.EntityFrameworkCore;
 using static Bank.IntegrationTests.ApiCartoes;
 using static Bank.IntegrationTests.ApiTransferencias;

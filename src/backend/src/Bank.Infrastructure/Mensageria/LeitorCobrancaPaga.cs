@@ -1,8 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Bank.Application.Abstracoes;
-using Bank.Domain.Cobrancas;
-using Bank.Infrastructure.Mensageria.Contratos;
+using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using RabbitMQ.Client;
@@ -22,7 +21,7 @@ internal static class LeitorCobrancaPaga
 
         Guid? idDaMensagem = Guid.TryParse(propriedades.MessageId, out var id) ? id : null;
 
-        if (!string.Equals(propriedades.Type, CobrancaPaga.Tipo, StringComparison.Ordinal))
+        if (!string.Equals(propriedades.Type, CobrancaPagaV1.Tipo, StringComparison.Ordinal))
         {
             return LeituraMensagem<NotificacaoCobranca>.Invalida($"Tipo de evento desconhecido: '{propriedades.Type}'.", idDaMensagem);
         }
@@ -30,7 +29,7 @@ internal static class LeitorCobrancaPaga
         ConteudoLido? lido;
         try
         {
-            lido = JsonSerializer.Deserialize<ConteudoLido>(corpo.Span, JsonEventos.Opcoes);
+            lido = JsonSerializer.Deserialize<ConteudoLido>(corpo.Span, CobrancaPagaV1.Json);
         }
         catch (JsonException)
         {
@@ -44,7 +43,7 @@ internal static class LeitorCobrancaPaga
         }
 
         var versao = CabecalhosMensagem.LerInteiro(propriedades.Headers, CabecalhosMensagem.Versao) ?? lido.Versao;
-        if (versao != CobrancaPaga.Versao)
+        if (versao != CobrancaPagaV1.VersaoAtual)
         {
             return LeituraMensagem<NotificacaoCobranca>.Invalida($"Versão de schema não suportada: {versao?.ToString(CultureInfo.InvariantCulture) ?? "ausente"}.", lido.EventoId ?? idDaMensagem);
         }

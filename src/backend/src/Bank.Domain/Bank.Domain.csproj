@@ -7,6 +7,7 @@
     <ProjectReference Include="..\Modulos\Contas\Bank.Modulos.Contas.Contratos\Bank.Modulos.Contas.Contratos.csproj" />
     <ProjectReference Include="..\Modulos\Transferencias\Bank.Modulos.Transferencias.Contratos\Bank.Modulos.Transferencias.Contratos.csproj" />
     <ProjectReference Include="..\Modulos\Cartoes\Bank.Modulos.Cartoes.Contratos\Bank.Modulos.Cartoes.Contratos.csproj" />
+    <ProjectReference Include="..\Modulos\Cobrancas\Bank.Modulos.Cobrancas.Contratos\Bank.Modulos.Cobrancas.Contratos.csproj" />
   </ItemGroup>
 
 </Project>

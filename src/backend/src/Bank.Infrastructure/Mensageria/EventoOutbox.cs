@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using Bank.Domain.Cobrancas;
-using Bank.Infrastructure.Mensageria.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
 
@@ -56,14 +54,6 @@ public sealed class EventoOutbox
         ArgumentNullException.ThrowIfNull(evento);
 
         return Novo(evento.Id, evento.Tipo, evento.Versao, evento.Payload, evento.OcorridoEm);
-    }
-
-    /// <summary>Evento <c>cobranca.paga</c> v1 (specs/014-cartao-credito-cobrancas, FR-021).</summary>
-    public static EventoOutbox De(CobrancaPaga evento)
-    {
-        ArgumentNullException.ThrowIfNull(evento);
-
-        return Novo(evento.EventoId, CobrancaPaga.Tipo, CobrancaPaga.Versao, CobrancaPagaV1.De(evento).Serializar(), evento.OcorridoEm);
     }
 
     private static EventoOutbox Novo(EventoId id, string tipo, int versao, string payload, DateTimeOffset ocorridoEm)

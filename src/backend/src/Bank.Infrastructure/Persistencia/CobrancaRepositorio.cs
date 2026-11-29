@@ -1,13 +1,17 @@
 using Bank.Application.Abstracoes;
 using Bank.Domain.Cobrancas;
-using Bank.Infrastructure.Mensageria;
+using Bank.Modulos.Cobrancas.Contratos;
+using Bank.SharedKernel.Aplicacao;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace Bank.Infrastructure.Persistencia;
 
-/// <summary>Cobranças e pagamento aprovado, com o evento no outbox (specs/014-cartao-credito-cobrancas, FR-018, FR-021).</summary>
-internal sealed class CobrancaRepositorio(BankDbContext contexto) : ICobrancaRepositorio
+/// <summary>
+/// Cobranças e pagamento aprovado (specs/014-cartao-credito-cobrancas, FR-018, FR-021): o recebível vai ao contexto e o
+/// evento <c>cobranca.paga</c> à saída de eventos, na mesma unidade de trabalho (specs/022-modulo-cobrancas, research R5).
+/// </summary>
+internal sealed class CobrancaRepositorio(BankDbContext contexto, ISaidaDeEventos saida) : ICobrancaRepositorio
 {
     public const string ArquivoBloqueio = "Consultas/BloquearCobranca.sql";
 
@@ -26,6 +30,6 @@ internal sealed class CobrancaRepositorio(BankDbContext contexto) : ICobrancaRep
         ArgumentNullException.ThrowIfNull(execucao);
 
         contexto.Recebiveis.Add(execucao.Recebivel);
-        contexto.EventosOutbox.Add(EventoOutbox.De(execucao.Evento));
+        saida.Adicionar(EventoIntegracaoCobranca.De(execucao.Evento));
     }
 }

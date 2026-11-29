@@ -1,8 +1,11 @@
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Cobrancas;
+namespace Bank.Modulos.Cobrancas.Contratos;
 
-/// <summary>Identificador de <see cref="Cobranca"/>.</summary>
+/// <summary>
+/// Identificador da cobrança, no contrato público de Cobranças (specs/022-modulo-cobrancas, research R3): usado pelo
+/// consumidor de notificações de <c>cobranca.paga</c>.
+/// </summary>
 public readonly record struct CobrancaId(Guid Valor) : IIdentificador<CobrancaId>
 {
     public static CobrancaId De(Guid valor) => new(valor);

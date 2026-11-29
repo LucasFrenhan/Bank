@@ -74,7 +74,7 @@ description: "Lista de tarefas da feature 022-modulo-cobrancas"
 
 **Purpose**: linha de base para provar "sem mudança".
 
-- [ ] T001 Registrar a linha de base na `main` (worktree `../bank-main`, quickstart):
+- [X] T001 Registrar a linha de base na `main` (worktree `../bank-main`, quickstart):
   - contagem de testes por projeto com `dotnet test --solution src/backend/Bank.slnx -c Release`;
   - OpenAPI normalizado com `jq -S '.tags |= sort_by(.name)'`, salvo no scratchpad como
     `openapi-main.json`;
@@ -95,26 +95,26 @@ description: "Lista de tarefas da feature 022-modulo-cobrancas"
 
 **⚠️ CRITICAL**: as demais fases dependem desta.
 
-- [ ] T002 Criar `mcc/Bank.Modulos.Cobrancas.Contratos.csproj` no padrão de
+- [X] T002 Criar `mcc/Bank.Modulos.Cobrancas.Contratos.csproj` no padrão de
   `mtr/Bank.Modulos.Transferencias.Contratos` (só `Bank.SharedKernel`, sem pacotes; MOD-04).
-- [ ] T003 Criar `mco/Bank.Modulos.Cobrancas.csproj` no padrão de `mca/Bank.Modulos.Cartoes.csproj`:
+- [X] T003 Criar `mco/Bank.Modulos.Cobrancas.csproj` no padrão de `mca/Bank.Modulos.Cartoes.csproj`:
   - referências: contrato de Cobranças, contratos de Identidade, Contas e Cartões, `Bank.SharedKernel`,
     `Bank.SharedKernel.Infrastructure` e `Bank.SharedKernel.Web`; nenhum pacote novo (R16);
   - `InternalsVisibleTo` para `Bank.UnitTests`, `Bank.IntegrationTests` e `Bank.ArchitectureTests`;
   - `EmbeddedResource` para `Infrastructure/Persistencia/Sql/**/*.sql`.
-- [ ] T004 Incluir os dois projetos em `back/Bank.slnx` e os `COPY` dos `.csproj` em `back/Dockerfile`;
+- [X] T004 Incluir os dois projetos em `back/Bank.slnx` e os `COPY` dos `.csproj` em `back/Dockerfile`;
   referenciar o módulo em `api/Bank.Api.csproj`, `wrk/Bank.Worker.csproj` e nos três projetos de teste,
   e o contrato em `dom/Bank.Domain.csproj` (`Cobranca` usa `CobrancaId` até a T015; mesmo padrão dos
   contratos de Identidade, Contas, Transferências e Cartões), `app/Bank.Application.csproj` e
   `infra/Bank.Infrastructure.csproj`.
-- [ ] T005 Criar `mco/ModuloCobrancas.cs` (única classe pública do módulo), por enquanto com
+- [X] T005 Criar `mco/ModuloCobrancas.cs` (única classe pública do módulo), por enquanto com
   `AddModuloCobrancas`, `AddModuloCobrancasApi`, `AddModuloCobrancasWorker` e `MapModuloCobrancas`
   vazios, e as constantes `NomeMedidor = "Bank.Cartoes"`, `NomeMedidorProcessamento =
   "Bank.Processamento"` e `NomeFonteProcessamento = "Bank.Processamento"` (research R10).
-- [ ] T006 Acrescentar a linha de Cobranças **depois da de Cartões** em `api/Modulos/RegistroModulos.cs`
+- [X] T006 Acrescentar a linha de Cobranças **depois da de Cartões** em `api/Modulos/RegistroModulos.cs`
   (`AddModuloCobrancas().AddModuloCobrancasApi()` e `MapModuloCobrancas()`) e
   `wrk/Modulos/RegistroModulos.cs` (`AddModuloCobrancas().AddModuloCobrancasWorker()`) (research R12).
-- [ ] T007 `git mv dom/Cobrancas/CobrancaId.cs mcc/CobrancaId.cs`, namespace
+- [X] T007 `git mv dom/Cobrancas/CobrancaId.cs mcc/CobrancaId.cs`, namespace
   `Bank.Modulos.Cobrancas.Contratos`, continua `public readonly record struct CobrancaId(Guid Valor) :
   IIdentificador<CobrancaId>` com `De` e `Novo` (UUIDv7); trocar os usings no núcleo antigo, nos
   hosts, no módulo Cartões (se citar) e nos testes. Nenhum outro membro.
@@ -132,7 +132,7 @@ leitor e o consumidor de notificações usam só o contrato (research R3 a R5).
 `NotificarCobrancaPagaTests`, `NotificacoesCobrancaTests`, `TopologiaMensageriaTests` e
 `DadosSensiveisMensageriaTests` verdes sem mudança de asserção; payload igual ao da T001.
 
-- [ ] T008 [US3] `git mv infra/Mensageria/Contratos/CobrancaPagaV1.cs mcc/CobrancaPagaV1.cs`, agora
+- [X] T008 [US3] `git mv infra/Mensageria/Contratos/CobrancaPagaV1.cs mcc/CobrancaPagaV1.cs`, agora
   `public`, namespace do contrato, conforme [contracts/contrato-publico-cobrancas.md](contracts/contrato-publico-cobrancas.md):
   - constantes `Tipo = "cobranca.paga"`, `VersaoAtual = 1`, `TipoEventoValor = "CobrancaPaga"`;
   - propriedades na ordem `eventoId`, `tipoEvento`, `versao`, `cobrancaId`, `lojistaUsuarioId`,
@@ -140,28 +140,28 @@ leitor e o consumidor de notificações usam só o contrato (research R3 a R5).
     construtor"), `ocorridoEm`, `lojistaNome` ("opcional, omitido quando nulo");
   - `Json` com `JsonSerializerDefaults.Web` (mesmos valores de `JsonEventos.Opcoes`) e `Serializar()`;
   - o `De(CobrancaPaga)` sai do contrato (vira o conversor da T009).
-- [ ] T009 [US3] Criar `infra/Persistencia/EventoIntegracaoCobranca.cs` (interno; vai para o módulo na
+- [X] T009 [US3] Criar `infra/Persistencia/EventoIntegracaoCobranca.cs` (interno; vai para o módulo na
   T020): converte `CobrancaPaga` em `CobrancaPagaV1` e em `EventoDeIntegracao(EventoId, Tipo,
   VersaoAtual, payload, OcorridoEm)`, no padrão do conversor de Transferências em `mtr/`.
-- [ ] T010 [US3] `infra/Persistencia/CobrancaRepositorio.cs`: `Adicionar(ExecucaoPagamento)` deixa de
+- [X] T010 [US3] `infra/Persistencia/CobrancaRepositorio.cs`: `Adicionar(ExecucaoPagamento)` deixa de
   adicionar `EventoOutbox` e passa a chamar `ISaidaDeEventos.Adicionar(EventoIntegracaoCobranca.De(...))`
   na mesma unidade de trabalho; remover `EventoOutbox.De(CobrancaPaga)` de `infra/Mensageria/EventoOutbox.cs`.
-- [ ] T011 [US3] Núcleo antigo pelo contrato (research R4):
+- [X] T011 [US3] Núcleo antigo pelo contrato (research R4):
   - `infra/Mensageria/LeitorCobrancaPaga.cs`: `CobrancaPagaV1.Tipo`, `.VersaoAtual` e `.Json`;
   - `infra/Mensageria/ConsumidorNotificacoesCobranca.cs`: `CobrancaPagaV1.Tipo`;
   - `app/Abstracoes/INotificadorCobranca.cs` (`NotificacaoCobranca`) e
     `app/Notificacoes/NotificarCobrancaPaga.cs`: `CobrancaId` do contrato;
   - `TopologiaMensageria.Cobrancas`, fila `notificacoes.cobrancas.fila` e publicador sem mudança.
-- [ ] T012 [P] [US3] Ajustar só as referências de `ut/Infrastructure/ContratoEventosTests.cs`,
+- [X] T012 [P] [US3] Ajustar só as referências de `ut/Infrastructure/ContratoEventosTests.cs`,
   `ut/Infrastructure/EventoOutboxTests.cs` (cobrança pelo conversor `EventoIntegracaoCobranca`),
   `ut/Infrastructure/LeitorCobrancaPagaTests.cs` e `ut/Application/NotificarCobrancaPagaTests.cs`.
-- [ ] T013 [US3] Verificar:
+- [X] T013 [US3] Verificar:
   - `git grep -n "Bank.Domain.Cobrancas" -- back/src/Bank.Infrastructure/Mensageria back/src/Bank.Application/Notificacoes back/src/Bank.Application/Abstracoes/INotificadorCobranca.cs`
     vazio;
   - payload igual ao da T001;
   - build e suíte verdes, com `NotificacoesCobrancaTests` e `PagamentoCobrancaTests` sem mudança de
     asserção.
-- [ ] T014 [US3] Commit `refactor(cobrancas): contrato público e evento cobranca.paga pela saída de eventos`.
+- [X] T014 [US3] Commit `refactor(cobrancas): contrato público e evento cobranca.paga pela saída de eventos`.
 
 **Checkpoint**: o núcleo antigo só conhece Cobranças pelo contrato; o evento segue igual.
 

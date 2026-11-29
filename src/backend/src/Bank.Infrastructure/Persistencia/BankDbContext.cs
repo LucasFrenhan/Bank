@@ -2,6 +2,7 @@ using Bank.Domain.Cobrancas;
 using Bank.Domain.Notificacoes;
 using Bank.Domain.Recebiveis;
 using Bank.Infrastructure.Mensageria;
+using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;

@@ -1,5 +1,6 @@
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Recebiveis;
+using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 
 namespace Bank.Application.Abstracoes;
