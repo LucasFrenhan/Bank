@@ -670,7 +670,7 @@ histórico próprio, sem FK nem consulta atravessando schemas (research R13, R14
   - conferir saldos por carteira, `last_value` da sequência, schemas e FKs.
 - [X] T080 Testes e2e com os prazos de sessão do CI (quickstart, passo 5). O resultado deve ser o
   mesmo da spec 018: 119 testes passam e 13 são pulados.
-- [ ] T081 Fechamento:
+- [X] T081 Fechamento:
   - comentar na #67 o que foi migrado (quickstart, passo 6);
   - marcar na #63 os checkboxes efetivamente concluídos;
   - pôr `**Status**: Implemented` em `spec.md`;
