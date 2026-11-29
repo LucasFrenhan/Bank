@@ -1,6 +1,7 @@
 using System.Net;
 using Bank.Domain.Notificacoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using RabbitMQ.Client;

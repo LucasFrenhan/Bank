@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Identidade.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -46,6 +47,16 @@ public class BankApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         _ = Server; // garante a API iniciada (e as migrations aplicadas)
         return new BankDbContext(new DbContextOptionsBuilder<BankDbContext>().UseNpgsql(ConnectionString).Options);
+    }
+
+    /// <summary>
+    /// Abre um contexto de Identidade direto no banco desta fábrica: usuários, sessões e credenciais
+    /// (specs/018-modulo-identidade, research R11).
+    /// </summary>
+    internal IdentidadeDbContext CriarContextoIdentidade()
+    {
+        _ = Server;
+        return new IdentidadeDbContext(new DbContextOptionsBuilder<IdentidadeDbContext>().UseNpgsql(ConnectionString).Options);
     }
 
     /// <summary>Escopo de serviços da API (para obter serviços registrados nos testes).</summary>

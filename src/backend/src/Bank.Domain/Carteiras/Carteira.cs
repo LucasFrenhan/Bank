@@ -1,5 +1,5 @@
 using Bank.Domain.Bancos;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
 namespace Bank.Domain.Carteiras;
@@ -39,7 +39,11 @@ public sealed class Carteira
     public ContaBancaria ContaBancaria =>
         ContaBancaria.Reconstituir(CodigoBanco, Agencia, NumeroConta, DigitoConta, TipoContaBancaria);
 
-    internal static Carteira Criar(UsuarioId usuarioId, ContaBancaria conta, decimal saldoInicial, DateTimeOffset agora)
+    /// <summary>
+    /// Carteira de um usuário recém-cadastrado, criada pelo cadastro na mesma transação do usuário
+    /// (specs/018-modulo-identidade, research R6). O usuário é referenciado só pelo identificador.
+    /// </summary>
+    public static Carteira Criar(UsuarioId usuarioId, ContaBancaria conta, decimal saldoInicial, DateTimeOffset agora)
     {
         ArgumentNullException.ThrowIfNull(conta);
         if (conta.CodigoBanco != Banco.CodigoOneBank)

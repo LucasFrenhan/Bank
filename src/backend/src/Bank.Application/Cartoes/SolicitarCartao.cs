@@ -2,7 +2,7 @@ using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
 using Bank.Application.Transferencias;
 using Bank.Domain.Cartoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
 using Microsoft.Extensions.Logging;
@@ -21,9 +21,9 @@ public sealed record MeuCartao(Cartao Cartao, Bandeira Bandeira, decimal Compras
 /// </summary>
 public sealed partial class SolicitarCartao(
     ICartaoRepositorio cartoes,
-    IUsuarioConsultas usuarios,
+    IConsultasIdentidade usuarios,
     IDadosCartao dadosCartao,
-    IUnidadeDeTrabalho unidade,
+    IUnidadeDeTrabalhoNucleo unidade,
     IOptionsMonitor<CartoesOptions> opcoes,
     CalendarioBrasilia calendario,
     TimeProvider relogio,
@@ -49,7 +49,7 @@ public sealed partial class SolicitarCartao(
         var titular = await usuarios.ObterTitularAsync(comando.UsuarioId, cancellationToken);
         if (titular is null)
         {
-            return Resultado.Falha<MeuCartao>(ErrosUsuario.NaoEncontrado);
+            return Resultado.Falha<MeuCartao>(ErrosIdentidade.UsuarioNaoEncontrado);
         }
 
         var agora = relogio.AgoraEmMicrossegundos();

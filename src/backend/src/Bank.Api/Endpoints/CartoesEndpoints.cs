@@ -1,8 +1,7 @@
 using System.Security.Claims;
 using Bank.Api.ErrorHandling;
-using Bank.Api.Seguranca;
 using Bank.Application.Cartoes;
-using Bank.Domain.Permissoes;
+using Bank.Modulos.Identidade.Contratos;
 
 namespace Bank.Api.Endpoints;
 
@@ -14,7 +13,7 @@ public static class CartoesEndpoints
     public static IEndpointRouteBuilder MapCartoesEndpoints(this IEndpointRouteBuilder app)
     {
         var grupo = app.MapGroup(Grupo).WithTags("Cartões")
-            .RequireAuthorization(AutenticacaoExtensions.PoliticaUsuarioAutenticado, PoliticasAutorizacao.Nome(Permissao.UsarCartaoCredito));
+            .RequireAuthorization(PoliticasIdentidade.UsuarioAutenticado, PoliticasIdentidade.Permissao(Permissao.UsarCartaoCredito));
 
         grupo.MapPost("/", SolicitarAsync)
             .WithName("SolicitarCartao")

@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Text.Json;
 using Bank.Application.Abstracoes;
 using Bank.Domain.Cobrancas;
-using Bank.Domain.Usuarios;
 using Bank.Infrastructure.Mensageria.Contratos;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using RabbitMQ.Client;
 

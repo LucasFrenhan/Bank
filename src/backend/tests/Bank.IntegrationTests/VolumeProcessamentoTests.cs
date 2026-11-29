@@ -18,11 +18,11 @@ public class VolumeProcessamentoTests(CartoesApiFactory factory) : IClassFixture
         await using var contexto = factory.CriarContexto();
         await contexto.Database.ExecuteSqlRawAsync(
             """
-            INSERT INTO usuarios (id, nome_completo, email, documento, tipo_conta, senha_hash, criado_em)
+            INSERT INTO identidade.usuarios (id, nome_completo, email, documento, tipo_conta, senha_hash, criado_em)
             SELECT uuidv7(), 'PF ' || i, 'volume' || i || '@exemplo.com.br', lpad(i::text, 11, '0'), 'PessoaFisica', 'x', now() FROM generate_series(1, 1000) i;
 
             INSERT INTO cartoes (id, usuario_id, codigo_bandeira, nome_impresso, ultimos_digitos, validade_ano, validade_mes, variacao, impressao_digital, limite_total, limite_utilizado, criado_em)
-            SELECT uuidv7(), id, '001', upper(nome_completo), '0000', 2040, 1, 0, documento, 5000, 10, now() FROM usuarios WHERE email LIKE 'volume%';
+            SELECT uuidv7(), id, '001', upper(nome_completo), '0000', 2040, 1, 0, documento, 5000, 10, now() FROM identidade.usuarios WHERE email LIKE 'volume%';
 
             INSERT INTO faturas (id, cartao_id, competencia, inicio, fechamento, vencimento, total)
             SELECT uuidv7(), id, '2027-03-01', '2027-02-08', '2027-03-07', '2027-03-10', 0 FROM cartoes;

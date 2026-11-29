@@ -1,25 +1,23 @@
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
+using Bank.SharedKernel.Aplicacao;
+using Bank.SharedKernel.Web;
 
 namespace Bank.Api.ErrorHandling;
 
 /// <summary>
-/// Traduz falhas tipadas da Application em <c>ProblemDetails</c> com <c>type</c> estável
-/// <c>urn:bank:problema:&lt;codigo&gt;</c> (constituição, Princípio III; research R6;
-/// contracts/usuarios-carteiras-api.md). O <c>detail</c> nunca repete dados enviados.
+/// Tradução de falhas em <c>ProblemDetails</c> nos endpoints do host (constituição, Princípio III; research R6;
+/// contracts/usuarios-carteiras-api.md). A lógica é a comum de <see cref="ResultadoHttp"/>
+/// (specs/018-modulo-identidade, research R10); aqui ficam os títulos dos códigos do núcleo antigo, somados aos que
+/// Identidade publica no contrato.
 /// </summary>
 public static class ResultadoHttpExtensions
 {
-    public const string PrefixoTipo = "urn:bank:problema:";
+    public const string PrefixoTipo = ResultadoHttp.PrefixoTipo;
 
-    private static readonly Dictionary<string, string> Titulos = new(StringComparer.Ordinal)
+    private static readonly TitulosProblema TitulosNucleo = new(new Dictionary<string, string>
     {
-        [Erro.CodigoValidacao] = "Dados inválidos",
-        ["email-ja-cadastrado"] = "E-mail já cadastrado",
-        ["documento-ja-cadastrado"] = "Documento já cadastrado",
-        ["credenciais-invalidas"] = "Credenciais inválidas",
-        ["nao-autenticado"] = "Não autenticado", // renovação recusada (specs/016-sessao-refresh-token, FR-010)
         ["carteira-nao-encontrada"] = "Carteira não encontrada",
-        ["usuario-nao-encontrado"] = "Usuário não encontrado",
         ["destinatario-nao-encontrado"] = "Destinatário não encontrado",
         ["autotransferencia"] = "Transferência para a própria conta",
         ["saldo-insuficiente"] = "Saldo insuficiente",
@@ -38,52 +36,12 @@ public static class ResultadoHttpExtensions
         ["fatura-nao-disponivel"] = "Fatura não disponível para pagamento",
         ["recebivel-nao-encontrado"] = "Recebível não encontrado",
         ["recebivel-nao-antecipavel"] = "Recebível não pode ser antecipado",
-    };
+    });
 
-    public static string Tipo(string codigo) => PrefixoTipo + codigo;
+    private static readonly TitulosProblema Titulos = TitulosNucleo.Combinar(ErrosIdentidade.Titulos);
+
+    public static string Tipo(string codigo) => ResultadoHttp.Tipo(codigo);
 
     /// <summary>Converte os erros de uma falha na resposta HTTP correspondente.</summary>
-    public static IResult ParaProblema(this Resultado resultado)
-    {
-        ArgumentNullException.ThrowIfNull(resultado);
-
-        if (resultado.Sucesso)
-        {
-            throw new InvalidOperationException("Somente falhas são convertidas em ProblemDetails.");
-        }
-
-        var erros = resultado.Erros;
-
-        if (erros.Any(e => e.Tipo == TipoErro.Validacao))
-        {
-            var porCampo = erros
-                .Where(e => e.Tipo == TipoErro.Validacao)
-                .GroupBy(e => e.Campo ?? string.Empty, StringComparer.Ordinal)
-                .ToDictionary(g => g.Key, g => g.Select(e => e.Mensagem).ToArray(), StringComparer.Ordinal);
-
-            return TypedResults.ValidationProblem(
-                porCampo,
-                detail: "Um ou mais campos são inválidos.",
-                title: Titulos[Erro.CodigoValidacao],
-                type: Tipo(Erro.CodigoValidacao));
-        }
-
-        var erro = erros[0];
-        return TypedResults.Problem(
-            detail: erro.Mensagem,
-            statusCode: Status(erro.Tipo),
-            title: Titulos.GetValueOrDefault(erro.Codigo, erro.Codigo),
-            type: Tipo(erro.Codigo),
-            extensions: erro.Detalhes is null ? null : new Dictionary<string, object?>(erro.Detalhes, StringComparer.Ordinal));
-    }
-
-    private static int Status(TipoErro tipo) => tipo switch
-    {
-        TipoErro.Validacao => StatusCodes.Status400BadRequest,
-        TipoErro.Conflito => StatusCodes.Status409Conflict,
-        TipoErro.NaoAutorizado => StatusCodes.Status401Unauthorized,
-        TipoErro.NaoEncontrado => StatusCodes.Status404NotFound,
-        TipoErro.RegraDeNegocio => StatusCodes.Status422UnprocessableEntity,
-        _ => StatusCodes.Status500InternalServerError,
-    };
+    public static IResult ParaProblema(this Resultado resultado) => resultado.ParaProblema(Titulos);
 }

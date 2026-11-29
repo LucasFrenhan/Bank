@@ -1,7 +1,8 @@
 using Bank.Application.Faturas;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel.Aplicacao;
 
 namespace Bank.UnitTests.Application;
@@ -15,7 +16,7 @@ public sealed class PagarFaturaTests : IDisposable
 
     public void Dispose() => _banco.Dispose();
 
-    private (Usuario Pf, Cartao Cartao) ComFaturaDisponivel(decimal valor = 1000m, decimal saldo = 5000m)
+    private (UsuarioComCarteira Pf, Cartao Cartao) ComFaturaDisponivel(decimal valor = 1000m, decimal saldo = 5000m)
     {
         var (pf, cartao, _) = _banco.CriarPfComCartao(saldo: saldo);
         var compra = _banco.Comprar(cartao, _banco.CriarPj(), valor).Compra;
@@ -27,7 +28,7 @@ public sealed class PagarFaturaTests : IDisposable
 
     private void Dia(int dia) => _banco.Relogio.Agora = new DateTimeOffset(2026, 12, dia, 12, 0, 0, TimeSpan.Zero);
 
-    private Task<Bank.SharedKernel.Resultado<DetalheFatura>> PagarAsync(Usuario pf, string competencia = "2026-12", Guid? chave = null) =>
+    private Task<Bank.SharedKernel.Resultado<DetalheFatura>> PagarAsync(UsuarioComCarteira pf, string competencia = "2026-12", Guid? chave = null) =>
         _banco.PagarFatura().ExecutarAsync(new PagarFaturaComando(pf.Id, competencia, (chave ?? Guid.NewGuid()).ToString()), Ct);
 
     [Fact]

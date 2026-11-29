@@ -1,6 +1,7 @@
 using System.Globalization;
 using Bank.Domain.Notificacoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
 
 namespace Bank.UnitTests.Domain;

@@ -3,7 +3,6 @@ using Bank.Api.ErrorHandling;
 using Bank.Api.Modulos;
 using Bank.Api.Observability;
 using Bank.Api.OpenApi;
-using Bank.Api.Seguranca;
 using Bank.Api.Testing;
 using Bank.Application;
 using Bank.Application.Transferencias;
@@ -18,7 +17,6 @@ builder.Services
     .AddApplication(ambienteDeProducao: builder.Environment.IsProduction())
     .AddInfrastructure(builder.Configuration)
     .AddTratamentoDeErros()
-    .AddAutenticacaoJwt()
     .AddDocumentacaoApi()
     .AddHealthEndpoints()
     .AddModulos(builder.Configuration);
@@ -35,15 +33,14 @@ app.UseAuthorization();
 app.MapDocumentacaoApi();
 app.MapHealthEndpoints();
 app.MapAutenticacaoEndpoints();
+app.MapModulos(); // logo depois do cadastro: login, renovação, saída e /usuarios/me (specs/018-modulo-identidade, R9)
 app.MapCarteirasEndpoints();
-app.MapUsuariosEndpoints();
 app.MapTransferenciasEndpoints();
 app.MapCartoesEndpoints();
 app.MapCobrancasEndpoints();
 app.MapFaturasEndpoints();
 app.MapRecebiveisEndpoints();
 app.MapTestEndpoints();
-app.MapModulos();
 
 await app.RunAsync();
 

@@ -1,8 +1,10 @@
 using System.Security.Cryptography;
 using System.Text;
 using Bank.Application.Abstracoes;
-using Bank.Application.Autenticacao;
-using Bank.Domain.Sessoes;
+using Bank.Modulos.Identidade.Application.Abstracoes;
+using Bank.Modulos.Identidade.Application.Autenticacao;
+using Bank.Modulos.Identidade.Domain.Sessoes;
+using Bank.SharedKernel.Aplicacao;
 using Microsoft.Extensions.Options;
 
 namespace Bank.UnitTests.Application;
@@ -49,7 +51,7 @@ internal sealed class GeradorFalso : IGeradorCredencial
     public static HashCredencial Hash(string valor) => HashCredencial.De(SHA256.HashData(Encoding.UTF8.GetBytes(valor)));
 }
 
-/// <summary>Transação observável: conta inícios, confirmações e desfazimentos.</summary>
+/// <summary>Unidade de trabalho genérica observável: conta inícios, confirmações e desfazimentos (specs/018, research R3).</summary>
 internal sealed class UnidadeFalsa : IUnidadeDeTrabalho
 {
     public int Inicios { get; private set; }
@@ -64,10 +66,13 @@ internal sealed class UnidadeFalsa : IUnidadeDeTrabalho
         return Task.CompletedTask;
     }
 
-    public Task<ResultadoGravacao> ConfirmarAsync(CancellationToken cancellationToken)
+    /// <summary>Restrição única violada na confirmação (nenhuma é esperada nas sessões).</summary>
+    public string? DuplicidadeForcada { get; set; }
+
+    public Task<Confirmacao> ConfirmarAsync(CancellationToken cancellationToken)
     {
         Confirmacoes++;
-        return Task.FromResult(ResultadoGravacao.Ok);
+        return Task.FromResult(DuplicidadeForcada is { } restricao ? Confirmacao.Duplicidade(restricao) : Confirmacao.Ok);
     }
 
     public Task DesfazerAsync(CancellationToken cancellationToken)

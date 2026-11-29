@@ -3,7 +3,7 @@ using Bank.Application.Observabilidade;
 using Bank.Application.Transferencias;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
 using Microsoft.Extensions.Logging;
@@ -35,9 +35,9 @@ public sealed partial class PagarCobranca(
     ICobrancaRepositorio cobrancas,
     ICartaoRepositorio cartoes,
     IFaturaRepositorio faturas,
-    IUsuarioConsultas usuarios,
+    IConsultasIdentidade usuarios,
     IDadosCartao dadosCartao,
-    IUnidadeDeTrabalho unidade,
+    IUnidadeDeTrabalhoNucleo unidade,
     CalendarioBrasilia calendario,
     TimeProvider relogio,
     MetricasCartoes metricas,

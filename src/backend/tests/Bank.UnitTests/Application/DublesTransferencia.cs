@@ -1,18 +1,20 @@
 using Bank.Application.Abstracoes;
 using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.SharedKernel;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Bank.UnitTests.Application;
 
 /// <summary>Banco em memória para os casos de uso de transferência.</summary>
-internal sealed class BancoFalso : ICarteiraConsultas, IUsuarioConsultas, ITransferenciaRepositorio, IUnidadeDeTransferencia
+internal sealed class BancoFalso : ICarteiraConsultas, IConsultasIdentidade, ITransferenciaRepositorio, IUnidadeDeTransferencia
 {
     private static readonly DateTimeOffset Agora = new(2026, 11, 17, 18, 0, 0, TimeSpan.Zero);
 
-    public List<Usuario> Usuarios { get; } = [];
+    public List<UsuarioComCarteira> Usuarios { get; } = [];
 
     public List<ExecucaoTransferencia> Gravadas { get; } = [];
 
@@ -30,9 +32,9 @@ internal sealed class BancoFalso : ICarteiraConsultas, IUsuarioConsultas, ITrans
 
     public int Desfeitas { get; private set; }
 
-    public Usuario Criar(string nome, string documento, TipoConta tipo, decimal saldo)
+    public UsuarioComCarteira Criar(string nome, string documento, TipoConta tipo, decimal saldo)
     {
-        var usuario = Usuario.Criar(nome, Email.Criar($"{Guid.NewGuid():N}@exemplo.com.br").Valor, Documento.Criar(documento, tipo).Valor, "hash", ContasDeTeste.Corrente(Usuarios.Count + 1), saldo, Agora);
+        var usuario = UsuarioComCarteira.Criar(nome, Email.Criar($"{Guid.NewGuid():N}@exemplo.com.br").Valor, Documento.Criar(documento, tipo).Valor, "hash", ContasDeTeste.Corrente(Usuarios.Count + 1), saldo, Agora);
         Usuarios.Add(usuario);
         return usuario;
     }
@@ -43,17 +45,28 @@ internal sealed class BancoFalso : ICarteiraConsultas, IUsuarioConsultas, ITrans
         return Task.FromResult(u is null ? null : new DadosCarteira(u.Carteira.Id, u.Id, u.NomeCompleto, u.TipoConta, u.Carteira.Saldo, u.Carteira.Moeda, u.Carteira.AtualizadoEm, new DadosContaBancaria(u.Carteira.CodigoBanco, "One Bank", u.Carteira.Agencia, u.Carteira.NumeroConta, u.Carteira.DigitoConta, u.Carteira.TipoContaBancaria)));
     }
 
-    public Task<DadosTitular?> ObterTitularAsync(UsuarioId usuarioId, CancellationToken cancellationToken)
+    private static TitularIdentidade Titular(UsuarioComCarteira u) => new(u.Id, u.NomeCompleto, u.Email, u.Documento, u.TipoConta, Agora);
+
+    public Task<TitularIdentidade?> ObterTitularAsync(UsuarioId usuarioId, CancellationToken cancellationToken)
     {
         var u = Usuarios.Find(x => x.Id == usuarioId);
-        return Task.FromResult(u is null ? null : new DadosTitular(u.Id, u.NomeCompleto, u.Email, u.Documento, u.TipoConta, Agora));
+        return Task.FromResult(u is null ? null : Titular(u));
     }
 
-    public Task<Destinatario?> ObterDestinatarioAsync(string documento, CancellationToken cancellationToken)
+    public Task<UsuarioEncontrado?> ObterPorDocumentoAsync(string documento, CancellationToken cancellationToken)
     {
         var u = Usuarios.Find(x => x.Documento == documento);
-        return Task.FromResult(u is null ? null : new Destinatario(u.Id, u.Carteira.Id, u.NomeCompleto, u.Documento, u.TipoConta));
+        return Task.FromResult(u is null ? null : new UsuarioEncontrado(u.Id, u.NomeCompleto, u.Documento, u.TipoConta));
     }
+
+    public Task<IReadOnlyDictionary<UsuarioId, TitularIdentidade>> ObterTitularesAsync(IReadOnlyCollection<UsuarioId> usuarios, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<UsuarioId, TitularIdentidade>>(
+            Usuarios.Where(u => usuarios.Contains(u.Id)).ToDictionary(u => u.Id, Titular));
+
+    public Resultado<string> NormalizarDocumento(string? documento, string campo) =>
+        Documento.CriarSemTipo(documento, campo) is var d && d.Sucesso ? Resultado.Ok(d.Valor.Valor) : Resultado.Falha<string>(d.Erros);
+
+    public string OcultarDocumento(string documento) => Documento.Ocultar(documento);
 
     public Task<Comprovante?> ObterComprovantePorChaveAsync(CarteiraId carteiraOrigemId, Guid chaveIdempotencia, CancellationToken cancellationToken) =>
         Comprovante(Gravadas.Find(x => x.Transferencia.CarteiraOrigemId == carteiraOrigemId && x.Transferencia.ChaveIdempotencia == chaveIdempotencia));

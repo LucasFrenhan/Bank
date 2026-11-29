@@ -1,6 +1,6 @@
 using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -21,7 +21,7 @@ internal sealed class LancamentoFaturaConfiguracao : IEntityTypeConfiguration<La
         builder.Property(l => l.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(l => l.FaturaId).HasColumnName("fatura_id").IsRequired();
         builder.Property(l => l.CompraId).HasColumnName("compra_id").IsRequired();
-        builder.Property(l => l.Estabelecimento).HasColumnName("estabelecimento").HasMaxLength(Usuario.TamanhoMaximoNome).IsRequired();
+        builder.Property(l => l.Estabelecimento).HasColumnName("estabelecimento").HasMaxLength(TitularIdentidade.TamanhoMaximoNome).IsRequired();
         builder.Property(l => l.Descricao).HasColumnName("descricao").HasMaxLength(Cobranca.TamanhoMaximoDescricao).IsRequired();
         builder.Property(l => l.Valor).HasColumnName("valor").HasColumnType("numeric(18,2)").IsRequired();
         builder.Property(l => l.DataCompra).HasColumnName("data_compra").IsRequired();

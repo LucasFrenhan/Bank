@@ -1,6 +1,6 @@
 using Bank.Domain.Cartoes;
 using Bank.Domain.Recebiveis;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
 namespace Bank.Domain.Cobrancas;

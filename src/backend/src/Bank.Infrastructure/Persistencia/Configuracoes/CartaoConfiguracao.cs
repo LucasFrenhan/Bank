@@ -1,5 +1,5 @@
 using Bank.Domain.Cartoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -29,7 +29,7 @@ internal sealed class CartaoConfiguracao : IEntityTypeConfiguration<Cartao>
         builder.Property(c => c.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(c => c.UsuarioId).HasColumnName("usuario_id").IsRequired();
         builder.Property(c => c.CodigoBandeira).HasColumnName("codigo_bandeira").HasColumnType("char(3)").IsRequired();
-        builder.Property(c => c.NomeImpresso).HasColumnName("nome_impresso").HasMaxLength(Usuario.TamanhoMaximoNome).IsRequired();
+        builder.Property(c => c.NomeImpresso).HasColumnName("nome_impresso").HasMaxLength(TitularIdentidade.TamanhoMaximoNome).IsRequired();
         builder.Property(c => c.UltimosDigitos).HasColumnName("ultimos_digitos").HasColumnType("char(4)").IsRequired();
         builder.Property(c => c.ValidadeAno).HasColumnName("validade_ano").IsRequired();
         builder.Property(c => c.ValidadeMes).HasColumnName("validade_mes").IsRequired();
@@ -45,8 +45,6 @@ internal sealed class CartaoConfiguracao : IEntityTypeConfiguration<Cartao>
         builder.HasIndex(c => c.ImpressaoDigital).IsUnique().HasDatabaseName(IndiceImpressaoDigital);
         builder.HasIndex(c => c.CodigoBandeira).HasDatabaseName("ix_cartoes_codigo_bandeira");
 
-        builder.HasOne<Usuario>().WithMany().HasForeignKey(c => c.UsuarioId)
-            .HasConstraintName("fk_cartoes_usuarios").OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Bandeira>().WithMany().HasForeignKey(c => c.CodigoBandeira)
             .HasConstraintName("fk_cartoes_bandeiras").OnDelete(DeleteBehavior.Restrict);
     }

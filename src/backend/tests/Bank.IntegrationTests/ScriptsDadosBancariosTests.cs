@@ -72,7 +72,7 @@ public class ScriptsDadosBancariosTests(BankApiFactory factory) : IClassFixture<
     public async Task ContaPoupanca_TitularUnicoEntraEVePoupancaNoOneBank()
     {
         await GarantirScriptsAsync();
-        await using (var contexto = factory.CriarContexto())
+        await using (var contexto = factory.CriarContextoIdentidade())
         {
             Assert.Equal(1, await contexto.Usuarios.CountAsync(u => u.Email == EmailPoupanca, Ct));
         }

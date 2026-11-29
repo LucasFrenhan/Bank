@@ -32,7 +32,7 @@ public class FaturasTests(CartoesApiFactory factory) : IClassFixture<CartoesApiF
         var lista = await GetOkAsync(client, cartao.Conta.Token, Faturas);
         Assert.Equal("2027-12", Assert.Single(lista.GetProperty("itens").EnumerateArray()).GetProperty("competencia").GetString());
         await using var contexto = factory.CriarContexto();
-        Assert.Empty(contexto.Faturas.Where(f => contexto.Cartoes.Any(c => c.Id == f.CartaoId && c.UsuarioId == Bank.Domain.Usuarios.UsuarioId.De(cartao.Conta.UsuarioId))));
+        Assert.Empty(contexto.Faturas.Where(f => contexto.Cartoes.Any(c => c.Id == f.CartaoId && c.UsuarioId == Bank.Modulos.Identidade.Contratos.UsuarioId.De(cartao.Conta.UsuarioId))));
     }
 
     [Fact]

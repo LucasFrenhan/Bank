@@ -1,6 +1,7 @@
 using Bank.Application.Abstracoes;
 using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bank.Infrastructure.Persistencia;
@@ -8,9 +9,10 @@ namespace Bank.Infrastructure.Persistencia;
 /// <summary>
 /// Leitura de transferências gravadas: idempotência (specs/006-transferencias, R4) e consulta por
 /// identificador (specs/008-consulta-transferencia, R1) e soma do dia (specs/009, R3). Uma única projeção garante o mesmo
-/// comprovante nos dois casos; os documentos saem sem máscara.
+/// comprovante nos dois casos; os documentos saem sem máscara. Pagador e recebedor vêm do contrato de Identidade, sem
+/// join entre schemas (specs/018-modulo-identidade, research R7).
 /// </summary>
-internal sealed class TransferenciaRepositorio(BankDbContext contexto) : ITransferenciaRepositorio
+internal sealed class TransferenciaRepositorio(BankDbContext contexto, IConsultasIdentidade identidade) : ITransferenciaRepositorio
 {
     public Task<Comprovante?> ObterComprovantePorChaveAsync(CarteiraId carteiraOrigemId, Guid chaveIdempotencia, CancellationToken cancellationToken) =>
         ObterAsync(contexto.Transferencias.Where(t => t.CarteiraOrigemId == carteiraOrigemId && t.ChaveIdempotencia == chaveIdempotencia), cancellationToken);
@@ -28,23 +30,17 @@ internal sealed class TransferenciaRepositorio(BankDbContext contexto) : ITransf
         var dados = await (
             from t in transferencias.AsNoTracking()
             join origem in contexto.Carteiras on t.CarteiraOrigemId equals origem.Id
-            join pagador in contexto.Usuarios on origem.UsuarioId equals pagador.Id
             join destino in contexto.Carteiras on t.CarteiraDestinoId equals destino.Id
-            join recebedor in contexto.Usuarios on destino.UsuarioId equals recebedor.Id
-            select new
-            {
-                Transferencia = t,
-                PagadorId = pagador.Id,
-                PagadorNome = pagador.NomeCompleto,
-                PagadorDocumento = pagador.Documento,
-                RecebedorId = recebedor.Id,
-                RecebedorNome = recebedor.NomeCompleto,
-                RecebedorDocumento = recebedor.Documento,
-                recebedor.TipoConta,
-            })
+            select new { Transferencia = t, PagadorId = origem.UsuarioId, RecebedorId = destino.UsuarioId })
             .SingleOrDefaultAsync(cancellationToken);
 
         if (dados is null)
+        {
+            return null;
+        }
+
+        var titulares = await identidade.ObterTitularesAsync([dados.PagadorId, dados.RecebedorId], cancellationToken);
+        if (!titulares.TryGetValue(dados.PagadorId, out var pagador) || !titulares.TryGetValue(dados.RecebedorId, out var recebedor))
         {
             return null;
         }
@@ -53,8 +49,8 @@ internal sealed class TransferenciaRepositorio(BankDbContext contexto) : ITransf
         return new Comprovante(
             transferencia.Id,
             transferencia.ChaveIdempotencia,
-            new PagadorComprovante(dados.PagadorId, dados.PagadorNome, dados.PagadorDocumento),
-            new RecebedorComprovante(dados.RecebedorId, dados.RecebedorNome, dados.RecebedorDocumento, dados.TipoConta),
+            new PagadorComprovante(dados.PagadorId, pagador.NomeCompleto, pagador.Documento),
+            new RecebedorComprovante(dados.RecebedorId, recebedor.NomeCompleto, recebedor.Documento, recebedor.TipoConta),
             transferencia.Valor,
             transferencia.Descricao,
             transferencia.Status,

@@ -19,4 +19,13 @@ internal sealed class CarteiraRepositorio(BankDbContext contexto) : ICarteiraRep
     }
 
     public void Adicionar(Lancamento lancamento) => contexto.Lancamentos.Add(lancamento);
+
+    public void AdicionarNova(Carteira carteira, Lancamento? abertura)
+    {
+        contexto.Carteiras.Add(carteira);
+        if (abertura is not null)
+        {
+            contexto.Lancamentos.Add(abertura);
+        }
+    }
 }

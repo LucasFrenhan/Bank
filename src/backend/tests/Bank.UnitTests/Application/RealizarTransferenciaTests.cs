@@ -1,7 +1,8 @@
 using Bank.Application.Observabilidade;
 using Bank.Application.Transferencias;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -16,8 +17,8 @@ public sealed class RealizarTransferenciaTests : IDisposable
     private readonly BancoFalso _banco = new();
     private readonly MetricasCapturadasTransferencias _metricas = new();
     private readonly RealizarTransferencia _casoDeUso;
-    private readonly Usuario _pf;
-    private readonly Usuario _pj;
+    private readonly UsuarioComCarteira _pf;
+    private readonly UsuarioComCarteira _pj;
 
     /// <summary>Sem limites por padrão; os testes da spec 009 configuram os valores.</summary>
     private readonly LimitesTransferenciaOptions _limites = new();

@@ -1,6 +1,8 @@
-using Bank.Application.Autenticacao;
-using Bank.Domain.Sessoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Application.Autenticacao;
+using Bank.Modulos.Identidade.Application.Observabilidade;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Microsoft.Extensions.Logging;
 
 namespace Bank.UnitTests.Application;
@@ -14,6 +16,7 @@ public sealed class RenovarSessaoTests : IDisposable
     private readonly SessoesFalsas _sessoes = new();
     private readonly GeradorFalso _gerador = new();
     private readonly UnidadeFalsa _unidade = new();
+    private readonly CarteiraDoTitularFalsa _carteiras = new();
     private readonly RelogioManual _relogio = new(Inicio);
     private readonly MetricasCapturadas _metricas = new();
     private readonly LogsCapturados<RenovarSessao> _logs = new();
@@ -24,14 +27,12 @@ public sealed class RenovarSessaoTests : IDisposable
     public RenovarSessaoTests()
     {
         _casoDeUso = new RenovarSessao(
-            _sessoes, _usuarios, _gerador, new EmissorFalso(), _unidade, OpcoesSessao.Monitor(), _relogio, _metricas.Metricas, _logs);
+            _sessoes, _usuarios, _gerador, new EmissorFalso(), _unidade, _carteiras, OpcoesSessao.Monitor(), _relogio, _metricas.Metricas, _logs);
         _usuario = Usuario.Criar(
             "Lucas Silva",
             Email.Criar("lucas@exemplo.com.br").Valor,
             Documento.Criar("52998224725", TipoConta.PessoaFisica).Valor,
             "hash",
-            ContasDeTeste.Corrente(),
-            10m,
             Inicio);
         _usuarios.Usuarios.Add(_usuario);
         _sessao = Sessao.Iniciar(_usuario.Id, GeradorFalso.Hash("inicial"), Inicio, OpcoesSessao.Padrao().Limites());
@@ -55,6 +56,17 @@ public sealed class RenovarSessaoTests : IDisposable
         Assert.Equal(28800 - 300, resultado.Valor.SessaoExpiraEmSegundos);
         Assert.Equal((1, 1, 0), (_unidade.Inicios, _unidade.Confirmacoes, _unidade.Desfeitas));
         AssertRenovacao("sucesso");
+    }
+
+    /// <summary>Sem carteira, nada é gravado e nenhum token é emitido (specs/018-modulo-identidade, research R5).</summary>
+    [Fact]
+    public async Task UsuarioSemCarteira_DesfazEFalhaSemToken()
+    {
+        _carteiras.SemCarteira = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _casoDeUso.ExecutarAsync("inicial", CancellationToken.None));
+
+        Assert.Equal((1, 0, 1), (_unidade.Inicios, _unidade.Confirmacoes, _unidade.Desfeitas));
     }
 
     [Theory]

@@ -1,24 +1,33 @@
+using Bank.Modulos.Identidade;
+
 namespace Bank.Api.Modulos;
 
 /// <summary>
 /// Ponto único de registro dos módulos na API (constituição v1.3.0, Princípio VIII; specs/017-modulos-fundacao,
-/// contracts/formato-modulo.md). Chamado no Program depois do registro do núcleo antigo, sem mudar a ordem dele.
+/// contracts/formato-modulo.md 1.1.0). Chamado no Program depois do registro do núcleo antigo, sem mudar a ordem dele.
 /// Incluir um módulo é uma linha em cada método:
 /// <code>
-/// servicos.AddModulo&lt;Nome&gt;(configuracao);   // em AddModulos
-/// rotas.MapModulo&lt;Nome&gt;();                  // em MapModulos
+/// servicos.AddModulo&lt;Nome&gt;(configuracao).AddModulo&lt;Nome&gt;Api(configuracao);   // em AddModulos ("Api" só se o módulo tiver)
+/// rotas.MapModulo&lt;Nome&gt;();                                                    // em MapModulos
 /// </code>
 /// A API só conhece a classe Modulo&lt;Nome&gt; e o contrato público de cada módulo (regra MOD-06).
 /// </summary>
 public static class RegistroModulos
 {
-    /// <summary>Serviços de cada módulo. Nenhum módulo extraído ainda (#58).</summary>
+    /// <summary>Serviços de cada módulo.</summary>
     public static IServiceCollection AddModulos(this IServiceCollection servicos, IConfiguration configuracao)
     {
         ArgumentNullException.ThrowIfNull(configuracao);
+
+        servicos.AddModuloIdentidade(configuracao).AddModuloIdentidadeApi(configuracao); // specs/018-modulo-identidade
+
         return servicos;
     }
 
-    /// <summary>Endpoints de cada módulo. Nenhum módulo extraído ainda (#58).</summary>
-    public static IEndpointRouteBuilder MapModulos(this IEndpointRouteBuilder rotas) => rotas;
+    /// <summary>Endpoints de cada módulo.</summary>
+    public static IEndpointRouteBuilder MapModulos(this IEndpointRouteBuilder rotas)
+    {
+        rotas.MapModuloIdentidade();
+        return rotas;
+    }
 }

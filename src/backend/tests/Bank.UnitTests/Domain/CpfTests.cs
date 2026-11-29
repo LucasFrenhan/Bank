@@ -1,4 +1,5 @@
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 
 namespace Bank.UnitTests.Domain;
 

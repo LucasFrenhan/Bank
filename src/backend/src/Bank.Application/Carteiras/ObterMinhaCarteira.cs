@@ -1,6 +1,6 @@
 using Bank.Application.Abstracoes;
 using Bank.Domain.Carteiras;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
 namespace Bank.Application.Carteiras;

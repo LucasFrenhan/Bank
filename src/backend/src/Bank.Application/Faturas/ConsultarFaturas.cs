@@ -2,7 +2,7 @@ using Bank.Application.Abstracoes;
 using Bank.Application.Cartoes;
 using Bank.Application.Transferencias;
 using Bank.Domain.Cartoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
 using Microsoft.Extensions.Options;

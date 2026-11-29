@@ -1,6 +1,6 @@
 # Contrato: formato de módulo e registro nos hosts
 
-**Versão**: 1.0.0 · **Spec**: [../spec.md](../spec.md) · **Research**: R3, R4
+**Versão**: 1.1.0 (1.1.0: `AddModulo<Nome>Api` opcional e tradução de erros por `Bank.SharedKernel.Web`; specs/018-modulo-identidade, research R8 e R10) · **Spec**: [../spec.md](../spec.md) · **Research**: R3, R4
 
 Contrato interno do backend (Princípio V, contrato público de módulo): define o que todo módulo
 extraído na #58 segue. Não há contrato HTTP nem de mensageria novo; os existentes não mudam.
@@ -35,6 +35,9 @@ public static class Modulo<Nome>
     // API e Worker
     public static IServiceCollection AddModulo<Nome>(this IServiceCollection servicos, IConfiguration configuracao);
 
+    // Só API, apenas se o módulo tiver serviços exclusivos da API (por exemplo, configuração que o Worker não tem)
+    public static IServiceCollection AddModulo<Nome>Api(this IServiceCollection servicos, IConfiguration configuracao);
+
     // Só API
     public static IEndpointRouteBuilder MapModulo<Nome>(this IEndpointRouteBuilder rotas);
 
@@ -47,20 +50,21 @@ Regras:
 
 - `Modulo<Nome>` é o único tipo público de `Bank.Modulos.<Nome>`.
 - Os métodos não leem nada além da `IConfiguration` recebida e não dependem de ordem entre módulos.
-- Endpoints seguem o Princípio II: transporte apenas, chamando a Application do próprio módulo.
+- Endpoints seguem o Princípio II: transporte apenas, chamando a Application do próprio módulo. Falhas viram
+  ProblemDetails por `Bank.SharedKernel.Web.ResultadoHttp.ParaProblema`, com os títulos que o módulo publica no contrato.
 
 ## Registro nos hosts
 
 | Host | Arquivo | Métodos | Chamado em `Program.cs` |
 | --- | --- | --- | --- |
-| `Bank.Api` | `Modulos/RegistroModulos.cs` | `AddModulos(this IServiceCollection, IConfiguration)`, `MapModulos(this IEndpointRouteBuilder)` | depois de `AddInfrastructure(...)`; depois do último `Map*Endpoints()` |
+| `Bank.Api` | `Modulos/RegistroModulos.cs` | `AddModulos(this IServiceCollection, IConfiguration)`, `MapModulos(this IEndpointRouteBuilder)` | depois de `AddInfrastructure(...)`; `MapModulos` logo depois de `MapAutenticacaoEndpoints()` (spec 018, research R9) |
 | `Bank.Worker` | `Modulos/RegistroModulos.cs` | `AddModulos(this IServiceCollection, IConfiguration)` | depois do registro atual da Infrastructure |
 
-Nesta spec os dois `RegistroModulos` estão vazios. Incluir um módulo:
+Na spec 017 os dois `RegistroModulos` estavam vazios; a spec 018 registra Identidade. Incluir um módulo:
 
 ```csharp
 // Bank.Api/Modulos/RegistroModulos.cs
-servicos.AddModulo<Nome>(configuracao);   // em AddModulos
+servicos.AddModulo<Nome>(configuracao).AddModulo<Nome>Api(configuracao);   // em AddModulos ("Api" só se existir)
 rotas.MapModulo<Nome>();                  // em MapModulos
 
 // Bank.Worker/Modulos/RegistroModulos.cs

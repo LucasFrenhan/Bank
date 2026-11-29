@@ -1,8 +1,8 @@
 using Bank.Application.Abstracoes;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
-using Bank.Domain.Usuarios;
 using Bank.Infrastructure.Mensageria;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 

@@ -7,6 +7,9 @@
     <ProjectReference Include="..\Bank.Application\Bank.Application.csproj" />
     <!-- Somente para a raiz de composição (Program.cs); endpoints não usam a infraestrutura -->
     <ProjectReference Include="..\Bank.Infrastructure\Bank.Infrastructure.csproj" />
+    <!-- Módulos, registrados em Modulos/RegistroModulos.cs (specs/017-modulos-fundacao; specs/018-modulo-identidade) -->
+    <ProjectReference Include="..\Modulos\Identidade\Bank.Modulos.Identidade\Bank.Modulos.Identidade.csproj" />
+    <ProjectReference Include="..\SharedKernel\Bank.SharedKernel.Web\Bank.SharedKernel.Web.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />

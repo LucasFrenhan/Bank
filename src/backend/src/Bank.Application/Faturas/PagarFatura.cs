@@ -4,7 +4,7 @@ using Bank.Application.Observabilidade;
 using Bank.Application.Transferencias;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
 using Microsoft.Extensions.Logging;
@@ -23,7 +23,7 @@ public sealed partial class PagarFatura(
     IFaturaRepositorio faturas,
     ICarteiraConsultas carteirasConsultas,
     ICarteiraRepositorio carteiras,
-    IUnidadeDeTrabalho unidade,
+    IUnidadeDeTrabalhoNucleo unidade,
     ObterFatura obterFatura,
     IOptionsMonitor<CartoesOptions> opcoes,
     CalendarioBrasilia calendario,
@@ -51,7 +51,7 @@ public sealed partial class PagarFatura(
         var carteiraDoUsuario = await carteirasConsultas.ObterDoUsuarioAsync(comando.UsuarioId, cancellationToken);
         if (carteiraDoUsuario is null)
         {
-            return Resultado.Falha<DetalheFatura>(ErrosUsuario.NaoEncontrado);
+            return Resultado.Falha<DetalheFatura>(ErrosIdentidade.UsuarioNaoEncontrado);
         }
 
         var existente = await faturas.ObterCompetenciaPorChaveAsync(cartaoDoUsuario.Id, chave.Valor, cancellationToken);

@@ -2,20 +2,33 @@ using System.Collections.Concurrent;
 using System.Diagnostics.Metrics;
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
-using Bank.Domain.Sessoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Application.Abstracoes;
+using Bank.Modulos.Identidade.Application.Observabilidade;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 
 namespace Bank.UnitTests.Application;
 
-/// <summary>Repositório em memória para os testes dos casos de uso.</summary>
+/// <summary>
+/// Repositório em memória para os testes dos casos de uso. O usuário novo fica pendente até a unidade de trabalho
+/// confirmar (specs/018-modulo-identidade, research R6).
+/// </summary>
 internal sealed class RepositorioFalso : IUsuarioRepositorio
 {
     public List<Usuario> Usuarios { get; } = [];
 
-    /// <summary>Simula a violação de unicidade da base (cadastro concorrente).</summary>
-    public ResultadoPersistencia? ResultadoForcado { get; set; }
+    public List<Usuario> Pendentes { get; } = [];
 
     public int Atualizacoes { get; private set; }
+
+    public void Confirmar()
+    {
+        Usuarios.AddRange(Pendentes);
+        Pendentes.Clear();
+    }
+
+    public void Desfazer() => Pendentes.Clear();
 
     public Task<bool> ExisteEmailAsync(string email, CancellationToken cancellationToken) =>
         Task.FromResult(Usuarios.Exists(u => u.Email == email));
@@ -29,16 +42,7 @@ internal sealed class RepositorioFalso : IUsuarioRepositorio
     public Task<Usuario?> ObterPorIdAsync(UsuarioId usuarioId, CancellationToken cancellationToken) =>
         Task.FromResult(Usuarios.Find(u => u.Id == usuarioId));
 
-    public Task<ResultadoPersistencia> AdicionarAsync(Usuario usuario, CancellationToken cancellationToken)
-    {
-        if (ResultadoForcado is { } forcado)
-        {
-            return Task.FromResult(forcado);
-        }
-
-        Usuarios.Add(usuario);
-        return Task.FromResult(ResultadoPersistencia.Ok);
-    }
+    public void Adicionar(Usuario usuario) => Pendentes.Add(usuario);
 
     public Task AtualizarAsync(Usuario usuario, CancellationToken cancellationToken)
     {
@@ -65,7 +69,69 @@ internal sealed class HasherFalso : IHasherSenha
 
 internal sealed class EmissorFalso : IEmissorToken
 {
-    public TokenEmitido Emitir(Usuario usuario, SessaoId sessaoId) => new("token-de:" + usuario.Id + ":" + sessaoId, 300);
+    public Guid? UltimaCarteira { get; private set; }
+
+    public TokenEmitido Emitir(Usuario usuario, Guid carteiraId, SessaoId sessaoId)
+    {
+        UltimaCarteira = carteiraId;
+        return new("token-de:" + usuario.Id + ":" + sessaoId, 300);
+    }
+}
+
+/// <summary>Porta da carteira do titular (specs/018-modulo-identidade, research R5): uma carteira por usuário, ou nenhuma.</summary>
+internal sealed class CarteiraDoTitularFalsa : ICarteiraDoTitular
+{
+    public Dictionary<UsuarioId, Guid> Carteiras { get; } = [];
+
+    /// <summary>Quando verdadeiro, nenhum usuário tem carteira.</summary>
+    public bool SemCarteira { get; set; }
+
+    public Task<Guid?> ObterCarteiraIdAsync(UsuarioId usuarioId, CancellationToken cancellationToken) =>
+        Task.FromResult<Guid?>(SemCarteira ? null : Carteiras.TryGetValue(usuarioId, out var id) ? id : Guid.CreateVersion7());
+}
+
+/// <summary>
+/// Unidade de trabalho genérica em memória (specs/018-modulo-identidade, research R1): confirma ou desfaz os
+/// participantes juntos e pode simular uma duplicidade na confirmação.
+/// </summary>
+internal sealed class UnidadeGenericaFalsa : Bank.SharedKernel.Aplicacao.IUnidadeDeTrabalho
+{
+    public List<(Action Confirmar, Action Desfazer)> Participantes { get; } = [];
+
+    /// <summary>Restrição única violada na próxima confirmação.</summary>
+    public string? DuplicidadeForcada { get; set; }
+
+    public int Inicios { get; private set; }
+
+    public int Confirmacoes { get; private set; }
+
+    public int Desfeitas { get; private set; }
+
+    public Task IniciarAsync(CancellationToken cancellationToken)
+    {
+        Inicios++;
+        return Task.CompletedTask;
+    }
+
+    public Task<Bank.SharedKernel.Aplicacao.Confirmacao> ConfirmarAsync(CancellationToken cancellationToken)
+    {
+        Confirmacoes++;
+        if (DuplicidadeForcada is { } restricao)
+        {
+            Participantes.ForEach(p => p.Desfazer());
+            return Task.FromResult(Bank.SharedKernel.Aplicacao.Confirmacao.Duplicidade(restricao));
+        }
+
+        Participantes.ForEach(p => p.Confirmar());
+        return Task.FromResult(Bank.SharedKernel.Aplicacao.Confirmacao.Ok);
+    }
+
+    public Task DesfazerAsync(CancellationToken cancellationToken)
+    {
+        Desfeitas++;
+        Participantes.ForEach(p => p.Desfazer());
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class RelogioFixo(DateTimeOffset agora) : TimeProvider
@@ -137,4 +203,29 @@ internal sealed class GeradorNumeroContaFalso(long proximo = 1) : IGeradorNumero
         Chamadas++;
         return Task.FromResult(_proximo++);
     }
+}
+
+/// <summary>
+/// Identidade em que todo usuário existe, exceto os marcados como ausentes: para os casos de uso que só conferem
+/// destinatários (specs/018-modulo-identidade, research R7).
+/// </summary>
+internal sealed class IdentidadeQueConheceTodos : IConsultasIdentidade
+{
+    public HashSet<UsuarioId> Ausentes { get; } = [];
+
+    public Task<TitularIdentidade?> ObterTitularAsync(UsuarioId usuarioId, CancellationToken cancellationToken) =>
+        Task.FromResult(Ausentes.Contains(usuarioId) ? null : Titular(usuarioId));
+
+    public Task<IReadOnlyDictionary<UsuarioId, TitularIdentidade>> ObterTitularesAsync(IReadOnlyCollection<UsuarioId> usuarios, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<UsuarioId, TitularIdentidade>>(
+            usuarios.Where(u => !Ausentes.Contains(u)).Distinct().ToDictionary(u => u, Titular));
+
+    public Task<UsuarioEncontrado?> ObterPorDocumentoAsync(string documento, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Bank.SharedKernel.Resultado<string> NormalizarDocumento(string? documento, string campo) => throw new NotSupportedException();
+
+    public string OcultarDocumento(string documento) => throw new NotSupportedException();
+
+    private static TitularIdentidade Titular(UsuarioId id) =>
+        new(id, "Titular", "titular@exemplo.com.br", "52998224725", TipoConta.PessoaFisica, DateTimeOffset.UnixEpoch);
 }

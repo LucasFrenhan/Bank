@@ -76,6 +76,16 @@ dotnet user-secrets set "Cartoes:ChaveDerivacao" "$(openssl rand -base64 48)" --
 dotnet run --project src/backend/src/Bank.Api
 ```
 
+Sem as duas chaves acima a API não sobe (`Jwt:ChaveAssinatura é obrigatória...`). Elas ficam no
+perfil do usuário e valem também para o Visual Studio. No Windows (PowerShell), sem `openssl`:
+
+```powershell
+$chave = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+dotnet user-secrets set "Jwt:ChaveAssinatura" $chave --project src/backend/src/Bank.Api
+# mesma chave de cartões do docker-compose.yml, para ler os cartões já criados pelo Compose
+dotnet user-secrets set "Cartoes:ChaveDerivacao" "bank-dev-only-card-derivation-key-change-me-0123456789" --project src/backend/src/Bank.Api
+```
+
 | Recurso | SDK (`dotnet run`) | Compose |
 | --- | --- | --- |
 | Saúde | <http://localhost:5080/health> | <http://localhost:8080/health> |
@@ -93,7 +103,8 @@ dotnet run --project src/backend/src/Bank.Api
 
 O backend está migrando do monólito em camadas para o **monólito modular** (constituição v1.3.0,
 Princípio VIII; issue #58). A fundação está em
-[`specs/017-modulos-fundacao`](../specs/017-modulos-fundacao/spec.md). Enquanto a migração não termina,
+[`specs/017-modulos-fundacao`](../specs/017-modulos-fundacao/spec.md) e o primeiro módulo, **Identidade**,
+em [`specs/018-modulo-identidade`](../specs/018-modulo-identidade/spec.md). Enquanto a migração não termina,
 os projetos `Bank.Domain`, `Bank.Application` e `Bank.Infrastructure` formam o **núcleo antigo** e
 convivem com os módulos.
 
@@ -101,12 +112,20 @@ convivem com os módulos.
   - `Bank.SharedKernel` não tem nenhuma dependência e contém:
     - `Dinheiro`, `Erro`, `Resultado`, `IIdentificador` e `EventoId`;
     - `CalendarioBancario` (namespace `.Calendario`);
-    - `Paginacao`, `PaginaDe`, `Entradas` e `ErrosIdempotencia` (namespace `.Aplicacao`).
-  - `Bank.SharedKernel.Infrastructure` contém só o `IdentificadorConverter` e só pode ser usado por
-    Infrastructure.
-  - Não entram no kernel:
-    - os identificadores de cada contexto (`UsuarioId`, `CarteiraId`…), que ficam no contexto dono;
-    - `IUnidadeDeTrabalho`, cujo resultado tem casos de cartão e cobrança.
+    - `Paginacao`, `PaginaDe`, `Entradas` e `ErrosIdempotencia` (namespace `.Aplicacao`);
+    - `IUnidadeDeTrabalho` e `Confirmacao` (a restrição única violada volta por nome) e `TitulosProblema`
+      (namespace `.Aplicacao`; spec 018).
+  - `Bank.SharedKernel.Infrastructure` só pode ser usado por Infrastructure e contém:
+    - o `IdentificadorConverter`;
+    - `AddBancoCompartilhado` e `AddContextoDeDados<T>`: uma conexão por escopo, compartilhada por todos os
+      `DbContext`, e a unidade de trabalho que confirma ou desfaz todos juntos (spec 018, research R2);
+    - `LeitorSqlEmbutido`, a leitura dos `.sql` embutidos de cada assembly.
+  - `Bank.SharedKernel.Web` (ASP.NET Core) traduz `Resultado` em ProblemDetails
+    (`ResultadoHttp.ParaProblema(resultado, titulos)`). É usado por endpoints e hosts, nunca por domínio,
+    aplicação ou contrato. Os títulos de cada código ficam com o contexto dono dele (por exemplo,
+    `ErrosIdentidade.Titulos`, no contrato de Identidade).
+  - Não entram no kernel os identificadores de cada contexto (`UsuarioId`, `CarteiraId`…), que ficam no
+    contexto dono: `UsuarioId` é do contrato de Identidade.
   - Para incluir algo no kernel, a justificativa vai no `plan.md` da spec que o inclui.
 - **Formato de módulo**: em `src/backend/src/Modulos/<Nome>/`, cada módulo tem dois projetos:
   - `Bank.Modulos.<Nome>`, com Domain, Application, Infrastructure e Endpoints. Tudo é `internal`, exceto
@@ -115,15 +134,36 @@ convivem com os módulos.
 
   Para incluir um módulo, adicione uma linha no `Modulos/RegistroModulos.cs` da API e outra no do Worker,
   e siga o [contrato do formato de módulo](../specs/017-modulos-fundacao/contracts/formato-modulo.md).
-  O módulo de exemplo `Alfa`, em `tests/Bank.ArchitectureTests.Exemplos`, mostra o formato completo.
+  O módulo de exemplo `Alfa`, em `tests/Bank.ArchitectureTests.Exemplos`, mostra o formato completo; o
+  módulo real `Identidade` mostra o resto. O registro tem três métodos:
+  - `AddModulo<Nome>` (API e Worker);
+  - `AddModulo<Nome>Api`, opcional, para o que só a API tem (no caso de Identidade, o JWT, cuja chave o Worker não
+    tem);
+  - `AddModulo<Nome>Worker`, opcional.
+- **Dados de um módulo**: schema próprio no PostgreSQL (Identidade usa `identidade`), `DbContext` e migrations
+  na Infrastructure do módulo, com histórico em `<schema>.__EFMigrationsHistory`. O contexto é registrado por
+  `AddContextoDeDados<T>` para participar da transação compartilhada. Não há chave estrangeira, join nem SQL
+  entre schemas: o núcleo antigo lê dados de Identidade pelo contrato (`IConsultasIdentidade`).
+  - Migrations do módulo:
+
+    ```bash
+    dotnet ef migrations add <Nome> --project src/Modulos/Identidade/Bank.Modulos.Identidade \
+      --startup-project src/Bank.Api --context IdentidadeDbContext --output-dir Infrastructure/Persistencia/Migrations
+    ```
+
+    As classes geradas pelo EF são `public`; troque para `internal` (o formato de módulo exige). O EF encontra
+    tipos não públicos.
+  - Ordem na inicialização: o núcleo antigo migra primeiro e os módulos depois. O serviço de migrations de cada
+    módulo é registrado no `AddModulo<Nome>Api`, depois do `AddInfrastructure`.
+  - `has-pending-model-changes` precisa ficar limpo nos dois contextos (`BankDbContext` e `IdentidadeDbContext`).
 - **Regras de fronteira (MOD-01 a MOD-07)** ficam em `tests/Bank.ArchitectureTests/Modulos/` e valem
   para todo namespace `Bank.Modulos.<Nome>`, sem configuração por módulo. As regras proíbem:
   - módulo usar algo de outro fora do contrato público, ou a persistência de outro;
   - módulo depender do núcleo antigo;
   - módulo ferir as camadas do Princípio II;
-  - Shared Kernel depender de módulos ou frameworks;
+  - Shared Kernel depender de módulos ou frameworks (a web comum pode usar ASP.NET Core);
   - host ou núcleo antigo usar o interno de um módulo;
-  - domínio usar a infraestrutura comum.
+  - domínio, aplicação ou contrato usar a infraestrutura ou a web comum (endpoints podem usar a web comum).
 
   A falha lista uma linha por violação, no formato `MOD-0X <descrição>: <Origem> → <Destino>`. A tabela
   completa está no [contrato das regras](../specs/017-modulos-fundacao/contracts/regras-fronteira.md).

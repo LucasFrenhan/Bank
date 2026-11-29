@@ -1,6 +1,7 @@
 using System.Reflection;
 using Bank.Domain.Bancos;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 
 namespace Bank.UnitTests.Domain;
 
@@ -76,7 +77,7 @@ public class UsuarioTests
     {
         var conta = ContasDeTeste.Corrente(42);
 
-        var carteira = Usuario.Criar("Lucas", Email.Criar("lucas@exemplo.com.br").Valor, Documento.Criar("52998224725", TipoConta.PessoaFisica).Valor, "hash", conta, 10m, Agora).Carteira;
+        var carteira = UsuarioComCarteira.Criar("Lucas", Email.Criar("lucas@exemplo.com.br").Valor, Documento.Criar("52998224725", TipoConta.PessoaFisica).Valor, "hash", conta, 10m, Agora).Carteira;
 
         Assert.Equal("001", carteira.CodigoBanco);
         Assert.Equal("0001", carteira.Agencia);
@@ -91,11 +92,11 @@ public class UsuarioTests
     {
         var conta = ContaBancaria.Nova(Banco.Aurora, "0001", 1, TipoContaBancaria.ContaCorrente);
 
-        Assert.Throws<ArgumentException>(() => Usuario.Criar("Lucas", Email.Criar("lucas@exemplo.com.br").Valor, Documento.Criar("52998224725", TipoConta.PessoaFisica).Valor, "hash", conta, 10m, Agora));
+        Assert.Throws<ArgumentException>(() => UsuarioComCarteira.Criar("Lucas", Email.Criar("lucas@exemplo.com.br").Valor, Documento.Criar("52998224725", TipoConta.PessoaFisica).Valor, "hash", conta, 10m, Agora));
     }
 
-    private static Usuario CriarUsuario(string nome, string documento, TipoConta tipo, decimal saldo) =>
-        Usuario.Criar(
+    private static UsuarioComCarteira CriarUsuario(string nome, string documento, TipoConta tipo, decimal saldo) =>
+        UsuarioComCarteira.Criar(
             nome,
             Email.Criar("Lucas@Exemplo.com.br").Valor,
             Documento.Criar(documento, tipo).Valor,

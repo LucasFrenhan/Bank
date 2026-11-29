@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
-using Bank.Domain.Sessoes;
+using Bank.Modulos.Identidade.Domain.Sessoes;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -51,7 +51,7 @@ public class SessaoTests(BankApiFactory factory) : IClassFixture<BankApiFactory>
         var esperado = SHA256.HashData(Encoding.UTF8.GetBytes(sessao.Cookie.Valor));
         var valorEmBytes = Encoding.UTF8.GetBytes(sessao.Cookie.Valor);
 
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoIdentidade();
         var hash = HashCredencial.De(esperado);
         var credencial = await contexto.CredenciaisRenovacao.AsNoTracking().SingleAsync(c => c.Hash == hash, Ct);
 
@@ -92,7 +92,7 @@ public class SessaoTests(BankApiFactory factory) : IClassFixture<BankApiFactory>
         await ApiSessao.RenovarComSucessoAsync(client, navegadorB.Cookie.Valor); // FR-012a: outra sessão intocada
         await ApiSessao.RenovarComSucessoAsync(client, novaA.Cookie.Valor);
 
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoIdentidade();
         var hash = HashCredencial.De(SHA256.HashData(Encoding.UTF8.GetBytes(navegadorA.Cookie.Valor)));
         var sessaoId = (await contexto.CredenciaisRenovacao.AsNoTracking().SingleAsync(c => c.Hash == hash, Ct)).SessaoId;
         var revogada = await contexto.Sessoes.AsNoTracking().SingleAsync(s => s.Id == sessaoId, Ct);
@@ -122,16 +122,16 @@ public class SessaoTests(BankApiFactory factory) : IClassFixture<BankApiFactory>
     {
         using var client = factory.CreateClient();
         var (_, sessao) = await ApiSessao.CadastrarEEntrarAsync(client);
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoIdentidade();
         var hash = HashCredencial.De(SHA256.HashData(Encoding.UTF8.GetBytes(sessao.Cookie.Valor)));
         var sessaoId = (await contexto.CredenciaisRenovacao.AsNoTracking().SingleAsync(c => c.Hash == hash, Ct)).SessaoId.Valor;
 
         await AssertViolacaoAsync(contexto, PostgresErrorCodes.CheckViolation,
-            "INSERT INTO credenciais_renovacao (id, sessao_id, hash, emitida_em, expira_em) VALUES (gen_random_uuid(), @s, decode(repeat('ab', 31), 'hex'), now(), now())", sessaoId);
+            "INSERT INTO identidade.credenciais_renovacao (id, sessao_id, hash, emitida_em, expira_em) VALUES (gen_random_uuid(), @s, decode(repeat('ab', 31), 'hex'), now(), now())", sessaoId);
         await AssertViolacaoAsync(contexto, PostgresErrorCodes.UniqueViolation,
-            "INSERT INTO credenciais_renovacao (id, sessao_id, hash, emitida_em, expira_em) VALUES (gen_random_uuid(), @s, decode(repeat('cd', 32), 'hex'), now(), now())", sessaoId);
+            "INSERT INTO identidade.credenciais_renovacao (id, sessao_id, hash, emitida_em, expira_em) VALUES (gen_random_uuid(), @s, decode(repeat('cd', 32), 'hex'), now(), now())", sessaoId);
         await AssertViolacaoAsync(contexto, PostgresErrorCodes.CheckViolation,
-            "UPDATE sessoes SET revogada_em = now() WHERE id = @s", sessaoId);
+            "UPDATE identidade.sessoes SET revogada_em = now() WHERE id = @s", sessaoId);
     }
 
     [Fact]
@@ -148,14 +148,14 @@ public class SessaoTests(BankApiFactory factory) : IClassFixture<BankApiFactory>
         // Só para o teste: o domínio não exclui usuários; a carteira e os lançamentos de abertura saem antes.
         await contexto.Database.ExecuteSqlRawAsync(
             "ALTER TABLE lancamentos DISABLE TRIGGER USER; DELETE FROM lancamentos WHERE carteira_id = @c; ALTER TABLE lancamentos ENABLE TRIGGER USER;"
-            + "DELETE FROM carteiras WHERE id = @c; DELETE FROM usuarios WHERE id = @u;",
+            + "DELETE FROM carteiras WHERE id = @c; DELETE FROM identidade.usuarios WHERE id = @u;",
             [new NpgsqlParameter("c", carteiraId), new NpgsqlParameter("u", usuarioId)],
             Ct);
 
         Assert.Equal(0, await contexto.Database.SqlQueryRaw<int>(
-            "SELECT count(*)::int AS \"Value\" FROM sessoes WHERE usuario_id = @u", new NpgsqlParameter("u", usuarioId)).SingleAsync(Ct));
+            "SELECT count(*)::int AS \"Value\" FROM identidade.sessoes WHERE usuario_id = @u", new NpgsqlParameter("u", usuarioId)).SingleAsync(Ct));
         Assert.Equal(0, await contexto.Database.SqlQueryRaw<int>(
-            "SELECT count(*)::int AS \"Value\" FROM credenciais_renovacao c LEFT JOIN sessoes s ON s.id = c.sessao_id WHERE s.id IS NULL").SingleAsync(Ct));
+            "SELECT count(*)::int AS \"Value\" FROM identidade.credenciais_renovacao c LEFT JOIN identidade.sessoes s ON s.id = c.sessao_id WHERE s.id IS NULL").SingleAsync(Ct));
     }
 
     private static async Task AssertViolacaoAsync(DbContext contexto, string sqlState, string sql, Guid sessaoId)

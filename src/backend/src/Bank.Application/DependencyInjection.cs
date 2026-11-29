@@ -1,15 +1,14 @@
-using Bank.Application.Autenticacao;
+using Bank.Application.Abstracoes;
 using Bank.Application.Carteiras;
 using Bank.Application.Cartoes;
 using Bank.Application.Cobrancas;
-using Bank.Application.Abstracoes;
 using Bank.Application.Faturas;
 using Bank.Application.Notificacoes;
 using Bank.Application.Observabilidade;
 using Bank.Application.Processamento;
 using Bank.Application.Recebiveis;
-using Bank.Application.Usuarios;
 using Bank.Application.Transferencias;
+using Bank.Application.Usuarios;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -41,20 +40,12 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<CartoesOptions>, ValidadorCartoesOptions>();
 
-        AdicionarOpcoesSessao(services);
-
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<CalendarioBrasilia>();
         services.AddSingleton<MetricasCartoes>();
-        services.AddSingleton<MetricasUsuarios>();
-        services.AddSingleton<HashSenhaFicticio>();
 
         services.AddScoped<RegistrarUsuario>();
-        services.AddScoped<Autenticar>();
-        services.AddScoped<RenovarSessao>(); // specs/016-sessao-refresh-token
-        services.AddScoped<EncerrarSessao>();
         services.AddScoped<ObterMinhaCarteira>();
-        services.AddScoped<ObterTitular>();
         services.AddSingleton<MetricasTransferencias>();
         services.AddScoped<RealizarTransferencia>();
         services.AddScoped<ConsultarDestinatario>();
@@ -85,7 +76,7 @@ public static class DependencyInjection
     /// <summary>
     /// Casos de uso do Worker (specs/010-mensageria-rabbitmq, research R8): só as notificações. O
     /// Worker não registra <see cref="AddApplication"/>, cujos casos de uso dependem de serviços
-    /// que só a API tem (hash de senha, emissão de token).
+    /// que só a API tem.
     /// </summary>
     public static IServiceCollection AddNotificacoes(this IServiceCollection services)
     {
@@ -97,27 +88,6 @@ public static class DependencyInjection
         services.AddScoped<INotificadorCobranca, NotificarCobrancaPaga>();
 
         return services;
-    }
-
-    /// <summary>Limpeza das sessões encerradas, hospedada pelo Worker (specs/016-sessao-refresh-token, research R8).</summary>
-    public static IServiceCollection AddLimpezaSessoesAplicacao(this IServiceCollection services)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-
-        AdicionarOpcoesSessao(services);
-        services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton<MetricasUsuarios>();
-        services.AddScoped<LimparSessoes>();
-
-        return services;
-    }
-
-    private static void AdicionarOpcoesSessao(IServiceCollection services)
-    {
-        services.AddOptions<SessaoOptions>()
-            .BindConfiguration(SessaoOptions.Secao)
-            .ValidateOnStart();
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<SessaoOptions>, ValidadorSessaoOptions>());
     }
 
     /// <summary>Processamento diário, hospedado pelo Worker (specs/014-cartao-credito-cobrancas, research R7).</summary>

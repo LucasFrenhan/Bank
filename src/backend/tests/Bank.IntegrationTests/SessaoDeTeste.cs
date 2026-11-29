@@ -120,7 +120,7 @@ public class SessaoApiFactory : BankApiFactory
         builder.ConfigureTestServices(servicos =>
         {
             servicos.AddSingleton<TimeProvider>(Relogio);
-            Bank.Application.DependencyInjection.AddLimpezaSessoesAplicacao(servicos);
+            servicos.AddScoped<Bank.Modulos.Identidade.Application.Autenticacao.LimparSessoes>(); // registrada só no Worker pelo módulo
         });
     }
 }

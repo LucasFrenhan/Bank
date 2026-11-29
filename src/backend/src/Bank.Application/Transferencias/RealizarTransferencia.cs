@@ -2,7 +2,7 @@ using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -27,7 +27,7 @@ public sealed record TransferenciaRealizada(Comprovante Comprovante, bool Replay
 /// </summary>
 public sealed partial class RealizarTransferencia(
     ICarteiraConsultas carteiras,
-    IUsuarioConsultas usuarios,
+    IConsultasIdentidade identidade,
     ITransferenciaRepositorio transferencias,
     IUnidadeDeTransferencia unidade,
     IOptionsMonitor<LimitesTransferenciaOptions> limites,
@@ -56,7 +56,7 @@ public sealed partial class RealizarTransferencia(
         var pagador = await carteiras.ObterDoUsuarioAsync(comando.PagadorUsuarioId, cancellationToken);
         if (pagador is null)
         {
-            return Recusar([ErrosUsuario.NaoEncontrado]);
+            return Recusar([ErrosIdentidade.UsuarioNaoEncontrado]);
         }
 
         // Idempotência antes de qualquer bloqueio (R4, passo 1).
@@ -66,7 +66,11 @@ public sealed partial class RealizarTransferencia(
             return ResolverExistente(existente, documento, valor);
         }
 
-        var destino = await usuarios.ObterDestinatarioAsync(documento.Valor, cancellationToken);
+        // Usuário pelo contrato de Identidade e carteira por Contas, sem join entre schemas (specs/018-modulo-identidade, R7).
+        var destino = await identidade.ObterPorDocumentoAsync(documento, cancellationToken) is { } usuarioDestino
+            && await carteiras.ObterDoUsuarioAsync(usuarioDestino.UsuarioId, cancellationToken) is { } carteiraDoDestino
+            ? new Destinatario(usuarioDestino, carteiraDoDestino.CarteiraId)
+            : null;
         if (destino is null)
         {
             return Recusar([ErrosTransferencia.DestinatarioNaoEncontrado]);
@@ -87,10 +91,10 @@ public sealed partial class RealizarTransferencia(
 
         // Documento do pagador para o comprovante (spec 008, FR-002a), lido antes da transação para
         // não alongar o bloqueio das carteiras.
-        var titular = await usuarios.ObterTitularAsync(comando.PagadorUsuarioId, cancellationToken);
+        var titular = await identidade.ObterTitularAsync(comando.PagadorUsuarioId, cancellationToken);
         if (titular is null)
         {
-            return Recusar([ErrosUsuario.NaoEncontrado]);
+            return Recusar([ErrosIdentidade.UsuarioNaoEncontrado]);
         }
 
         await unidade.IniciarAsync(cancellationToken);
@@ -132,7 +136,7 @@ public sealed partial class RealizarTransferencia(
                 }
             }
 
-            var execucao = Transferencia.Executar(origem, carteiraDestino, valor, descricao, chave, agora, new NomesTitulares(pagador.NomeTitular, destino.Nome));
+            var execucao = Transferencia.Executar(origem, carteiraDestino, valor, descricao, chave, agora, new NomesTitulares(pagador.NomeTitular, destino.Usuario.Nome));
             if (!execucao.Sucesso)
             {
                 await unidade.DesfazerAsync(cancellationToken);
@@ -150,15 +154,15 @@ public sealed partial class RealizarTransferencia(
             }
 
             var transferencia = execucao.Valor.Transferencia;
-            metricas.RegistrarConcluida(destino.TipoConta, transferencia.Valor);
+            metricas.RegistrarConcluida(destino.Usuario.TipoConta, transferencia.Valor);
             LogConcluida(logger, transferencia.Id.Valor, transferencia.CarteiraOrigemId.Valor, transferencia.CarteiraDestinoId.Valor);
 
             return Resultado.Ok(new TransferenciaRealizada(
                 new Comprovante(
                     transferencia.Id,
                     chave,
-                    new PagadorComprovante(comando.PagadorUsuarioId, pagador.NomeTitular, Documento.Ocultar(titular.Documento)),
-                    new RecebedorComprovante(destino.UsuarioId, destino.Nome, destino.Documento, destino.TipoConta),
+                    new PagadorComprovante(comando.PagadorUsuarioId, pagador.NomeTitular, identidade.OcultarDocumento(titular.Documento)),
+                    new RecebedorComprovante(destino.Usuario.UsuarioId, destino.Usuario.Nome, destino.Usuario.Documento, destino.Usuario.TipoConta),
                     transferencia.Valor,
                     transferencia.Descricao,
                     transferencia.Status,
@@ -172,13 +176,13 @@ public sealed partial class RealizarTransferencia(
         }
     }
 
-    private Resultado<TransferenciaRealizada> ResolverExistente(Comprovante existente, Documento documento, ValorTransferencia valor)
+    private Resultado<TransferenciaRealizada> ResolverExistente(Comprovante existente, string documento, ValorTransferencia valor)
     {
         // Mesmos destinatário e valor = mesma requisição (a descrição não entra, como na #13).
-        if (existente.Recebedor.Documento == documento.Valor && existente.Valor == valor.Valor)
+        if (existente.Recebedor.Documento == documento && existente.Valor == valor.Valor)
         {
             metricas.RegistrarReplay();
-            var comPagadorMascarado = existente with { Pagador = existente.Pagador with { Documento = Documento.Ocultar(existente.Pagador.Documento) } };
+            var comPagadorMascarado = existente with { Pagador = existente.Pagador with { Documento = identidade.OcultarDocumento(existente.Pagador.Documento) } };
             return Resultado.Ok(new TransferenciaRealizada(comPagadorMascarado, Replay: true));
         }
 
@@ -192,7 +196,7 @@ public sealed partial class RealizarTransferencia(
     }
 
     /// <summary>Acumula os erros de todos os campos (400 com todos de uma vez).</summary>
-    private static Resultado<(Guid Chave, Documento Documento, ValorTransferencia Valor, string? Descricao)> Validar(RealizarTransferenciaComando comando)
+    private Resultado<(Guid Chave, string Documento, ValorTransferencia Valor, string? Descricao)> Validar(RealizarTransferenciaComando comando)
     {
         var erros = new List<Erro>();
 
@@ -201,7 +205,7 @@ public sealed partial class RealizarTransferencia(
             erros.Add(Erro.Validacao(CampoChave, "Informe no cabeçalho Idempotency-Key um UUID que identifique esta transferência."));
         }
 
-        var documento = Documento.CriarSemTipo(comando.DocumentoDestino, CampoDocumento);
+        var documento = identidade.NormalizarDocumento(comando.DocumentoDestino, CampoDocumento);
         erros.AddRange(documento.Erros);
 
         var valor = ValorTransferencia.Criar(comando.Valor);
@@ -211,7 +215,7 @@ public sealed partial class RealizarTransferencia(
         erros.AddRange(descricao.Erros);
 
         return erros.Count > 0
-            ? Resultado.Falha<(Guid, Documento, ValorTransferencia, string?)>(erros)
+            ? Resultado.Falha<(Guid, string, ValorTransferencia, string?)>(erros)
             : Resultado.Ok((chave, documento.Valor, valor.Valor, descricao.Valor));
     }
 
@@ -228,4 +232,7 @@ public sealed partial class RealizarTransferencia(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Transferência {TransferenciaId} concluída da carteira {CarteiraOrigemId} para {CarteiraDestinoId}")]
     private static partial void LogConcluida(ILogger logger, Guid transferenciaId, Guid carteiraOrigemId, Guid carteiraDestinoId);
+
+    /// <summary>Destinatário encontrado: usuário (Identidade) e carteira (Contas).</summary>
+    private sealed record Destinatario(UsuarioEncontrado Usuario, CarteiraId CarteiraId);
 }

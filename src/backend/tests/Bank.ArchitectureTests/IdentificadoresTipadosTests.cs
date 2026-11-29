@@ -19,9 +19,13 @@ public class IdentificadoresTipadosTests
     private const BindingFlags Propriedades = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
     private const BindingFlags MembrosPublicos = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.DeclaredOnly;
 
-    // Identificadores do Domain e do Shared Kernel (EventoId; specs/017-modulos-fundacao, R1).
+    // Identificadores do Domain, do Shared Kernel (EventoId; specs/017-modulos-fundacao, R1) e dos módulos (contratos e
+    // domínio: UsuarioId, SessaoId, CredencialRenovacaoId; specs/018-modulo-identidade, R14).
+    private static readonly Type[] TiposDosModulos = [.. Modulos.CarregadorArquitetura.AssembliesDeModulos().SelectMany(a => a.GetTypes())];
+
     private static readonly Type[] Identificadores = typeof(DomainAssemblyMarker).Assembly.GetTypes()
         .Concat(typeof(IIdentificador<>).Assembly.GetTypes())
+        .Concat(TiposDosModulos)
         .Where(ImplementaIdentificador)
         .ToArray();
 
@@ -29,6 +33,7 @@ public class IdentificadoresTipadosTests
     public void Domain_NaoUsaGuidCruComoIdentificador()
     {
         var violacoes = typeof(DomainAssemblyMarker).Assembly.GetTypes()
+            .Concat(TiposDosModulos.Where(t => t.Namespace?.Contains(".Domain", StringComparison.Ordinal) == true))
             .SelectMany(tipo => tipo.GetProperties(Propriedades).Select(p => (Tipo: tipo, Propriedade: p)))
             .Where(x => TerminaEmId(x.Propriedade.Name) && EhGuid(x.Propriedade.PropertyType))
             .Select(x => $"{x.Tipo.FullName}.{x.Propriedade.Name}")
@@ -97,13 +102,17 @@ public class IdentificadoresTipadosTests
         Assert.True(violacoes.Count == 0, string.Join("; ", violacoes));
     }
 
-    [Fact]
-    public void Infrastructure_PersisteTodoIdentificadorComoUuid()
+    public static TheoryData<string> Contextos() => ["Bank", "Identidade"];
+
+    [Theory]
+    [MemberData(nameof(Contextos))]
+    public void Infrastructure_PersisteTodoIdentificadorComoUuid(string nome)
     {
-        var opcoes = new DbContextOptionsBuilder<BankDbContext>()
-            .UseNpgsql("Host=localhost") // só monta o modelo; não abre conexão
-            .Options;
-        using var contexto = new BankDbContext(opcoes);
+        // Só monta o modelo; não abre conexão. Identidade tem contexto próprio (specs/018-modulo-identidade, R11).
+        using DbContext contexto = nome == "Bank"
+            ? new BankDbContext(new DbContextOptionsBuilder<BankDbContext>().UseNpgsql("Host=localhost").Options)
+            : new Bank.Modulos.Identidade.Infrastructure.Persistencia.IdentidadeDbContext(
+                new DbContextOptionsBuilder<Bank.Modulos.Identidade.Infrastructure.Persistencia.IdentidadeDbContext>().UseNpgsql("Host=localhost").Options);
 
         var propriedades = contexto.Model.GetEntityTypes()
             .SelectMany(e => e.GetProperties())
@@ -116,7 +125,7 @@ public class IdentificadoresTipadosTests
             .Select(p => $"{p.DeclaringType.DisplayName()}.{p.Name}")
             .ToList();
 
-        Assert.True(violacoes.Count == 0, "Registre o IdentificadorConverter no BankDbContext para: " + string.Join(", ", violacoes));
+        Assert.True(violacoes.Count == 0, $"Registre o IdentificadorConverter no contexto {nome} para: " + string.Join(", ", violacoes));
     }
 
     private static bool TerminaEmId(string nome) => nome.EndsWith("Id", StringComparison.OrdinalIgnoreCase);

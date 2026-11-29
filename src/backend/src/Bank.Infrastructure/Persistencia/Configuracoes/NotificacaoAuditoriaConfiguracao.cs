@@ -1,5 +1,5 @@
 using Bank.Domain.Notificacoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -13,7 +13,6 @@ namespace Bank.Infrastructure.Persistencia.Configuracoes;
 internal sealed class NotificacaoAuditoriaConfiguracao : IEntityTypeConfiguration<NotificacaoAuditoria>
 {
     public const string IndiceEventoTipo = "ux_notificacoes_auditoria_evento_tipo";
-    public const string ChaveUsuarioDestino = "fk_notificacoes_auditoria_usuarios_usuario_destino_id";
 
     private static readonly ValueConverter<TipoNotificacao, string> ConversorTipo = new(
         tipo => ParaTexto(tipo),
@@ -44,12 +43,6 @@ internal sealed class NotificacaoAuditoriaConfiguracao : IEntityTypeConfiguratio
         builder.HasIndex(n => new { n.EventoId, n.Tipo }).IsUnique().HasDatabaseName(IndiceEventoTipo);
         builder.HasIndex(n => n.UsuarioDestinoId).HasDatabaseName("ix_notificacoes_auditoria_usuario_destino_id");
 
-        builder.HasOne<Usuario>()
-            .WithMany()
-            .HasForeignKey(n => n.UsuarioDestinoId)
-            .HasConstraintName(ChaveUsuarioDestino)
-            .OnDelete(DeleteBehavior.Restrict)
-            .IsRequired();
     }
 
     private static string ParaTexto(TipoNotificacao tipo) => tipo switch

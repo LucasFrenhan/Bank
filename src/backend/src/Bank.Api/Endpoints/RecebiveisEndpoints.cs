@@ -1,9 +1,8 @@
 using System.Security.Claims;
 using Bank.Api.ErrorHandling;
-using Bank.Api.Seguranca;
 using Bank.Application.Abstracoes;
 using Bank.Application.Recebiveis;
-using Bank.Domain.Permissoes;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bank.Api.Endpoints;
@@ -16,7 +15,7 @@ public static class RecebiveisEndpoints
     public static IEndpointRouteBuilder MapRecebiveisEndpoints(this IEndpointRouteBuilder app)
     {
         var grupo = app.MapGroup(Grupo).WithTags("Recebíveis")
-            .RequireAuthorization(AutenticacaoExtensions.PoliticaUsuarioAutenticado, PoliticasAutorizacao.Nome(Permissao.GerenciarRecebiveis));
+            .RequireAuthorization(PoliticasIdentidade.UsuarioAutenticado, PoliticasIdentidade.Permissao(Permissao.GerenciarRecebiveis));
 
         grupo.MapGet("/", ListarAsync)
             .WithName("ListarRecebiveis")

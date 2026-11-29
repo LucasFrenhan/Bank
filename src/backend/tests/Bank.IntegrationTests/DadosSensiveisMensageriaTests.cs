@@ -1,5 +1,6 @@
 using System.Net;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
 using static Bank.IntegrationTests.ApiTransferencias;
 

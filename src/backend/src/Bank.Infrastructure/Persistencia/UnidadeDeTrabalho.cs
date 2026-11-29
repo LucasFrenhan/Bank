@@ -1,80 +1,34 @@
-using System.Data;
 using Bank.Application.Abstracoes;
 using Bank.Infrastructure.Persistencia.Configuracoes;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
-using Npgsql;
+using Generica = Bank.SharedKernel.Aplicacao.IUnidadeDeTrabalho;
 
 namespace Bank.Infrastructure.Persistencia;
 
-/// <summary>Transação <c>ReadCommitted</c> dos casos de uso de cartão (specs/014-cartao-credito-cobrancas, research R9).</summary>
-internal sealed class UnidadeDeTrabalho(BankDbContext contexto) : IUnidadeDeTrabalho, IAsyncDisposable
+/// <summary>
+/// Adaptador da unidade de trabalho genérica para os casos de uso de cartão, cobrança, fatura, recebível e
+/// processamento diário (specs/018-modulo-identidade, research R3; contracts/unidade-de-trabalho.md): a transação é a
+/// compartilhada (<c>ReadCommitted</c>, specs/014-cartao-credito-cobrancas, research R9) e as duplicidades esperadas
+/// voltam como <see cref="ResultadoGravacao"/>, pelos nomes das restrições do núcleo antigo.
+/// </summary>
+internal sealed class UnidadeDeTrabalho(Generica generica) : IUnidadeDeTrabalhoNucleo
 {
-    private IDbContextTransaction? _transacao;
-
-    public async Task IniciarAsync(CancellationToken cancellationToken)
-    {
-        if (_transacao is not null)
-        {
-            throw new InvalidOperationException("Já existe uma transação em andamento.");
-        }
-
-        _transacao = await contexto.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
-    }
+    public Task IniciarAsync(CancellationToken cancellationToken) => generica.IniciarAsync(cancellationToken);
 
     public async Task<ResultadoGravacao> ConfirmarAsync(CancellationToken cancellationToken)
     {
-        if (_transacao is null)
-        {
-            throw new InvalidOperationException("Não há transação para confirmar.");
-        }
-
-        try
-        {
-            await contexto.SaveChangesAsync(cancellationToken);
-            await _transacao.CommitAsync(cancellationToken);
-            await EncerrarAsync();
-            contexto.ChangeTracker.Clear();
-            return ResultadoGravacao.Ok;
-        }
-        catch (DbUpdateException ex) when (Duplicidade(ex) is { } duplicidade)
-        {
-            await DesfazerAsync(cancellationToken);
-            return duplicidade;
-        }
+        var confirmacao = await generica.ConfirmarAsync(cancellationToken);
+        return confirmacao.Sucesso ? ResultadoGravacao.Ok : Traduzir(confirmacao.Restricao!);
     }
 
-    public async Task DesfazerAsync(CancellationToken cancellationToken)
+    public Task DesfazerAsync(CancellationToken cancellationToken) => generica.DesfazerAsync(cancellationToken);
+
+    /// <summary>Restrição desconhecida: falha inesperada (500), como antes da unidade genérica.</summary>
+    private static ResultadoGravacao Traduzir(string restricao) => restricao switch
     {
-        if (_transacao is not null)
-        {
-            await _transacao.RollbackAsync(cancellationToken);
-            await EncerrarAsync();
-        }
-
-        contexto.ChangeTracker.Clear();
-    }
-
-    public async ValueTask DisposeAsync() => await EncerrarAsync();
-
-    private static ResultadoGravacao? Duplicidade(DbUpdateException excecao) =>
-        excecao.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } violacao
-            ? violacao.ConstraintName switch
-            {
-                AutorizacaoCartaoConfiguracao.IndiceChave or FaturaConfiguracao.IndiceChave or RecebivelConfiguracao.IndiceChave => ResultadoGravacao.ChaveDuplicada,
-                CartaoConfiguracao.IndiceUsuario => ResultadoGravacao.CartaoDoUsuarioDuplicado,
-                CartaoConfiguracao.IndiceImpressaoDigital => ResultadoGravacao.NumeroDeCartaoDuplicado,
-                CobrancaConfiguracao.IndiceCodigo => ResultadoGravacao.CodigoDeCobrancaDuplicado,
-                _ => null,
-            }
-            : null;
-
-    private async Task EncerrarAsync()
-    {
-        if (_transacao is not null)
-        {
-            await _transacao.DisposeAsync();
-            _transacao = null;
-        }
-    }
+        AutorizacaoCartaoConfiguracao.IndiceChave or FaturaConfiguracao.IndiceChave or RecebivelConfiguracao.IndiceChave => ResultadoGravacao.ChaveDuplicada,
+        CartaoConfiguracao.IndiceUsuario => ResultadoGravacao.CartaoDoUsuarioDuplicado,
+        CartaoConfiguracao.IndiceImpressaoDigital => ResultadoGravacao.NumeroDeCartaoDuplicado,
+        CobrancaConfiguracao.IndiceCodigo => ResultadoGravacao.CodigoDeCobrancaDuplicado,
+        _ => throw new InvalidOperationException($"Violação de unicidade inesperada: {restricao}."),
+    };
 }

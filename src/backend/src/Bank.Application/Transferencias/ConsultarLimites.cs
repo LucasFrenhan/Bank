@@ -1,6 +1,6 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Microsoft.Extensions.Options;
 
@@ -35,7 +35,7 @@ public sealed class ConsultarLimites(
         if (carteira is null)
         {
             metricas.RegistrarConsultaLimites("usuario-nao-encontrado");
-            return Resultado.Falha<ResumoLimites>(ErrosUsuario.NaoEncontrado);
+            return Resultado.Falha<ResumoLimites>(ErrosIdentidade.UsuarioNaoEncontrado);
         }
 
         var limitesPf = limites.CurrentValue.ParaPessoaFisica();

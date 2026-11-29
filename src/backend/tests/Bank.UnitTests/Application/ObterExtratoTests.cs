@@ -2,7 +2,8 @@ using Bank.Application.Abstracoes;
 using Bank.Application.Transferencias;
 using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
 
 namespace Bank.UnitTests.Application;
@@ -13,11 +14,11 @@ public sealed class ObterExtratoTests
     private readonly BancoFalso _banco = new();
     private readonly ExtratoFalso _extrato = new();
     private readonly ObterExtrato _casoDeUso;
-    private readonly Usuario _pf;
+    private readonly UsuarioComCarteira _pf;
 
     public ObterExtratoTests()
     {
-        _casoDeUso = new ObterExtrato(_banco, _extrato);
+        _casoDeUso = new ObterExtrato(_banco, _extrato, _banco);
         _pf = _banco.Criar("Lucas Silva", "52998224725", TipoConta.PessoaFisica, 10m);
     }
 

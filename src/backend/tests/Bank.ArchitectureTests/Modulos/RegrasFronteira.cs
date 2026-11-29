@@ -23,7 +23,7 @@ public static partial class RegrasFronteira
         ["MOD-04"] = "Camada do módulo depende de camada ou framework proibido",
         ["MOD-05"] = "Shared Kernel depende de módulo, núcleo antigo, host ou framework",
         ["MOD-06"] = "Host ou núcleo antigo usa interno de módulo",
-        ["MOD-07"] = "Domínio, aplicação, endpoint ou contrato usa a infraestrutura comum",
+        ["MOD-07"] = "Domínio, aplicação, endpoint ou contrato usa a infraestrutura ou a web comum",
     };
 
     private const string Contratos = "Contratos";
@@ -112,15 +112,23 @@ public static partial class RegrasFronteira
             return "MOD-05";
         }
 
+        // Web comum (specs/018-modulo-identidade, research R10): ASP.NET Core e o kernel puro, nada mais.
+        if (origem.KernelWeb && (destino.Modulo is not null || destino.NucleoAntigo || destino.Host || destino.KernelInfra ||
+                                 FrameworkProibidoNaWebComum().IsMatch(destino.Namespace)))
+        {
+            return "MOD-05";
+        }
+
         if ((origem.Host || origem.NucleoAntigo) && destino.Modulo is { } modulo && destino.Parte != Contratos &&
             destino.Nome != $"Bank.Modulos.{modulo}.Modulo{modulo}")
         {
             return "MOD-06";
         }
 
-        var usaInfraComumIndevido = NucleoDomainOuApplication().IsMatch(origem.Namespace) ||
-                                    origem.Parte is "Domain" or "Application" or "Endpoints" or Contratos;
-        return usaInfraComumIndevido && destino.KernelInfra ? "MOD-07" : null;
+        var nucleoDomainOuApplication = NucleoDomainOuApplication().IsMatch(origem.Namespace);
+        var usaInfraComumIndevido = nucleoDomainOuApplication || origem.Parte is "Domain" or "Application" or "Endpoints" or Contratos;
+        var usaWebComumIndevido = nucleoDomainOuApplication || origem.Parte is "Domain" or "Application" or Contratos;
+        return (usaInfraComumIndevido && destino.KernelInfra) || (usaWebComumIndevido && destino.KernelWeb) ? "MOD-07" : null;
     }
 
     /// <summary>Princípio II dentro do módulo (MOD-04).</summary>
@@ -152,7 +160,9 @@ public static partial class RegrasFronteira
 
         public bool KernelInfra => KernelInfraRegex().IsMatch(Namespace);
 
-        public bool KernelPuro => KernelRegex().IsMatch(Namespace) && !KernelInfra;
+        public bool KernelWeb => KernelWebRegex().IsMatch(Namespace);
+
+        public bool KernelPuro => KernelRegex().IsMatch(Namespace) && !KernelInfra && !KernelWeb;
 
         public static Local De(IType tipo)
         {
@@ -183,6 +193,13 @@ public static partial class RegrasFronteira
 
     [GeneratedRegex(@"^Bank\.SharedKernel\.Infrastructure(\.|$)")]
     private static partial Regex KernelInfraRegex();
+
+    [GeneratedRegex(@"^Bank\.SharedKernel\.Web(\.|$)")]
+    private static partial Regex KernelWebRegex();
+
+    /// <summary>Web comum: ASP.NET Core e Microsoft.Extensions são permitidos; persistência, broker e telemetria não.</summary>
+    [GeneratedRegex(@"^(Microsoft\.EntityFrameworkCore|RabbitMQ\.Client|OpenTelemetry|Npgsql)(\.|$)")]
+    private static partial Regex FrameworkProibidoNaWebComum();
 
     [GeneratedRegex(@"^(Microsoft\.EntityFrameworkCore|Microsoft\.AspNetCore|RabbitMQ\.Client|OpenTelemetry|Npgsql)(\.|$)")]
     private static partial Regex FrameworkDeNegocio();

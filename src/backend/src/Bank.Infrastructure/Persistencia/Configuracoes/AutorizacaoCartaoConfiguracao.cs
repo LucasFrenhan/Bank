@@ -1,6 +1,6 @@
 using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -50,8 +50,6 @@ internal sealed class AutorizacaoCartaoConfiguracao : IEntityTypeConfiguration<A
 
         builder.HasOne<Cobranca>().WithMany().HasForeignKey(a => a.CobrancaId)
             .HasConstraintName("fk_autorizacoes_cartao_cobrancas").OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Usuario>().WithMany().HasForeignKey(a => a.PagadorUsuarioId)
-            .HasConstraintName("fk_autorizacoes_cartao_usuarios").OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Cartao>().WithMany().HasForeignKey(a => a.CartaoId)
             .HasConstraintName("fk_autorizacoes_cartao_cartoes").OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Bandeira>().WithMany().HasForeignKey(a => a.CodigoBandeira)

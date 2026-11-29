@@ -1,7 +1,8 @@
 using System.Diagnostics;
 using System.Net;
 using Bank.Domain.Notificacoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using static Bank.IntegrationTests.ApiTransferencias;
@@ -53,11 +54,12 @@ public class PublicacaoOutboxTests(AmbienteMensageria ambiente) : IClassFixture<
 
         // Spec 011 (US1, FR-001–FR-004): comprovante para o pagador e aviso de crédito para o recebedor.
         await using (var contexto = ambiente.Api.CriarContexto())
+        await using (var identidade = ambiente.Api.CriarContextoIdentidade())
         {
             var evento = EventoId.De(eventoId);
             var notificacoes = await contexto.NotificacoesAuditoria.Where(n => n.EventoId == evento).ToListAsync(Ct);
-            var nomePf = await contexto.Usuarios.Where(u => u.Id == UsuarioId.De(pf.UsuarioId)).Select(u => u.NomeCompleto).SingleAsync(Ct);
-            var nomePj = await contexto.Usuarios.Where(u => u.Id == UsuarioId.De(pj.UsuarioId)).Select(u => u.NomeCompleto).SingleAsync(Ct);
+            var nomePf = await identidade.Usuarios.Where(u => u.Id == UsuarioId.De(pf.UsuarioId)).Select(u => u.NomeCompleto).SingleAsync(Ct);
+            var nomePj = await identidade.Usuarios.Where(u => u.Id == UsuarioId.De(pj.UsuarioId)).Select(u => u.NomeCompleto).SingleAsync(Ct);
             var ocorridoEm = await contexto.EventosOutbox.Where(e => e.Id == evento).Select(e => e.OcorridoEm).SingleAsync(Ct);
 
             Assert.Equal(2, notificacoes.Count);

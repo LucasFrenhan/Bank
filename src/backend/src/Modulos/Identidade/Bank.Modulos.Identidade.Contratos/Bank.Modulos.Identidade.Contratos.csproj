@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Contrato público do módulo Identidade (constituição v1.3.0, Princípio VIII; specs/018-modulo-identidade,
+    contracts/contrato-publico-identidade.md). Só a BCL e o Shared Kernel puro (regra MOD-04 de .Contratos).
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\SharedKernel\Bank.SharedKernel\Bank.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

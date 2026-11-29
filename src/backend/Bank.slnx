@@ -9,6 +9,11 @@
   <Folder Name="/src/SharedKernel/">
     <Project Path="src/SharedKernel/Bank.SharedKernel/Bank.SharedKernel.csproj" />
     <Project Path="src/SharedKernel/Bank.SharedKernel.Infrastructure/Bank.SharedKernel.Infrastructure.csproj" />
+    <Project Path="src/SharedKernel/Bank.SharedKernel.Web/Bank.SharedKernel.Web.csproj" />
+  </Folder>
+  <Folder Name="/src/Modulos/Identidade/">
+    <Project Path="src/Modulos/Identidade/Bank.Modulos.Identidade/Bank.Modulos.Identidade.csproj" />
+    <Project Path="src/Modulos/Identidade/Bank.Modulos.Identidade.Contratos/Bank.Modulos.Identidade.Contratos.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Bank.ArchitectureTests/Bank.ArchitectureTests.csproj" />

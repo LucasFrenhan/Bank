@@ -1,6 +1,7 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Notificacoes;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.Extensions.Logging;
 
 namespace Bank.Application.Notificacoes;
@@ -13,6 +14,7 @@ namespace Bank.Application.Notificacoes;
 public sealed partial class NotificarCobrancaPaga(
     MetricasNotificacoes metricas,
     INotificacoesAuditoria notificacoes,
+    IConsultasIdentidade identidade,
     TimeProvider relogio,
     ILogger<NotificarCobrancaPaga> logger) : INotificadorCobranca
 {
@@ -29,6 +31,9 @@ public sealed partial class NotificarCobrancaPaga(
             LogJaRegistradas(logger, notificacao.EventoId.Valor);
             return;
         }
+
+        await DestinatariosNotificacao.GarantirExistemAsync(
+            identidade, [notificacao.PagadorUsuarioId, notificacao.LojistaUsuarioId], cancellationToken);
 
         var agora = relogio.GetUtcNow();
         var comprovante = NotificacaoAuditoria.ComprovanteCobranca(

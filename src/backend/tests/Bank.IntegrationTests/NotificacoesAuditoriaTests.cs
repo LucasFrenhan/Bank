@@ -1,8 +1,9 @@
 using System.Collections.Concurrent;
 using Bank.Application.Abstracoes;
 using Bank.Domain.Notificacoes;
-using Bank.Domain.Usuarios;
+using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -187,8 +188,9 @@ public class NotificacoesAuditoriaFalhasTests(AmbienteNotificacoesControlaveis a
 
 /// <summary>
 /// Restrições da tabela <c>notificacoes_auditoria</c> (specs/011-notificacoes-auditoria, FR-006,
-/// FR-008; Clarifications Q1 e Q4): índice único por evento e tipo, e usuário com notificações
-/// não pode ser excluído.
+/// FR-008; Clarification Q1): índice único por evento e tipo. A chave estrangeira para usuarios (Clarification Q4) foi
+/// removida pela extração de Identidade (specs/018-modulo-identidade, FR-018); destinatário inexistente é recusado pelo
+/// caso de uso (NotificacoesAuditoriaFalhasTests.DestinatarioInexistente_VaiParaDlq).
 /// </summary>
 public class NotificacoesAuditoriaIntegridadeTests(BankApiFactory factory) : IClassFixture<BankApiFactory>
 {
@@ -214,35 +216,6 @@ public class NotificacoesAuditoriaIntegridadeTests(BankApiFactory factory) : ICl
             var erro = await Assert.ThrowsAsync<DbUpdateException>(() => contexto.SaveChangesAsync(Ct));
             var postgres = Assert.IsType<PostgresException>(erro.InnerException);
             Assert.Equal("ux_notificacoes_auditoria_evento_tipo", postgres.ConstraintName);
-        }
-    }
-
-    [Fact]
-    public async Task UsuarioComNotificacoes_NaoPodeSerExcluido()
-    {
-        // Usuário sem carteira, para que só a chave estrangeira nova bloqueie a exclusão.
-        // SQL só de teste (isento da regra de arquivos .sql — constituição v1.1.0).
-        var usuarioId = Guid.CreateVersion7();
-        await using (var contexto = factory.CriarContexto())
-        {
-            await contexto.Database.ExecuteSqlRawAsync(
-                """
-                INSERT INTO usuarios (id, nome_completo, email, documento, tipo_conta, senha_hash, criado_em)
-                VALUES ({0}, 'Sem Carteira', {1}, {2}, 'PessoaFisica', 'hash', now())
-                """,
-                [usuarioId, Dados.Email(), Dados.Cpf()],
-                Ct);
-            contexto.NotificacoesAuditoria.Add(
-                NotificacaoAuditoria.AvisoCredito(EventoId.De(Guid.CreateVersion7()), UsuarioId.De(usuarioId), 1m, null, DateTimeOffset.UtcNow));
-            await contexto.SaveChangesAsync(Ct);
-        }
-
-        await using (var contexto = factory.CriarContexto())
-        {
-            var erro = await Assert.ThrowsAsync<PostgresException>(() =>
-                contexto.Database.ExecuteSqlRawAsync("DELETE FROM usuarios WHERE id = {0}", [usuarioId], Ct));
-            Assert.Equal(PostgresErrorCodes.RestrictViolation, erro.SqlState); // ON DELETE RESTRICT → 23001
-            Assert.Equal("fk_notificacoes_auditoria_usuarios_usuario_destino_id", erro.ConstraintName);
         }
     }
 }
