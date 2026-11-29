@@ -8,6 +8,7 @@ using Bank.Application.Processamento;
 using Bank.Application.Recebiveis;
 using Bank.Application.Transferencias;
 using Bank.Application.Usuarios;
+using Bank.SharedKernel.Calendario;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;

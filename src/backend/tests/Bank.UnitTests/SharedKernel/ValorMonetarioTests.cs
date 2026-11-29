@@ -1,9 +1,12 @@
-using Bank.Domain.Transferencias;
+using Bank.SharedKernel;
 
-namespace Bank.UnitTests.Domain;
+namespace Bank.UnitTests.SharedKernel;
 
-/// <summary>FR-004 da spec 006: ≥ 0,01, até 2 casas, dentro de numeric(18,2).</summary>
-public class ValorTransferenciaTests
+/// <summary>
+/// FR-004 da spec 006: ≥ 0,01, até 2 casas, dentro de numeric(18,2). A regra saiu de Transferências para o Shared Kernel
+/// (specs/020-modulo-transferencias, FR-017; research R3).
+/// </summary>
+public class ValorMonetarioTests
 {
     public static TheoryData<decimal> Validos() => [0.01m, 150.50m, 300m, 9_999_999_999_999_999.99m];
 
@@ -13,7 +16,7 @@ public class ValorTransferenciaTests
     [MemberData(nameof(Validos))]
     public void Criar_ValorValido_Aceita(decimal valor)
     {
-        var resultado = ValorTransferencia.Criar(valor);
+        var resultado = ValorMonetario.Criar(valor);
 
         Assert.True(resultado.Sucesso);
         Assert.Equal(valor, resultado.Valor.Valor);
@@ -23,28 +26,12 @@ public class ValorTransferenciaTests
     [MemberData(nameof(Invalidos))]
     public void Criar_ValorInvalido_ErroNoCampoValor(decimal valor)
     {
-        Assert.Equal("valor", Assert.Single(ValorTransferencia.Criar(valor).Erros).Campo);
+        Assert.Equal("valor", Assert.Single(ValorMonetario.Criar(valor).Erros).Campo);
     }
 
     [Fact]
     public void Criar_Ausente_ErroNoCampoValor()
     {
-        Assert.Equal("valor", Assert.Single(ValorTransferencia.Criar(null).Erros).Campo);
-    }
-
-    [Theory]
-    [InlineData(null, null)]
-    [InlineData("   ", null)]
-    [InlineData("  Almoço  ", "Almoço")]
-    public void Descricao_Normaliza(string? entrada, string? esperado)
-    {
-        Assert.Equal(esperado, DescricaoTransferencia.Normalizar(entrada).Valor);
-    }
-
-    [Fact]
-    public void Descricao_ComMaisDe200Caracteres_Rejeita()
-    {
-        Assert.True(DescricaoTransferencia.Normalizar(new string('a', 200)).Sucesso);
-        Assert.Equal("descricao", Assert.Single(DescricaoTransferencia.Normalizar(new string('a', 201)).Erros).Campo);
+        Assert.Equal("valor", Assert.Single(ValorMonetario.Criar(null).Erros).Campo);
     }
 }

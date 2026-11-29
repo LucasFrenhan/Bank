@@ -5,8 +5,8 @@ using Bank.Api.Observability;
 using Bank.Api.OpenApi;
 using Bank.Api.Testing;
 using Bank.Application;
-using Bank.Application.Transferencias;
 using Bank.Infrastructure;
+using Bank.SharedKernel.Calendario;
 
 // Raiz de composição: único ponto da API que conhece a camada de infraestrutura.
 var builder = WebApplication.CreateBuilder(args);

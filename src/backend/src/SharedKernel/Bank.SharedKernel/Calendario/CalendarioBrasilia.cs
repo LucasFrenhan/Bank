@@ -1,4 +1,4 @@
-namespace Bank.Application.Transferencias;
+namespace Bank.SharedKernel.Calendario;
 
 /// <summary>Dia civil de Brasília em UTC: <c>[InicioUtc, FimUtc)</c>.</summary>
 public sealed record DiaBrasilia(DateOnly Data, DateTimeOffset InicioUtc, DateTimeOffset FimUtc)

@@ -1,6 +1,7 @@
 using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.SharedKernel;
 
 namespace Bank.UnitTests.Domain;
 
@@ -20,7 +21,7 @@ public class TransferenciaTests
         var destino = NovaCarteira(0m);
         var chave = Guid.NewGuid();
 
-        var execucao = Transferencia.Executar(origem, destino, ValorTransferencia.Criar(4.5m).Valor, "Almoço", chave, Agora, new NomesTitulares("Ana Pagadora", "Loja Recebedora")).Valor;
+        var execucao = Transferencia.Executar(origem, destino, ValorMonetario.Criar(4.5m).Valor, "Almoço", chave, Agora, new NomesTitulares("Ana Pagadora", "Loja Recebedora")).Valor;
 
         var transferencia = execucao.Transferencia;
         Assert.Equal(StatusTransferencia.Concluida, transferencia.Status);
@@ -38,7 +39,7 @@ public class TransferenciaTests
     {
         var carteira = NovaCarteira(10m);
 
-        var resultado = Transferencia.Executar(carteira, carteira, ValorTransferencia.Criar(1m).Valor, null, Guid.NewGuid(), Agora, new NomesTitulares("A", "B"));
+        var resultado = Transferencia.Executar(carteira, carteira, ValorMonetario.Criar(1m).Valor, null, Guid.NewGuid(), Agora, new NomesTitulares("A", "B"));
 
         Assert.Equal(ErrosTransferencia.Autotransferencia, Assert.Single(resultado.Erros));
     }

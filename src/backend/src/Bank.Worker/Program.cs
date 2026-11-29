@@ -1,6 +1,6 @@
 using Bank.Application;
-using Bank.Application.Transferencias;
 using Bank.Infrastructure;
+using Bank.SharedKernel.Calendario;
 using Bank.Worker.Modulos;
 using Bank.Worker.Observability;
 using Bank.Worker.Saude;

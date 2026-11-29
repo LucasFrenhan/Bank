@@ -74,7 +74,7 @@ description: "Lista de tarefas da feature 020-modulo-transferencias"
 
 **Purpose**: linha de base para provar "sem mudança".
 
-- [ ] T001 Registrar a linha de base na `main` (worktree `../bank-main`, quickstart):
+- [X] T001 Registrar a linha de base na `main` (worktree `../bank-main`, quickstart):
   - contagem de testes por projeto com `dotnet test --solution src/backend/Bank.slnx -c Release`;
   - OpenAPI normalizado com `jq -S '.tags |= sort_by(.name)'`, salvo no scratchpad como
     `openapi-main.json`;
@@ -95,11 +95,11 @@ Cobranças ganha a própria regra de descrição. Nada muda de comportamento (re
 **Independent Test**: suíte inteira verde; `ValorMonetarioTests` e `CalendarioBrasiliaTests` com as
 asserções de antes; `CobrancasTests`, `CobrancaTests` e `PagamentoCobrancaTests` sem mudança.
 
-- [ ] T002 [US4] `git mv app/Transferencias/CalendarioBrasilia.cs sk/Calendario/CalendarioBrasilia.cs`:
+- [X] T002 [US4] `git mv app/Transferencias/CalendarioBrasilia.cs sk/Calendario/CalendarioBrasilia.cs`:
   - namespace `Bank.SharedKernel.Calendario`, junto de `CalendarioBancario`;
   - `CalendarioBrasilia` e `DiaBrasilia` continuam públicos e sem mudança de código (só
     `TimeZoneInfo`, cabe no kernel puro, MOD-05).
-- [ ] T003 [US4] Trocar o `using` em todos os usos (`rg -l "CalendarioBrasilia|DiaBrasilia" back/src back/tests`):
+- [X] T003 [US4] Trocar o `using` em todos os usos (`rg -l "CalendarioBrasilia|DiaBrasilia" back/src back/tests`):
   - os 7 usos em produção: `app/Cartoes/SolicitarCartao.cs`, `app/Faturas/ConsultarFaturas.cs`,
     `app/Faturas/PagarFatura.cs`, `app/Cobrancas/PagarCobranca.cs`,
     `app/Recebiveis/AnteciparRecebivel.cs`, `app/Processamento/ProcessarDia.cs` e
@@ -108,15 +108,15 @@ asserções de antes; `CobrancasTests`, `CobrancaTests` e `PagamentoCobrancaTest
   - `app/DependencyInjection.cs` (os dois `TryAddSingleton<CalendarioBrasilia>()` continuam), `api/Program.cs`,
     `wrk/Program.cs` (a resolução antecipada continua);
   - dublês e testes que citam o calendário.
-- [ ] T004 [P] [US4] `git mv ut/Application/CalendarioBrasiliaTests.cs ut/SharedKernel/CalendarioBrasiliaTests.cs`,
+- [X] T004 [P] [US4] `git mv ut/Application/CalendarioBrasiliaTests.cs ut/SharedKernel/CalendarioBrasiliaTests.cs`,
   com namespace `Bank.UnitTests.SharedKernel`. Asserções iguais.
-- [ ] T005 [US4] Dividir `ut/Domain/ValorTransferenciaTests.cs` (unidade dividida, FR-024):
+- [X] T005 [US4] Dividir `ut/Domain/ValorTransferenciaTests.cs` (unidade dividida, FR-024):
   - `git mv` para `ut/SharedKernel/ValorMonetarioTests.cs`, com os testes de valor
     (`Criar_ValorValido_Aceita`, `Criar_ValorInvalido_ErroNoCampoValor`, `Criar_Ausente_ErroNoCampoValor`)
     apontando para `ValorMonetario` (falha primeiro: o tipo ainda não existe);
   - os testes `Descricao_Normaliza` e `Descricao_ComMaisDe200Caracteres_Rejeita` vão para
     `ut/Domain/DescricaoTransferenciaTests.cs`, sem mudar asserções.
-- [ ] T006 [US4] Dividir `dom/Transferencias/ValorTransferencia.cs`:
+- [X] T006 [US4] Dividir `dom/Transferencias/ValorTransferencia.cs`:
   - `ValorTransferencia` vira `ValorMonetario` em `sk/ValorMonetario.cs` (namespace `Bank.SharedKernel`,
     ao lado de `Dinheiro`), com as mesmas regras e mensagens: "mínimo R$ 0,01, no máximo 2 casas
     decimais, dentro de `numeric(18,2)`", `Campo = "valor"`, mesmas constantes de mínimo e máximo;
@@ -124,7 +124,7 @@ asserções de antes; `CobrancasTests`, `CobrancaTests` e `PagamentoCobrancaTest
     mesmo conteúdo);
   - trocar os usos em `dom/Transferencias/Transferencia.cs`, `app/Transferencias/RealizarTransferencia.cs`
     e nos testes.
-- [ ] T007 [US4] Criar `dom/Cobrancas/DescricaoCobranca.cs`, com a regra própria de Cobranças:
+- [X] T007 [US4] Criar `dom/Cobrancas/DescricaoCobranca.cs`, com a regra própria de Cobranças:
   "opcional, sem espaços nas pontas, até 200 caracteres", mesmo nome de campo e mesma mensagem de
   erro de hoje. Em `dom/Cobrancas/Cobranca.cs`:
   - `CampoDescricao` e `TamanhoMaximoDescricao` passam a apontar para `DescricaoCobranca`;
@@ -133,7 +133,7 @@ asserções de antes; `CobrancasTests`, `CobrancaTests` e `PagamentoCobrancaTest
   Ajustar `app/Cobrancas/EmitirCobranca.cs` e `app/Cobrancas/PagarCobranca.cs` se citarem
   `ValorTransferencia` ou `DescricaoTransferencia`. Cobranças não pode citar nenhum tipo de
   `Bank.Domain.Transferencias` (`rg -n "Transferencia" dom/Cobrancas app/Cobrancas` vazio).
-- [ ] T008 [US4] Verificar: `dotnet build back/Bank.slnx -warnaserror` e suíte verde, sem mudança de
+- [X] T008 [US4] Verificar: `dotnet build back/Bank.slnx -warnaserror` e suíte verde, sem mudança de
   asserção. Commit `refactor(kernel): calendário de Brasília e valor monetário no Shared Kernel`.
 
 **Checkpoint**: Transferências não é mais dona do calendário nem do valor; Cobranças não depende de
@@ -376,7 +376,7 @@ verde; `FronteirasTests` com `ExcecoesConhecidas.Todas` vazia e o assembly de Tr
     confere **por texto literal** o medidor `Bank.Transferencias` e os 7 instrumentos
     (`bank.transferencias.concluidas`, `.recusadas`, `.replays`, `.valor`, `.destinatario.consultas`,
     `.consultas`, `.limites.consultas`), com unidade e tags (FR-005, SC-002).
-- [ ] T043 [US1] Criar `it/ContratoHttpTransferenciasTests.cs`, no padrão de `it/ContratoHttpContasTests.cs`:
+- [X] T043 [US1] Criar `it/ContratoHttpTransferenciasTests.cs`, no padrão de `it/ContratoHttpContasTests.cs`:
   compara o trecho normalizado das cinco rotas de `/api/v1/transferencias` e dos schemas referenciados
   com `it/Contratos/openapi-transferencias.main.json` (T001).
 

@@ -1,5 +1,4 @@
 using Bank.Domain.Cartoes;
-using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
@@ -20,8 +19,8 @@ public enum StatusCobranca
 /// </summary>
 public sealed class Cobranca
 {
-    public const string CampoDescricao = DescricaoTransferencia.Campo;
-    public const int TamanhoMaximoDescricao = DescricaoTransferencia.TamanhoMaximo;
+    public const string CampoDescricao = DescricaoCobranca.Campo;
+    public const int TamanhoMaximoDescricao = DescricaoCobranca.TamanhoMaximo;
 
     private Cobranca()
     {
@@ -63,7 +62,7 @@ public sealed class Cobranca
     /// <summary>Descrição obrigatória: 1 a 200 caracteres após remover espaços das pontas.</summary>
     public static Resultado<string> ValidarDescricao(string? descricao)
     {
-        var normalizada = DescricaoTransferencia.Normalizar(descricao);
+        var normalizada = DescricaoCobranca.Normalizar(descricao);
         if (!normalizada.Sucesso)
         {
             return Resultado.Falha<string>(normalizada.Erros);
@@ -74,7 +73,7 @@ public sealed class Cobranca
             : Resultado.Falha<string>(Erro.Validacao(CampoDescricao, "Informe a descrição da cobrança."));
     }
 
-    public static Cobranca Emitir(UsuarioId lojista, CarteiraId carteiraDestino, ValorTransferencia valor, string descricao, CodigoCobranca codigo, DateTimeOffset agora)
+    public static Cobranca Emitir(UsuarioId lojista, CarteiraId carteiraDestino, ValorMonetario valor, string descricao, CodigoCobranca codigo, DateTimeOffset agora)
     {
         ArgumentNullException.ThrowIfNull(valor);
         ArgumentNullException.ThrowIfNull(codigo);

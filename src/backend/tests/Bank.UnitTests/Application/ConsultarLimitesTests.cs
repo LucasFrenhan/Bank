@@ -1,6 +1,7 @@
 using Bank.Application.Transferencias;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.SharedKernel.Calendario;
 
 namespace Bank.UnitTests.Application;
 

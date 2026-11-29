@@ -5,6 +5,7 @@ using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
+using Bank.SharedKernel.Calendario;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -141,7 +142,7 @@ public sealed class RealizarTransferenciaTests : IDisposable
     public async Task ChaveGravadaPorOutraRequisicaoNaConfirmacao_DevolveReplay()
     {
         var chave = Guid.NewGuid();
-        var outra = Transferencia.Executar(BancoFalso.Bloqueada(_pf), BancoFalso.Bloqueada(_pj), ValorTransferencia.Criar(2m).Valor, null, chave, DateTimeOffset.UtcNow, Nomes).Valor;
+        var outra = Transferencia.Executar(BancoFalso.Bloqueada(_pf), BancoFalso.Bloqueada(_pj), ValorMonetario.Criar(2m).Valor, null, chave, DateTimeOffset.UtcNow, Nomes).Valor;
         _banco.ForcarChaveDuplicada = true;
         _banco.AntesDeConfirmar = () => _banco.Gravadas.Add(outra);
 
@@ -280,7 +281,7 @@ public sealed class RealizarTransferenciaTests : IDisposable
     public async Task Replay_DentroDoBloqueio_NaoSomaODia()
     {
         var chave = Guid.NewGuid();
-        var outra = Transferencia.Executar(BancoFalso.Bloqueada(_pf), BancoFalso.Bloqueada(_pj), ValorTransferencia.Criar(2m).Valor, null, chave, Relogio.GetUtcNow(), Nomes).Valor;
+        var outra = Transferencia.Executar(BancoFalso.Bloqueada(_pf), BancoFalso.Bloqueada(_pj), ValorMonetario.Criar(2m).Valor, null, chave, Relogio.GetUtcNow(), Nomes).Valor;
         _limites.PessoaFisica.Diario = 1m;
         _banco.AntesDeBloquear = () => _banco.Gravadas.Add(outra);
 

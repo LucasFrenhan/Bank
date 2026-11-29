@@ -3,6 +3,7 @@ using Bank.Application.Observabilidade;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
+using Bank.SharedKernel.Calendario;
 using Microsoft.Extensions.Options;
 
 namespace Bank.Application.Transferencias;

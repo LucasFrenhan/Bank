@@ -70,7 +70,7 @@ public sealed class Transferencia
     public static Resultado<ExecucaoTransferencia> Executar(
         CarteiraBloqueada origem,
         CarteiraBloqueada destino,
-        ValorTransferencia valor,
+        ValorMonetario valor,
         string? descricao,
         Guid chaveIdempotencia,
         DateTimeOffset agora,

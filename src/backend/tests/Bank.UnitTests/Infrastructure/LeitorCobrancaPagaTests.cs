@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 using Bank.Infrastructure.Mensageria;
 using Bank.Infrastructure.Mensageria.Contratos;
 using Bank.Infrastructure.Processamento;
-using Bank.Application.Transferencias;
+using Bank.SharedKernel.Calendario;
 using Microsoft.Extensions.Options;
 using RabbitMQ.Client;
 

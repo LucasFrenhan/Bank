@@ -4,6 +4,7 @@ using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
+using Bank.SharedKernel.Calendario;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -192,7 +193,7 @@ public sealed partial class RealizarTransferencia(
         }
     }
 
-    private Resultado<TransferenciaRealizada> ResolverExistente(Comprovante existente, string documento, ValorTransferencia valor)
+    private Resultado<TransferenciaRealizada> ResolverExistente(Comprovante existente, string documento, ValorMonetario valor)
     {
         // Mesmos destinatário e valor = mesma requisição (a descrição não entra, como na #13).
         if (existente.Recebedor.Documento == documento && existente.Valor == valor.Valor)
@@ -212,7 +213,7 @@ public sealed partial class RealizarTransferencia(
     }
 
     /// <summary>Acumula os erros de todos os campos (400 com todos de uma vez).</summary>
-    private Resultado<(Guid Chave, string Documento, ValorTransferencia Valor, string? Descricao)> Validar(RealizarTransferenciaComando comando)
+    private Resultado<(Guid Chave, string Documento, ValorMonetario Valor, string? Descricao)> Validar(RealizarTransferenciaComando comando)
     {
         var erros = new List<Erro>();
 
@@ -224,14 +225,14 @@ public sealed partial class RealizarTransferencia(
         var documento = identidade.NormalizarDocumento(comando.DocumentoDestino, CampoDocumento);
         erros.AddRange(documento.Erros);
 
-        var valor = ValorTransferencia.Criar(comando.Valor);
+        var valor = ValorMonetario.Criar(comando.Valor);
         erros.AddRange(valor.Erros);
 
         var descricao = DescricaoTransferencia.Normalizar(comando.Descricao);
         erros.AddRange(descricao.Erros);
 
         return erros.Count > 0
-            ? Resultado.Falha<(Guid, string, ValorTransferencia, string?)>(erros)
+            ? Resultado.Falha<(Guid, string, ValorMonetario, string?)>(erros)
             : Resultado.Ok((chave, documento.Valor, valor.Valor, descricao.Valor));
     }
 

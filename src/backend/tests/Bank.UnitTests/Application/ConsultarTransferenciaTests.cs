@@ -3,6 +3,7 @@ using Bank.Application.Transferencias;
 using Bank.Domain.Transferencias;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.SharedKernel.Calendario;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Bank.UnitTests.Application;

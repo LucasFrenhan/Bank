@@ -1,6 +1,6 @@
-using Bank.Application.Transferencias;
+using Bank.SharedKernel.Calendario;
 
-namespace Bank.UnitTests.Application;
+namespace Bank.UnitTests.SharedKernel;
 
 /// <summary>Dia civil de Brasília (specs/009-limite-transferencia, FR-002; research R4).</summary>
 public class CalendarioBrasiliaTests

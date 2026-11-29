@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
-using Bank.Application.Transferencias;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Recebiveis;
 using Bank.Domain.Transferencias;
