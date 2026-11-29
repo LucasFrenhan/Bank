@@ -479,7 +479,7 @@ verificação acontece na T067.
 
   Ajustar `ut/Application/RealizarTransferenciaTests.cs` e `ut/Application/DublesTransferencia.cs`
   com dublês de `IConsultasContas` e `IMovimentacaoContas`.
-- [ ] T057 [US1] Criar `it/AtomicidadeMovimentacaoTests.cs`, no padrão de
+- [X] T057 [US1] Criar `it/AtomicidadeMovimentacaoTests.cs`, no padrão de
   `it/AtomicidadeCadastroTests.cs`. A falha é forçada no banco por um trigger de teste, criado e
   removido pelo próprio teste, que recusa o `INSERT` em `lancamentos`. Esse é o último
   participante a gravar (o `BankDbContext` grava antes do `ContasDbContext`). Assim, o teste prova
