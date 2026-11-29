@@ -4,6 +4,6 @@
 
 SELECT id, cobranca_id, lojista_usuario_id, carteira_id, valor_bruto, taxa, valor_liquido, data_prevista,
        situacao, criado_em, recebido_em, chave_idempotencia
-FROM recebiveis
+FROM cobrancas.recebiveis
 WHERE id = @id
 FOR UPDATE

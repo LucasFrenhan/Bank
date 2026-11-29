@@ -120,7 +120,7 @@ public class RecebiveisTests(CartoesApiFactory factory) : IClassFixture<CartoesA
             // A liquidação simulada usa um instante já na data prevista; a antecipação, o relógio atual.
             await using var contexto = factory.CriarContexto();
             var id = Bank.Modulos.Cobrancas.Domain.RecebivelId.De(Id(recebivel));
-            await contexto.Database.ExecuteSqlRawAsync("UPDATE recebiveis SET data_prevista = '2029-06-01' WHERE id = {0}", [id.Valor], Ct);
+            await contexto.Database.ExecuteSqlRawAsync("UPDATE cobrancas.recebiveis SET data_prevista = '2029-06-01' WHERE id = {0}", [id.Valor], Ct);
             factory.Relogio.Agora = Brasilia(2029, 5, 31, 23, 59, 59);
             var antecipacao = AnteciparAsync(client, pj, Id(recebivel));
             factory.Relogio.Agora = Brasilia(2029, 6, 1, 0, 0, 0);

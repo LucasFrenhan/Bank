@@ -210,7 +210,7 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
         await using var conexao = new NpgsqlConnection(factory.ConnectionString);
         await conexao.OpenAsync(Ct);
         await using var trava = await conexao.BeginTransactionAsync(Ct);
-        await using (var comando = new NpgsqlCommand("LOCK TABLE recebiveis IN SHARE ROW EXCLUSIVE MODE", conexao, trava))
+        await using (var comando = new NpgsqlCommand("LOCK TABLE cobrancas.recebiveis IN SHARE ROW EXCLUSIVE MODE", conexao, trava))
         {
             await comando.ExecuteNonQueryAsync(Ct);
         }
@@ -275,7 +275,7 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
     {
         Assert.True(await BankWorkerFactory.AguardarAsync(async () =>
         {
-            await using var comando = new NpgsqlCommand("SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = 'recebiveis'::regclass", conexao, transacao);
+            await using var comando = new NpgsqlCommand("SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = 'cobrancas.recebiveis'::regclass", conexao, transacao);
             return (long)(await comando.ExecuteScalarAsync(Ct))! > 0;
         }), "O pagamento não chegou à gravação.");
     }

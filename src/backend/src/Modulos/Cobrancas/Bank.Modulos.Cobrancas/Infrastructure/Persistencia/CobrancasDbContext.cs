@@ -34,6 +34,7 @@ internal sealed class CobrancasDbContext(DbContextOptions<CobrancasDbContext> op
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+        modelBuilder.HasDefaultSchema(Schema); // dados do módulo no schema próprio (research R13)
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(CobrancasDbContext).Assembly,
             tipo => tipo.Namespace == typeof(Configuracoes.CobrancaConfiguracao).Namespace);

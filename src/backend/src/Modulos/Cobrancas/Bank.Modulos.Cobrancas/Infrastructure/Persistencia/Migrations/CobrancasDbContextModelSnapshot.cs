@@ -17,6 +17,7 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("cobrancas")
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -115,7 +116,7 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
                         .IsDescending(false, true, true)
                         .HasDatabaseName("ix_cobrancas_lojista");
 
-                    b.ToTable("cobrancas", null, t =>
+                    b.ToTable("cobrancas", "cobrancas", t =>
                         {
                             t.HasCheckConstraint("ck_cobrancas_cancelada_coerente", "(status = 'Cancelada') = (cancelada_em IS NOT NULL)");
 
@@ -210,7 +211,7 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
                         .IsDescending(false, true, true)
                         .HasDatabaseName("ix_recebiveis_lojista");
 
-                    b.ToTable("recebiveis", null, t =>
+                    b.ToTable("recebiveis", "cobrancas", t =>
                         {
                             t.HasCheckConstraint("ck_recebiveis_situacao", "situacao IN ('Pendente', 'Liquidado', 'Antecipado')");
 

@@ -347,7 +347,7 @@ fronteira passa com a lista vazia.
 
 ### Testes da US6 (escrever antes)
 
-- [ ] T041 [US6] Criar `it/MigracaoCobrancasTests.cs` (falha primeiro), no padrão de
+- [X] T041 [US6] Criar `it/MigracaoCobrancasTests.cs` (falha primeiro), no padrão de
   `it/MigracaoCartoesTests.cs`:
   - os migradores são aplicados na ordem do research R12, primeiro o `BankDbContext` (até
     `RemoverCobrancasDoNucleo`) e depois o `CobrancasDbContext` (`LinhaDeBase`, `MoverParaSchemaCobrancas`),
@@ -368,18 +368,18 @@ fronteira passa com a lista vazia.
 
 ### Implementação da US6
 
-- [ ] T042 [US6] `HasDefaultSchema("cobrancas")` e `Schema = "cobrancas"` no `CobrancasDbContext`.
-- [ ] T043 [US6] Gerar `MoverParaSchemaCobrancas` (`CobrancasDbContext`) e editar: `EnsureSchema("cobrancas")`
+- [X] T042 [US6] `HasDefaultSchema("cobrancas")` e `Schema = "cobrancas"` no `CobrancasDbContext`.
+- [X] T043 [US6] Gerar `MoverParaSchemaCobrancas` (`CobrancasDbContext`) e editar: `EnsureSchema("cobrancas")`
   e `RenameTable` de `cobrancas` e `recebiveis` com `newSchema: "cobrancas"` (sem trigger); `Down` com
   `RenameTable` de volta (`newSchema: "public"`) e `DropSchema` só se vazio.
-- [ ] T044 [US6] `mco/Infrastructure/Persistencia/Sql/Consultas/BloquearCobranca.sql` com
+- [X] T044 [US6] `mco/Infrastructure/Persistencia/Sql/Consultas/BloquearCobranca.sql` com
   `cobrancas.cobrancas` e `BloquearRecebivel.sql` com `cobrancas.recebiveis`.
-- [ ] T045 [P] [US6] SQL de preparação dos testes de integração com `cobrancas.<tabela>` (research R14):
+- [X] T045 [P] [US6] SQL de preparação dos testes de integração com `cobrancas.<tabela>` (research R14):
   `RestricoesCartoesTests`, `RecebiveisTests` (`UPDATE recebiveis`), `ProcessamentoDiarioTests`
   (`'recebiveis'::regclass` → `'cobrancas.recebiveis'::regclass`), `VolumeProcessamentoTests`. Não
   mexer em `CodigoCobrancaMigracaoTests`, `MigracaoOrigemLancamentoTests` e no trecho de
   `MigracaoCartoesTests` que roda antes da migração (conferir se algum trecho dele roda depois).
-- [ ] T046 [US6] Verificar:
+- [X] T046 [US6] Verificar:
   - os seis `has-pending-model-changes` (quickstart, passo 3), build e suíte verdes;
   - nenhum SQL fora do módulo toca tabelas de Cobranças (FR-025): os dois comandos abaixo devolvem
     zero linhas:

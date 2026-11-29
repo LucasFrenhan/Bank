@@ -5,6 +5,6 @@
 SELECT id, codigo, lojista_usuario_id, carteira_destino_id, valor, descricao, status, pagador_usuario_id,
        codigo_bandeira, ultimos_digitos_cartao, codigo_autorizacao, paga_em,
        ultima_recusa_motivo, ultima_recusa_em, criado_em, cancelada_em
-FROM cobrancas
+FROM cobrancas.cobrancas
 WHERE id = @id
 FOR UPDATE
