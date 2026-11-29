@@ -5,7 +5,7 @@ namespace Bank.Modulos.Cartoes.Application.Observabilidade;
 
 /// <summary>
 /// Métricas de cartões, autorizações e faturas (specs/014-cartao-credito-cobrancas, FR-037). As de cobranças e
-/// recebíveis são de <see cref="MetricasCobrancas"/>, no mesmo medidor (specs/021-modulo-cartoes, research R11). As
+/// recebíveis são de <c>MetricasCobrancas</c> do módulo Cobranças, no mesmo medidor (specs/021-modulo-cartoes, research R11). As
 /// tags nunca carregam dados pessoais nem de cartão.
 /// </summary>
 internal sealed class MetricasCartoes

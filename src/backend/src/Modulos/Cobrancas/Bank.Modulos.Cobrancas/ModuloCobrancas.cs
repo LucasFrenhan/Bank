@@ -1,6 +1,18 @@
+using Bank.Modulos.Cobrancas.Application.Abstracoes;
+using Bank.Modulos.Cobrancas.Application.Cobrancas;
+using Bank.Modulos.Cobrancas.Application.Observabilidade;
+using Bank.Modulos.Cobrancas.Application.Processamento;
+using Bank.Modulos.Cobrancas.Application.Recebiveis;
+using Bank.Modulos.Cobrancas.Endpoints;
+using Bank.Modulos.Cobrancas.Infrastructure.Persistencia;
+using Bank.Modulos.Cobrancas.Infrastructure.Processamento;
+using Bank.SharedKernel.Calendario;
+using Bank.SharedKernel.Infrastructure.Hospedagem;
+using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Bank.Modulos.Cobrancas;
 
@@ -28,14 +40,46 @@ public static class ModuloCobrancas
         ArgumentNullException.ThrowIfNull(servicos);
         ArgumentNullException.ThrowIfNull(configuracao);
 
+        servicos.AddBancoCompartilhado(configuracao)
+            .AddContextoDeDados<CobrancasDbContext>(npgsql =>
+                npgsql.MigrationsHistoryTable("__EFMigrationsHistory", CobrancasDbContext.Schema));
+
+        servicos.TryAddSingleton(TimeProvider.System);
+        servicos.TryAddSingleton<CalendarioBrasilia>();
+        servicos.AddMetrics();
+
+        servicos.AddScoped<ICobrancaRepositorio, CobrancaRepositorio>();
+        servicos.AddScoped<ICobrancaConsultas, CobrancaConsultas>();
+        servicos.AddScoped<IRecebivelRepositorio, RecebivelRepositorio>();
+        servicos.AddScoped<IRecebivelConsultas, RecebivelConsultas>();
+        servicos.AddScoped<IUnidadeDeCobrancas, UnidadeDeCobrancas>();
+
         return servicos;
     }
 
-    /// <summary>Só na API: calendário, métricas, casos de uso e as migrations do módulo.</summary>
+    /// <summary>
+    /// Só na API: métricas, casos de uso e as migrations do módulo, depois das do núcleo antigo e dos outros módulos
+    /// (research R12).
+    /// </summary>
     public static IServiceCollection AddModuloCobrancasApi(this IServiceCollection servicos, IConfiguration configuracao)
     {
         ArgumentNullException.ThrowIfNull(servicos);
         ArgumentNullException.ThrowIfNull(configuracao);
+
+        servicos.AddSingleton<MetricasCobrancas>();
+
+        servicos.AddScoped<EmitirCobranca>();
+        servicos.AddScoped<ConsultarCobranca>();
+        servicos.AddScoped<ConsultarCobrancaPorCodigo>();
+        servicos.AddScoped<ListarMinhasCobrancas>();
+        servicos.AddScoped<CancelarCobranca>();
+        servicos.AddScoped<PagarCobranca>();
+        servicos.AddScoped<ListarRecebiveis>();
+        servicos.AddScoped<ObterRecebivel>();
+        servicos.AddScoped<AnteciparRecebivel>();
+
+        servicos.AddOptions<PersistenciaCobrancasOptions>().BindConfiguration(PersistenciaCobrancasOptions.Secao);
+        servicos.AddHostedService<MigracoesCobrancasNaInicializacao>();
 
         return servicos;
     }
@@ -46,6 +90,10 @@ public static class ModuloCobrancas
         ArgumentNullException.ThrowIfNull(servicos);
         ArgumentNullException.ThrowIfNull(configuracao);
 
+        servicos.AddSingleton<MetricasProcessamentoRecebiveis>();
+        servicos.AddScoped<ProcessarRecebiveisDoDia>();
+        servicos.AddRotinaDiaria<ProcessamentoRecebiveisHospedado>();
+
         return servicos;
     }
 
@@ -54,6 +102,8 @@ public static class ModuloCobrancas
     {
         ArgumentNullException.ThrowIfNull(rotas);
 
+        rotas.MapCobrancasEndpoints();
+        rotas.MapRecebiveisEndpoints();
         return rotas;
     }
 }

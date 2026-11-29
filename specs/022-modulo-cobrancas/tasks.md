@@ -173,12 +173,12 @@ leitor e o consumidor de notificações usam só o contrato (research R3 a R5).
 `CobrancasDbContext` ainda em `public` (research R6 a R12). **Commit intermediário**: hosts e testes
 ainda não compilam (religados na Phase 5).
 
-- [ ] T015 [US1] `git mv` do domínio para `mco/Domain/` com a convenção de mover código:
+- [X] T015 [US1] `git mv` do domínio para `mco/Domain/` com a convenção de mover código:
   `dom/Cobrancas/{Cobranca,CodigoCobranca,DescricaoCobranca,ErrosCobranca,PagamentoCobranca}.cs` e
   `dom/Recebiveis/{Recebivel,RecebivelId,ErrosRecebivel}.cs`. `ErrosCobranca.Titulos` e
   `ErrosRecebivel.Titulos` com os textos de hoje (`cobranca-nao-encontrada`, `cobranca-nao-pendente`,
   `recebivel-nao-encontrado`, `recebivel-nao-antecipavel`) (research R9).
-- [ ] T016 [US1] `git mv` da aplicação para `mco/Application/`:
+- [X] T016 [US1] `git mv` da aplicação para `mco/Application/`:
   - `app/Cobrancas/{EmitirCobranca,ConsultarCobranca,ConsultarCobrancaPorCodigo,CancelarCobranca,PagarCobranca,DetalheCobranca}.cs`
     → `mco/Application/Cobrancas/` (`ListarMinhasCobrancas` está em `ConsultarCobranca.cs` e vai com ele);
   - `app/Recebiveis/{ConsultarRecebiveis,AnteciparRecebivel}.cs` → `mco/Application/Recebiveis/`;
@@ -187,7 +187,7 @@ ainda não compilam (religados na Phase 5).
   - `app/Observabilidade/MetricasCobrancas.cs` → `mco/Application/Observabilidade/` (medidor
     `Bank.Cartoes`, `bank.cobrancas.emitidas`, `bank.cobrancas.canceladas`,
     `bank.recebiveis.antecipados`, mesmos nomes, unidades e descrições).
-- [ ] T017 [US4] Rotina de liquidação (research R11):
+- [X] T017 [US4] Rotina de liquidação (research R11):
   - `git mv app/Processamento/ProcessarDia.cs mco/Application/Processamento/ProcessarRecebiveisDoDia.cs`,
     classe `ProcessarRecebiveisDoDia`, mantendo `ResumoProcessamento`, fonte e span
     (`Bank.Processamento`, `processamento diario`), mensagens de log e uma transação por recebível;
@@ -197,15 +197,15 @@ ainda não compilam (religados na Phase 5).
   - `git mv infra/Processamento/ProcessamentoDiarioHospedado.cs mco/Infrastructure/Processamento/ProcessamentoRecebiveisHospedado.cs`,
     classe `ProcessamentoRecebiveisHospedado`, herdando `RotinaDiariaHospedada` (seção
     `ProcessamentoDiario`), com a mesma mensagem de falha.
-- [ ] T018 [US2] Criar `mco/Application/Abstracoes/IUnidadeDeCobrancas.cs` com `ResultadoGravacao`
+- [X] T018 [US2] Criar `mco/Application/Abstracoes/IUnidadeDeCobrancas.cs` com `ResultadoGravacao`
   interno (`Ok`, `ChaveDuplicada`, `CodigoDeCobrancaDuplicado`) e trocar `IUnidadeDeTrabalhoNucleo`
   por ela em `EmitirCobranca`, `CancelarCobranca`, `PagarCobranca`, `AnteciparRecebivel` e
   `ProcessarRecebiveisDoDia` (research R6). Remover `app/Abstracoes/IUnidadeDeTrabalhoNucleo.cs`.
-- [ ] T019 [US2] Conferir que `PagarCobranca` e `AnteciparRecebivel` usam de outros módulos só
+- [X] T019 [US2] Conferir que `PagarCobranca` e `AnteciparRecebivel` usam de outros módulos só
   `IPagamentosCartoes`, `IConsultasCartoes`, `IConsultasIdentidade`, `IConsultasContas` e
   `IMovimentacaoContas` (R2): `rg -n "Modulos\.(Cartoes|Contas|Identidade)\.(Domain|Application|Infrastructure)" back/src/Modulos/Cobrancas`
   vazio.
-- [ ] T020 [US1] Infraestrutura no módulo (research R5 a R7):
+- [X] T020 [US1] Infraestrutura no módulo (research R5 a R7):
   - `git mv infra/Persistencia/Configuracoes/{CobrancaConfiguracao,RecebivelConfiguracao}.cs mco/Infrastructure/Persistencia/Configuracoes/`,
     sem mudar nomes de coluna, índice (`ux_cobrancas_codigo`, `ix_cobrancas_lojista`,
     `ux_recebiveis_cobranca_id`, `ix_recebiveis_lojista`, `ix_recebiveis_devidos`, `ux_recebiveis_chave`),
@@ -221,12 +221,12 @@ ainda não compilam (religados na Phase 5).
     `RestricoesCartoes.EhPagamentoDuplicado` → `ChaveDuplicada`; outra restrição relança (500);
   - criar `MigracoesCobrancasNaInicializacao` (lê `Persistencia:AplicarMigracoesNaInicializacao`), no
     padrão de `MigracoesCartoesNaInicializacao`.
-- [ ] T021 [US1] `git mv api/Endpoints/{CobrancasEndpoints,RecebiveisEndpoints}.cs mco/Endpoints/` com os
+- [X] T021 [US1] `git mv api/Endpoints/{CobrancasEndpoints,RecebiveisEndpoints}.cs mco/Endpoints/` com os
   mesmos grupos, tags, nomes de operação, resumos, políticas e DTOs; criar `mco/Endpoints/ProblemasCobrancas.cs`
   combinando `ErrosCobranca.Titulos` e `ErrosRecebivel.Titulos` com `ErrosCartoes.Titulos`,
   `ErrosIdempotencia.Titulos`, `ErrosIdentidade.Titulos` e `ErrosContas.Titulos`, como `ProblemasCartoes`
   (research R9).
-- [ ] T022 [US1] Preencher `mco/ModuloCobrancas.cs` (research R8, R12):
+- [X] T022 [US1] Preencher `mco/ModuloCobrancas.cs` (research R8, R12):
   - `AddModuloCobrancas`: `CobrancasDbContext` no banco compartilhado, repositórios, consultas,
     `IUnidadeDeCobrancas`;
   - `AddModuloCobrancasApi`: calendário, `MetricasCobrancas`, os 9 casos de uso e
@@ -234,7 +234,7 @@ ainda não compilam (religados na Phase 5).
   - `AddModuloCobrancasWorker`: `MetricasProcessamentoRecebiveis`, `ProcessarRecebiveisDoDia` e
     `AddRotinaDiaria<ProcessamentoRecebiveisHospedado>()`;
   - `MapModuloCobrancas`: `/api/v1/cobrancas` e `/api/v1/recebiveis`.
-- [ ] T023 [US1] Núcleo antigo sem Cobranças:
+- [X] T023 [US1] Núcleo antigo sem Cobranças:
   - `infra/Persistencia/BankDbContext.cs`: sem os 2 `DbSet`, configurações e conversores de Cobranças;
   - remover `infra/Persistencia/UnidadeDeTrabalho.cs` e o registro de `IUnidadeDeTrabalhoNucleo`;
   - `app/DependencyInjection.cs` sem `MetricasCobrancas`, os 9 casos de uso, `ProcessarDia` e
@@ -242,12 +242,12 @@ ainda não compilam (religados na Phase 5).
     rotina `ProcessamentoDiarioHospedado` (o `ConsumidorNotificacoesCobranca` fica);
   - `api/ErrorHandling/ResultadoHttpExtensions.cs`: sem os títulos de cobrança e recebível e sem os de
     cartão e fatura que sobraram da spec 021 (research R9).
-- [ ] T024 [US1] Migrations:
+- [X] T024 [US1] Migrations:
   - núcleo: `RemoverCobrancasDoNucleo` (`BankDbContext`), **editada** para `Up` e `Down` vazios (sem
     `DropTable`; research R13);
   - módulo: `LinhaDeBase` (`CobrancasDbContext`, em `mco/Infrastructure/Persistencia/Migrations/`) com
     `Up` e `Down` vazios.
-- [ ] T025 [US1] Commit intermediário `refactor(cobrancas): Cobranças como módulo` (o build dos hosts e
+- [X] T025 [US1] Commit intermediário `refactor(cobrancas): Cobranças como módulo` (o build dos hosts e
   testes volta na Phase 5; o projeto do módulo compila sozinho:
   `dotnet build back/src/Modulos/Cobrancas/Bank.Modulos.Cobrancas -warnaserror`).
 

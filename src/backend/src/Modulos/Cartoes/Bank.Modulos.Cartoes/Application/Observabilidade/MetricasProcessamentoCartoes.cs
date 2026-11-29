@@ -4,7 +4,7 @@ namespace Bank.Modulos.Cartoes.Application.Observabilidade;
 
 /// <summary>
 /// Métricas da rotina diária de Cartões (specs/014-cartao-credito-cobrancas, FR-037; specs/021-modulo-cartoes, research
-/// R11): mesmo medidor e mesmos instrumentos de <see cref="MetricasProcessamento"/>, com nomes, unidades e descrições
+/// R11): mesmo medidor e mesmos instrumentos de <c>MetricasProcessamentoRecebiveis</c> (módulo Cobranças), com nomes, unidades e descrições
 /// iguais, para o <see cref="Meter"/> devolver o mesmo instrumento aos dois lados.
 /// </summary>
 internal sealed class MetricasProcessamentoCartoes

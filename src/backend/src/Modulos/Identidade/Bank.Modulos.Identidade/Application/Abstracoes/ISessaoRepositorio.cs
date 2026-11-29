@@ -4,7 +4,7 @@ namespace Bank.Modulos.Identidade.Application.Abstracoes;
 
 /// <summary>
 /// Persistência do agregado <see cref="Sessao"/> (specs/016-sessao-refresh-token, research R2, R3). A gravação é feita
-/// por <see cref="IUnidadeDeTrabalhoNucleo"/>.
+/// pela unidade de trabalho genérica.
 /// </summary>
 internal interface ISessaoRepositorio
 {
