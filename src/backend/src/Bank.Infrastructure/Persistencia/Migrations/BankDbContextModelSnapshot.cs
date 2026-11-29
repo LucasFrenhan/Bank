@@ -915,6 +915,10 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("fatura_id");
 
+                    b.Property<Guid?>("OrigemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origem_id");
+
                     b.Property<Guid?>("RecebivelId")
                         .HasColumnType("uuid")
                         .HasColumnName("recebivel_id");
@@ -924,6 +928,11 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("tipo");
+
+                    b.Property<string>("TipoOrigem")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo_origem");
 
                     b.Property<Guid?>("TransferenciaId")
                         .HasColumnType("uuid")
@@ -957,6 +966,11 @@ namespace Bank.Infrastructure.Persistencia.Migrations
                     b.HasIndex("CarteiraId", "CriadoEm", "Id")
                         .IsDescending(false, true, true)
                         .HasDatabaseName("ix_lancamentos_extrato");
+
+                    b.HasIndex("TipoOrigem", "OrigemId", "Direcao")
+                        .IsUnique()
+                        .HasDatabaseName("ux_lancamentos_origem")
+                        .HasFilter("origem_id IS NOT NULL");
 
                     b.ToTable("lancamentos", null, t =>
                         {

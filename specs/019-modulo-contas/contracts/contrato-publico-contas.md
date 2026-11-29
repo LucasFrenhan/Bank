@@ -19,6 +19,7 @@ continua descrito em `specs/003-usuarios-carteiras`, `specs/006-transferencias` 
 ```csharp
 public readonly record struct CarteiraId(Guid Valor) : IIdentificador<CarteiraId>;     // De, Novo, ToString
 public readonly record struct LancamentoId(Guid Valor) : IIdentificador<LancamentoId>;
+public readonly record struct OrigemId(Guid Valor) : IIdentificador<OrigemId>;      // id da operação de origem, sem FK
 
 public enum TipoLancamento
 {
@@ -30,7 +31,7 @@ public enum DirecaoLancamento { Entrada = 1, Saida = 2 }
 /// Derivado do tipo do lançamento; gravado em tipo_origem.
 public enum TipoOrigem { Transferencia = 1, Fatura = 2, Recebivel = 3 }
 
-public sealed record OrigemLancamento(TipoOrigem Tipo, Guid Id);
+public sealed record OrigemLancamento(TipoOrigem Tipo, OrigemId Id);
 
 public enum TipoContaBancaria { ContaCorrente = 1, ContaPoupanca = 2 }   // valores de hoje
 ```
@@ -75,7 +76,7 @@ titular, que vem de Identidade.
 
 ```csharp
 public sealed record Movimentacao(
-    CarteiraId CarteiraId, decimal Valor, TipoLancamento Tipo, Guid OrigemId, string? Descricao, DateTimeOffset Em)
+    CarteiraId CarteiraId, decimal Valor, TipoLancamento Tipo, OrigemId OrigemId, string? Descricao, DateTimeOffset Em)
 {
     public const int TamanhoMaximoDescricao = 200;
 }

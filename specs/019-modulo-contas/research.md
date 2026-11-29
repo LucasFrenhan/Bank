@@ -90,6 +90,9 @@ Detalhes:
   - uma entrada por recebível (liquidação e antecipação são excludentes: mesma origem e mesma
     direção);
   - uma saída e uma entrada por transferência.
+- O identificador da origem é tipado (`OrigemId`), como as demais referências entre agregados (constituição,
+  identificadores tipados). `TipoOrigem` diz de que operação ele é. Ajustado na implementação, porque
+  `IdentificadoresTipadosTests` recusa `Guid` cru em propriedades de domínio terminadas em `Id`.
 - No contrato, o tipo de origem é **derivado** do tipo da movimentação (`TipoLancamento`), e quem
   chama informa só o identificador. O banco guarda os dois, e a restrição confere a coerência.
 
@@ -117,7 +120,7 @@ núcleo antigo continuam tratando-a como falha inesperada (500), o mesmo comport
 - `DebitarAsync(Movimentacao)`: devolve `Resultado` (falha com `ErrosContas.SaldoInsuficiente`,
   sem alterar nada).
 - `CreditarAsync(Movimentacao)`.
-- `Movimentacao(CarteiraId, decimal Valor, TipoLancamento Tipo, Guid OrigemId, string? Descricao,
+- `Movimentacao(CarteiraId, decimal Valor, TipoLancamento Tipo, OrigemId OrigemId, string? Descricao,
   DateTimeOffset Em)`:
   - `Tipo` não pode ser `Abertura`;
   - `Descricao` tem no máximo `Movimentacao.TamanhoMaximoDescricao` (200, o tamanho da coluna);

@@ -21,7 +21,7 @@
 | `Direcao` | `direcao varchar(10)` | `ck_lancamentos_direcao` (como hoje) |
 | `Valor` | `valor numeric(18,2)` | `> 0` |
 | `TipoOrigem` | `tipo_origem varchar(20) NULL` | `ck_lancamentos_tipo_origem`: `Transferencia`, `Fatura` ou `Recebivel` |
-| `OrigemId` | `origem_id uuid NULL` | sem FK |
+| `OrigemId` (`OrigemId?`, identificador tipado) | `origem_id uuid NULL` | sem FK |
 | `Descricao` | `descricao varchar(200) NULL` | `Movimentacao.TamanhoMaximoDescricao` |
 | `CriadoEm` | `criado_em timestamptz` | |
 

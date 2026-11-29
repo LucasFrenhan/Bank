@@ -10,6 +10,8 @@ namespace Bank.Infrastructure.Persistencia.Configuracoes;
 /// <summary>Tabela <c>lancamentos</c> — o razão das carteiras (specs/006-transferencias, data-model).</summary>
 internal sealed class LancamentoConfiguracao : IEntityTypeConfiguration<Lancamento>
 {
+    public const string IndiceOrigem = "ux_lancamentos_origem";
+
     public void Configure(EntityTypeBuilder<Lancamento> builder)
     {
         builder.ToTable("lancamentos", tabela =>
@@ -31,6 +33,8 @@ internal sealed class LancamentoConfiguracao : IEntityTypeConfiguration<Lancamen
         builder.Property(l => l.TransferenciaId).HasColumnName("transferencia_id");
         builder.Property(l => l.FaturaId).HasColumnName("fatura_id");
         builder.Property(l => l.RecebivelId).HasColumnName("recebivel_id");
+        builder.Property(l => l.TipoOrigem).HasColumnName("tipo_origem").HasConversion<string>().HasMaxLength(20);
+        builder.Property(l => l.OrigemId).HasColumnName("origem_id");
         builder.Property(l => l.Descricao).HasColumnName("descricao").HasMaxLength(DescricaoTransferencia.TamanhoMaximo);
         builder.Property(l => l.CriadoEm).HasColumnName("criado_em").IsRequired();
 
@@ -46,6 +50,9 @@ internal sealed class LancamentoConfiguracao : IEntityTypeConfiguration<Lancamen
         // Uma fatura é paga e um recebível é creditado no máximo uma vez (specs/014-cartao-credito-cobrancas, R7).
         builder.HasIndex(l => l.FaturaId).IsUnique().HasFilter("fatura_id IS NOT NULL").HasDatabaseName("ux_lancamentos_fatura_id");
         builder.HasIndex(l => l.RecebivelId).IsUnique().HasFilter("recebivel_id IS NOT NULL").HasDatabaseName("ux_lancamentos_recebivel_id");
+
+        // Uma movimentação por origem e direção (specs/019-modulo-contas, FR-003; research R3).
+        builder.HasIndex(l => new { l.TipoOrigem, l.OrigemId, l.Direcao }).IsUnique().HasFilter("origem_id IS NOT NULL").HasDatabaseName(IndiceOrigem);
 
         builder.HasOne<Carteira>().WithMany().HasForeignKey(l => l.CarteiraId)
             .HasConstraintName("fk_lancamentos_carteiras").OnDelete(DeleteBehavior.Restrict);

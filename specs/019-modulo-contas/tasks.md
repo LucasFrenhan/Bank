@@ -72,7 +72,7 @@ description: "Lista de tarefas da feature 019-modulo-contas"
 
 **Purpose**: linha de base para provar "sem mudança".
 
-- [ ] T001 Registrar a linha de base na `main` (worktree `../bank-main`, quickstart):
+- [X] T001 Registrar a linha de base na `main` (worktree `../bank-main`, quickstart):
   - contagem de testes por projeto com `dotnet test --solution src/backend/Bank.slnx -c Release`;
   - OpenAPI normalizado com `jq -S '.tags |= sort_by(.name)'`, salvo no scratchpad como
     `openapi-main.json`;
@@ -94,7 +94,7 @@ trigger em cada fase.
 
 ### Testes de apoio da US4
 
-- [ ] T002 [US4] Criar `it/MigracaoOrigemLancamentoTests.cs`, no padrão de `it/MigracaoIdentidadeTests.cs`:
+- [X] T002 [US4] Criar `it/MigracaoOrigemLancamentoTests.cs`, no padrão de `it/MigracaoIdentidadeTests.cs`:
   - banco próprio por teste (`PostgresCompartilhado.CriarConnectionStringAsync`);
   - migrar o núcleo antigo até `20261128205710_RemoverDependenciasDeIdentidade` (`IMigrator.MigrateAsync(alvo)`);
   - popular por SQL de teste: usuário, 2 carteiras, transferência, cartão, fatura paga, cobrança e
@@ -106,7 +106,7 @@ trigger em cada fase.
       extrato de cada carteira (ordem `criado_em desc, id desc`);
     - `AssertTriggerAtivoAsync`: `pg_trigger.tgenabled = 'O'` para `tg_lancamentos_imutavel`;
     - `AssertOrigemAsync`: aplica a tabela "Preenchimento da origem" do data-model.
-- [ ] T003 [US4] Criar `it/OrigemLancamentoGravacaoTests.cs`:
+- [X] T003 [US4] Criar `it/OrigemLancamentoGravacaoTests.cs`:
   - faz pela API uma transferência, um pagamento de fatura, uma antecipação e uma liquidação (com
     os auxiliares de `ApiTransferencias` e `ApiCartoes`);
   - lê as colunas de origem dos lançamentos gravados;
@@ -114,20 +114,20 @@ trigger em cada fase.
 
 ### Fase 1 — expandir
 
-- [ ] T004 [US4] Em `MigracaoOrigemLancamentoTests`, escrever `Fase1_PreencheAOrigemSemPerderNada`
+- [X] T004 [US4] Em `MigracaoOrigemLancamentoTests`, escrever `Fase1_PreencheAOrigemSemPerderNada`
   (falha primeiro):
   - depois de `AdicionarOrigemAosLancamentos`, `AssertOrigemAsync` passa;
   - a fotografia é igual à de antes e o trigger está ativo;
   - o `Down` volta ao estado anterior, sem as colunas.
-- [ ] T005 [P] [US4] Criar o enum `TipoOrigem { Transferencia = 1, Fatura = 2, Recebivel = 3 }` em
+- [X] T005 [P] [US4] Criar o enum `TipoOrigem { Transferencia = 1, Fatura = 2, Recebivel = 3 }` em
   `dom/Transferencias/TipoOrigem.cs`. Em `dom/Transferencias/Lancamento.cs`, acrescentar `TipoOrigem?
   TipoOrigem` e `Guid? OrigemId`, sem preenchê-los nas fábricas.
-- [ ] T006 [US4] Em `infra/Persistencia/Configuracoes/LancamentoConfiguracao.cs`:
+- [X] T006 [US4] Em `infra/Persistencia/Configuracoes/LancamentoConfiguracao.cs`:
   - mapear `tipo_origem` (`HasConversion<string>().HasMaxLength(20)`, nulo) e `origem_id` (nulo);
   - criar o índice `ux_lancamentos_origem` sobre (`tipo_origem`, `origem_id`, `direcao`), com
     `IsUnique()` e `HasFilter("origem_id IS NOT NULL")`;
   - manter todas as restrições atuais.
-- [ ] T007 [US4] Gerar `mig/AdicionarOrigemAosLancamentos` e editar o `Up` nesta ordem:
+- [X] T007 [US4] Gerar `mig/AdicionarOrigemAosLancamentos` e editar o `Up` nesta ordem:
   1. `AddColumn` das duas colunas;
   2. `migrationBuilder.Sql(SqlEmbutido.Ler("Migracoes/PreencherOrigemDosLancamentos.sql"))`, lendo
      `infra/Persistencia/Sql/Migracoes/PreencherOrigemDosLancamentos.sql` (novo, com o cabeçalho de
@@ -140,7 +140,7 @@ trigger em cada fase.
 
   Nenhum SQL como string no C# (constituição, Restrições Técnicas). O `Down` remove o índice e as
   colunas. A T004 passa.
-- [ ] T008 [US4] Rodar `dotnet build back/Bank.slnx -warnaserror` e `dotnet test` (tudo verde) e
+- [X] T008 [US4] Rodar `dotnet build back/Bank.slnx -warnaserror` e `dotnet test` (tudo verde) e
   fazer o commit `feat(contas): fase 1 da origem do lançamento (expandir)`.
 
 ### Fase 2 — gravar nos dois formatos
@@ -245,10 +245,10 @@ núcleo antigo.
   - `dom/Carteiras/CarteiraId.cs` → `mcc/CarteiraId.cs`;
   - `dom/Transferencias/LancamentoId.cs` → `mcc/LancamentoId.cs`;
   - `TipoLancamento` e `DirecaoLancamento` (de `Lancamento.cs`) → `mcc/TipoLancamento.cs`;
-  - `dom/Transferencias/TipoOrigem.cs` → `mcc/TipoOrigem.cs`;
+  - `dom/Transferencias/TipoOrigem.cs` e `dom/Transferencias/OrigemId.cs` → `mcc/`;
   - `dom/Bancos/TipoContaBancaria.cs` → `mcc/TipoContaBancaria.cs`;
   - ajustar os `using` em produção e nos testes.
-- [ ] T027 [P] Criar `mcc/OrigemLancamento.cs` (`OrigemLancamento(TipoOrigem Tipo, Guid Id)`) e
+- [ ] T027 [P] Criar `mcc/OrigemLancamento.cs` (`OrigemLancamento(TipoOrigem Tipo, OrigemId Id)`) e
   `mcc/RestricoesContas.cs` (`OrigemDuplicada = "ux_lancamentos_origem"`).
 - [ ] T028 Criar `mcc/ErrosContas.cs`:
   - `SaldoInsuficiente`: `"saldo-insuficiente"`, "O saldo disponível não cobre o valor da

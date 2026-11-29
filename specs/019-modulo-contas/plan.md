@@ -111,7 +111,7 @@ testes novos e os adaptados estão no R15.
 | VIII. Shared Kernel mínimo | Nada novo no kernel | ✅ |
 | Restrições: estrutura `Modulos/<Nome>` | `Modulos/Contas/` | ✅ |
 | Restrições: SQL em `.sql` no módulo dono | 4 arquivos movidos e qualificados com `contas.` (R14) | ✅ |
-| Restrições: identificadores tipados | `CarteiraId` e `LancamentoId` no contrato. `origem_id` é `Guid` de propósito: guarda o id de outro módulo sem conhecer o tipo dele (R3) | ✅ |
+| Restrições: identificadores tipados | `CarteiraId` e `LancamentoId` no contrato. `OrigemId` (tipado) guarda o id da operação de outro módulo sem conhecer o tipo dela; `TipoOrigem` diz qual é (R3; ajustado na implementação, `IdentificadoresTipadosTests`) | ✅ |
 | Restrições: dependência nova justificada | Nenhuma | ✅ |
 | Fluxo: branch e commits | Branch `019-modulo-contas`; Conventional Commits; um commit por etapa da ordem abaixo, com as fases da origem em commits separados | ✅ |
 

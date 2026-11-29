@@ -55,6 +55,12 @@ public sealed class Lancamento
 
     public RecebivelId? RecebivelId { get; private set; }
 
+    /// <summary>Tipo da operação de origem (specs/019-modulo-contas, research R2, fase 1: ainda não preenchido pelas fábricas).</summary>
+    public TipoOrigem? TipoOrigem { get; private set; }
+
+    /// <summary>Identificador da operação de origem, sem chave estrangeira (specs/019-modulo-contas, FR-015).</summary>
+    public OrigemId? OrigemId { get; private set; }
+
     public string? Descricao { get; private set; }
 
     public DateTimeOffset CriadoEm { get; private set; }
