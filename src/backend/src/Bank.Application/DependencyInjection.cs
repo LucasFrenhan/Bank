@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<CalendarioBrasilia>();
         services.AddSingleton<MetricasCartoes>();
+        services.AddSingleton<MetricasCobrancas>(); // specs/021-modulo-cartoes, research R11
 
         services.AddScoped<RegistrarUsuario>();
 

@@ -16,7 +16,7 @@ public sealed partial class CancelarCobranca(
     ICobrancaConsultas consultas,
     IUnidadeDeTrabalhoNucleo unidade,
     TimeProvider relogio,
-    MetricasCartoes metricas,
+    MetricasCobrancas metricas,
     ILogger<CancelarCobranca> logger)
 {
     public async Task<Resultado<DetalheCobranca>> ExecutarAsync(CancelarCobrancaComando comando, CancellationToken cancellationToken)

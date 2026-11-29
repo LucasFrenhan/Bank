@@ -60,6 +60,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     private bool _emTransacao;
 
     private readonly MetricasCapturadasBase _metricasCartoes = new(f => new MetricasCartoes(f));
+    private readonly MetricasCapturadasBase _metricasCobrancas = new(f => new MetricasCobrancas(f));
     private readonly MetricasCapturadasBase _metricasProcessamento = new(f => new MetricasProcessamento(f));
     private readonly MetricasCapturadasBase _metricasProcessamentoCartoes = new(f => new MetricasProcessamentoCartoes(f));
 
@@ -102,16 +103,19 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public MetricasCartoes MetricasCartoes => (MetricasCartoes)_metricasCartoes.Instancia;
 
+    public MetricasCobrancas MetricasCobrancas => (MetricasCobrancas)_metricasCobrancas.Instancia;
+
     public MetricasProcessamento MetricasProcessamento => (MetricasProcessamento)_metricasProcessamento.Instancia;
 
     public MetricasProcessamentoCartoes MetricasProcessamentoCartoes => (MetricasProcessamentoCartoes)_metricasProcessamentoCartoes.Instancia;
 
     public IEnumerable<(string Nome, double Valor, Dictionary<string, string?> Tags)> Medicoes =>
-        [.. _metricasCartoes.Medicoes, .. _metricasProcessamento.Medicoes, .. _metricasProcessamentoCartoes.Medicoes];
+        [.. _metricasCartoes.Medicoes, .. _metricasCobrancas.Medicoes, .. _metricasProcessamento.Medicoes, .. _metricasProcessamentoCartoes.Medicoes];
 
     public void Dispose()
     {
         _metricasCartoes.Dispose();
+        _metricasCobrancas.Dispose();
         _metricasProcessamento.Dispose();
         _metricasProcessamentoCartoes.Dispose();
     }
@@ -165,7 +169,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         new(this, this, this, Movimentacao, this, ObterFatura(), new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio, MetricasCartoes, new LoggerCapturado<PagarFatura>());
 
     public AnteciparRecebivel AnteciparRecebivel() =>
-        new(this, this, Movimentacao, this, Calendario, Relogio, MetricasCartoes, new LoggerCapturado<AnteciparRecebivel>());
+        new(this, this, Movimentacao, this, Calendario, Relogio, MetricasCobrancas, new LoggerCapturado<AnteciparRecebivel>());
 
     public ProcessarDia ProcessarDia(LoggerCapturado<ProcessarDia>? logger = null) =>
         new(this, Movimentacao, this, Calendario, Relogio, MetricasProcessamento, logger ?? new LoggerCapturado<ProcessarDia>());

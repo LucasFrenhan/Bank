@@ -174,16 +174,16 @@ medidor, instrumentos nem tags (research R11).
 
 **Independent Test**: `DadosSensiveisCartaoTests` verde sem mudança de asserção.
 
-- [ ] T012 [US4] Criar `app/Observabilidade/MetricasCobrancas.cs` (medidor `Bank.Cartoes`), com
+- [X] T012 [US4] Criar `app/Observabilidade/MetricasCobrancas.cs` (medidor `Bank.Cartoes`), com
   `bank.cobrancas.emitidas`, `bank.cobrancas.canceladas` e `bank.recebiveis.antecipados`, mesmos nomes,
   unidades e descrições de hoje.
-- [ ] T013 [US4] Em `app/Observabilidade/MetricasCartoes.cs`, deixar só `bank.cartoes.emitidos`,
+- [X] T013 [US4] Em `app/Observabilidade/MetricasCartoes.cs`, deixar só `bank.cartoes.emitidos`,
   `bank.cobrancas.autorizacoes` e `bank.faturas.pagamentos`.
-- [ ] T014 [US4] Trocar `MetricasCartoes` por `MetricasCobrancas` em `app/Cobrancas/EmitirCobranca.cs`,
+- [X] T014 [US4] Trocar `MetricasCartoes` por `MetricasCobrancas` em `app/Cobrancas/EmitirCobranca.cs`,
   `app/Cobrancas/CancelarCobranca.cs` e `app/Recebiveis/AnteciparRecebivel.cs`; registrar
   `MetricasCobrancas` em `app/DependencyInjection.cs`; ajustar dublês em `ut/Application/` que
   constroem esses casos de uso.
-- [ ] T015 [US4] Verificar: build e suíte verdes. Commit
+- [X] T015 [US4] Verificar: build e suíte verdes. Commit
   `refactor(cobrancas): métricas de cobranças e recebíveis separadas das de cartões`.
 
 ---

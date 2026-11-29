@@ -21,7 +21,7 @@ public sealed partial class EmitirCobranca(
     IConsultasContas carteiras,
     IUnidadeDeTrabalhoNucleo unidade,
     TimeProvider relogio,
-    MetricasCartoes metricas,
+    MetricasCobrancas metricas,
     ILogger<EmitirCobranca> logger)
 {
     public const int MaximoTentativas = 5;

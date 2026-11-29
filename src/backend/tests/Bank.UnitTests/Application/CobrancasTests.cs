@@ -17,9 +17,9 @@ public sealed class CobrancasTests : IDisposable
 
     public void Dispose() => _banco.Dispose();
 
-    private EmitirCobranca Emitir() => new(_banco, _banco, _banco, _banco, _banco.Relogio, _banco.MetricasCartoes, new LoggerCapturado<EmitirCobranca>());
+    private EmitirCobranca Emitir() => new(_banco, _banco, _banco, _banco, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<EmitirCobranca>());
 
-    private CancelarCobranca Cancelar() => new(_banco, _banco, _banco, _banco.Relogio, _banco.MetricasCartoes, new LoggerCapturado<CancelarCobranca>());
+    private CancelarCobranca Cancelar() => new(_banco, _banco, _banco, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<CancelarCobranca>());
 
     [Fact]
     public async Task Emitir_GravaNaCarteiraDoLojista()
