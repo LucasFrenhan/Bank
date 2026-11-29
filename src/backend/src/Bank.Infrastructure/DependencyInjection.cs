@@ -4,6 +4,7 @@ using Bank.Infrastructure.Persistencia;
 using Bank.Infrastructure.Processamento;
 using Bank.Infrastructure.Seguranca;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.SharedKernel.Aplicacao;
 using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,6 +48,8 @@ public static class DependencyInjection
         services.AddScoped<ITransferenciaRepositorio, TransferenciaRepositorio>();
         services.AddScoped<IUnidadeDeTransferencia, UnidadeDeTransferencia>();
         services.AddScoped<IExtratoConsultas, ExtratoConsultas>();
+        // Gravação no outbox para os módulos, na transação compartilhada (specs/020-modulo-transferencias, research R4).
+        services.AddScoped<ISaidaDeEventos, SaidaDeEventosOutbox>();
         services.AddScoped<INotificacoesAuditoria, NotificacoesAuditoriaRepositorio>(); // spec 011, R2
 
         // Cartão de crédito (specs/014-cartao-credito-cobrancas, research R9)

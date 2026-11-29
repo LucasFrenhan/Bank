@@ -152,42 +152,42 @@ commit, com o mesmo payload, tipo, versão e `traceparent` (research R4, R5).
 
 ### Testes da US3 (escrever antes)
 
-- [ ] T009 [US3] Criar `it/SaidaDeEventosTests.cs` (falha primeiro: `ISaidaDeEventos` ainda não existe):
+- [X] T009 [US3] Criar `it/SaidaDeEventosTests.cs` (falha primeiro: `ISaidaDeEventos` ainda não existe):
   - resolve `ISaidaDeEventos` e `IUnidadeDeTrabalho` no mesmo escopo, adiciona um
     `EventoDeIntegracao` e confirma: a linha aparece em `outbox_eventos` com `tipo`, `versao`,
     `payload` e `ocorrido_em` iguais;
   - antes da confirmação, nenhuma linha (outra conexão);
   - com `DesfazerAsync`, nenhuma linha;
   - com uma `Activity` ativa, `trace_parent` gravado igual ao da atividade.
-- [ ] T010 [US3] Só verificação: `it/AtomicidadeMovimentacaoTests.cs`
+- [X] T010 [US3] Só verificação: `it/AtomicidadeMovimentacaoTests.cs`
   (`Transferencia_FalhaNoLancamento_NadaGravado`) já confere a ausência do evento em `outbox_eventos`
   (US2, cenário 5). Confirmar que continua passando depois da T015, sem mudança.
-- [ ] T011 [US3] Em `ut/Infrastructure/ContratoEventosTests.cs`, acrescentar a comparação byte a byte do
+- [X] T011 [US3] Em `ut/Infrastructure/ContratoEventosTests.cs`, acrescentar a comparação byte a byte do
   JSON de `TransferenciaConcluidaV1` com a referência da T001 (com e sem descrição). Deve passar já
   agora e continuar passando depois das T015 e T022.
 
 ### Implementação da US3
 
-- [ ] T012 [P] [US3] Criar `sk/Aplicacao/SaidaDeEventos.cs` (contrato em
+- [X] T012 [P] [US3] Criar `sk/Aplicacao/SaidaDeEventos.cs` (contrato em
   [contracts/contrato-publico-transferencias.md](contracts/contrato-publico-transferencias.md)):
   - `public sealed record EventoDeIntegracao(EventoId Id, string Tipo, int Versao, string Payload, DateTimeOffset OcorridoEm);`
   - `public interface ISaidaDeEventos { void Adicionar(EventoDeIntegracao evento); }`, com o comentário
     "registra para gravação na unidade em andamento; não grava nem publica sozinha".
-- [ ] T013 [US3] Em `infra/Mensageria/EventoOutbox.cs`, substituir `De(TransferenciaConcluida)` por
+- [X] T013 [US3] Em `infra/Mensageria/EventoOutbox.cs`, substituir `De(TransferenciaConcluida)` por
   `De(EventoDeIntegracao)`, capturando `traceparent` e `tracestate` ativos como hoje. `De(CobrancaPaga)`
   continua. Ajustar `ut/Infrastructure/EventoOutboxTests.cs` só nas referências.
-- [ ] T014 [US3] Criar `infra/Mensageria/SaidaDeEventosOutbox.cs` (`internal sealed`), que chama
+- [X] T014 [US3] Criar `infra/Mensageria/SaidaDeEventosOutbox.cs` (`internal sealed`), que chama
   `contexto.EventosOutbox.Add(EventoOutbox.De(evento))` sobre o `BankDbContext`. Registrar como
   `AddScoped<ISaidaDeEventos, SaidaDeEventosOutbox>()` no `AddPersistencia` de
   `infra/DependencyInjection.cs` (API e Worker).
-- [ ] T015 [US3] Em `infra/Persistencia/UnidadeDeTransferencia.cs`, gravar o evento por
+- [X] T015 [US3] Em `infra/Persistencia/UnidadeDeTransferencia.cs`, gravar o evento por
   `ISaidaDeEventos`: montar o `TransferenciaConcluidaV1`, serializar e adicionar um `EventoDeIntegracao`
   com o `EventoId`, o tipo `transferencia.concluida`, a versão 1 e o `OcorridoEm` do evento de domínio.
   A duplicidade em `ux_transferencias_origem_chave` continua sendo `ResultadoConfirmacao.ChaveDuplicada`.
-- [ ] T016 [P] [US3] Criar `infra/Mensageria/Contratos/JsonEventos.cs` com `Opcoes`
+- [X] T016 [P] [US3] Criar `infra/Mensageria/Contratos/JsonEventos.cs` com `Opcoes`
   (`JsonSerializerDefaults.Web`, os mesmos padrões de `TransferenciaConcluidaV1.Json`). Trocar
   `infra/Mensageria/Contratos/CobrancaPagaV1.cs` para usar `JsonEventos.Opcoes`.
-- [ ] T017 [US3] Verificar: build, suíte verde (T009 passa, T011 continua passando). Commit
+- [X] T017 [US3] Verificar: build, suíte verde (T009 passa, T011 continua passando). Commit
   `refactor(mensageria): saída de eventos no Shared Kernel`.
 
 **Checkpoint**: a transferência não usa mais `EventosOutbox` nem o `EventoOutbox` diretamente.

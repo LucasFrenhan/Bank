@@ -56,7 +56,7 @@ internal sealed partial record CobrancaPagaV1
             evento.Valor, evento.UltimosDigitosCartao, evento.OcorridoEm, evento.LojistaNome);
     }
 
-    public string Serializar() => JsonSerializer.Serialize(this, TransferenciaConcluidaV1.Json);
+    public string Serializar() => JsonSerializer.Serialize(this, JsonEventos.Opcoes);
 
     [GeneratedRegex("^[0-9]{4}$")]
     private static partial Regex QuatroDigitos();

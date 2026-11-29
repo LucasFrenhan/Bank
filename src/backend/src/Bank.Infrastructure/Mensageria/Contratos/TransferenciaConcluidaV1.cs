@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Bank.Domain.Transferencias;
 
 namespace Bank.Infrastructure.Mensageria.Contratos;
 
@@ -26,22 +25,4 @@ internal sealed record TransferenciaConcluidaV1(
 
     /// <summary>camelCase, UTF-8; campos nulos serializados como <c>null</c>.</summary>
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-
-    public static TransferenciaConcluidaV1 De(TransferenciaConcluida evento)
-    {
-        ArgumentNullException.ThrowIfNull(evento);
-
-        return new TransferenciaConcluidaV1(
-            evento.EventoId.Valor,
-            TipoEventoValor,
-            TransferenciaConcluida.Versao,
-            evento.TransferenciaId.Valor,
-            evento.PagadorUsuarioId.Valor,
-            evento.PagadorNome,
-            evento.RecebedorUsuarioId.Valor,
-            evento.RecebedorNome,
-            evento.Valor,
-            evento.Descricao,
-            evento.OcorridoEm);
-    }
 }
