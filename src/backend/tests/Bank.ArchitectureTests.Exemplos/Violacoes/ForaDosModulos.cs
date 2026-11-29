@@ -46,3 +46,12 @@ namespace Bank.Domain.Exemplo
         public static string Digitos(Modulos.Cartoes.Domain.Cartao cartao) => cartao.UltimosDigitos;
     }
 }
+
+namespace Bank.Application.Exemplo
+{
+    /// <summary>MOD-06: o núcleo antigo usa o interno do módulo Cobranças em vez do contrato (specs/022-modulo-cobrancas, US5).</summary>
+    internal static class NucleoUsaCobrancaInterna
+    {
+        public static decimal Valor(Modulos.Cobrancas.Domain.Cobranca cobranca) => cobranca.Valor;
+    }
+}

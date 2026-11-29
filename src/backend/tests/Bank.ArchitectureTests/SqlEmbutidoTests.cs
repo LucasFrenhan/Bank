@@ -1,5 +1,6 @@
 using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
+using Bank.Modulos.Cobrancas.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Infrastructure.Persistencia;
 using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
@@ -18,8 +19,6 @@ public class SqlEmbutidoTests
         "Procedures/RemoverImpedimentoDeAlteracao.sql",
         "Procedures/ImpedirAlteracaoDeRegistrosDeCartao.sql",
         "Procedures/RemoverImpedimentoDeRegistrosDeCartao.sql",
-        "Consultas/BloquearCobranca.sql",
-        "Consultas/BloquearRecebivel.sql",
     ];
 
     [Theory]
@@ -71,6 +70,16 @@ public class SqlEmbutidoTests
 
         Assert.Equal(esperados, SqlCartoes.Disponiveis().Order(StringComparer.Ordinal));
         Assert.All(esperados, caminho => Assert.StartsWith("-- Origem:", SqlCartoes.Ler(caminho), StringComparison.Ordinal));
+    }
+
+    /// <summary>SQL do módulo Cobranças, no assembly dele e só das tabelas de Cobranças (specs/022-modulo-cobrancas, R7).</summary>
+    [Fact]
+    public void ModuloCobrancas_ArquivosSqlEstaoEmbutidosEPodemSerLidos()
+    {
+        string[] esperados = ["Consultas/BloquearCobranca.sql", "Consultas/BloquearRecebivel.sql"];
+
+        Assert.Equal(esperados, SqlCobrancas.Disponiveis().Order(StringComparer.Ordinal));
+        Assert.All(esperados, caminho => Assert.StartsWith("-- Origem:", SqlCobrancas.Ler(caminho), StringComparison.Ordinal));
     }
 
     [Fact]

@@ -263,39 +263,39 @@ fronteira passa com a lista vazia.
 
 ### Testes novos (escrever antes)
 
-- [ ] T026 [P] [US2] Criar `ut/Infrastructure/Cobrancas/UnidadeDeCobrancasTests.cs` a partir de
+- [X] T026 [P] [US2] Criar `ut/Infrastructure/Cobrancas/UnidadeDeCobrancasTests.cs` a partir de
   `ut/Infrastructure/UnidadeDeTrabalhoNucleoTests.cs` (`git mv`), com as mesmas asserções: índice de
   código → `CodigoDeCobrancaDuplicado`; índice de chave do recebível e pagamento duplicado de Cartões →
   `ChaveDuplicada`; outra restrição relança.
-- [ ] T027 [P] [US1] Criar `it/ContratoHttpCobrancasTests.cs` (falha primeiro se algo mudou), no padrão de
+- [X] T027 [P] [US1] Criar `it/ContratoHttpCobrancasTests.cs` (falha primeiro se algo mudou), no padrão de
   `it/ContratoHttpCartoesTests.cs`, comparando as rotas de `/api/v1/cobrancas` e `/api/v1/recebiveis`
   com `it/Contratos/openapi-cobrancas.main.json` (T001).
 
 ### Implementação
 
-- [ ] T028 [US1] Hosts:
+- [X] T028 [US1] Hosts:
   - `api/Program.cs`: sem `MapCobrancasEndpoints` e `MapRecebiveisEndpoints`;
   - `api/Observability/TelemetryExtensions.cs`: + `AddMeter(ModuloCobrancas.NomeMedidor)`;
   - `wrk/Observability/TelemetriaWorker.cs`: + `ModuloCobrancas.NomeFonteProcessamento` e
     `ModuloCobrancas.NomeMedidorProcessamento` (mesmos valores; o OpenTelemetry ignora repetidos;
     research R10).
-- [ ] T029 [P] [US1] Testes de domínio para `ut/Domain/Cobrancas/` com `git mv`: `CobrancaTests`,
+- [X] T029 [P] [US1] Testes de domínio para `ut/Domain/Cobrancas/` com `git mv`: `CobrancaTests`,
   `CodigoCobrancaTests`, `RecebivelTests`; namespace `Bank.UnitTests.Domain.Cobrancas`; só usings.
-- [ ] T030 [P] [US1] Testes de aplicação para `ut/Application/Cobrancas/` com `git mv`: `CobrancasTests`,
+- [X] T030 [P] [US1] Testes de aplicação para `ut/Application/Cobrancas/` com `git mv`: `CobrancasTests`,
   `PagarCobrancaTests`, `RecebiveisTests` e `ProcessarDiaTests` (renomeado para
   `ProcessarRecebiveisDoDiaTests`, chamando a classe nova); dublês de unidade passam a implementar
   `IUnidadeDeCobrancas`. Só referências.
-- [ ] T031 [P] [US1] Testes de integração: `CartoesApiFactory` (`ProcessarDiaAsync` chama
+- [X] T031 [P] [US1] Testes de integração: `CartoesApiFactory` (`ProcessarDiaAsync` chama
   `ProcessarRecebiveisDoDia`), `CobrancasTests`, `PagamentoCobrancaTests`, `ConcorrenciaPagamentoTests`,
   `RecebiveisTests`, `ProcessamentoDiarioTests`, `NotificacoesCobrancaTests`, `AtomicidadeMovimentacaoTests`,
   `DadosSensiveisCartaoTests`, `OrigemLancamentoGravacaoTests`, `RestricoesCartoesTests`, `ApiCartoes` e
   os demais que resolvem tipos de Cobranças passam a usar `CobrancasDbContext` e os tipos internos via
   `InternalsVisibleTo`. Só referências. Não mexer em `CodigoCobrancaMigracaoTests`,
   `MigracaoOrigemLancamentoTests` e `MigracaoCartoesTests` além de usings.
-- [ ] T032 [P] [US1] `ut/ErrorHandling/ResultadoHttpExtensionsTests.cs`: casos de cobrança, recebível,
+- [X] T032 [P] [US1] `ut/ErrorHandling/ResultadoHttpExtensionsTests.cs`: casos de cobrança, recebível,
   cartão e fatura passam a exercitar `ProblemasCobrancas`/`ProblemasCartoes`, com os mesmos `type`,
   status e título esperados.
-- [ ] T033 [US5] Arquitetura:
+- [X] T033 [US5] Arquitetura:
   - `arq/IdentificadoresTipadosTests.cs`: `"Cobrancas"` em `Contextos()` com o `CobrancasDbContext` e
     `CobrancaId` do contrato;
   - `arq/SqlEmbutidoTests.cs`: `ModuloCobrancas_ArquivosSqlEstaoEmbutidosEPodemSerLidos` com
@@ -303,23 +303,23 @@ fronteira passa com a lista vazia.
     núcleo antigo;
   - `arq/Modulos/PontoDeRegistroTests.cs` (e demais testes de módulo) com Cobranças;
   - `arq/Modulos/ExcecoesConhecidas.cs` continua vazia.
-- [ ] T034 [US5] Teste de fronteira negativo (US5, Independent Test), no padrão do exemplo de Cartões
+- [X] T034 [US5] Teste de fronteira negativo (US5, Independent Test), no padrão do exemplo de Cartões
   (spec 021):
   - em `back/tests/Bank.ArchitectureTests.Exemplos/Violacoes/Iscas.cs`, uma isca
     `namespace Bank.Modulos.Cobrancas.Domain` com uma classe `Cobranca`;
   - em `back/tests/Bank.ArchitectureTests.Exemplos/Violacoes/ForaDosModulos.cs`, um tipo fora dos
     módulos que referencia `Modulos.Cobrancas.Domain.Cobranca`;
   - conferir que a regra de `FronteirasTests` o acusa.
-- [ ] T035 [US5] Fronteira por busca (quickstart, passo 2):
+- [X] T035 [US5] Fronteira por busca (quickstart, passo 2):
   `git grep -n "Bank.Domain.Cobrancas\|Bank.Domain.Recebiveis\|Bank.Application.Cobrancas\|Bank.Application.Recebiveis" -- back/src`
   vazio; `git grep -n "Bank\.\(Domain\|Application\|Infrastructure\|Api\|Worker\)" -- back/src/Modulos/Cobrancas`
   vazio (FR-020); `git diff main -- back/src/Modulos/Cartoes/Bank.Modulos.Cartoes.Contratos` vazio
   (FR-021).
-- [ ] T036 [US2] Só verificação, sem mudança de asserção: `PagamentoCobrancaTests`,
+- [X] T036 [US2] Só verificação, sem mudança de asserção: `PagamentoCobrancaTests`,
   `ConcorrenciaPagamentoTests`, `AtomicidadeMovimentacaoTests` (casos de cobrança e antecipação),
   `RecebiveisTests` e `DadosSensiveisCartaoTests` (SC-004, SC-006).
-- [ ] T037 [US1] Rodar `ContratoHttpCobrancasTests` (T027) e conferir diferença zero.
-- [ ] T038 [US4] Só verificação: `ProcessamentoDiarioTests`, `VolumeProcessamentoTests` e
+- [X] T037 [US1] Rodar `ContratoHttpCobrancasTests` (T027) e conferir diferença zero.
+- [X] T038 [US4] Só verificação: `ProcessamentoDiarioTests`, `VolumeProcessamentoTests` e
   `ProcessarRecebiveisDoDiaTests` verdes sem mudança de asserção. Nomes de métricas (FR-005, FR-017,
   SC-002): acrescentar `it/MetricasCobrancasTests.cs` com um `MeterListener` que, depois de emitir,
   cancelar e pagar uma cobrança, antecipar um recebível e rodar `ProcessarDiaAsync`, confere:
@@ -328,9 +328,9 @@ fronteira passa com a lista vazia.
   - medidor `Bank.Processamento` com os instrumentos `bank.processamento.*` e a tag de etapa
     `liquidacao`;
   - nomes, unidades e tags iguais aos de `MetricasCobrancas` e `MetricasProcessamento` na `main` (T001).
-- [ ] T039 [US3] Só verificação: `NotificacoesCobrancaTests`, `RastreamentoMensageriaTests` e
+- [X] T039 [US3] Só verificação: `NotificacoesCobrancaTests`, `RastreamentoMensageriaTests` e
   `DadosSensiveisMensageriaTests` verdes.
-- [ ] T040 [US1] Verificar: `dotnet build back/Bank.slnx -warnaserror` e suíte inteira verde (**primeiro
+- [X] T040 [US1] Verificar: `dotnet build back/Bank.slnx -warnaserror` e suíte inteira verde (**primeiro
   ponto verde desde a T014**). Commit `refactor(cobrancas): hosts e testes pelo módulo Cobranças`.
 
 **Checkpoint**: Cobranças extraído; contrato HTTP idêntico; fronteira com zero exceções.

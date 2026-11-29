@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Bank.Infrastructure.Mensageria;
-using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Cobrancas.Infrastructure.Persistencia;
 using Bank.UnitTests.Application.Cartoes;
 using RabbitMQ.Client;
 

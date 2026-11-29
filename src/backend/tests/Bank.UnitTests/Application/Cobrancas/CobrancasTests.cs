@@ -1,16 +1,17 @@
 using Bank.Application.Abstracoes;
-using Bank.Application.Cobrancas;
-using Bank.Domain.Cobrancas;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cartoes.Domain;
+using Bank.Modulos.Cobrancas.Application.Abstracoes;
+using Bank.Modulos.Cobrancas.Application.Cobrancas;
 using Bank.Modulos.Cobrancas.Contratos;
+using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.UnitTests.Application.Cartoes;
 using Bank.UnitTests.Application.Transferencias;
 
-namespace Bank.UnitTests.Application;
+namespace Bank.UnitTests.Application.Cobrancas;
 
 /// <summary>Emissão, visibilidade, lista e cancelamento (specs/014-cartao-credito-cobrancas, US2).</summary>
 public sealed class CobrancasTests : IDisposable

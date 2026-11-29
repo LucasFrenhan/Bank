@@ -1,22 +1,22 @@
-using Bank.Application.Processamento;
-using Bank.Domain.Recebiveis;
 using Bank.Modulos.Cartoes.Application.Processamento;
+using Bank.Modulos.Cobrancas.Application.Processamento;
+using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Transferencias.Domain;
 using Bank.UnitTests.Application.Cartoes;
 using Bank.UnitTests.Application.Transferencias;
 
-namespace Bank.UnitTests.Application;
+namespace Bank.UnitTests.Application.Cobrancas;
 
 /// <summary>
 /// Rotina diária de recebíveis (specs/014-cartao-credito-cobrancas, FR-022, FR-023, FR-031; research R7). Os casos de
 /// lançamento e liberação de faturas estão em <see cref="ProcessarCartoesDoDiaTests"/> (specs/021-modulo-cartoes,
 /// FR-014a, FR-026).
 /// </summary>
-public sealed class ProcessarDiaTests : IDisposable
+public sealed class ProcessarRecebiveisDoDiaTests : IDisposable
 {
     private readonly BancoCartoes _banco = new();
-    private readonly LoggerCapturado<ProcessarDia> _logger = new();
+    private readonly LoggerCapturado<ProcessarRecebiveisDoDia> _logger = new();
 
     public void Dispose() => _banco.Dispose();
 
@@ -24,7 +24,7 @@ public sealed class ProcessarDiaTests : IDisposable
     private Task<ResumoProcessamento> ProcessarAsync(int ano, int mes, int dia)
     {
         _banco.Relogio.Agora = new DateTimeOffset(ano, mes, dia, 3, 0, 0, TimeSpan.Zero);
-        return _banco.ProcessarDia(_logger).ExecutarAsync(TestContext.Current.CancellationToken);
+        return _banco.ProcessarRecebiveisDoDia(_logger).ExecutarAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]

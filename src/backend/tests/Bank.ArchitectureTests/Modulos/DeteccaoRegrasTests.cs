@@ -31,6 +31,9 @@ public class DeteccaoRegrasTests
 
         // Núcleo antigo usando o interno de Cartões em vez do contrato (specs/021-modulo-cartoes, US4, Independent Test).
         new("MOD-06", "Bank.Domain.Exemplo.NucleoUsaCartaoInterno", "Bank.Modulos.Cartoes.Domain.Cartao"),
+
+        // Núcleo antigo usando o interno de Cobranças em vez do contrato (specs/022-modulo-cobrancas, US5, Independent Test).
+        new("MOD-06", "Bank.Application.Exemplo.NucleoUsaCobrancaInterna", "Bank.Modulos.Cobrancas.Domain.Cobranca"),
     ];
 
     private static readonly IReadOnlyList<Violacao> Encontradas = RegrasFronteira.Avaliar(CarregadorArquitetura.Exemplos());

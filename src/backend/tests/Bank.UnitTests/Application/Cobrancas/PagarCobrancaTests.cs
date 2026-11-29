@@ -1,15 +1,16 @@
 using Bank.Application.Abstracoes;
-using Bank.Application.Cobrancas;
-using Bank.Domain.Cobrancas;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Contratos;
+using Bank.Modulos.Cobrancas.Application.Abstracoes;
+using Bank.Modulos.Cobrancas.Application.Cobrancas;
+using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Identidade.Contratos;
-using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
+using Bank.SharedKernel;
 using Bank.UnitTests.Application.Cartoes;
 using Bank.UnitTests.Application.Transferencias;
 
-namespace Bank.UnitTests.Application;
+namespace Bank.UnitTests.Application.Cobrancas;
 
 /// <summary>
 /// Pagamento com cartão (specs/014-cartao-credito-cobrancas, US3; FR-014 a FR-021; research R3, R6, R10, R11), com

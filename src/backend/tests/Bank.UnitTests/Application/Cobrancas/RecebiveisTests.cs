@@ -1,5 +1,6 @@
-using Bank.Application.Recebiveis;
-using Bank.Domain.Recebiveis;
+using Bank.Modulos.Cobrancas.Application.Abstracoes;
+using Bank.Modulos.Cobrancas.Application.Recebiveis;
+using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
@@ -7,7 +8,7 @@ using Bank.Modulos.Transferencias.Domain;
 using Bank.SharedKernel.Aplicacao;
 using Bank.UnitTests.Application.Cartoes;
 
-namespace Bank.UnitTests.Application;
+namespace Bank.UnitTests.Application.Cobrancas;
 
 /// <summary>Consulta e antecipação de recebíveis (specs/014-cartao-credito-cobrancas, US6; FR-032, FR-033).</summary>
 public sealed class RecebiveisTests : IDisposable
@@ -25,7 +26,7 @@ public sealed class RecebiveisTests : IDisposable
         return (pj, _banco.Comprar(cartao, pj, valor).Recebivel);
     }
 
-    private Task<Bank.SharedKernel.Resultado<Bank.Application.Abstracoes.DadosRecebivel>> AnteciparAsync(UsuarioComCarteira pj, RecebivelId id, Guid? chave = null) =>
+    private Task<Bank.SharedKernel.Resultado<DadosRecebivel>> AnteciparAsync(UsuarioComCarteira pj, RecebivelId id, Guid? chave = null) =>
         _banco.AnteciparRecebivel().ExecutarAsync(new AnteciparRecebivelComando(pj.Id, id.ToString(), (chave ?? Guid.NewGuid()).ToString()), Ct);
 
     [Fact]

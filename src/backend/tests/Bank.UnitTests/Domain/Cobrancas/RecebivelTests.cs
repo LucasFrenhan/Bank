@@ -1,7 +1,7 @@
-using Bank.Domain.Recebiveis;
+using Bank.Modulos.Cobrancas.Domain;
 using Bank.UnitTests.Application.Cartoes;
 
-namespace Bank.UnitTests.Domain;
+namespace Bank.UnitTests.Domain.Cobrancas;
 
 /// <summary>Liquidação e antecipação (specs/014-cartao-credito-cobrancas, FR-030 a FR-032).</summary>
 public class RecebivelTests

@@ -1,7 +1,6 @@
-using Bank.Domain.Cobrancas;
-using Bank.Domain.Recebiveis;
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cartoes.Domain;
+using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
@@ -21,7 +20,7 @@ internal static class CartoesDeTeste
         Numero.UltimosDigitos, "impressao", limite, Agora);
 
     public static Cobranca Cobranca(decimal valor = 299.90m, string descricao = "Café Especial", UsuarioId? lojista = null) =>
-        Bank.Domain.Cobrancas.Cobranca.Emitir(lojista ?? UsuarioId.Novo(Agora), CarteiraId.Novo(Agora), ValorMonetario.Criar(valor).Valor, descricao, CodigoCobranca.Novo(), Agora);
+        Bank.Modulos.Cobrancas.Domain.Cobranca.Emitir(lojista ?? UsuarioId.Novo(Agora), CarteiraId.Novo(Agora), ValorMonetario.Criar(valor).Valor, descricao, CodigoCobranca.Novo(), Agora);
 
     public static Fatura Fatura(Cartao cartao, DateOnly? dataCompra = null) =>
         Bank.Modulos.Cartoes.Domain.Fatura.Abrir(cartao.Id, CompetenciaFatura.De(dataCompra ?? Hoje), Agora);

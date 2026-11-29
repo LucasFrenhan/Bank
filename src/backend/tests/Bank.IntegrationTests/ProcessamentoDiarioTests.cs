@@ -1,9 +1,9 @@
-using Bank.Application.Processamento;
-using Bank.Domain.Cobrancas;
 using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Cartoes.Application.Processamento;
 using Bank.Modulos.Cartoes.Domain;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
+using Bank.Modulos.Cobrancas.Application.Processamento;
+using Bank.Modulos.Cobrancas.Domain;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -315,7 +315,7 @@ public class ProcessamentoHospedadoTests(AmbienteProcessamento ambiente) : IClas
         Assert.True(await BankWorkerFactory.AguardarAsync(async () =>
             (await FaturaAsync(client, cartao, "2027-12")).GetProperty("total").GetDecimal() == 15m), "A segunda rodada não lançou a compra.");
 
-        Assert.Contains(ambiente.Worker.Spans.Copiar(), s => s.OperationName == ProcessarDia.NomeSpan);
+        Assert.Contains(ambiente.Worker.Spans.Copiar(), s => s.OperationName == ProcessarRecebiveisDoDia.NomeSpan);
         Assert.True(ambiente.Worker.Somar("bank.processamento.execucoes", "resultado", "concluida") >= 2);
         Assert.Equal(2, ambiente.Worker.Somar("bank.processamento.compras_lancadas"));
         Assert.True(ambiente.Worker.Somar("bank.processamento.duracao") >= 0);

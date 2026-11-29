@@ -1,6 +1,6 @@
 using System.Net;
-using Bank.Domain.Cobrancas;
 using Bank.Modulos.Cobrancas.Contratos;
+using Bank.Modulos.Cobrancas.Domain;
 using Microsoft.EntityFrameworkCore;
 using static Bank.IntegrationTests.ApiCartoes;
 using static Bank.IntegrationTests.ApiTransferencias;
@@ -35,7 +35,7 @@ public class ConcorrenciaPagamentoTests(CartoesApiFactory factory) : IClassFixtu
         }
 
         Assert.Equal([4900m, 5000m, 5000m, 5000m, 5000m], limites.Order());
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoCobrancas();
         Assert.Equal(1, await contexto.Recebiveis.CountAsync(r => r.CobrancaId == CobrancaId.De(cobranca), Ct));
     }
 

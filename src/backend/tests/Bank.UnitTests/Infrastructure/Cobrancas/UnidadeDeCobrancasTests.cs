@@ -1,40 +1,40 @@
-using Bank.Application.Abstracoes;
-using Bank.Infrastructure.Persistencia;
-using Bank.Infrastructure.Persistencia.Configuracoes;
 using Bank.Modulos.Cartoes.Contratos;
+using Bank.Modulos.Cobrancas.Application.Abstracoes;
+using Bank.Modulos.Cobrancas.Infrastructure.Persistencia;
+using Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Configuracoes;
 using Bank.SharedKernel.Aplicacao;
 
-namespace Bank.UnitTests.Infrastructure;
+namespace Bank.UnitTests.Infrastructure.Cobrancas;
 
 /// <summary>
-/// Adaptador do núcleo antigo sobre a unidade genérica (specs/018-modulo-identidade, research R3;
-/// contracts/unidade-de-trabalho.md, tabela de tradução). As restrições de Cartões são traduzidas por
-/// <see cref="Cartoes.UnidadeDeCartoesTests"/> (specs/021-modulo-cartoes, research R12).
+/// Adaptador de Cobranças sobre a unidade genérica (specs/018-modulo-identidade, research R3;
+/// contracts/unidade-de-trabalho.md, tabela de tradução; specs/022-modulo-cobrancas, research R6). As restrições
+/// próprias de Cartões são traduzidas por <see cref="Cartoes.UnidadeDeCartoesTests"/> (specs/021-modulo-cartoes, research R12).
 /// </summary>
-public class UnidadeDeTrabalhoNucleoTests
+public class UnidadeDeCobrancasTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static TheoryData<string, ResultadoGravacao> Traducoes => new()
+    public static TheoryData<string, string> Traducoes => new()
     {
-        { RestricoesCartoes.IndicePagamentoAprovado, ResultadoGravacao.ChaveDuplicada }, // pelo contrato de Cartões (spec 021, FR-019)
-        { RecebivelConfiguracao.IndiceChave, ResultadoGravacao.ChaveDuplicada },
-        { CobrancaConfiguracao.IndiceCodigo, ResultadoGravacao.CodigoDeCobrancaDuplicado },
+        { RestricoesCartoes.IndicePagamentoAprovado, nameof(ResultadoGravacao.ChaveDuplicada) }, // pelo contrato de Cartões (spec 021, FR-019)
+        { RecebivelConfiguracao.IndiceChave, nameof(ResultadoGravacao.ChaveDuplicada) },
+        { CobrancaConfiguracao.IndiceCodigo, nameof(ResultadoGravacao.CodigoDeCobrancaDuplicado) },
     };
 
     [Theory]
     [MemberData(nameof(Traducoes))]
-    public async Task Confirmar_TraduzADuplicidadeEsperada(string restricao, ResultadoGravacao esperado)
+    public async Task Confirmar_TraduzADuplicidadeEsperada(string restricao, string esperado)
     {
-        var unidade = new UnidadeDeTrabalho(new UnidadeFalsa(Confirmacao.Duplicidade(restricao)));
+        var unidade = new UnidadeDeCobrancas(new UnidadeFalsa(Confirmacao.Duplicidade(restricao)));
 
-        Assert.Equal(esperado, await unidade.ConfirmarAsync(Ct));
+        Assert.Equal(esperado, (await unidade.ConfirmarAsync(Ct)).ToString());
     }
 
     [Fact]
     public async Task Confirmar_ComSucesso_DevolveOk()
     {
-        var unidade = new UnidadeDeTrabalho(new UnidadeFalsa(Confirmacao.Ok));
+        var unidade = new UnidadeDeCobrancas(new UnidadeFalsa(Confirmacao.Ok));
 
         Assert.Equal(ResultadoGravacao.Ok, await unidade.ConfirmarAsync(Ct));
     }
@@ -42,7 +42,7 @@ public class UnidadeDeTrabalhoNucleoTests
     [Fact]
     public async Task Confirmar_ComRestricaoDesconhecida_LancaComONome()
     {
-        var unidade = new UnidadeDeTrabalho(new UnidadeFalsa(Confirmacao.Duplicidade("ux_outra")));
+        var unidade = new UnidadeDeCobrancas(new UnidadeFalsa(Confirmacao.Duplicidade("ux_outra")));
 
         var excecao = await Assert.ThrowsAsync<InvalidOperationException>(() => unidade.ConfirmarAsync(Ct));
         Assert.Contains("ux_outra", excecao.Message, StringComparison.Ordinal);
@@ -52,7 +52,7 @@ public class UnidadeDeTrabalhoNucleoTests
     public async Task IniciarEDesfazer_SaoRepassados()
     {
         var falsa = new UnidadeFalsa(Confirmacao.Ok);
-        var unidade = new UnidadeDeTrabalho(falsa);
+        var unidade = new UnidadeDeCobrancas(falsa);
 
         await unidade.IniciarAsync(Ct);
         await unidade.DesfazerAsync(Ct);

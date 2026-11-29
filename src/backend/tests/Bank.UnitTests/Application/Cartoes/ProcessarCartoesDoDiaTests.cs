@@ -1,6 +1,6 @@
-using Bank.Application.Processamento;
 using Bank.Modulos.Cartoes.Application.Processamento;
 using Bank.Modulos.Cartoes.Domain;
+using Bank.Modulos.Cobrancas.Application.Processamento;
 using Bank.UnitTests.Application.Transferencias;
 using Microsoft.Extensions.Logging;
 

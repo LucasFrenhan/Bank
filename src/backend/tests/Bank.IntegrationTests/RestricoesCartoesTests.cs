@@ -1,14 +1,13 @@
-using Bank.Domain.Cobrancas;
-using Bank.Domain.Recebiveis;
 using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cartoes.Domain;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
+using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Contas.Contratos;
 using Bank.SharedKernel;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using static Bank.IntegrationTests.ApiTransferencias;
 
@@ -151,7 +150,7 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
     private async Task PrepararAsync()
     {
         using var client = factory.CreateClient();
-        await using var contexto = factory.CriarContexto();
+        await using var contexto = factory.CriarContextoCobrancas();
         await using var cartoes = factory.CriarContextoCartoes();
         if (await cartoes.LancamentosFatura.AnyAsync(Ct))
         {

@@ -34,3 +34,12 @@ namespace Bank.Modulos.Cartoes.Domain
         public string UltimosDigitos { get; } = "7899";
     }
 }
+
+namespace Bank.Modulos.Cobrancas.Domain
+{
+    /// <summary>Isca com o nome da cobrança interna do módulo Cobranças (specs/022-modulo-cobrancas, US5).</summary>
+    internal sealed class Cobranca
+    {
+        public decimal Valor { get; } = 299.90m;
+    }
+}

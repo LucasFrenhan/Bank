@@ -1,13 +1,12 @@
-using Bank.Domain.Cobrancas;
-using Bank.Domain.Recebiveis;
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cartoes.Domain;
+using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.UnitTests.Application.Cartoes;
 
-namespace Bank.UnitTests.Domain;
+namespace Bank.UnitTests.Domain.Cobrancas;
 
 /// <summary>Cobrança e efeitos do pagamento (specs/014-cartao-credito-cobrancas, FR-009, FR-010, FR-013, FR-018).</summary>
 public class CobrancaTests

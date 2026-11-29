@@ -1,6 +1,6 @@
-using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cobrancas.Domain;
 
-namespace Bank.UnitTests.Domain;
+namespace Bank.UnitTests.Domain.Cobrancas;
 
 /// <summary>Código curto da cobrança (specs/015-frontend-cartao-credito, FR-009a; research R1).</summary>
 public class CodigoCobrancaTests
