@@ -653,22 +653,22 @@ histórico próprio, sem FK nem consulta atravessando schemas (research R13, R14
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T077 [P] Atualizar `docs/desenvolvimento.md`, seção de módulos:
+- [X] T077 [P] Atualizar `docs/desenvolvimento.md`, seção de módulos:
   - Contas;
   - o contrato de movimentação na unidade de quem chama;
   - a ordem dos serviços hospedados;
   - o schema `contas`;
   - o padrão de fases (expandir e contrair) para trocar FKs por referência sem chave.
-- [ ] T078 Seguir o [quickstart.md](quickstart.md), passos 3 e 4:
+- [X] T078 Seguir o [quickstart.md](quickstart.md), passos 3 e 4:
   - OpenAPI normalizado igual ao `openapi-main.json`;
   - `npm --prefix src/frontend run api:tipos`, com o diff de `fe/src/api/schema.d.ts` limitado à
     posição do bloco `/api/v1/carteiras/minha`;
   - commit `chore(frontend): …` se o arquivo mudar.
-- [ ] T079 Banco populado (quickstart, passo 3):
+- [X] T079 Banco populado (quickstart, passo 3):
   - Compose da `main` com dados de todos os fluxos;
   - subir a branch sobre o mesmo volume;
   - conferir saldos por carteira, `last_value` da sequência, schemas e FKs.
-- [ ] T080 Testes e2e com os prazos de sessão do CI (quickstart, passo 5). O resultado deve ser o
+- [X] T080 Testes e2e com os prazos de sessão do CI (quickstart, passo 5). O resultado deve ser o
   mesmo da spec 018: 119 testes passam e 13 são pulados.
 - [ ] T081 Fechamento:
   - comentar na #67 o que foi migrado (quickstart, passo 6);

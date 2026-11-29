@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-28
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: Issue #63, "Monólito modular: módulo Contas". O objetivo é extrair o contexto Contas
 (carteiras, lançamentos, bancos, contas externas e extrato) do núcleo antigo para o módulo
