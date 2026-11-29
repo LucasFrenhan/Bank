@@ -4,6 +4,7 @@ using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
+using Bank.UnitTests.Application.Transferencias;
 
 namespace Bank.UnitTests.Application;
 

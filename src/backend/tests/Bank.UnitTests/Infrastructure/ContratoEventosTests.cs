@@ -1,8 +1,11 @@
 using System.Text.Json;
-using Bank.Domain.Transferencias;
 using Bank.Infrastructure.Mensageria;
+using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.Modulos.Transferencias.Contratos;
+using Bank.Modulos.Transferencias.Domain;
+using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
 using Bank.SharedKernel;
 
 namespace Bank.UnitTests.Infrastructure;
@@ -31,7 +34,7 @@ public class ContratoEventosTests
     {
         var evento = Evento();
 
-        var outbox = EventoOutbox.De(evento);
+        var outbox = EventoOutbox.De(EventoIntegracaoTransferencia.De(evento));
 
         Assert.Equal(("transferencia.concluida", 1, evento.EventoId, evento.OcorridoEm), (outbox.Tipo, outbox.Versao, outbox.Id, outbox.OcorridoEm));
         Assert.Null(outbox.PublicadoEm);
@@ -58,9 +61,32 @@ public class ContratoEventosTests
     [Fact]
     public void TransferenciaConcluida_SemDescricao_SerializaNull()
     {
-        using var payload = JsonDocument.Parse(EventoOutbox.De(Evento(descricao: null)).Payload);
+        using var payload = JsonDocument.Parse(EventoOutbox.De(EventoIntegracaoTransferencia.De(Evento(descricao: null))).Payload);
 
         Assert.Equal(JsonValueKind.Null, payload.RootElement.GetProperty("descricao").ValueKind);
+    }
+
+    /// <summary>
+    /// Payload igual, byte a byte, ao serializado pela <c>main</c> antes da extração de Transferências
+    /// (specs/020-modulo-transferencias, FR-010, RN-03; research R5).
+    /// </summary>
+    [Theory]
+    [InlineData("Pagamento almoço", """{"eventoId":"019abf00-0000-7000-8000-000000000001","tipoEvento":"TransferenciaConcluida","versao":1,"transferenciaId":"019abf00-0000-7000-8000-000000000002","pagadorUsuarioId":"019abf00-0000-7000-8000-000000000003","pagadorNome":"Lucas Silva","recebedorUsuarioId":"019abf00-0000-7000-8000-000000000004","recebedorNome":"Cafeteria Gr\u00E3o Especial LTDA","valor":150.50,"descricao":"Pagamento almo\u00E7o","ocorridoEm":"2026-11-17T15:00:00+00:00"}""")]
+    [InlineData(null, """{"eventoId":"019abf00-0000-7000-8000-000000000001","tipoEvento":"TransferenciaConcluida","versao":1,"transferenciaId":"019abf00-0000-7000-8000-000000000002","pagadorUsuarioId":"019abf00-0000-7000-8000-000000000003","pagadorNome":"Lucas Silva","recebedorUsuarioId":"019abf00-0000-7000-8000-000000000004","recebedorNome":"Cafeteria Gr\u00E3o Especial LTDA","valor":150.50,"descricao":null,"ocorridoEm":"2026-11-17T15:00:00+00:00"}""")]
+    public void TransferenciaConcluida_PayloadIgualAoDeReferencia(string? descricao, string esperado)
+    {
+        var evento = new TransferenciaConcluida(
+            EventoId.De(Guid.Parse("019abf00-0000-7000-8000-000000000001")),
+            TransferenciaId.De(Guid.Parse("019abf00-0000-7000-8000-000000000002")),
+            UsuarioId.De(Guid.Parse("019abf00-0000-7000-8000-000000000003")),
+            UsuarioId.De(Guid.Parse("019abf00-0000-7000-8000-000000000004")),
+            150.50m,
+            OcorridoEm,
+            "Lucas Silva",
+            "Cafeteria Grão Especial LTDA",
+            descricao);
+
+        Assert.Equal(esperado, EventoIntegracaoTransferencia.De(evento).Payload);
     }
 }
 

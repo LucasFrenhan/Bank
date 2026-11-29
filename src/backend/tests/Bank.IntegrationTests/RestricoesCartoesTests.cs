@@ -1,9 +1,9 @@
 using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Recebiveis;
-using Bank.Domain.Transferencias;
 using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Contratos;
+using Bank.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -161,7 +161,7 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
         var hoje = DateOnly.FromDateTime(agora.UtcDateTime);
 
         var cartao = Cartao.Emitir(CartaoId.Novo(agora), Bank.Modulos.Identidade.Contratos.UsuarioId.De(pf.UsuarioId), Bandeira.Visa, "Lucas Silva", ValidadeCartao.DaEmissao(hoje), 0, "7899", "impressao", 5000m, agora);
-        var cobranca = Cobranca.Emitir(Bank.Modulos.Identidade.Contratos.UsuarioId.De(pj.UsuarioId), Bank.Modulos.Contas.Contratos.CarteiraId.De(pj.CarteiraId), ValorTransferencia.Criar(100m).Valor, "Café", CodigoCobranca.Novo(), agora);
+        var cobranca = Cobranca.Emitir(Bank.Modulos.Identidade.Contratos.UsuarioId.De(pj.UsuarioId), Bank.Modulos.Contas.Contratos.CarteiraId.De(pj.CarteiraId), ValorMonetario.Criar(100m).Valor, "Café", CodigoCobranca.Novo(), agora);
         var fatura = Fatura.Abrir(cartao.Id, CompetenciaFatura.De(hoje), agora);
         var execucao = PagamentoCobranca.Executar(cobranca, cartao, fatura, "Loja", hoje, Guid.NewGuid(), agora).Valor;
         contexto.AddRange(cartao, cobranca, fatura, execucao.Autorizacao, execucao.Compra, execucao.Recebivel, fatura.Lancar(execucao.Compra, agora));

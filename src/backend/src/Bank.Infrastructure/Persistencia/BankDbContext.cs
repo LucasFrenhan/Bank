@@ -2,7 +2,6 @@ using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Notificacoes;
 using Bank.Domain.Recebiveis;
-using Bank.Domain.Transferencias;
 using Bank.Infrastructure.Mensageria;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
@@ -18,8 +17,6 @@ namespace Bank.Infrastructure.Persistencia;
 /// </summary>
 public sealed class BankDbContext(DbContextOptions<BankDbContext> options) : DbContext(options)
 {
-    public DbSet<Transferencia> Transferencias => Set<Transferencia>();
-
     public DbSet<EventoOutbox> EventosOutbox => Set<EventoOutbox>();
 
     public DbSet<EventoProcessado> EventosProcessados => Set<EventoProcessado>();
@@ -49,7 +46,6 @@ public sealed class BankDbContext(DbContextOptions<BankDbContext> options) : DbC
         ArgumentNullException.ThrowIfNull(configurationBuilder);
         configurationBuilder.Properties<UsuarioId>().HaveConversion<IdentificadorConverter<UsuarioId>>();
         configurationBuilder.Properties<CarteiraId>().HaveConversion<IdentificadorConverter<CarteiraId>>();
-        configurationBuilder.Properties<TransferenciaId>().HaveConversion<IdentificadorConverter<TransferenciaId>>();
         configurationBuilder.Properties<EventoId>().HaveConversion<IdentificadorConverter<EventoId>>();
         configurationBuilder.Properties<NotificacaoAuditoriaId>().HaveConversion<IdentificadorConverter<NotificacaoAuditoriaId>>();
         configurationBuilder.Properties<CartaoId>().HaveConversion<IdentificadorConverter<CartaoId>>();

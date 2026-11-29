@@ -1,13 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     Shared Kernel, web comum (specs/018-modulo-identidade, research R10): tradução de Resultado em
-    ProblemDetails para os endpoints dos hosts e dos módulos. ASP.NET Core e o kernel puro, nada mais.
+    ProblemDetails para os endpoints dos hosts e dos módulos, e o cabeçalho de idempotência no OpenAPI
+    (specs/020-modulo-transferencias, research R14). ASP.NET Core, o OpenAPI nativo e o kernel puro, nada mais.
   -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Bank.SharedKernel\Bank.SharedKernel.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Bank.UnitTests" />

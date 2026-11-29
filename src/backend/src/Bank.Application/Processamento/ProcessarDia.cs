@@ -1,10 +1,8 @@
 using System.Diagnostics;
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
-using Bank.Application.Transferencias;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Recebiveis;
-using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;
 using Bank.SharedKernel.Aplicacao;
 using Bank.SharedKernel.Calendario;

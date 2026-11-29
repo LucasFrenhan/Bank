@@ -17,6 +17,7 @@
     <ProjectReference Include="..\..\src\Bank.Api\Bank.Api.csproj" />
     <ProjectReference Include="..\..\src\Modulos\Identidade\Bank.Modulos.Identidade\Bank.Modulos.Identidade.csproj" />
     <ProjectReference Include="..\..\src\Modulos\Contas\Bank.Modulos.Contas\Bank.Modulos.Contas.csproj" />
+    <ProjectReference Include="..\..\src\Modulos\Transferencias\Bank.Modulos.Transferencias\Bank.Modulos.Transferencias.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Recorte versionado do contrato HTTP de Identidade na main (specs/018-modulo-identidade, T056) -->

@@ -1,7 +1,6 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Cobrancas;
-using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
@@ -31,7 +30,7 @@ public sealed partial class EmitirCobranca(
     {
         ArgumentNullException.ThrowIfNull(comando);
 
-        var valor = ValorTransferencia.Criar(comando.Valor);
+        var valor = ValorMonetario.Criar(comando.Valor);
         var descricao = Cobranca.ValidarDescricao(comando.Descricao);
         if (!valor.Sucesso || !descricao.Sucesso)
         {

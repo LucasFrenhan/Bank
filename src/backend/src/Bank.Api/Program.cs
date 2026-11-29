@@ -5,8 +5,8 @@ using Bank.Api.Observability;
 using Bank.Api.OpenApi;
 using Bank.Api.Testing;
 using Bank.Application;
-using Bank.Application.Transferencias;
 using Bank.Infrastructure;
+using Bank.SharedKernel.Calendario;
 
 // Raiz de composição: único ponto da API que conhece a camada de infraestrutura.
 var builder = WebApplication.CreateBuilder(args);
@@ -33,8 +33,7 @@ app.UseAuthorization();
 app.MapDocumentacaoApi();
 app.MapHealthEndpoints();
 app.MapAutenticacaoEndpoints();
-app.MapModulos(); // logo depois do cadastro: autenticação e /usuarios/me (spec 018, R9), depois /carteiras/minha (spec 019, R10)
-app.MapTransferenciasEndpoints();
+app.MapModulos(); // logo depois do cadastro: autenticação e /usuarios/me (spec 018, R9), /carteiras/minha (spec 019, R10) e /transferencias (spec 020, R7)
 app.MapCartoesEndpoints();
 app.MapCobrancasEndpoints();
 app.MapFaturasEndpoints();

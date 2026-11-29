@@ -1,4 +1,6 @@
 using Bank.Infrastructure.Mensageria;
+using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
 using Bank.UnitTests.Application;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -24,7 +26,7 @@ public sealed class DespachanteOutboxTests : IDisposable
     public async Task Lote_ParaNoPrimeiroQueFalha(string desfecho, string motivo)
     {
         var falha = Enum.Parse<ResultadoPublicacao>(desfecho);
-        var eventos = Enumerable.Range(0, 4).Select(_ => EventoOutbox.De(ContratoEventosTests.Evento())).ToList();
+        var eventos = Enumerable.Range(0, 4).Select(_ => EventoOutbox.De(EventoIntegracaoTransferencia.De(ContratoEventosTests.Evento()))).ToList();
         var publicador = new PublicadorRoteirizado(ResultadoPublicacao.Confirmado, falha);
 
         var resultado = await Despachante().PublicarLoteAsync(eventos, publicador, TestContext.Current.CancellationToken);
@@ -41,7 +43,7 @@ public sealed class DespachanteOutboxTests : IDisposable
     [Fact]
     public async Task Lote_TodosConfirmados_MarcaTodosEmOrdem()
     {
-        var eventos = Enumerable.Range(0, 3).Select(_ => EventoOutbox.De(ContratoEventosTests.Evento())).ToList();
+        var eventos = Enumerable.Range(0, 3).Select(_ => EventoOutbox.De(EventoIntegracaoTransferencia.De(ContratoEventosTests.Evento()))).ToList();
         var publicador = new PublicadorRoteirizado();
 
         var resultado = await Despachante().PublicarLoteAsync(eventos, publicador, TestContext.Current.CancellationToken);

@@ -30,7 +30,7 @@ internal static class LeitorCobrancaPaga
         ConteudoLido? lido;
         try
         {
-            lido = JsonSerializer.Deserialize<ConteudoLido>(corpo.Span, TransferenciaConcluidaV1.Json);
+            lido = JsonSerializer.Deserialize<ConteudoLido>(corpo.Span, JsonEventos.Opcoes);
         }
         catch (JsonException)
         {

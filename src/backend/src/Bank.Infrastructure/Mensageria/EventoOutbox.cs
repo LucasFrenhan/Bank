@@ -1,9 +1,8 @@
 using System.Diagnostics;
-using System.Text.Json;
 using Bank.Domain.Cobrancas;
-using Bank.Domain.Transferencias;
 using Bank.Infrastructure.Mensageria.Contratos;
 using Bank.SharedKernel;
+using Bank.SharedKernel.Aplicacao;
 
 namespace Bank.Infrastructure.Mensageria;
 
@@ -48,15 +47,15 @@ public sealed class EventoOutbox
     }
 
     /// <summary>
-    /// Registro do outbox com o payload v1 revisado (specs/010-mensageria-rabbitmq, FR-011) e o
-    /// contexto de trace ativo (FR-005): o <c>traceparent</c> só é guardado no formato W3C.
+    /// Registro do outbox de um evento de integração já serializado pelo contexto dono do formato
+    /// (specs/020-modulo-transferencias, research R4), com o contexto de trace ativo (specs/010-mensageria-rabbitmq,
+    /// FR-005): o <c>traceparent</c> só é guardado no formato W3C.
     /// </summary>
-    public static EventoOutbox De(TransferenciaConcluida evento)
+    public static EventoOutbox De(EventoDeIntegracao evento)
     {
         ArgumentNullException.ThrowIfNull(evento);
 
-        return Novo(evento.EventoId, TransferenciaConcluida.Tipo, TransferenciaConcluida.Versao,
-            JsonSerializer.Serialize(TransferenciaConcluidaV1.De(evento), TransferenciaConcluidaV1.Json), evento.OcorridoEm);
+        return Novo(evento.Id, evento.Tipo, evento.Versao, evento.Payload, evento.OcorridoEm);
     }
 
     /// <summary>Evento <c>cobranca.paga</c> v1 (specs/014-cartao-credito-cobrancas, FR-021).</summary>

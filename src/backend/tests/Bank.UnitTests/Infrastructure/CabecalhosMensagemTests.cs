@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text;
 using Bank.Infrastructure.Mensageria;
+using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
 using RabbitMQ.Client;
 
 namespace Bank.UnitTests.Infrastructure;
@@ -15,7 +17,7 @@ public class CabecalhosMensagemTests
     public void ParaPublicacao_SegueOContrato()
     {
         var evento = ContratoEventosTests.Evento();
-        var outbox = EventoOutbox.De(evento);
+        var outbox = EventoOutbox.De(EventoIntegracaoTransferencia.De(evento));
 
         var propriedades = CabecalhosMensagem.ParaPublicacao(outbox);
 

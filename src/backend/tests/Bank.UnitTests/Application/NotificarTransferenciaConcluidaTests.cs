@@ -2,10 +2,12 @@ using Bank.Application.Abstracoes;
 using Bank.Application.Notificacoes;
 using Bank.Application.Observabilidade;
 using Bank.Domain.Notificacoes;
-using Bank.Domain.Transferencias;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.Modulos.Transferencias.Contratos;
+using Bank.Modulos.Transferencias.Domain;
 using Bank.SharedKernel;
+using Bank.UnitTests.Application.Transferencias;
 
 namespace Bank.UnitTests.Application;
 

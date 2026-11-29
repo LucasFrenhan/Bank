@@ -6,6 +6,7 @@ using Bank.Domain.Notificacoes;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
+using Bank.UnitTests.Application.Transferencias;
 
 namespace Bank.UnitTests.Application;
 

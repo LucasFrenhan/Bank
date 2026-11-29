@@ -100,7 +100,7 @@ public class AtomicidadeMovimentacaoTests(FalhaNoLancamentoApiFactory factory) :
         }
 
         Assert.Equal(saldos, (await SaldoAsync(client, pagador), await SaldoAsync(client, recebedor)));
-        Assert.Equal(0, await ContarAsync($"SELECT count(*) FROM transferencias WHERE carteira_origem_id = '{pagador.CarteiraId}'"));
+        Assert.Equal(0, await ContarAsync($"SELECT count(*) FROM transferencias.transferencias WHERE carteira_origem_id = '{pagador.CarteiraId}'"));
         Assert.Equal(eventos, await ContarAsync("SELECT count(*) FROM outbox_eventos"));
         await AssertSemMovimentoAsync(pagador.CarteiraId, recebedor.CarteiraId);
     }

@@ -5,18 +5,19 @@ using Bank.Application.Faturas;
 using Bank.Application.Observabilidade;
 using Bank.Application.Processamento;
 using Bank.Application.Recebiveis;
-using Bank.Application.Transferencias;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Recebiveis;
-using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Application.Abstracoes;
 using Bank.Modulos.Contas.Application.Movimentacoes;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Contas.Domain.Carteiras;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.Modulos.Transferencias.Application.Transferencias;
 using Bank.SharedKernel;
+using Bank.SharedKernel.Calendario;
+using Bank.UnitTests.Application.Transferencias;
 
 namespace Bank.UnitTests.Application;
 
@@ -128,7 +129,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public Cobranca CriarCobranca(UsuarioComCarteira lojista, decimal valor = 299.90m)
     {
-        var cobranca = Cobranca.Emitir(lojista.Id, lojista.Carteira.Id, ValorTransferencia.Criar(valor).Valor, "Café", CodigoCobranca.Novo(), Relogio.Agora);
+        var cobranca = Cobranca.Emitir(lojista.Id, lojista.Carteira.Id, ValorMonetario.Criar(valor).Valor, "Café", CodigoCobranca.Novo(), Relogio.Agora);
         Cobrancas.Add(cobranca);
         return cobranca;
     }

@@ -1,5 +1,5 @@
 using Bank.Application.Abstracoes;
-using Bank.Domain.Transferencias;
+using Bank.Modulos.Transferencias.Contratos;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -24,7 +24,7 @@ internal sealed class ConsumidorNotificacoesTransferencia(
 {
     protected override DescritorFila Fila => TopologiaMensageria.Transferencias;
 
-    protected override string TipoEvento => TransferenciaConcluida.Tipo;
+    protected override string TipoEvento => TransferenciaConcluidaV1.Tipo;
 
     protected override LeituraMensagem<NotificacaoTransferencia> Ler(ReadOnlyMemory<byte> corpo, IReadOnlyBasicProperties propriedades) =>
         LeitorTransferenciaConcluida.Ler(corpo, propriedades);

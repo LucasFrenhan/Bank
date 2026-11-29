@@ -18,11 +18,6 @@ public static class ResultadoHttpExtensions
 
     private static readonly TitulosProblema TitulosNucleo = new(new Dictionary<string, string>
     {
-        ["destinatario-nao-encontrado"] = "Destinatário não encontrado",
-        ["autotransferencia"] = "Transferência para a própria conta",
-        ["idempotencia-divergente"] = "Chave de idempotência já usada com outros dados",
-        ["limite-excedido"] = "Limite de transferência excedido",
-
         // Cartão de crédito (specs/014-cartao-credito-cobrancas, FR-036)
         ["cartao-ja-existente"] = "Cartão já existente",
         ["cartao-nao-encontrado"] = "Cartão não encontrado",
@@ -37,7 +32,7 @@ public static class ResultadoHttpExtensions
         ["recebivel-nao-antecipavel"] = "Recebível não pode ser antecipado",
     });
 
-    private static readonly TitulosProblema Titulos = TitulosNucleo.Combinar(ErrosIdentidade.Titulos).Combinar(ErrosContas.Titulos);
+    private static readonly TitulosProblema Titulos = TitulosNucleo.Combinar(ErrosIdempotencia.Titulos).Combinar(ErrosIdentidade.Titulos).Combinar(ErrosContas.Titulos);
 
     public static string Tipo(string codigo) => ResultadoHttp.Tipo(codigo);
 

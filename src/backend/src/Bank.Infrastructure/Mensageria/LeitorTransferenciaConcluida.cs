@@ -1,8 +1,7 @@
 using System.Text.Json;
 using Bank.Application.Abstracoes;
-using Bank.Domain.Transferencias;
-using Bank.Infrastructure.Mensageria.Contratos;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Transferencias.Contratos;
 using Bank.SharedKernel;
 using RabbitMQ.Client;
 
@@ -33,7 +32,7 @@ internal static class LeitorTransferenciaConcluida
 
         Guid? idDaMensagem = Guid.TryParse(propriedades.MessageId, out var id) ? id : null;
 
-        if (!string.Equals(propriedades.Type, TransferenciaConcluida.Tipo, StringComparison.Ordinal))
+        if (!string.Equals(propriedades.Type, TransferenciaConcluidaV1.Tipo, StringComparison.Ordinal))
         {
             return LeituraMensagem<NotificacaoTransferencia>.Invalida($"Tipo de evento desconhecido: '{propriedades.Type}'.", idDaMensagem);
         }
@@ -54,7 +53,7 @@ internal static class LeitorTransferenciaConcluida
         }
 
         var versao = CabecalhosMensagem.LerInteiro(propriedades.Headers, CabecalhosMensagem.Versao) ?? lido.Versao;
-        if (versao != TransferenciaConcluida.Versao)
+        if (versao != TransferenciaConcluidaV1.VersaoAtual)
         {
             return LeituraMensagem<NotificacaoTransferencia>.Invalida($"Versão de schema não suportada: {versao?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "ausente"}.", lido.EventoId ?? idDaMensagem);
         }

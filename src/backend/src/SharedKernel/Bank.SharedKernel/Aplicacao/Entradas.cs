@@ -91,4 +91,13 @@ public static class ErrosIdempotencia
     /// <summary>Mesmo código das transferências, com texto genérico.</summary>
     public static readonly Erro Divergente =
         new(CodigoDivergente, "Esta chave de idempotência já foi usada com outros dados.", TipoErro.Conflito);
+
+    /// <summary>
+    /// Título do ProblemDetails de <see cref="CodigoDivergente"/>, publicado aqui porque o código sai de Transferências e
+    /// de Cobranças (specs/020-modulo-transferencias, research R7).
+    /// </summary>
+    public static readonly TitulosProblema Titulos = new(new Dictionary<string, string>
+    {
+        [CodigoDivergente] = "Chave de idempotência já usada com outros dados",
+    });
 }

@@ -1,10 +1,10 @@
 using Bank.Application.Abstracoes;
 using Bank.Application.Observabilidade;
-using Bank.Application.Transferencias;
 using Bank.Domain.Cartoes;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
+using Bank.SharedKernel.Calendario;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 

@@ -1,4 +1,4 @@
-using Bank.Domain.Transferencias;
+using Bank.Modulos.Transferencias.Domain;
 using Bank.Modulos.Contas.Domain.Bancos;
 using Bank.Modulos.Contas.Domain.Carteiras;
 using Bank.Modulos.Identidade.Contratos;

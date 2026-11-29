@@ -4,6 +4,7 @@ using Bank.Application.Abstracoes;
 using Bank.Application.Cobrancas;
 using Bank.Domain.Cobrancas;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.SharedKernel.Web;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Bank.Api.Endpoints;
@@ -158,7 +159,7 @@ public static class CobrancasEndpoints
 
     private static async Task<IResult> PagarAsync(
         string cobrancaId,
-        [FromHeader(Name = EndpointsComuns.CabecalhoIdempotencia)] string? chaveIdempotencia,
+        [FromHeader(Name = EndpointsIdempotentes.CabecalhoIdempotencia)] string? chaveIdempotencia,
         PagarCobrancaRequisicao requisicao,
         ClaimsPrincipal usuario,
         PagarCobranca casoDeUso,

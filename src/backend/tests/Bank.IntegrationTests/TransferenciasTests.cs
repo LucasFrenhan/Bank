@@ -96,8 +96,9 @@ public class TransferenciasTests(BankApiFactory factory) : IClassFixture<BankApi
         await ApiBank.AssertProblemaAsync(semSaldo, HttpStatusCode.UnprocessableEntity, "urn:bank:problema:saldo-insuficiente");
         Assert.Equal((10m, 0m), (await SaldoAsync(client, pf), await SaldoAsync(client, pj)));
 
+        await using var transferencias = factory.CriarContextoTransferencias();
+        Assert.False(await transferencias.Transferencias.AnyAsync(t => t.CarteiraOrigemId == CarteiraId.De(pf.CarteiraId), Ct));
         await using var contexto = factory.CriarContexto();
-        Assert.False(await contexto.Transferencias.AnyAsync(t => t.CarteiraOrigemId == CarteiraId.De(pf.CarteiraId), Ct));
         Assert.DoesNotContain(await contexto.EventosOutbox.ToListAsync(Ct), e => e.Payload.Contains(pf.UsuarioId.ToString(), StringComparison.Ordinal));
     }
 

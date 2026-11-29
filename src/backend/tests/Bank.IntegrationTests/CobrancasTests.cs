@@ -1,10 +1,10 @@
 using System.Net;
 using Bank.Application.Abstracoes;
 using Bank.Domain.Cobrancas;
-using Bank.Domain.Transferencias;
 using Bank.Modulos.Contas.Contratos;
-using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.SharedKernel;
 using Microsoft.Extensions.DependencyInjection;
 using static Bank.IntegrationTests.ApiCartoes;
 using static Bank.IntegrationTests.ApiTransferencias;
@@ -99,7 +99,7 @@ public class CobrancasTests(CartoesApiFactory factory) : IClassFixture<CartoesAp
         {
             var ct = TestContext.Current.CancellationToken;
             await unidade.IniciarAsync(ct);
-            repositorio.Adicionar(Cobranca.Emitir(UsuarioId.De(pj.UsuarioId), CarteiraId.De(pj.CarteiraId), ValorTransferencia.Criar(1m).Valor, "x", codigo, DateTimeOffset.UtcNow));
+            repositorio.Adicionar(Cobranca.Emitir(UsuarioId.De(pj.UsuarioId), CarteiraId.De(pj.CarteiraId), ValorMonetario.Criar(1m).Valor, "x", codigo, DateTimeOffset.UtcNow));
             return await unidade.ConfirmarAsync(ct);
         }
     }
