@@ -528,26 +528,26 @@ e nenhuma FK entre schemas (research R16, R17).
 
 ## Phase 9: Polish & Cross-Cutting Concerns — etapa 8
 
-- [ ] T067 [P] `docs/desenvolvimento.md`, seção de módulos:
+- [X] T067 [P] `docs/desenvolvimento.md`, seção de módulos:
   - Cartões e o contrato público (`IPagamentosCartoes`, `IConsultasCartoes`, `ReferenciaCobranca`);
   - as duas rotinas do processamento diário e a `RotinaDiariaHospedada`;
   - as métricas emitidas por dono, com as duas mudanças de contagem (research R11): o contador de
     autorizações conta a decisão na corrida de chave duplicada, e `bank.processamento.execucoes` e
     `bank.processamento.duracao` passam a ter um registro por rotina (até dois por rodada);
   - a ordem dos serviços hospedados e o schema `cartoes`.
-- [ ] T068 [P] Aplicar na `spec.md` as precisões do research R20 (FR-015, FR-005/clarificação 3,
+- [X] T068 [P] Aplicar na `spec.md` as precisões do research R20 (FR-015, FR-005/clarificação 3,
   FR-014a, FR-023 e SC-002: "diferença zero" nas métricas vale para nomes de medidor, instrumentos e
   tags, não para as contagens que o R11 muda).
-- [ ] T069 Seguir o [quickstart.md](quickstart.md), passos 3 e 5:
+- [X] T069 Seguir o [quickstart.md](quickstart.md), passos 3 e 5:
   - Worker com as duas conclusões por rodada e `ProcessamentoDiario:IntervaloSegundos=0` recusado;
   - OpenAPI normalizado igual ao `openapi-main.json`;
   - `npm --prefix src/frontend run api:tipos`, com o diff de `fe/src/api/schema.d.ts` limitado à
     posição dos blocos de `/api/v1/cartoes` e `/api/v1/faturas`; commit `chore(frontend): …` se mudar.
-- [ ] T070 Banco populado (quickstart, passo 4): Compose da `main` com cartão, cobranças paga e recusada,
+- [X] T070 Banco populado (quickstart, passo 4): Compose da `main` com cartão, cobranças paga e recusada,
   rodada do Worker; subir a branch sobre o mesmo volume e conferir linhas, schema, FKs, triggers,
   histórico, imutabilidade, reenvio com a chave guardada e o detalhe da cobrança.
-- [ ] T071 Testes e2e com os prazos de sessão do CI (quickstart, passo 6).
-- [ ] T072 Fechamento:
+- [X] T071 Testes e2e com os prazos de sessão do CI (quickstart, passo 6).
+- [X] T072 Fechamento:
   - comentar na #67 o que foi migrado (quickstart, passo 7);
   - marcar na #66 os checkboxes efetivamente concluídos;
   - pôr `**Status**: Implemented` em `spec.md`;

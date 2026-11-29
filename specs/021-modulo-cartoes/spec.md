@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-29
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: Issue #66, "Monólito modular: módulo Cartões". O objetivo é extrair o contexto
 Cartões (cartões, bandeiras, autorizações, compras, faturas, lançamentos de fatura, pagamento
@@ -301,7 +301,9 @@ mesmo PR, depois das US1 a US4.
   os mesmos juros, a mesma idempotência e a mesma liberação de limite (RN-01).
 - **FR-005**: As métricas de cartões e faturas MUST manter o nome do medidor, dos instrumentos
   e das dimensões. Isso inclui o contador de decisões da bandeira (`bank.cobrancas.autorizacoes`,
-  por resultado e bandeira), que passa a ser emitido por Cartões no momento da decisão. Os logs
+  por resultado e bandeira), que passa a ser emitido por Cartões no momento da decisão. Na corrida
+  de duas requisições com a mesma chave, a perdedora passa a contar a decisão que a bandeira tomou antes de o índice
+  desfazer a gravação (research R11). Os logs
   de auditoria de Cartões (cartão emitido, fatura paga) MUST manter mensagem e campos.
 
 **Contrato com Cobranças (US2)**
@@ -348,15 +350,18 @@ mesmo PR, depois das US1 a US4.
   registrada pelo seu dono, com o mesmo agendamento de hoje (na partida, à 00:00 de Brasília e
   a cada intervalo). O registro único de conclusão MUST ser substituído por um registro por
   rotina, com os mesmos campos da sua parte. Nenhuma rotina chama a outra nem publica evento
-  para ela.
+  para ela. A base de agendamento (laço, escopo, captura de falha e espera até a 00:00 de
+  Brasília) fica no Shared Kernel, como `RotinaDiariaHospedada` (research R10).
 
 **Contrato público e fronteiras (US4)**
 
 - **FR-015**: O contrato público de Cartões MUST expor só o que outros contextos usam, com
   dados próprios: a operação de autorização e registro de compra (FR-006), a validação dos
   dados do cartão (FR-007), o pagamento aprovado por pagador e chave (FR-009) e a consulta da
-  bandeira por código (FR-010). Nada mais: o
-  processamento diário não passa pelo contrato (FR-014a).
+  bandeira por código (FR-010). O contrato também tem os tipos de apoio dessas operações
+  (`ReferenciaCobranca`, `DadosCartaoInformados`, `MotivoRecusa`, `ErrosCartoes`, `RestricoesCartoes`) e o formato HTTP
+  `BandeiraResposta`, compartilhado com as rotas de Cobranças. A conferência dos dados informados vem no pagamento
+  aprovado por chave (research R2, R6, R14). Nada mais: o processamento diário não passa pelo contrato (FR-014a).
 - **FR-016**: Nenhum código fora do módulo MUST usar entidades, repositórios, casos de uso,
   contexto de dados ou mapeamento de Cartões. A verificação de arquitetura MUST passar com a
   lista de exceções conhecidas vazia.
@@ -386,7 +391,9 @@ mesmo PR, depois das US1 a US4.
   colunas que guardam identificadores de outros contextos (usuário, cobrança) MUST permanecer
   com índice. As chaves estrangeiras internas ao schema `cartoes` MAY permanecer.
 - **FR-023**: A proteção contra alteração das demais tabelas do núcleo antigo MUST continuar
-  valendo depois que as de Cartões saírem dela.
+  valendo depois que as de Cartões saírem dela. Depois desta spec, nenhuma tabela do núcleo antigo continua protegida:
+  a função `public.impedir_alteracao_de_registro_imutavel()` fica sem trigger, porque os `Down` das migrations antigas
+  dependem dela, e os triggers de Transferências e de Contas usam as funções dos próprios schemas (research R16).
 - **FR-024**: Nenhuma consulta fora do módulo, inclusive SQL puro, MUST tocar tabelas do schema
   `cartoes`, e nenhuma MUST juntar tabelas de schemas diferentes. O SQL de teste que toca essas
   tabelas MUST usar o schema `cartoes`.
@@ -428,7 +435,9 @@ mesmo PR, depois das US1 a US4.
   pagamento de cobrança, pagamento de fatura e processamento diário.
 - **SC-002**: O contrato HTTP publicado (documento OpenAPI normalizado, como nas specs 018 a
   020), o evento `cobranca.paga` e as métricas têm diferença zero em relação à `main` anterior
-  à mudança.
+  à mudança. Nas métricas, a diferença zero vale para nomes de medidor, instrumentos e tags; as contagens de
+  `bank.processamento.execucoes` e `bank.processamento.duracao` (um registro por rotina) e do contador de autorizações
+  na corrida de chave duplicada mudam como descrito no research R11.
 - **SC-003**: A verificação de fronteiras passa com zero exceções conhecidas e zero referências
   do núcleo antigo ou dos hosts a tipos internos de Cartões.
 - **SC-004**: Zero chaves estrangeiras ou consultas atravessando o schema `cartoes`.

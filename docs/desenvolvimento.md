@@ -105,8 +105,9 @@ O backend está migrando do monólito em camadas para o **monólito modular** (c
 Princípio VIII; issue #58). A fundação está em
 [`specs/017-modulos-fundacao`](../specs/017-modulos-fundacao/spec.md) , o primeiro módulo, **Identidade**,
 em [`specs/018-modulo-identidade`](../specs/018-modulo-identidade/spec.md), o segundo, **Contas**, em
-[`specs/019-modulo-contas`](../specs/019-modulo-contas/spec.md), e o terceiro, **Transferências**, em
-[`specs/020-modulo-transferencias`](../specs/020-modulo-transferencias/spec.md). Enquanto a migração não termina,
+[`specs/019-modulo-contas`](../specs/019-modulo-contas/spec.md), o terceiro, **Transferências**, em
+[`specs/020-modulo-transferencias`](../specs/020-modulo-transferencias/spec.md), e o quarto, **Cartões**, em
+[`specs/021-modulo-cartoes`](../specs/021-modulo-cartoes/spec.md). Enquanto a migração não termina,
 os projetos `Bank.Domain`, `Bank.Application` e `Bank.Infrastructure` formam o **núcleo antigo** e
 convivem com os módulos.
 
@@ -129,6 +130,10 @@ convivem com os módulos.
     - `AddBancoCompartilhado` e `AddContextoDeDados<T>`: uma conexão por escopo, compartilhada por todos os
       `DbContext`, e a unidade de trabalho que confirma ou desfaz todos juntos (spec 018, research R2);
     - `LeitorSqlEmbutido`, a leitura dos `.sql` embutidos de cada assembly.
+    - `RotinaDiariaHospedada` e `RotinaDiariaOptions` (namespace `.Hospedagem`; spec 021): base das rotinas diárias do
+      Worker. Faz o laço, cria o escopo, registra a falha da rodada e espera o intervalo ou a próxima 00:00 de Brasília.
+      Cada rotina herda e implementa `ExecutarRodadaAsync`; `AddRotinaDiaria<T>()` registra a rotina e, uma vez, a seção
+      `ProcessamentoDiario`, validada na partida.
   - `Bank.SharedKernel.Web` (ASP.NET Core) traduz `Resultado` em ProblemDetails
     (`ResultadoHttp.ParaProblema(resultado, titulos)`). É usado por endpoints e hosts, nunca por domínio,
     aplicação ou contrato. Os títulos de cada código ficam com o contexto dono dele (por exemplo,
@@ -156,7 +161,11 @@ convivem com os módulos.
   antes de `ConfirmarAsync`. Uma movimentação repetida (mesma origem e direção) volta como
   `Confirmacao.Duplicidade(RestricoesContas.OrigemDuplicada)`. A ordem de bloqueio de cada caso de uso não muda:
   o débito ou o crédito é pedido no mesmo ponto em que a carteira era bloqueada.
-- **Dados de um módulo**: schema próprio no PostgreSQL (`identidade`, `contas` e `transferencias`), `DbContext` e migrations
+  Cartões expõe `IPagamentosCartoes` (validar os dados, achar o pagamento aprovado por chave e autorizar, com o limite
+  consumido, a autorização e a compra) e `IConsultasCartoes` (bandeira do catálogo). O pagamento de cobrança bloqueia a
+  cobrança e depois chama `AutorizarAsync`, que bloqueia o cartão; uma chave repetida aparece na confirmação como
+  duplicidade reconhecida por `RestricoesCartoes.EhPagamentoDuplicado`.
+- **Dados de um módulo**: schema próprio no PostgreSQL (`identidade`, `contas`, `transferencias` e `cartoes`), `DbContext` e migrations
   na Infrastructure do módulo, com histórico em `<schema>.__EFMigrationsHistory`. O contexto é registrado por
   `AddContextoDeDados<T>` para participar da transação compartilhada. Não há chave estrangeira, join nem SQL
   entre schemas: o núcleo antigo lê dados de Identidade e de Contas pelos contratos (`IConsultasIdentidade`,
@@ -172,10 +181,10 @@ convivem com os módulos.
     As classes geradas pelo EF são `public`; troque para `internal` (o formato de módulo exige). O EF encontra
     tipos não públicos.
   - Ordem na inicialização: o núcleo antigo migra primeiro e os módulos depois (Identidade → Contas →
-    Transferências, na ordem do `RegistroModulos`). O serviço de migrations de cada
+    Transferências → Cartões, na ordem do `RegistroModulos`). Os serviços hospedados seguem a mesma ordem. O serviço de migrations de cada
     módulo é registrado no `AddModulo<Nome>Api`, depois do `AddInfrastructure`.
   - `has-pending-model-changes` precisa ficar limpo em todos os contextos (`BankDbContext`, `IdentidadeDbContext`,
-    `ContasDbContext` e `TransferenciasDbContext`).
+    `ContasDbContext`, `TransferenciasDbContext` e `CartoesDbContext`).
   - Para trocar uma chave estrangeira por uma referência sem chave (como a origem do lançamento, spec 019), use
     expandir e contrair, um commit por fase: (1) coluna nova preenchida pela migration; (2) código grava nos dois
     formatos e lê da nova; (3) código para de gravar na antiga, com a restrição nova no lugar da antiga; (4) a
@@ -330,9 +339,27 @@ Definidos em [`specs/014-cartao-credito-cobrancas`](../specs/014-cartao-credito-
   `ProcessamentoDiario:IntervaloSegundos` (60), só em dias úteis: lança as compras de dias anteriores,
   libera as faturas fechadas e credita os recebíveis devidos. Repetir, atrasar ou rodar em várias
   instâncias não duplica. Desligar: `ProcessamentoDiario:Habilitado=false`.
+  São duas rotinas independentes (spec 021), cada uma com o próprio serviço hospedado sobre a
+  `RotinaDiariaHospedada`: a de Cartões (lançar compras e liberar faturas, registrada pelo módulo) e a de recebíveis
+  (liquidar, no núcleo antigo). Uma não chama a outra, e a falha ou a demora de uma não afeta a outra. Cada rodada com
+  trabalho registra a própria conclusão no log, o próprio span `processamento diario` e a própria execução e duração.
 - **Dias úteis**: `CalendarioBancario` (Domain), calculado pela Páscoa; sem cadastro de feriados.
 - **Métricas**: `bank.cartoes.*`, `bank.cobrancas.*`, `bank.faturas.*`, `bank.recebiveis.*` (API) e
-  `bank.processamento.*` (Worker).
+  `bank.processamento.*` (Worker). Cada dono emite as suas (spec 021, research R11), com os mesmos medidores
+  (`Bank.Cartoes`, `Bank.Processamento`), instrumentos e tags: Cartões emite cartões, autorizações, faturas e o
+  lançamento e a liberação; o núcleo antigo emite cobranças, recebíveis e a liquidação. Duas contagens mudaram:
+  - `bank.processamento.execucoes` e `bank.processamento.duracao` têm um registro por rotina com trabalho, até dois por
+    rodada;
+  - `bank.cobrancas.autorizacoes` conta a decisão da bandeira no momento em que ela é tomada. Na corrida de duas
+    requisições com a mesma chave, a perdedora também conta a decisão que a bandeira tomou antes de o índice desfazer
+    a gravação.
+- **Módulo**: cartões, bandeiras, autorizações, compras, faturas, lançamentos, pagamento de fatura e a rotina de
+  lançamento e liberação são do módulo **Cartões** (`src/backend/src/Modulos/Cartoes/`; spec 021), que mapeia
+  `/api/v1/cartoes` e `/api/v1/faturas`. As seis tabelas ficam no schema `cartoes`, com os triggers de imutabilidade
+  em `cartoes.impedir_alteracao_de_registro_de_cartao`. Autorizações e compras guardam a cobrança como
+  `ReferenciaCobranca`, sem chave estrangeira, e a cobrança guarda o código da bandeira, também sem chave. Cobranças,
+  recebíveis e o evento `cobranca.paga` continuam no núcleo antigo e usam Cartões só pelo contrato
+  (`Bank.Modulos.Cartoes.Contratos`).
 
 ### Mensageria (Worker)
 
