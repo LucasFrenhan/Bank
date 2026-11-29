@@ -476,7 +476,7 @@ O bloco do kernel web (T023–T030) compila e é testado sozinho, antes do bloco
   - a ordem das migrations.
   - Manter a alteração pendente das chaves no Windows, que já está no working tree.
 - [X] T077 [P] Atualizar a seção Status de `specs/018-modulo-identidade/spec.md` para `Implemented` e conferir que `plan.md`, `research.md` e `contracts/` refletem o que foi feito (constituição I, documentação viva).
-- [ ] T078 Roteiro do [quickstart.md](quickstart.md) com o Compose:
+- [X] T078 Roteiro do [quickstart.md](quickstart.md) com o Compose:
   - banco populado da `main`, depois a branch sobre o mesmo volume, com as consultas SQL;
   - `npm --prefix src/frontend run api:tipos` com diff só na posição de `/api/v1/usuarios/me`;
   - token comparado com a T001;
