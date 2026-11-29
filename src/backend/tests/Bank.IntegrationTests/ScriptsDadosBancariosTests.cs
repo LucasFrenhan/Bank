@@ -1,5 +1,6 @@
 using System.Net;
 using Bank.Domain.Bancos;
+using Bank.Modulos.Contas.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 

@@ -1,4 +1,5 @@
 using Bank.Domain.Bancos;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
@@ -78,7 +79,7 @@ public sealed class Carteira
 
         if (Saldo < valor)
         {
-            return Resultado.Falha(Transferencias.ErrosTransferencia.SaldoInsuficiente);
+            return Resultado.Falha(ErrosContas.SaldoInsuficiente);
         }
 
         Saldo = Dinheiro.NormalizarEscala(Saldo - valor);

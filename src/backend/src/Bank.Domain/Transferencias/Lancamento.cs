@@ -1,30 +1,10 @@
 using Bank.Domain.Carteiras;
 using Bank.Domain.Cartoes;
 using Bank.Domain.Recebiveis;
+using Bank.Modulos.Contas.Contratos;
 using Bank.SharedKernel;
 
 namespace Bank.Domain.Transferencias;
-
-public enum TipoLancamento
-{
-    Abertura = 1,
-    Transferencia = 2,
-
-    /// <summary>Saída: pagamento de fatura do cartão (specs/014-cartao-credito-cobrancas, FR-028).</summary>
-    PagamentoFatura = 3,
-
-    /// <summary>Entrada: recebível pago ao lojista na data prevista (spec 014, FR-031).</summary>
-    LiquidacaoRecebivel = 4,
-
-    /// <summary>Entrada: recebível antecipado, líquido da taxa (spec 014, FR-032).</summary>
-    AntecipacaoRecebivel = 5,
-}
-
-public enum DirecaoLancamento
-{
-    Entrada = 1,
-    Saida = 2,
-}
 
 /// <summary>
 /// Entrada imutável do razão de uma carteira (FR-008, FR-015): o saldo é a soma das entradas
@@ -90,8 +70,8 @@ public sealed class Lancamento
             Tipo = TipoLancamento.PagamentoFatura,
             Direcao = DirecaoLancamento.Saida,
             Valor = valor,
-            TipoOrigem = Transferencias.TipoOrigem.Fatura,
-            OrigemId = Transferencias.OrigemId.De(fatura.Id.Valor),
+            TipoOrigem = Bank.Modulos.Contas.Contratos.TipoOrigem.Fatura,
+            OrigemId = Bank.Modulos.Contas.Contratos.OrigemId.De(fatura.Id.Valor),
             Descricao = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Pagamento da fatura {competencia.Mes:D2}/{competencia.Ano:D4}"),
             CriadoEm = agora,
         };
@@ -117,8 +97,8 @@ public sealed class Lancamento
             Tipo = tipo,
             Direcao = DirecaoLancamento.Entrada,
             Valor = recebivel.ValorLiquido,
-            TipoOrigem = Transferencias.TipoOrigem.Recebivel,
-            OrigemId = Transferencias.OrigemId.De(recebivel.Id.Valor),
+            TipoOrigem = Bank.Modulos.Contas.Contratos.TipoOrigem.Recebivel,
+            OrigemId = Bank.Modulos.Contas.Contratos.OrigemId.De(recebivel.Id.Valor),
             Descricao = descricao.Length > DescricaoTransferencia.TamanhoMaximo ? descricao[..DescricaoTransferencia.TamanhoMaximo] : descricao,
             CriadoEm = agora,
         };
@@ -137,8 +117,8 @@ public sealed class Lancamento
             Tipo = TipoLancamento.Transferencia,
             Direcao = direcao,
             Valor = valor,
-            TipoOrigem = Transferencias.TipoOrigem.Transferencia,
-            OrigemId = Transferencias.OrigemId.De(transferenciaId.Valor),
+            TipoOrigem = Bank.Modulos.Contas.Contratos.TipoOrigem.Transferencia,
+            OrigemId = Bank.Modulos.Contas.Contratos.OrigemId.De(transferenciaId.Valor),
             Descricao = descricao,
             CriadoEm = agora,
         };

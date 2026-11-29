@@ -15,6 +15,10 @@
     <Project Path="src/Modulos/Identidade/Bank.Modulos.Identidade/Bank.Modulos.Identidade.csproj" />
     <Project Path="src/Modulos/Identidade/Bank.Modulos.Identidade.Contratos/Bank.Modulos.Identidade.Contratos.csproj" />
   </Folder>
+  <Folder Name="/src/Modulos/Contas/">
+    <Project Path="src/Modulos/Contas/Bank.Modulos.Contas/Bank.Modulos.Contas.csproj" />
+    <Project Path="src/Modulos/Contas/Bank.Modulos.Contas.Contratos/Bank.Modulos.Contas.Contratos.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Bank.ArchitectureTests/Bank.ArchitectureTests.csproj" />
     <Project Path="tests/Bank.ArchitectureTests.Exemplos/Bank.ArchitectureTests.Exemplos.csproj" />

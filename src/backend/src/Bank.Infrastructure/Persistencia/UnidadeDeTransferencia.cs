@@ -4,6 +4,7 @@ using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
 using Bank.Infrastructure.Mensageria;
 using Bank.Infrastructure.Persistencia.Configuracoes;
+using Bank.Modulos.Contas.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;

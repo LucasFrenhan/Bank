@@ -1,5 +1,6 @@
 using Bank.Domain.Bancos;
 using Bank.Infrastructure.Persistencia;
+using Bank.Modulos.Contas.Contratos;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bank.IntegrationTests;

@@ -1,5 +1,6 @@
 using Bank.Domain.Bancos;
 using Bank.Domain.Carteiras;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 
 namespace Bank.Application.Abstracoes;
@@ -14,15 +15,6 @@ public sealed record DadosCarteira(
     string Moeda,
     DateTimeOffset AtualizadoEm,
     DadosContaBancaria ContaBancaria);
-
-/// <summary>Dados bancários da carteira, com o nome do banco (specs/012-dados-bancarios-carteira, FR-009).</summary>
-public sealed record DadosContaBancaria(
-    string CodigoBanco,
-    string NomeBanco,
-    string Agencia,
-    string Numero,
-    string Digito,
-    TipoContaBancaria Tipo);
 
 /// <summary>Consultas de leitura de carteiras (implementadas em Infrastructure).</summary>
 public interface ICarteiraConsultas

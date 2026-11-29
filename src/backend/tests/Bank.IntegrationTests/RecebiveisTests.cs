@@ -1,4 +1,5 @@
 using System.Net;
+using Bank.Modulos.Contas.Contratos;
 using Bank.SharedKernel.Calendario;
 using Microsoft.EntityFrameworkCore;
 using static Bank.IntegrationTests.ApiCartoes;

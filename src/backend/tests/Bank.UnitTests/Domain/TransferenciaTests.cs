@@ -1,5 +1,6 @@
 using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 
@@ -28,7 +29,7 @@ public class TransferenciaTests
 
         var resultado = carteira.Debitar(10.01m, Agora.AddMinutes(1));
 
-        Assert.Equal(ErrosTransferencia.SaldoInsuficiente, Assert.Single(resultado.Erros));
+        Assert.Equal(ErrosContas.SaldoInsuficiente, Assert.Single(resultado.Erros));
         Assert.Equal(10m, carteira.Saldo);
         Assert.Equal(Agora, carteira.AtualizadoEm);
     }
@@ -90,7 +91,7 @@ public class TransferenciaTests
 
         var resultado = Transferencia.Executar(origem, destino, ValorTransferencia.Criar(300m).Valor, null, Guid.NewGuid(), Agora, new NomesTitulares("A", "B"));
 
-        Assert.Equal(ErrosTransferencia.SaldoInsuficiente, Assert.Single(resultado.Erros));
+        Assert.Equal(ErrosContas.SaldoInsuficiente, Assert.Single(resultado.Erros));
         Assert.Equal((10m, 0m), (origem.Saldo, destino.Saldo));
     }
 

@@ -1,3 +1,4 @@
+using Bank.Modulos.Contas.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using static Bank.IntegrationTests.ApiTransferencias;
@@ -51,7 +52,7 @@ public class RazaoEImutabilidadeTests(BankApiFactory factory) : IClassFixture<Ba
         var divergentes = await contexto.Carteiras
             .Where(cart => cart.Saldo != contexto.Lancamentos
                 .Where(l => l.CarteiraId == cart.Id)
-                .Sum(l => l.Direcao == Bank.Domain.Transferencias.DirecaoLancamento.Entrada ? l.Valor : -l.Valor))
+                .Sum(l => l.Direcao == Bank.Modulos.Contas.Contratos.DirecaoLancamento.Entrada ? l.Valor : -l.Valor))
             .CountAsync(Ct);
         Assert.Equal(0, divergentes);
 

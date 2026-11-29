@@ -1,5 +1,6 @@
 using Bank.Domain.Bancos;
 using Bank.Domain.Carteiras;
+using Bank.Modulos.Contas.Contratos;
 using Bank.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Bank.Modulos.Contas.Contratos;
 
 namespace Bank.Domain.Bancos;
 

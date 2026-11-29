@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Bank.Api.ErrorHandling;
 using Bank.Application.Abstracoes;
 using Bank.Application.Transferencias;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Microsoft.AspNetCore.Mvc;
 

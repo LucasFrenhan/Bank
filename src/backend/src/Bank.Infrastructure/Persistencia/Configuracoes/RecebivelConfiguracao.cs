@@ -1,6 +1,7 @@
 using Bank.Domain.Carteiras;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Recebiveis;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;

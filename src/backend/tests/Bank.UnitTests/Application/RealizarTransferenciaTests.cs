@@ -1,6 +1,7 @@
 using Bank.Application.Observabilidade;
 using Bank.Application.Transferencias;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
@@ -88,7 +89,7 @@ public sealed class RealizarTransferenciaTests : IDisposable
     {
         var resultado = await Transferir("12ABC34501DE35", 10.01m);
 
-        Assert.Equal(ErrosTransferencia.SaldoInsuficiente, Assert.Single(resultado.Erros));
+        Assert.Equal(ErrosContas.SaldoInsuficiente, Assert.Single(resultado.Erros));
         Assert.Empty(_banco.Gravadas);
         Assert.Equal(10m, _pf.Carteira.Saldo);
         Assert.Equal(1, _banco.Desfeitas);
@@ -254,7 +255,7 @@ public sealed class RealizarTransferenciaTests : IDisposable
 
         var resultado = await Transferir("12ABC34501DE35", 10.01m);
 
-        Assert.Equal(ErrosTransferencia.SaldoInsuficiente, Assert.Single(resultado.Erros));
+        Assert.Equal(ErrosContas.SaldoInsuficiente, Assert.Single(resultado.Erros));
     }
 
     // ---------- Replay e limites (specs/009-limite-transferencia, US3) ----------

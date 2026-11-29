@@ -9,6 +9,7 @@
     <ProjectReference Include="..\Bank.Infrastructure\Bank.Infrastructure.csproj" />
     <!-- Módulos, registrados em Modulos/RegistroModulos.cs (specs/017-modulos-fundacao; specs/018-modulo-identidade) -->
     <ProjectReference Include="..\Modulos\Identidade\Bank.Modulos.Identidade\Bank.Modulos.Identidade.csproj" />
+    <ProjectReference Include="..\Modulos\Contas\Bank.Modulos.Contas\Bank.Modulos.Contas.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />

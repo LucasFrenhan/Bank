@@ -1,4 +1,5 @@
 using Bank.Domain.Bancos;
+using Bank.Modulos.Contas.Contratos;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Bank.Infrastructure.Persistencia.Configuracoes;

@@ -3,6 +3,7 @@ using Bank.Application.Abstracoes;
 using Bank.Domain.Carteiras;
 using Bank.Domain.Cobrancas;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.Modulos.Identidade.Contratos;
 using Microsoft.Extensions.DependencyInjection;

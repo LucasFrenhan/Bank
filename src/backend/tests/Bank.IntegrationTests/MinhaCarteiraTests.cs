@@ -4,6 +4,7 @@ using System.Net;
 using System.Text.Json;
 using Bank.Domain.Bancos;
 using Bank.Domain.Carteiras;
+using Bank.Modulos.Contas.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 

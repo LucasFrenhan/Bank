@@ -1,8 +1,8 @@
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Transferencias;
+namespace Bank.Modulos.Contas.Contratos;
 
-/// <summary>Identificador de um <see cref="Lancamento"/>.</summary>
+/// <summary>Identificador de um lançamento do razão (specs/019-modulo-contas, contrato público).</summary>
 public readonly record struct LancamentoId(Guid Valor) : IIdentificador<LancamentoId>
 {
     public static LancamentoId De(Guid valor) => new(valor);

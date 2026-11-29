@@ -1,6 +1,7 @@
 using Bank.Domain.Carteiras;
 using Bank.Domain.Recebiveis;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Contratos;
 
 namespace Bank.UnitTests.Domain;
 

@@ -1,3 +1,4 @@
+using Bank.Modulos.Contas;
 using Bank.Modulos.Identidade;
 
 namespace Bank.Api.Modulos;
@@ -20,6 +21,7 @@ public static class RegistroModulos
         ArgumentNullException.ThrowIfNull(configuracao);
 
         servicos.AddModuloIdentidade(configuracao).AddModuloIdentidadeApi(configuracao); // specs/018-modulo-identidade
+        servicos.AddModuloContas(configuracao).AddModuloContasApi(configuracao); // specs/019-modulo-contas
 
         return servicos;
     }
@@ -28,6 +30,7 @@ public static class RegistroModulos
     public static IEndpointRouteBuilder MapModulos(this IEndpointRouteBuilder rotas)
     {
         rotas.MapModuloIdentidade();
+        rotas.MapModuloContas();
         return rotas;
     }
 }

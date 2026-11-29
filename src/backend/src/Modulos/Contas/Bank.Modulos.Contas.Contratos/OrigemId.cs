@@ -1,9 +1,9 @@
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Transferencias;
+namespace Bank.Modulos.Contas.Contratos;
 
 /// <summary>
-/// Identificador da operação que gerou um <see cref="Lancamento"/> (transferência, fatura ou recebível), guardado sem
+/// Identificador da operação que gerou um lançamento (transferência, fatura ou recebível), guardado sem
 /// chave estrangeira em <c>origem_id</c> (specs/019-modulo-contas, FR-015; research R3). Tipado como as demais
 /// referências entre agregados; o tipo da operação vem de <see cref="TipoOrigem"/>.
 /// </summary>

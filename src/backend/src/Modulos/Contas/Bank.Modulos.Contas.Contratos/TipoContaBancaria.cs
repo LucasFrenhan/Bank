@@ -1,4 +1,4 @@
-namespace Bank.Domain.Bancos;
+namespace Bank.Modulos.Contas.Contratos;
 
 /// <summary>
 /// Tipo da conta bancária (specs/012-dados-bancarios-carteira, FR-002). O sistema cria sempre

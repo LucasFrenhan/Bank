@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Bank.Api\Bank.Api.csproj" />
     <ProjectReference Include="..\..\src\Modulos\Identidade\Bank.Modulos.Identidade\Bank.Modulos.Identidade.csproj" />
+    <ProjectReference Include="..\..\src\Modulos\Contas\Bank.Modulos.Contas\Bank.Modulos.Contas.csproj" />
     <ProjectReference Include="..\..\src\SharedKernel\Bank.SharedKernel.Web\Bank.SharedKernel.Web.csproj" />
     <ProjectReference Include="..\..\src\Bank.Application\Bank.Application.csproj" />
     <ProjectReference Include="..\..\src\Bank.Domain\Bank.Domain.csproj" />

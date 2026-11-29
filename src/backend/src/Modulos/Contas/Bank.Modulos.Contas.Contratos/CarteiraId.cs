@@ -1,8 +1,8 @@
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Carteiras;
+namespace Bank.Modulos.Contas.Contratos;
 
-/// <summary>Identificador de uma <see cref="Carteira"/>.</summary>
+/// <summary>Identificador de uma carteira (specs/019-modulo-contas, contrato público).</summary>
 public readonly record struct CarteiraId(Guid Valor) : IIdentificador<CarteiraId>
 {
     public static CarteiraId De(Guid valor) => new(valor);

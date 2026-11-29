@@ -227,30 +227,30 @@ núcleo antigo.
 
 **Purpose**: projetos do módulo e tipos do contrato, dos quais todo o resto depende.
 
-- [ ] T023 [P] Criar `mcc/Bank.Modulos.Contas.Contratos.csproj`, só com `ProjectReference` para
+- [X] T023 [P] Criar `mcc/Bank.Modulos.Contas.Contratos.csproj`, só com `ProjectReference` para
   `sk/Bank.SharedKernel.csproj` e `mic/Bank.Modulos.Identidade.Contratos.csproj`, sem
   `PackageReference` (regra MOD-04 de `.Contratos`).
-- [ ] T024 [P] Criar `mc/Bank.Modulos.Contas.csproj`, copiado de
+- [X] T024 [P] Criar `mc/Bank.Modulos.Contas.csproj`, copiado de
   `back/src/Modulos/Identidade/Bank.Modulos.Identidade/Bank.Modulos.Identidade.csproj`:
   - sem o pacote `JwtBearer`;
   - referências para `mcc/`, `mic/`, `sk/`, `Bank.SharedKernel.Infrastructure` e
     `Bank.SharedKernel.Web`;
   - `EmbeddedResource Infrastructure/Persistencia/Sql/**/*.sql`;
   - os mesmos `InternalsVisibleTo`.
-- [ ] T025 Incluir os 2 projetos em `back/Bank.slnx` (pasta `/src/Modulos/Contas/`) e em
+- [X] T025 Incluir os 2 projetos em `back/Bank.slnx` (pasta `/src/Modulos/Contas/`) e em
   `back/Dockerfile` (COPY dos `.csproj` antes do `restore`). Acrescentar as referências:
   - `mcc` em `dom/`, `app/`, `infra/` e `api/`;
   - `mc` em `api/`, `wrk/` e nos três projetos de teste.
-- [ ] T026 Mover para o contrato, com namespace `Bank.Modulos.Contas.Contratos`:
+- [X] T026 Mover para o contrato, com namespace `Bank.Modulos.Contas.Contratos`:
   - `dom/Carteiras/CarteiraId.cs` → `mcc/CarteiraId.cs`;
   - `dom/Transferencias/LancamentoId.cs` → `mcc/LancamentoId.cs`;
   - `TipoLancamento` e `DirecaoLancamento` (de `Lancamento.cs`) → `mcc/TipoLancamento.cs`;
   - `dom/Transferencias/TipoOrigem.cs` e `dom/Transferencias/OrigemId.cs` → `mcc/`;
   - `dom/Bancos/TipoContaBancaria.cs` → `mcc/TipoContaBancaria.cs`;
   - ajustar os `using` em produção e nos testes.
-- [ ] T027 [P] Criar `mcc/OrigemLancamento.cs` (`OrigemLancamento(TipoOrigem Tipo, OrigemId Id)`) e
+- [X] T027 [P] Criar `mcc/OrigemLancamento.cs` (`OrigemLancamento(TipoOrigem Tipo, OrigemId Id)`) e
   `mcc/RestricoesContas.cs` (`OrigemDuplicada = "ux_lancamentos_origem"`).
-- [ ] T028 Criar `mcc/ErrosContas.cs`:
+- [X] T028 Criar `mcc/ErrosContas.cs`:
   - `SaldoInsuficiente`: `"saldo-insuficiente"`, "O saldo disponível não cobre o valor da
     transferência.", `RegraDeNegocio`;
   - `CarteiraNaoEncontrada`: `"carteira-nao-encontrada"`, "Carteira não encontrada para o usuário
@@ -265,20 +265,20 @@ núcleo antigo.
   - em `api/ErrorHandling/ResultadoHttpExtensions.cs`, tirar os dois códigos de `TitulosNucleo` e
     combinar `.Combinar(ErrosContas.Titulos)`;
   - ajustar as referências em `ut/Application/ObterMinhaCarteiraTests.cs`.
-- [ ] T029 [P] Criar as interfaces e os DTOs do contrato, exatamente como em
+- [X] T029 [P] Criar as interfaces e os DTOs do contrato, exatamente como em
   [contracts/contrato-publico-contas.md](contracts/contrato-publico-contas.md):
   - `mcc/IConsultasContas.cs`: `DadosContaBancaria`, `CarteiraDoUsuario`, `ItemRazao`, `PaginaRazao`;
   - `mcc/IMovimentacaoContas.cs`: `Movimentacao`, com `TamanhoMaximoDescricao = 200`, e
     `CarteiraBloqueada`;
   - `mcc/IAberturaContas.cs`: `NovaConta`, `ContaAberta`.
-- [ ] T030 Criar `mc/ModuloContas.cs`, com os quatro métodos vazios (`AddModuloContas`,
+- [X] T030 Criar `mc/ModuloContas.cs`, com os quatro métodos vazios (`AddModuloContas`,
   `AddModuloContasApi`, `AddModuloContasWorker`, `MapModuloContas`). Registrar nos hosts:
   - `api/Modulos/RegistroModulos.cs`: `AddModuloContas(configuracao).AddModuloContasApi(configuracao)`
     depois de Identidade e `rotas.MapModuloContas()`;
   - `wrk/Modulos/RegistroModulos.cs`: `AddModuloContas(configuracao).AddModuloContasWorker(configuracao)`.
-- [ ] T031 [P] Em `arq/`, incluir os assemblies de Contas em `IdentificadoresTipadosTests`,
+- [X] T031 [P] Em `arq/`, incluir os assemblies de Contas em `IdentificadoresTipadosTests`,
   `SqlEmbutidoTests` e `PontoDeRegistroTests` (único público fora do contrato: `ModuloContas`).
-- [ ] T032 Rodar build e suíte verdes e fazer o commit `feat(contas): projetos e contrato público do
+- [X] T032 Rodar build e suíte verdes e fazer o commit `feat(contas): projetos e contrato público do
   módulo Contas`.
 
 **Checkpoint**: o contrato existe e os tipos de valor já moraram nele. Nenhum comportamento mudou.

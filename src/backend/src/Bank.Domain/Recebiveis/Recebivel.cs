@@ -1,5 +1,6 @@
 using Bank.Domain.Carteiras;
 using Bank.Domain.Cobrancas;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Calendario;

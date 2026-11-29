@@ -1,4 +1,5 @@
 using System.Net;
+using Bank.Modulos.Contas.Contratos;
 using Npgsql;
 using static Bank.IntegrationTests.ApiCartoes;
 using static Bank.IntegrationTests.ApiTransferencias;

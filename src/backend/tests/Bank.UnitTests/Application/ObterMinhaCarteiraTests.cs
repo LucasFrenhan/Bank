@@ -2,6 +2,7 @@ using Bank.Application.Abstracoes;
 using Bank.Application.Carteiras;
 using Bank.Domain.Bancos;
 using Bank.Domain.Carteiras;
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 
@@ -31,7 +32,7 @@ public class ObterMinhaCarteiraTests
 
         var resultado = await casoDeUso.ExecutarAsync(UsuarioId, CancellationToken.None);
 
-        Assert.Equal(ErrosCarteira.NaoEncontrada, Assert.Single(resultado.Erros));
+        Assert.Equal(ErrosContas.CarteiraNaoEncontrada, Assert.Single(resultado.Erros));
     }
 
     private sealed class ConsultasFalsas(DadosCarteira? dados) : ICarteiraConsultas

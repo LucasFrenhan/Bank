@@ -1,4 +1,4 @@
-namespace Bank.Domain.Transferencias;
+namespace Bank.Modulos.Contas.Contratos;
 
 /// <summary>
 /// Operação que gerou um lançamento, gravada em <c>tipo_origem</c> junto com <c>origem_id</c>, sem chave estrangeira

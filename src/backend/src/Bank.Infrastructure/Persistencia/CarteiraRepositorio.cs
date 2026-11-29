@@ -1,6 +1,7 @@
 using Bank.Application.Abstracoes;
 using Bank.Domain.Carteiras;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 

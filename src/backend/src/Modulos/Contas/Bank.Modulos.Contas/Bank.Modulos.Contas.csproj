@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Módulo Contas (specs/019-modulo-contas): carteiras, lançamentos, bancos, contas externas, razão do extrato e
+    abertura de conta. Tudo internal, exceto ModuloContas (formato de módulo, specs/017-modulos-fundacao,
+    contracts/formato-modulo.md). Pacotes vindos do núcleo antigo, sem dependência nova (research R18).
+  -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Bank.Modulos.Contas.Contratos\Bank.Modulos.Contas.Contratos.csproj" />
+    <ProjectReference Include="..\..\Identidade\Bank.Modulos.Identidade.Contratos\Bank.Modulos.Identidade.Contratos.csproj" />
+    <ProjectReference Include="..\..\..\SharedKernel\Bank.SharedKernel\Bank.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\..\SharedKernel\Bank.SharedKernel.Infrastructure\Bank.SharedKernel.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\SharedKernel\Bank.SharedKernel.Web\Bank.SharedKernel.Web.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- SQL puro em arquivos .sql, só do schema contas (constituição, Restrições Técnicas; research R14) -->
+    <EmbeddedResource Include="Infrastructure/Persistencia/Sql/**/*.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bank.UnitTests" />
+    <InternalsVisibleTo Include="Bank.IntegrationTests" />
+    <InternalsVisibleTo Include="Bank.ArchitectureTests" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
+  </ItemGroup>
+</Project>

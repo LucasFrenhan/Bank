@@ -1,5 +1,6 @@
 using Bank.Api.ErrorHandling;
 using Bank.Application.Usuarios;
+using Bank.Modulos.Contas.Contratos;
 
 namespace Bank.Api.Endpoints;
 

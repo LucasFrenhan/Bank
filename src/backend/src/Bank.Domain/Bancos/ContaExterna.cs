@@ -1,3 +1,5 @@
+using Bank.Modulos.Contas.Contratos;
+
 namespace Bank.Domain.Bancos;
 
 /// <summary>

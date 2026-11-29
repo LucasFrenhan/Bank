@@ -1,5 +1,6 @@
 using Bank.Api.ErrorHandling;
 using Bank.Domain.Transferencias;
+using Bank.Modulos.Contas.Contratos;
 using Bank.SharedKernel;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -27,7 +28,7 @@ public class ResultadoHttpExtensionsTests
     [Fact]
     public void ErroSemDetalhes_SemExtensoesExtras()
     {
-        var resultado = Resultado.Falha(ErrosTransferencia.SaldoInsuficiente);
+        var resultado = Resultado.Falha(ErrosContas.SaldoInsuficiente);
 
         var problema = Assert.IsType<ProblemHttpResult>(resultado.ParaProblema()).ProblemDetails;
 
