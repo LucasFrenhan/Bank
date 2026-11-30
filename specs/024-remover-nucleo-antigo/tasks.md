@@ -687,7 +687,7 @@ implantação.
     eventos;
   - "transição da #58 concluída";
   - link para `docs/extracao-de-modulo.md`.
-- [ ] T057 Emenda da constituição em PR próprio (R12; Governança):
+- [X] T057 Emenda da constituição em PR próprio (R12; Governança):
   - criar a issue "Constituição 1.4.0: fim do período de transição da #58" com `--assignee @me` e
     pôr no projeto BANK como "In progress";
   - a partir de `main` atualizada, criar a branch `docs/<issue>-constituicao-fim-transicao`;
