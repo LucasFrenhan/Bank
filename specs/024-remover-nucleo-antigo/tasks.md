@@ -706,7 +706,7 @@ implantação.
   - PR com `Closes #<issue>` e `--assignee @me`.
 
   Esta spec só é mesclada depois dele. Pedir confirmação ao usuário antes de criar a issue e o PR.
-- [ ] T058 Validação manual pelo [quickstart.md](quickstart.md):
+- [X] T058 Validação manual pelo [quickstart.md](quickstart.md):
   - passos 2 e 3;
   - passo 4: banco da `main` no Compose, depois esta branch sobre o mesmo volume, na sequência
     de deploy. Depois, repetir com o Worker novo subindo antes da API e conferir que ele se

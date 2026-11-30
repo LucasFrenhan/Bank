@@ -546,3 +546,25 @@ isso manualmente.
 
 **Alternativa rejeitada**: o Worker esperar a migração (consultar os históricos na partida).
 Seria um mecanismo novo só para este deploy, e o comportamento de hoje já é de recuperação.
+
+**Resultado da T058** (Compose num projeto separado, `bank-t058`, com volumes próprios):
+
+- Na sequência de deploy, a API converteu o banco da `main` (`public` vazio; `mensageria` com
+  as duas tabelas e o histórico; cada histórico só com a `Inicial`). Saldo e cartão criados na
+  `main` continuaram visíveis; filas, argumentos e bindings ficaram idênticos aos da `main`; o
+  Worker ficou pronto com os dois consumidores; uma operação nova publicou o evento e gerou as
+  notificações; reiniciar a API não aplicou nada.
+- Fora da sequência, o Worker novo antes da API se recuperou sozinho: os 2 eventos pendentes
+  foram publicados assim que a API migrou, sem perda.
+- **Divergência**: a espera **não** é crescente nessa janela. A sessão do despachante chega a se
+  estabelecer (o RabbitMQ responde) e só depois falha no banco; como foi estabelecida,
+  `SessaoMensageria` zera a espera e reabre a cada ~16 ms, com um aviso "sessão perdida" por
+  tentativa (cerca de 1.300 linhas em 30 s). É o comportamento da spec 010, que esta spec não
+  muda; na sequência de deploy documentada a janela não existe. Fica como melhoria futura
+  (espera mínima entre sessões perdidas).
+- Na primeira partida sobre um banco sem `mensageria.__EFMigrationsHistory`, o EF registra a
+  sondagem do histórico como `Failed executing DbCommand` (nível de erro). É a sondagem descrita
+  no R7, não uma falha.
+- O e2e (`npx playwright test`) passou: 119 verdes e 13 pulados por projeto. Os testes de faturas
+  preparam dados com `docker compose exec postgres`, que usa o projeto `bank`; num projeto
+  separado, rode com `COMPOSE_PROJECT_NAME=<projeto>`.

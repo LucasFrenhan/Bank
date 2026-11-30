@@ -64,7 +64,12 @@ Esperado:
 
 Fora da sequência (R15): subir o Worker novo antes da API. O Worker registra falhas de sessão do
 despachante (tabela `mensageria.outbox_eventos` inexistente) e se recupera sozinho depois que a API
-migra, publicando os eventos pendentes.
+migra, publicando os eventos pendentes. Durante a janela, o despachante reabre a sessão a cada ~16 ms
+(espera zerada porque a conexão com o broker chega a abrir; research R15, resultado da T058).
+
+Para não tocar o banco local, use um projeto e tags próprios:
+`docker compose -p <projeto> -f docker-compose.yml -f <override com image: <projeto>/api:<tag>, ...>`. O nome
+`bank` é fixo no `docker-compose.yml`, e as imagens `bank/*:local` são compartilhadas entre projetos.
 
 ## 5. Banco desatualizado (FR-014)
 
@@ -75,9 +80,9 @@ mensagem lista cada contexto e o estado; o banco fica igual.
 
 ```powershell
 docker compose up -d --build
-docker compose exec rabbitmq rabbitmqctl list_queues name arguments
-docker compose exec rabbitmq rabbitmqctl list_bindings source_name destination_name routing_key
-curl http://localhost:<porta-worker>/health/pronto
+docker compose exec rabbitmq rabbitmqctl -p bank list_queues name arguments
+docker compose exec rabbitmq rabbitmqctl -p bank list_bindings source_name destination_name routing_key
+docker compose exec worker wget -qO- localhost:8080/health/pronto   # o Worker não publica porta
 ```
 
 Esperado: as mesmas filas, filas de espera, DLQs, argumentos e bindings da `main`;
@@ -91,7 +96,7 @@ publicado em `mensageria.outbox_eventos`.
 A partir de `src/frontend`:
 
 ```powershell
-npm run e2e
+npx playwright test   # num projeto do Compose que não seja "bank": $env:COMPOSE_PROJECT_NAME="<projeto>"
 ```
 
 Esperado: verde. O cadastro, o login e a transferência passam pela API sem o núcleo antigo.
