@@ -1,7 +1,7 @@
-using Bank.Application.Abstracoes;
-using Bank.Application.Notificacoes;
-using Bank.Application.Observabilidade;
-using Bank.Domain.Notificacoes;
+using Bank.Modulos.Notificacoes.Application.Abstracoes;
+using Bank.Modulos.Notificacoes.Application.Notificacoes;
+using Bank.Modulos.Notificacoes.Application.Observabilidade;
+using Bank.Modulos.Notificacoes.Domain;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cobrancas.Contratos;
@@ -12,7 +12,7 @@ using Bank.SharedKernel;
 using Bank.UnitTests.Application.Cartoes;
 using Bank.UnitTests.Application.Transferencias;
 
-namespace Bank.UnitTests.Application;
+namespace Bank.UnitTests.Application.Notificacoes;
 
 /// <summary>Notificações de cobrança paga (specs/014-cartao-credito-cobrancas, US7; FR-035).</summary>
 public sealed class NotificarCobrancaPagaTests : IDisposable

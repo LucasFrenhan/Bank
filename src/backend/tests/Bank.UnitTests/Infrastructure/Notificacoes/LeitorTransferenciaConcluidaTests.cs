@@ -1,8 +1,9 @@
 using System.Text;
 using Bank.Infrastructure.Mensageria;
+using Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 using RabbitMQ.Client;
 
-namespace Bank.UnitTests.Infrastructure;
+namespace Bank.UnitTests.Infrastructure.Notificacoes;
 
 /// <summary>Leitura do contrato v1 pelo consumidor (specs/010-mensageria-rabbitmq, FR-011, FR-018b).</summary>
 public class LeitorTransferenciaConcluidaTests
@@ -30,7 +31,7 @@ public class LeitorTransferenciaConcluidaTests
         Headers = semVersao ? new Dictionary<string, object?>() : new Dictionary<string, object?> { ["versao"] = versao ?? 1 },
     };
 
-    private static LeituraMensagem<Bank.Application.Abstracoes.NotificacaoTransferencia> Ler(string corpo, BasicProperties? propriedades = null) =>
+    private static LeituraMensagem<Bank.Modulos.Notificacoes.Application.Abstracoes.NotificacaoTransferencia> Ler(string corpo, BasicProperties? propriedades = null) =>
         LeitorTransferenciaConcluida.Ler(MensagemRabbitMq.De(Encoding.UTF8.GetBytes(corpo), propriedades ?? Propriedades()));
 
     [Fact]

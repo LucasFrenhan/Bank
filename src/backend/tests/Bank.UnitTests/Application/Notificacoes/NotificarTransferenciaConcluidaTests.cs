@@ -1,7 +1,7 @@
-using Bank.Application.Abstracoes;
-using Bank.Application.Notificacoes;
-using Bank.Application.Observabilidade;
-using Bank.Domain.Notificacoes;
+using Bank.Modulos.Notificacoes.Application.Abstracoes;
+using Bank.Modulos.Notificacoes.Application.Notificacoes;
+using Bank.Modulos.Notificacoes.Application.Observabilidade;
+using Bank.Modulos.Notificacoes.Domain;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Identidade.Contratos;
@@ -11,7 +11,7 @@ using Bank.Modulos.Transferencias.Domain;
 using Bank.SharedKernel;
 using Bank.UnitTests.Application.Transferencias;
 
-namespace Bank.UnitTests.Application;
+namespace Bank.UnitTests.Application.Notificacoes;
 
 /// <summary>
 /// Notificação de transferência: log e métrica (specs/010-mensageria-rabbitmq, FR-016, FR-023;

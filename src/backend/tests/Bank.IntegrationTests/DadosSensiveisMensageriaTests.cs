@@ -71,7 +71,7 @@ public class DadosSensiveisMensageriaTests(AmbienteMensageria ambiente) : IClass
         List<string> mensagens = [];
         Assert.True(await BankWorkerFactory.AguardarAsync(async () =>
         {
-            await using var contexto = ambiente.Api.CriarContexto();
+            await using var contexto = ambiente.Api.CriarContextoNotificacoes();
             mensagens = await contexto.NotificacoesAuditoria
                 .Where(n => n.UsuarioDestinoId == UsuarioId.De(pagador.UsuarioId))
                 .Select(n => n.Mensagem)

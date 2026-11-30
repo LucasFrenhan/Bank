@@ -1,5 +1,5 @@
 using System.Net;
-using Bank.Application.Abstracoes;
+using Bank.Modulos.Notificacoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cobrancas.Application.Abstracoes;
 using Bank.Modulos.Cobrancas.Domain;

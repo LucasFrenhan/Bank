@@ -1,4 +1,4 @@
-using Bank.Application.Observabilidade;
+using Bank.Modulos.Notificacoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;

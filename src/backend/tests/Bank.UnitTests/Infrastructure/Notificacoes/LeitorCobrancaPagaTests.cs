@@ -2,11 +2,12 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Bank.Infrastructure.Mensageria;
+using Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 using Bank.Modulos.Cobrancas.Infrastructure.Persistencia;
 using Bank.UnitTests.Application.Cartoes;
 using RabbitMQ.Client;
 
-namespace Bank.UnitTests.Infrastructure;
+namespace Bank.UnitTests.Infrastructure.Notificacoes;
 
 /// <summary>Leitura de <c>cobranca.paga</c> v1 (specs/014-cartao-credito-cobrancas, contracts/evento-cobranca-paga.md).</summary>
 public class LeitorCobrancaPagaTests
@@ -34,7 +35,7 @@ public class LeitorCobrancaPagaTests
         Headers = versao is null ? null : new Dictionary<string, object?> { ["versao"] = versao.Value },
     };
 
-    private static LeituraMensagem<Bank.Application.Abstracoes.NotificacaoCobranca> Ler(JsonNode? corpo, BasicProperties? propriedades = null) =>
+    private static LeituraMensagem<Bank.Modulos.Notificacoes.Application.Abstracoes.NotificacaoCobranca> Ler(JsonNode? corpo, BasicProperties? propriedades = null) =>
         LeitorCobrancaPaga.Ler(MensagemRabbitMq.De(Encoding.UTF8.GetBytes(corpo?.ToJsonString() ?? "null"), propriedades ?? Propriedades()));
 
     [Fact]

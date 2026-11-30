@@ -2,8 +2,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Text;
-using Bank.Application.Abstracoes;
-using Bank.Domain.Notificacoes;
+using Bank.Modulos.Notificacoes.Application.Abstracoes;
+using Bank.Modulos.Notificacoes.Domain;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.SharedKernel;
 using Microsoft.EntityFrameworkCore;
@@ -33,10 +33,11 @@ public class NotificacoesCobrancaTests(AmbienteMensageria ambiente) : IClassFixt
         }
 
         await using var contexto = ambiente.Api.CriarContexto();
+        await using var notificacoesContexto = ambiente.Api.CriarContextoNotificacoes();
         var evento = contexto.EventosOutbox.AsEnumerable().Single(e => e.Tipo == "cobranca.paga" && e.Payload.Contains(cobranca.ToString(), StringComparison.Ordinal));
-        Assert.True(await BankWorkerFactory.AguardarAsync(async () => await contexto.NotificacoesAuditoria.CountAsync(n => n.EventoId == evento.Id, Ct) == 2), "As notificações não foram gravadas.");
+        Assert.True(await BankWorkerFactory.AguardarAsync(async () => await notificacoesContexto.NotificacoesAuditoria.CountAsync(n => n.EventoId == evento.Id, Ct) == 2), "As notificações não foram gravadas.");
 
-        var notificacoes = await contexto.NotificacoesAuditoria.AsNoTracking().Where(n => n.EventoId == evento.Id).ToListAsync(Ct);
+        var notificacoes = await notificacoesContexto.NotificacoesAuditoria.AsNoTracking().Where(n => n.EventoId == evento.Id).ToListAsync(Ct);
         var comprovante = Assert.Single(notificacoes, n => n.Tipo == TipoNotificacao.ComprovanteCobranca);
         Assert.Equal((cartao.Conta.UsuarioId, "Você pagou R$ 1.299,90 para Empresa Exemplo Ltda no cartão de crédito."), (comprovante.UsuarioDestinoId.Valor, comprovante.Mensagem));
         var aviso = Assert.Single(notificacoes, n => n.Tipo == TipoNotificacao.CobrancaPaga);
@@ -80,7 +81,7 @@ public class NotificacoesCobrancaTests(AmbienteMensageria ambiente) : IClassFixt
 
     internal static async Task<int> ContarAsync(BankApiFactory api, Guid eventoId)
     {
-        await using var contexto = api.CriarContexto();
+        await using var contexto = api.CriarContextoNotificacoes();
         return await contexto.NotificacoesAuditoria.CountAsync(n => n.EventoId == EventoId.De(eventoId), Ct);
     }
 
@@ -124,7 +125,7 @@ public class NotificacoesCobrancaTests(AmbienteMensageria ambiente) : IClassFixt
 }
 
 /// <summary>Notificador de cobrança que falha nas N primeiras chamadas (ou sempre).</summary>
-public sealed class NotificadorCobrancaControlavel : INotificadorCobranca
+internal sealed class NotificadorCobrancaControlavel : INotificadorCobranca
 {
     public int FalhasRestantes { get; set; }
 
@@ -145,7 +146,7 @@ public sealed class NotificadorCobrancaControlavel : INotificadorCobranca
 
 public sealed class AmbienteNotificadorCobranca : AmbienteMensageria
 {
-    public NotificadorCobrancaControlavel Notificador { get; } = new();
+    internal NotificadorCobrancaControlavel Notificador { get; } = new();
 
     protected override void ConfigurarServicosDoWorker(IServiceCollection services) =>
         services.AddSingleton<INotificadorCobranca>(Notificador);

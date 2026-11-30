@@ -16,8 +16,8 @@ public static class TelemetriaWorker
 {
     public const string NomeServico = "bank-worker";
 
-    /// <summary>Meter das notificações (Application).</summary>
-    public const string MeterNotificacoes = Bank.Application.Observabilidade.MetricasNotificacoes.NomeMeter;
+    /// <summary>Meter das notificações (módulo Notificações).</summary>
+    public const string MeterNotificacoes = Bank.Modulos.Notificacoes.ModuloNotificacoes.NomeMedidor;
 
     public static WebApplicationBuilder AddTelemetriaWorker(this WebApplicationBuilder builder)
     {

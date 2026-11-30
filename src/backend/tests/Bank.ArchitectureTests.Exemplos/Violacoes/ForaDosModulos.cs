@@ -55,3 +55,15 @@ namespace Bank.Application.Exemplo
         public static decimal Valor(Modulos.Cobrancas.Domain.Cobranca cobranca) => cobranca.Valor;
     }
 }
+
+namespace Bank.Infrastructure.Exemplo
+{
+    /// <summary>
+    /// MOD-06: o núcleo antigo usa o interno do módulo Notificações, que não tem contrato de negócio
+    /// (specs/023-modulo-notificacoes, US3).
+    /// </summary>
+    internal static class NucleoUsaNotificacaoInterna
+    {
+        public static string Mensagem(Modulos.Notificacoes.Domain.NotificacaoAuditoria notificacao) => notificacao.Mensagem;
+    }
+}

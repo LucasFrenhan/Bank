@@ -280,45 +280,45 @@ fronteira passa com a lista vazia.
 
 ### Testes novos (escrever antes)
 
-- [ ] T028 [P] [US2] Criar `ut/Modulos/Notificacoes/ManipuladoresDeEventosTests.cs` (falha primeiro):
+- [X] T028 [P] [US2] Criar `ut/Modulos/Notificacoes/ManipuladoresDeEventosTests.cs` (falha primeiro):
   cada nome de consumidor da `TopologiaMensageria` com consumidor tem um `IManipuladorDeEventos` keyed
   registrado por `AddModuloNotificacoesWorker`, e vice-versa; `TipoEvento` de cada um é
   `TransferenciaConcluidaV1.Tipo` / `CobrancaPagaV1.Tipo` (research R13).
-- [ ] T029 [P] [US2] No mesmo arquivo, um caso por manipulador: leitura inválida vira
+- [X] T029 [P] [US2] No mesmo arquivo, um caso por manipulador: leitura inválida vira
   `LeituraDeEvento.Invalida` com o mesmo motivo do leitor; leitura válida chama o notificador (dublê)
   com o conteúdo lido.
 
 ### Implementação
 
-- [ ] T030 [US1] Hosts:
+- [X] T030 [US1] Hosts:
   - `wrk/Program.cs`: sem `AddNotificacoes`;
   - `wrk/Observability/TelemetriaWorker.cs`: `MeterNotificacoes = ModuloNotificacoes.NomeMedidor`
     (mesmo valor).
-- [ ] T031 [P] [US1] Testes de unidade com `git mv` e só referências:
+- [X] T031 [P] [US1] Testes de unidade com `git mv` e só referências:
   `ut/Domain/NotificacaoAuditoriaTests.cs` → `ut/Domain/Notificacoes/`;
   `ut/Application/{NotificarTransferenciaConcluidaTests,NotificarCobrancaPagaTests}.cs` →
   `ut/Application/Notificacoes/`; `ut/Infrastructure/{LeitorTransferenciaConcluidaTests,LeitorCobrancaPagaTests}.cs`
   → `ut/Infrastructure/Notificacoes/`.
-- [ ] T032 [P] [US1] Testes de integração com o contexto novo, só referências: `ConsumoIdempotenteTests`,
+- [X] T032 [P] [US1] Testes de integração com o contexto novo, só referências: `ConsumoIdempotenteTests`,
   `NotificacoesAuditoriaTests` (o dublê `NotificacoesAuditoriaQueFalham` passa a usar o
   `NotificacoesDbContext`), `NotificacoesCobrancaTests`, `NovaTentativaEDlqTests`,
   `EventoPendenteOutboxTests`, `PublicacaoOutboxTests` e `DadosSensiveisMensageriaTests`. Não mexer em
   `MigracaoIdentidadeTests` nem em `DadosBancariosMigracaoTests` (só cita o nome da migration
   `AdicionarNotificacoesAuditoria`) além de usings (research R13).
-- [ ] T033 [US3] Arquitetura:
+- [X] T033 [US3] Arquitetura:
   - `arq/IdentificadoresTipadosTests.cs`: `"Notificacoes"` em `Contextos()` com o `NotificacoesDbContext`;
   - `arq/Modulos/CarregadorArquitetura.cs` com os dois assemblies novos;
   - `arq/Modulos/PontoDeRegistroTests.cs` (e demais testes de módulo) com `ModuloNotificacoes`;
   - remover regras que só existiam para dependências do núcleo antigo sobre Notificações, se houver
     (FR-011);
   - `arq/Modulos/ExcecoesConhecidas.cs` continua vazia.
-- [ ] T034 [US3] Teste de fronteira negativo (US3, Independent Test), no padrão das specs 021 e 022:
+- [X] T034 [US3] Teste de fronteira negativo (US3, Independent Test), no padrão das specs 021 e 022:
   - em `exe/Violacoes/Iscas.cs`, uma isca `namespace Bank.Modulos.Notificacoes.Domain` com uma classe
     `NotificacaoAuditoria`;
   - em `exe/Violacoes/ForaDosModulos.cs`, um tipo fora dos módulos que referencia
     `Modulos.Notificacoes.Domain.NotificacaoAuditoria`;
   - conferir que a regra de `FronteirasTests` o acusa.
-- [ ] T035 [US3] Fronteira por busca (quickstart, passo 2):
+- [X] T035 [US3] Fronteira por busca (quickstart, passo 2):
   - `git grep -n "Bank.Domain.Notificacoes\|Bank.Application.Notificacoes\|INotificador\|INotificacoesAuditoria\|MetricasNotificacoes" -- back/src/Bank.Domain back/src/Bank.Application back/src/Bank.Infrastructure back/src/Bank.Api back/src/Bank.Worker`
     vazio;
   - `git grep -n "Bank\.\(Domain\|Application\|Infrastructure\|Api\|Worker\)" -- back/src/Modulos/Notificacoes`
@@ -326,7 +326,7 @@ fronteira passa com a lista vazia.
   - `git diff main -- back/src/Modulos/Transferencias/Bank.Modulos.Transferencias.Contratos back/src/Modulos/Cobrancas/Bank.Modulos.Cobrancas.Contratos`
     vazio (FR-012);
   - `back/src/Bank.Domain` só com `DomainAssemblyMarker`.
-- [ ] T036 [US1] Verificar: `dotnet build back/Bank.slnx -warnaserror` e suíte inteira verde (**primeiro
+- [X] T036 [US1] Verificar: `dotnet build back/Bank.slnx -warnaserror` e suíte inteira verde (**primeiro
   ponto verde desde a T014**), com o Independent Test da US2 sem mudança de asserção e métricas e logs
   iguais à T001. Commit `refactor(notificacoes): hosts e testes pelo módulo Notificações`.
 

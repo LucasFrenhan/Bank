@@ -1,10 +1,10 @@
 using System.Globalization;
-using Bank.Domain.Notificacoes;
+using Bank.Modulos.Notificacoes.Domain;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.SharedKernel;
 
-namespace Bank.UnitTests.Domain;
+namespace Bank.UnitTests.Domain.Notificacoes;
 
 /// <summary>
 /// Fábricas e texto da notificação de auditoria (specs/011-notificacoes-auditoria, FR-001–FR-004;
