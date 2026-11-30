@@ -64,6 +64,9 @@ public static class DependencyInjection
         services.AddHostedService<DespachanteOutbox>();
         services.AddHostedService<ConsumidorNotificacoesTransferencia>();
         services.AddHostedService<ConsumidorNotificacoesCobranca>(); // spec 014, US7
+        // Manipuladores keyed pelo nome do consumidor (specs/023-modulo-notificacoes, research R4).
+        services.AddKeyedScoped<IManipuladorDeEventos, ManipuladorTransferenciaConcluida>(NomesConsumidores.Transferencias);
+        services.AddKeyedScoped<IManipuladorDeEventos, ManipuladorCobrancaPaga>(NomesConsumidores.Cobrancas);
 
         return services;
     }

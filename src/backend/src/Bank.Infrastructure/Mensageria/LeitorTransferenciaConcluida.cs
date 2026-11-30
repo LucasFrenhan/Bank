@@ -3,7 +3,7 @@ using Bank.Application.Abstracoes;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Transferencias.Contratos;
 using Bank.SharedKernel;
-using RabbitMQ.Client;
+using Bank.SharedKernel.Aplicacao;
 
 namespace Bank.Infrastructure.Mensageria;
 
@@ -26,21 +26,21 @@ internal sealed record LeituraMensagem<T>(T? Conteudo, Guid? EventoId, string? E
 /// </summary>
 internal static class LeitorTransferenciaConcluida
 {
-    public static LeituraMensagem<NotificacaoTransferencia> Ler(ReadOnlyMemory<byte> corpo, IReadOnlyBasicProperties propriedades)
+    public static LeituraMensagem<NotificacaoTransferencia> Ler(MensagemDeEvento mensagem)
     {
-        ArgumentNullException.ThrowIfNull(propriedades);
+        ArgumentNullException.ThrowIfNull(mensagem);
 
-        Guid? idDaMensagem = Guid.TryParse(propriedades.MessageId, out var id) ? id : null;
+        Guid? idDaMensagem = Guid.TryParse(mensagem.IdDaMensagem, out var id) ? id : null;
 
-        if (!string.Equals(propriedades.Type, TransferenciaConcluidaV1.Tipo, StringComparison.Ordinal))
+        if (!string.Equals(mensagem.Tipo, TransferenciaConcluidaV1.Tipo, StringComparison.Ordinal))
         {
-            return LeituraMensagem<NotificacaoTransferencia>.Invalida($"Tipo de evento desconhecido: '{propriedades.Type}'.", idDaMensagem);
+            return LeituraMensagem<NotificacaoTransferencia>.Invalida($"Tipo de evento desconhecido: '{mensagem.Tipo}'.", idDaMensagem);
         }
 
         ConteudoLido? lido;
         try
         {
-            lido = JsonSerializer.Deserialize<ConteudoLido>(corpo.Span, TransferenciaConcluidaV1.Json);
+            lido = JsonSerializer.Deserialize<ConteudoLido>(mensagem.Corpo.Span, TransferenciaConcluidaV1.Json);
         }
         catch (JsonException excecao)
         {
@@ -52,7 +52,7 @@ internal static class LeitorTransferenciaConcluida
             return LeituraMensagem<NotificacaoTransferencia>.Invalida("Corpo vazio.", idDaMensagem);
         }
 
-        var versao = CabecalhosMensagem.LerInteiro(propriedades.Headers, CabecalhosMensagem.Versao) ?? lido.Versao;
+        var versao = mensagem.VersaoNoCabecalho ?? lido.Versao;
         if (versao != TransferenciaConcluidaV1.VersaoAtual)
         {
             return LeituraMensagem<NotificacaoTransferencia>.Invalida($"Versão de schema não suportada: {versao?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "ausente"}.", lido.EventoId ?? idDaMensagem);

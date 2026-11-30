@@ -73,7 +73,7 @@ description: "Lista de tarefas da feature 023-modulo-notificacoes"
 
 **Purpose**: linha de base para provar "sem mudança" (SC-001, SC-002).
 
-- [ ] T001 Registrar a linha de base na `main` (worktree `../bank-main`):
+- [X] T001 Registrar a linha de base na `main` (worktree `../bank-main`):
   - contagem de testes por projeto com `dotnet test --solution src/backend/Bank.slnx -c Release`;
   - topologia declarada (exchanges, filas, filas de espera, DLQs, bindings, nomes de consumidores)
     conforme `TopologiaMensageria`, e os motivos de invalidade de `LeitorTransferenciaConcluida` e
@@ -92,7 +92,7 @@ description: "Lista de tarefas da feature 023-modulo-notificacoes"
 
 **⚠️ CRITICAL**: as demais fases dependem desta.
 
-- [ ] T002 (depois da T003) Criar `sk/Aplicacao/EntradaDeEventos.cs` (par de `sk/Aplicacao/SaidaDeEventos.cs`), só BCL,
+- [X] T002 (depois da T003) Criar `sk/Aplicacao/EntradaDeEventos.cs` (par de `sk/Aplicacao/SaidaDeEventos.cs`), só BCL,
   namespace `Bank.SharedKernel.Aplicacao`:
   - `public sealed record MensagemDeEvento(string? Tipo, string? IdDaMensagem, int? VersaoNoCabecalho, ReadOnlyMemory<byte> Corpo)`;
   - `public sealed record LeituraDeEvento` com `Guid? EventoId`, `object? Conteudo`, `string? Erro`,
@@ -102,7 +102,7 @@ description: "Lista de tarefas da feature 023-modulo-notificacoes"
     `LeituraDeEvento Ler(MensagemDeEvento mensagem)` e
     `Task ProcessarAsync(LeituraDeEvento leitura, CancellationToken cancellationToken)`;
   - comentários XML com as garantias do contrato (sem fila, broker, tipo de evento nem regra de contexto).
-- [ ] T003 Criar `ut/SharedKernel/LeituraDeEventoTests.cs` antes da T002 (falha primeiro):
+- [X] T003 Criar `ut/SharedKernel/LeituraDeEventoTests.cs` antes da T002 (falha primeiro):
   `Ok` é válida com `EventoId` e conteúdo; `Invalida` não é válida, guarda o motivo e o `EventoId`
   opcional; `Ok` com conteúdo nulo lança `ArgumentNullException`.
 
@@ -123,12 +123,12 @@ mudança de asserção.
 
 ### Testes novos (escrever antes)
 
-- [ ] T004 [P] [US2] Criar `ut/Infrastructure/MensagemRabbitMqTests.cs` (falha primeiro): o adaptador
+- [X] T004 [P] [US2] Criar `ut/Infrastructure/MensagemRabbitMqTests.cs` (falha primeiro): o adaptador
   `MensagemRabbitMq.De(ReadOnlyMemory<byte> corpo, IReadOnlyBasicProperties propriedades)` lê `Type`,
   `MessageId` e o cabeçalho `versao` por `CabecalhosMensagem.LerInteiro`, como o leitor lia antes:
   cabeçalho ausente → `VersaoNoCabecalho` nulo; cabeçalho em outro tipo numérico (`long`, `byte[]`
   com texto, se o leitor aceitava) → mesmo valor de hoje; corpo repassado sem cópia de conteúdo.
-- [ ] T005 [P] [US2] Criar `ut/Infrastructure/ConsumidorSemManipuladorTests.cs` (falha primeiro; teste
+- [X] T005 [P] [US2] Criar `ut/Infrastructure/ConsumidorSemManipuladorTests.cs` (falha primeiro; teste
   de unidade, porque a checagem acontece antes de qualquer acesso ao broker): um consumidor cuja chave
   não tem `IManipuladorDeEventos` keyed registrado falha no `StartAsync` com
   `InvalidOperationException` citando o nome do consumidor, sem abrir conexão nem declarar consumo no
@@ -136,14 +136,14 @@ mudança de asserção.
 
 ### Implementação
 
-- [ ] T006 [US2] Criar `msg/MensagemRabbitMq.cs` (interno): `static MensagemDeEvento De(ReadOnlyMemory<byte> corpo, IReadOnlyBasicProperties propriedades)`,
+- [X] T006 [US2] Criar `msg/MensagemRabbitMq.cs` (interno): `static MensagemDeEvento De(ReadOnlyMemory<byte> corpo, IReadOnlyBasicProperties propriedades)`,
   extraindo a leitura de `Type`, `MessageId` e do cabeçalho `versao` que hoje está nos leitores.
-- [ ] T007 [US2] Leitores recebem `MensagemDeEvento` (research R6), sem mudar regras nem mensagens de
+- [X] T007 [US2] Leitores recebem `MensagemDeEvento` (research R6), sem mudar regras nem mensagens de
   invalidade:
   - `msg/LeitorTransferenciaConcluida.cs` e `msg/LeitorCobrancaPaga.cs`: `Ler(MensagemDeEvento)` no
     lugar de `(ReadOnlyMemory<byte>, IReadOnlyBasicProperties)`; versão = `VersaoNoCabecalho ?? corpo.versao`;
   - `LeituraMensagem<T>` sem mudança de forma.
-- [ ] T008 [US2] Criar os manipuladores, por enquanto no núcleo antigo (`msg/`, internos; vão para o
+- [X] T008 [US2] Criar os manipuladores, por enquanto no núcleo antigo (`msg/`, internos; vão para o
   módulo na T022):
   - `msg/ManipuladorDeEvento.cs`: base abstrata `ManipuladorDeEvento<T> : IManipuladorDeEventos` que
     converte `LeituraMensagem<T>` em `LeituraDeEvento` (`Ok`/`Invalida`, mesmo motivo e `EventoId`) e
@@ -157,7 +157,7 @@ mudança de asserção.
     `TopologiaMensageria` **mantém os próprios literais** e não referencia `NomesConsumidores`, porque
     a classe vai para o módulo como `internal` na T022 (research R6). As duas listas são comparadas
     pela T028.
-- [ ] T009 [US2] `msg/ConsumidorEventos.cs` deixa de ser genérico em `TMensagem` (research R4, R5):
+- [X] T009 [US2] `msg/ConsumidorEventos.cs` deixa de ser genérico em `TMensagem` (research R4, R5):
   - remove o `Ler` abstrato; monta a mensagem com `MensagemRabbitMq.De`;
   - abre um escopo por entrega e resolve `GetRequiredKeyedService<IManipuladorDeEventos>(Fila.NomeConsumidor)`;
     a `IUnidadeDeTrabalho`, o `BankDbContext` e o manipulador (com o repositório e o contexto de dados
@@ -172,18 +172,18 @@ mudança de asserção.
   - no `StartAsync`, conferir que existe manipulador keyed para `Fila.NomeConsumidor`, senão
     `InvalidOperationException` (T005);
   - spans, `EventId` 5003 a 5007, mensagens e campos sem mudança.
-- [ ] T010 [US2] `msg/ConsumidorNotificacoesTransferencia.cs` e `msg/ConsumidorNotificacoesCobranca.cs`
+- [X] T010 [US2] `msg/ConsumidorNotificacoesTransferencia.cs` e `msg/ConsumidorNotificacoesCobranca.cs`
   ficam como subclasses finas só com o `DescritorFila` da topologia (mesma categoria de logger e mesmo
   registro de serviço hospedado; research R4).
-- [ ] T011 [US2] `infra/DependencyInjection.cs`: registrar os dois manipuladores com
+- [X] T011 [US2] `infra/DependencyInjection.cs`: registrar os dois manipuladores com
   `AddKeyedScoped<IManipuladorDeEventos, …>(NomesConsumidores.…)` onde hoje se registram os consumidores
   (sai daqui na T025).
-- [ ] T012 [P] [US2] Ajustar só o auxiliar `Ler` de `ut/Infrastructure/LeitorTransferenciaConcluidaTests.cs`
+- [X] T012 [P] [US2] Ajustar só o auxiliar `Ler` de `ut/Infrastructure/LeitorTransferenciaConcluidaTests.cs`
   e `ut/Infrastructure/LeitorCobrancaPagaTests.cs` para montar a entrada por `MensagemRabbitMq.De(corpo, propriedades)`;
   asserções (inclusive versão no cabeçalho) iguais.
-- [ ] T013 [US2] Verificar: build e suíte verdes, com os testes do Independent Test sem mudança de
+- [X] T013 [US2] Verificar: build e suíte verdes, com os testes do Independent Test sem mudança de
   asserção, T004 e T005 verdes, e topologia igual à da T001.
-- [ ] T014 [US2] Commit `refactor(mensageria): entrada de eventos pelo manipulador e unidade de trabalho`.
+- [X] T014 [US2] Commit `refactor(mensageria): entrada de eventos pelo manipulador e unidade de trabalho`.
 
 **Checkpoint**: o consumo passa pela unidade compartilhada; o núcleo antigo ainda tem Notificações.
 

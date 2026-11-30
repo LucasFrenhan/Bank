@@ -35,7 +35,7 @@ public class LeitorCobrancaPagaTests
     };
 
     private static LeituraMensagem<Bank.Application.Abstracoes.NotificacaoCobranca> Ler(JsonNode? corpo, BasicProperties? propriedades = null) =>
-        LeitorCobrancaPaga.Ler(Encoding.UTF8.GetBytes(corpo?.ToJsonString() ?? "null"), propriedades ?? Propriedades());
+        LeitorCobrancaPaga.Ler(MensagemRabbitMq.De(Encoding.UTF8.GetBytes(corpo?.ToJsonString() ?? "null"), propriedades ?? Propriedades()));
 
     [Fact]
     public void Completo_Valido()
@@ -89,7 +89,7 @@ public class LeitorCobrancaPagaTests
         Assert.False(Ler(Completo(), Propriedades(tipo: "transferencia.concluida")).Valida);
         Assert.False(Ler(Completo(), Propriedades(versao: 2)).Valida);
         Assert.False(Ler(null).Valida);
-        var quebrado = LeitorCobrancaPaga.Ler(Encoding.UTF8.GetBytes("{ \"cartao\": 4000001234567899"), Propriedades());
+        var quebrado = LeitorCobrancaPaga.Ler(MensagemRabbitMq.De(Encoding.UTF8.GetBytes("{ \"cartao\": 4000001234567899"), Propriedades()));
         Assert.False(quebrado.Valida);
         Assert.DoesNotContain("4000001234567899", quebrado.Erro, StringComparison.Ordinal);
     }

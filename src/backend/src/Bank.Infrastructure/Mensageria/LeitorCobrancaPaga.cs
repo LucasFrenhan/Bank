@@ -4,7 +4,7 @@ using Bank.Application.Abstracoes;
 using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
-using RabbitMQ.Client;
+using Bank.SharedKernel.Aplicacao;
 
 namespace Bank.Infrastructure.Mensageria;
 
@@ -15,21 +15,21 @@ namespace Bank.Infrastructure.Mensageria;
 /// </summary>
 internal static class LeitorCobrancaPaga
 {
-    public static LeituraMensagem<NotificacaoCobranca> Ler(ReadOnlyMemory<byte> corpo, IReadOnlyBasicProperties propriedades)
+    public static LeituraMensagem<NotificacaoCobranca> Ler(MensagemDeEvento mensagem)
     {
-        ArgumentNullException.ThrowIfNull(propriedades);
+        ArgumentNullException.ThrowIfNull(mensagem);
 
-        Guid? idDaMensagem = Guid.TryParse(propriedades.MessageId, out var id) ? id : null;
+        Guid? idDaMensagem = Guid.TryParse(mensagem.IdDaMensagem, out var id) ? id : null;
 
-        if (!string.Equals(propriedades.Type, CobrancaPagaV1.Tipo, StringComparison.Ordinal))
+        if (!string.Equals(mensagem.Tipo, CobrancaPagaV1.Tipo, StringComparison.Ordinal))
         {
-            return LeituraMensagem<NotificacaoCobranca>.Invalida($"Tipo de evento desconhecido: '{propriedades.Type}'.", idDaMensagem);
+            return LeituraMensagem<NotificacaoCobranca>.Invalida($"Tipo de evento desconhecido: '{mensagem.Tipo}'.", idDaMensagem);
         }
 
         ConteudoLido? lido;
         try
         {
-            lido = JsonSerializer.Deserialize<ConteudoLido>(corpo.Span, CobrancaPagaV1.Json);
+            lido = JsonSerializer.Deserialize<ConteudoLido>(mensagem.Corpo.Span, CobrancaPagaV1.Json);
         }
         catch (JsonException)
         {
@@ -42,7 +42,7 @@ internal static class LeitorCobrancaPaga
             return LeituraMensagem<NotificacaoCobranca>.Invalida("Corpo vazio.", idDaMensagem);
         }
 
-        var versao = CabecalhosMensagem.LerInteiro(propriedades.Headers, CabecalhosMensagem.Versao) ?? lido.Versao;
+        var versao = mensagem.VersaoNoCabecalho ?? lido.Versao;
         if (versao != CobrancaPagaV1.VersaoAtual)
         {
             return LeituraMensagem<NotificacaoCobranca>.Invalida($"Versão de schema não suportada: {versao?.ToString(CultureInfo.InvariantCulture) ?? "ausente"}.", lido.EventoId ?? idDaMensagem);

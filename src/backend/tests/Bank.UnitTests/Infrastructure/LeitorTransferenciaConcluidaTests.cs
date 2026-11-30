@@ -31,7 +31,7 @@ public class LeitorTransferenciaConcluidaTests
     };
 
     private static LeituraMensagem<Bank.Application.Abstracoes.NotificacaoTransferencia> Ler(string corpo, BasicProperties? propriedades = null) =>
-        LeitorTransferenciaConcluida.Ler(Encoding.UTF8.GetBytes(corpo), propriedades ?? Propriedades());
+        LeitorTransferenciaConcluida.Ler(MensagemRabbitMq.De(Encoding.UTF8.GetBytes(corpo), propriedades ?? Propriedades()));
 
     [Fact]
     public void Completo_Valido()
