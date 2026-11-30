@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Bank.Application\Bank.Application.csproj" />
     <ProjectReference Include="..\Bank.Domain\Bank.Domain.csproj" />
+    <ProjectReference Include="..\Modulos\Cobrancas\Bank.Modulos.Cobrancas.Contratos\Bank.Modulos.Cobrancas.Contratos.csproj" />
     <ProjectReference Include="..\SharedKernel\Bank.SharedKernel.Infrastructure\Bank.SharedKernel.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>

@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Bank.Infrastructure.Mensageria;
-using Bank.Infrastructure.Mensageria.Contratos;
+using Bank.Modulos.Cobrancas.Infrastructure.Persistencia;
 using Bank.UnitTests.Application.Cartoes;
 using RabbitMQ.Client;
 
@@ -99,7 +99,7 @@ public class LeitorCobrancaPagaTests
     {
         var cartao = CartoesDeTeste.Cartao();
         var execucao = CartoesDeTeste.Pagar(CartoesDeTeste.Cobranca(), cartao, CartoesDeTeste.Fatura(cartao));
-        var json = JsonDocument.Parse(CobrancaPagaV1.De(execucao.Evento).Serializar()).RootElement;
+        var json = JsonDocument.Parse(EventoIntegracaoCobranca.Mensagem(execucao.Evento).Serializar()).RootElement;
 
         Assert.Equal(
             ["eventoId", "tipoEvento", "versao", "cobrancaId", "lojistaUsuarioId", "pagadorUsuarioId", "valor", "ultimosDigitosCartao", "ocorridoEm", "lojistaNome"],

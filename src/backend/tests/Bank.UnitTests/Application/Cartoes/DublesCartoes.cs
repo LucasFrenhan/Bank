@@ -1,16 +1,18 @@
 using Bank.Application.Abstracoes;
-using Bank.Application.Cobrancas;
 using Bank.Application.Observabilidade;
-using Bank.Application.Processamento;
-using Bank.Application.Recebiveis;
-using Bank.Domain.Cobrancas;
-using Bank.Domain.Recebiveis;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Application.Cartoes;
 using Bank.Modulos.Cartoes.Application.Faturas;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Application.Processamento;
 using Bank.Modulos.Cartoes.Domain;
+using Bank.Modulos.Cobrancas.Application.Abstracoes;
+using Bank.Modulos.Cobrancas.Application.Cobrancas;
+using Bank.Modulos.Cobrancas.Application.Observabilidade;
+using Bank.Modulos.Cobrancas.Application.Processamento;
+using Bank.Modulos.Cobrancas.Application.Recebiveis;
+using Bank.Modulos.Cobrancas.Contratos;
+using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Contas.Application.Abstracoes;
 using Bank.Modulos.Contas.Application.Movimentacoes;
 using Bank.Modulos.Contas.Contratos;
@@ -18,8 +20,8 @@ using Bank.Modulos.Contas.Domain.Carteiras;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.Modulos.Transferencias.Application.Transferencias;
-using Bank.SharedKernel;
 using Bank.SharedKernel.Calendario;
+using Bank.SharedKernel;
 using Bank.UnitTests.Application.Transferencias;
 
 namespace Bank.UnitTests.Application.Cartoes;
@@ -57,14 +59,14 @@ internal sealed class DadosCartaoFalsos : IDadosCartao
 /// verificam o que foi gravado em <see cref="ConfirmarAsync"/>); a atomicidade real é dos testes de integração.
 /// </summary>
 internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICartaoRepositorio, ICobrancaRepositorio, ICobrancaConsultas, IFaturaRepositorio,
-    IFaturaConsultas, IRecebivelRepositorio, IRecebivelConsultas, ICarteiraRepositorio, IUnidadeDeTrabalhoNucleo, IUnidadeDeCartoes, IDisposable
+    IFaturaConsultas, IRecebivelRepositorio, IRecebivelConsultas, ICarteiraRepositorio, IUnidadeDeCobrancas, IUnidadeDeCartoes, IDisposable
 {
     private readonly List<Action> _pendentes = [];
     private bool _emTransacao;
 
     private readonly MetricasCapturadasBase _metricasCartoes = new(f => new MetricasCartoes(f));
     private readonly MetricasCapturadasBase _metricasCobrancas = new(f => new MetricasCobrancas(f));
-    private readonly MetricasCapturadasBase _metricasProcessamento = new(f => new MetricasProcessamento(f));
+    private readonly MetricasCapturadasBase _metricasProcessamento = new(f => new MetricasProcessamentoRecebiveis(f));
     private readonly MetricasCapturadasBase _metricasProcessamentoCartoes = new(f => new MetricasProcessamentoCartoes(f));
 
     public RelogioDeTeste Relogio { get; } = new(CartoesDeTeste.Agora);
@@ -113,7 +115,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public MetricasCobrancas MetricasCobrancas => (MetricasCobrancas)_metricasCobrancas.Instancia;
 
-    public MetricasProcessamento MetricasProcessamento => (MetricasProcessamento)_metricasProcessamento.Instancia;
+    public MetricasProcessamentoRecebiveis MetricasProcessamentoRecebiveis => (MetricasProcessamentoRecebiveis)_metricasProcessamento.Instancia;
 
     public MetricasProcessamentoCartoes MetricasProcessamentoCartoes => (MetricasProcessamentoCartoes)_metricasProcessamentoCartoes.Instancia;
 
@@ -186,8 +188,8 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public AnteciparRecebivel AnteciparRecebivel() =>
         new(this, this, Movimentacao, this, Calendario, Relogio, MetricasCobrancas, new LoggerCapturado<AnteciparRecebivel>());
 
-    public ProcessarDia ProcessarDia(LoggerCapturado<ProcessarDia>? logger = null) =>
-        new(this, Movimentacao, this, Calendario, Relogio, MetricasProcessamento, logger ?? new LoggerCapturado<ProcessarDia>());
+    public ProcessarRecebiveisDoDia ProcessarRecebiveisDoDia(LoggerCapturado<ProcessarRecebiveisDoDia>? logger = null) =>
+        new(this, Movimentacao, this, Calendario, Relogio, MetricasProcessamentoRecebiveis, logger ?? new LoggerCapturado<ProcessarRecebiveisDoDia>());
 
     public ProcessarCartoesDoDia ProcessarCartoesDoDia(LoggerCapturado<ProcessarCartoesDoDia>? logger = null) =>
         new(this, this, this, Calendario, Relogio, MetricasProcessamentoCartoes, logger ?? new LoggerCapturado<ProcessarCartoesDoDia>());

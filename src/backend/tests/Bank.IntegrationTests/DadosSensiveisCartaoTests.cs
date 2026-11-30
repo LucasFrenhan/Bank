@@ -1,6 +1,6 @@
 using System.Net;
-using Bank.Application.Processamento;
 using Bank.Modulos.Cartoes.Application.Processamento;
+using Bank.Modulos.Cobrancas.Application.Processamento;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;

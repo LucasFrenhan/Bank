@@ -1,0 +1,1239 @@
+{
+  "paths": {
+    "/api/v1/cobrancas": {
+      "post": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Emite uma cobrança na carteira do lojista (PJ).",
+        "operationId": "EmitirCobranca",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmitirCobrancaRequisicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CobrancaResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cobrancas/minhas": {
+      "get": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Cobranças emitidas pelo lojista, das mais novas para as mais antigas.",
+        "operationId": "ListarMinhasCobrancas",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tamanhoPagina",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaCobrancasResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cobrancas/codigo/{codigo}": {
+      "get": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Dados de uma cobrança pelo código curto do link (XXXX-XXXX).",
+        "description": "Aceita minúsculas, espaços e o código sem hífen. Mesma resposta e visibilidade da consulta pelo identificador; código malformado ou inexistente = 404.",
+        "operationId": "ConsultarCobrancaPorCodigo",
+        "parameters": [
+          {
+            "name": "codigo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CobrancaResposta"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cobrancas/{cobrancaId}": {
+      "get": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Dados de uma cobrança, para quem vai pagar ou para o emissor.",
+        "description": "pagamento só aparece para o emissor e o pagador; ultimaRecusa, só para o emissor.",
+        "operationId": "ConsultarCobranca",
+        "parameters": [
+          {
+            "name": "cobrancaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CobrancaResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cobrancas/{cobrancaId}/cancelar": {
+      "post": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Cancela uma cobrança pendente do próprio lojista.",
+        "operationId": "CancelarCobranca",
+        "parameters": [
+          {
+            "name": "cobrancaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CobrancaResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cobrancas/{cobrancaId}/pagar": {
+      "post": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Paga uma cobrança com o cartão One Bank do próprio pagador (PF), com idempotência.",
+        "description": "A bandeira simulada recusa com 422: cartao-nao-autorizado, cartao-bloqueado-fatura-vencida ou limite-cartao-insuficiente. A recusa mantém a cobrança pendente e não consome a chave.",
+        "operationId": "PagarCobranca",
+        "parameters": [
+          {
+            "name": "cobrancaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID gerado pelo cliente; reenvios com a mesma chave devolvem o pagamento original.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PagarCobrancaRequisicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagamentoResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/recebiveis": {
+      "get": {
+        "tags": [
+          "Recebíveis"
+        ],
+        "summary": "Recebíveis do lojista, dos mais novos para os mais antigos.",
+        "operationId": "ListarRecebiveis",
+        "parameters": [
+          {
+            "name": "situacao",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tamanhoPagina",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaRecebiveisResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/recebiveis/{recebivelId}": {
+      "get": {
+        "tags": [
+          "Recebíveis"
+        ],
+        "summary": "Um recebível do lojista.",
+        "operationId": "ObterRecebivel",
+        "parameters": [
+          {
+            "name": "recebivelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecebivelResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/recebiveis/{recebivelId}/antecipar": {
+      "post": {
+        "tags": [
+          "Recebíveis"
+        ],
+        "summary": "Antecipa um recebível com taxa de 2% e crédito imediato, com idempotência.",
+        "operationId": "AnteciparRecebivel",
+        "parameters": [
+          {
+            "name": "recebivelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID gerado pelo cliente; reenvios com a mesma chave não creditam de novo.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecebivelResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    }
+  },
+  "schemas": {
+    "BandeiraResposta": {
+      "required": [
+        "codigo",
+        "nome"
+      ],
+      "type": "object",
+      "properties": {
+        "codigo": {
+          "type": "string"
+        },
+        "nome": {
+          "type": "string"
+        }
+      }
+    },
+    "CobrancaResposta": {
+      "required": [
+        "cobrancaId",
+        "codigo",
+        "lojista",
+        "valor",
+        "descricao",
+        "status",
+        "criadoEm",
+        "pagaEm",
+        "canceladaEm",
+        "pagamento",
+        "ultimaRecusa"
+      ],
+      "type": "object",
+      "properties": {
+        "cobrancaId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "codigo": {
+          "type": "string"
+        },
+        "lojista": {
+          "$ref": "#/components/schemas/LojistaResposta"
+        },
+        "valor": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ],
+          "format": "double"
+        },
+        "descricao": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "criadoEm": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "pagaEm": {
+          "type": [
+            "null",
+            "string"
+          ],
+          "format": "date-time"
+        },
+        "canceladaEm": {
+          "type": [
+            "null",
+            "string"
+          ],
+          "format": "date-time"
+        },
+        "pagamento": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/components/schemas/PagamentoDaCobrancaResposta"
+            }
+          ]
+        },
+        "ultimaRecusa": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/components/schemas/UltimaRecusaResposta"
+            }
+          ]
+        }
+      }
+    },
+    "EmitirCobrancaRequisicao": {
+      "required": [
+        "valor",
+        "descricao"
+      ],
+      "type": "object",
+      "properties": {
+        "valor": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "null",
+            "number",
+            "string"
+          ],
+          "format": "double"
+        },
+        "descricao": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      }
+    },
+    "HttpValidationProblemDetails": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "title": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "status": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "null",
+            "integer",
+            "string"
+          ],
+          "format": "int32"
+        },
+        "detail": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "instance": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "errors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "LojistaResposta": {
+      "required": [
+        "usuarioId",
+        "nome",
+        "documento"
+      ],
+      "type": "object",
+      "properties": {
+        "usuarioId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "nome": {
+          "type": "string"
+        },
+        "documento": {
+          "type": "string"
+        }
+      }
+    },
+    "PagamentoDaCobrancaResposta": {
+      "required": [
+        "bandeira",
+        "ultimosDigitosCartao",
+        "codigoAutorizacao"
+      ],
+      "type": "object",
+      "properties": {
+        "bandeira": {
+          "$ref": "#/components/schemas/BandeiraResposta"
+        },
+        "ultimosDigitosCartao": {
+          "type": "string"
+        },
+        "codigoAutorizacao": {
+          "type": "string"
+        }
+      }
+    },
+    "PagamentoResposta": {
+      "required": [
+        "cobrancaId",
+        "status",
+        "valor",
+        "bandeira",
+        "ultimosDigitosCartao",
+        "codigoAutorizacao",
+        "lojistaNome",
+        "pagaEm"
+      ],
+      "type": "object",
+      "properties": {
+        "cobrancaId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "type": "string"
+        },
+        "valor": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ],
+          "format": "double"
+        },
+        "bandeira": {
+          "$ref": "#/components/schemas/BandeiraResposta"
+        },
+        "ultimosDigitosCartao": {
+          "type": "string"
+        },
+        "codigoAutorizacao": {
+          "type": "string"
+        },
+        "lojistaNome": {
+          "type": "string"
+        },
+        "pagaEm": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "PagarCobrancaRequisicao": {
+      "required": [
+        "nomeTitularCartao",
+        "numeroCartao",
+        "validade",
+        "cvv"
+      ],
+      "type": "object",
+      "properties": {
+        "nomeTitularCartao": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "numeroCartao": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "validade": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "cvv": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      }
+    },
+    "PaginaCobrancasResposta": {
+      "required": [
+        "itens",
+        "paginaAtual",
+        "tamanhoPagina",
+        "totalItens"
+      ],
+      "type": "object",
+      "properties": {
+        "itens": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/CobrancaResposta"
+          }
+        },
+        "paginaAtual": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ],
+          "format": "int32"
+        },
+        "tamanhoPagina": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ],
+          "format": "int32"
+        },
+        "totalItens": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ],
+          "format": "int32"
+        }
+      }
+    },
+    "PaginaRecebiveisResposta": {
+      "required": [
+        "itens",
+        "paginaAtual",
+        "tamanhoPagina",
+        "totalItens"
+      ],
+      "type": "object",
+      "properties": {
+        "itens": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RecebivelResposta"
+          }
+        },
+        "paginaAtual": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ],
+          "format": "int32"
+        },
+        "tamanhoPagina": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ],
+          "format": "int32"
+        },
+        "totalItens": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ],
+          "format": "int32"
+        }
+      }
+    },
+    "ProblemDetails": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "title": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "status": {
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "null",
+            "integer",
+            "string"
+          ],
+          "format": "int32"
+        },
+        "detail": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "instance": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      }
+    },
+    "RecebivelResposta": {
+      "required": [
+        "recebivelId",
+        "cobrancaId",
+        "descricao",
+        "situacao",
+        "valorBruto",
+        "taxa",
+        "valorLiquido",
+        "dataPrevista",
+        "recebidoEm",
+        "criadoEm"
+      ],
+      "type": "object",
+      "properties": {
+        "recebivelId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "cobrancaId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "descricao": {
+          "type": "string"
+        },
+        "situacao": {
+          "type": "string"
+        },
+        "valorBruto": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ],
+          "format": "double"
+        },
+        "taxa": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ],
+          "format": "double"
+        },
+        "valorLiquido": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ],
+          "format": "double"
+        },
+        "dataPrevista": {
+          "type": "string",
+          "format": "date"
+        },
+        "recebidoEm": {
+          "type": [
+            "null",
+            "string"
+          ],
+          "format": "date-time"
+        },
+        "criadoEm": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "UltimaRecusaResposta": {
+      "required": [
+        "motivo",
+        "em"
+      ],
+      "type": "object",
+      "properties": {
+        "motivo": {
+          "type": "string"
+        },
+        "em": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

@@ -1,10 +1,8 @@
 using Bank.Application.Abstracoes;
 using Bank.Infrastructure.Mensageria;
 using Bank.Infrastructure.Persistencia;
-using Bank.Infrastructure.Processamento;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel.Aplicacao;
-using Bank.SharedKernel.Infrastructure.Hospedagem;
 using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,13 +42,6 @@ public static class DependencyInjection
         services.AddScoped<ISaidaDeEventos, SaidaDeEventosOutbox>();
         services.AddScoped<INotificacoesAuditoria, NotificacoesAuditoriaRepositorio>(); // spec 011, R2
 
-        // Cobranças e recebíveis (specs/014-cartao-credito-cobrancas, research R9)
-        services.AddScoped<IUnidadeDeTrabalhoNucleo, UnidadeDeTrabalho>();
-        services.AddScoped<ICobrancaRepositorio, CobrancaRepositorio>();
-        services.AddScoped<ICobrancaConsultas, CobrancaConsultas>();
-        services.AddScoped<IRecebivelRepositorio, RecebivelRepositorio>();
-        services.AddScoped<IRecebivelConsultas, RecebivelConsultas>();
-
         return services;
     }
 
@@ -73,19 +64,6 @@ public static class DependencyInjection
         services.AddHostedService<DespachanteOutbox>();
         services.AddHostedService<ConsumidorNotificacoesTransferencia>();
         services.AddHostedService<ConsumidorNotificacoesCobranca>(); // spec 014, US7
-
-        return services;
-    }
-
-    /// <summary>
-    /// Agendamento do processamento diário no Worker (specs/014-cartao-credito-cobrancas, research R7): a rotina de
-    /// recebíveis; a de Cartões é registrada pelo módulo, sobre a mesma seção (specs/021-modulo-cartoes, research R9, R10).
-    /// </summary>
-    public static IServiceCollection AddProcessamentoDiario(this IServiceCollection services)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-
-        services.AddRotinaDiaria<ProcessamentoDiarioHospedado>();
 
         return services;
     }

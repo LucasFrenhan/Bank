@@ -1,4 +1,5 @@
 using Bank.Modulos.Cartoes;
+using Bank.Modulos.Cobrancas;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Transferencias;
 using OpenTelemetry;
@@ -41,7 +42,8 @@ public static class TelemetryExtensions
                 .AddMeter("System.Runtime")
                 .AddMeter(TelemetriaIdentidade.NomeMeter) // módulo Identidade (specs/018-modulo-identidade, R13)
                 .AddMeter(ModuloTransferencias.NomeMedidor)
-                .AddMeter(ModuloCartoes.NomeMedidor)) // cartões e cobranças, mesmo medidor (specs/021-modulo-cartoes, R11)
+                .AddMeter(ModuloCartoes.NomeMedidor) // cartões e faturas (specs/021-modulo-cartoes, R11)
+                .AddMeter(ModuloCobrancas.NomeMedidor)) // cobranças e recebíveis, mesmo nome herdado; repetido é ignorado (specs/022-modulo-cobrancas, R10)
             .WithLogging();
 
         // Nos testes não há coletor; eles acrescentam um exportador em memória (R5).

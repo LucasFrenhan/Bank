@@ -1,4 +1,4 @@
-using Bank.Domain.Recebiveis;
+using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Contas.Contratos;
 using Bank.UnitTests.Application.Cartoes;
 

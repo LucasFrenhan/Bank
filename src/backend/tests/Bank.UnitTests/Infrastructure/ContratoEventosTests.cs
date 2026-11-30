@@ -2,6 +2,7 @@ using System.Text.Json;
 using Bank.Infrastructure.Mensageria;
 using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
+using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.Modulos.Transferencias.Contratos;
@@ -97,7 +98,7 @@ public class ContratoCobrancaPagaTests
     [Fact]
     public void CobrancaPaga_SegueOContratoV1()
     {
-        var evento = new Bank.Infrastructure.Mensageria.Contratos.CobrancaPagaV1(
+        var evento = new CobrancaPagaV1(
             Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), 299.90m, "4242",
             new DateTimeOffset(2026, 11, 17, 15, 10, 0, TimeSpan.Zero));
 
@@ -110,6 +111,23 @@ public class ContratoCobrancaPagaTests
             (raiz.GetProperty("tipoEvento").GetString(), raiz.GetProperty("versao").GetInt32(), raiz.GetProperty("valor").GetRawText(), raiz.GetProperty("ultimosDigitosCartao").GetString()));
     }
 
+    /// <summary>
+    /// Payload igual, byte a byte, ao serializado pela <c>main</c> antes da extração de Cobranças
+    /// (specs/022-modulo-cobrancas, FR-012, SC-002; research R5).
+    /// </summary>
+    [Theory]
+    [InlineData("Cafeteria Grão Especial LTDA", """{"eventoId":"019abf00-0000-7000-8000-000000000011","tipoEvento":"CobrancaPaga","versao":1,"cobrancaId":"019abf00-0000-7000-8000-000000000012","lojistaUsuarioId":"019abf00-0000-7000-8000-000000000013","pagadorUsuarioId":"019abf00-0000-7000-8000-000000000014","valor":299.90,"ultimosDigitosCartao":"4242","ocorridoEm":"2026-11-17T15:10:00+00:00","lojistaNome":"Cafeteria Gr\u00E3o Especial LTDA"}""")]
+    [InlineData(null, """{"eventoId":"019abf00-0000-7000-8000-000000000011","tipoEvento":"CobrancaPaga","versao":1,"cobrancaId":"019abf00-0000-7000-8000-000000000012","lojistaUsuarioId":"019abf00-0000-7000-8000-000000000013","pagadorUsuarioId":"019abf00-0000-7000-8000-000000000014","valor":299.90,"ultimosDigitosCartao":"4242","ocorridoEm":"2026-11-17T15:10:00+00:00"}""")]
+    public void CobrancaPaga_PayloadIgualAoDeReferencia(string? lojistaNome, string esperado)
+    {
+        var evento = new CobrancaPagaV1(
+            Guid.Parse("019abf00-0000-7000-8000-000000000011"), Guid.Parse("019abf00-0000-7000-8000-000000000012"),
+            Guid.Parse("019abf00-0000-7000-8000-000000000013"), Guid.Parse("019abf00-0000-7000-8000-000000000014"), 299.90m, "4242",
+            new DateTimeOffset(2026, 11, 17, 15, 10, 0, TimeSpan.Zero), lojistaNome);
+
+        Assert.Equal(esperado, evento.Serializar());
+    }
+
     [Theory]
     [InlineData("424")]
     [InlineData("42424")]
@@ -117,7 +135,7 @@ public class ContratoCobrancaPagaTests
     [InlineData("42a2")]
     public void CobrancaPaga_SoAceitaOsQuatroUltimosDigitos(string digitos)
     {
-        Assert.Throws<ArgumentException>(() => new Bank.Infrastructure.Mensageria.Contratos.CobrancaPagaV1(
+        Assert.Throws<ArgumentException>(() => new CobrancaPagaV1(
             Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), 1m, digitos, DateTimeOffset.UtcNow));
     }
 }

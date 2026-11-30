@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
+using Bank.Modulos.Cobrancas.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Infrastructure.Persistencia;
 using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
@@ -89,6 +90,16 @@ public class BankApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         _ = Server;
         return new CartoesDbContext(new DbContextOptionsBuilder<CartoesDbContext>().UseNpgsql(ConnectionString).Options);
+    }
+
+    /// <summary>
+    /// Abre um contexto de Cobranças direto no banco desta fábrica: cobranças e recebíveis (specs/022-modulo-cobrancas,
+    /// research R7).
+    /// </summary>
+    internal CobrancasDbContext CriarContextoCobrancas()
+    {
+        _ = Server;
+        return new CobrancasDbContext(new DbContextOptionsBuilder<CobrancasDbContext>().UseNpgsql(ConnectionString).Options);
     }
 
     /// <summary>Escopo de serviços da API (para obter serviços registrados nos testes).</summary>

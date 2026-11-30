@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Contrato público do módulo Cobranças (constituição, Princípio VIII; specs/022-modulo-cobrancas,
+    contracts/contrato-publico-cobrancas.md): CobrancaId e o formato V1 de cobranca.paga. Só a BCL e o Shared Kernel
+    puro, sem pacotes (regra MOD-04 de .Contratos).
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\SharedKernel\Bank.SharedKernel\Bank.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

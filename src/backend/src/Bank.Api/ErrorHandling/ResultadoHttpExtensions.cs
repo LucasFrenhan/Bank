@@ -1,4 +1,3 @@
-using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
@@ -10,27 +9,15 @@ namespace Bank.Api.ErrorHandling;
 /// <summary>
 /// Tradução de falhas em <c>ProblemDetails</c> nos endpoints do host (constituição, Princípio III; research R6;
 /// contracts/usuarios-carteiras-api.md). A lógica é a comum de <see cref="ResultadoHttp"/>
-/// (specs/018-modulo-identidade, research R10); aqui ficam os títulos dos códigos do núcleo antigo, somados aos que
-/// Identidade e Contas publicam nos contratos (specs/019-modulo-contas, research R11).
+/// (specs/018-modulo-identidade, research R10); aqui ficam só os títulos que Identidade e Contas publicam nos contratos
+/// e os de idempotência (specs/019-modulo-contas, research R11). Os de cartão, fatura, cobrança e recebível são dos
+/// módulos Cartões e Cobranças (specs/021-modulo-cartoes, specs/022-modulo-cobrancas, research R9).
 /// </summary>
 public static class ResultadoHttpExtensions
 {
     public const string PrefixoTipo = ResultadoHttp.PrefixoTipo;
 
-    private static readonly TitulosProblema TitulosNucleo = new(new Dictionary<string, string>
-    {
-        // Cartão de crédito (specs/014-cartao-credito-cobrancas, FR-036)
-        ["cartao-ja-existente"] = "Cartão já existente",
-        ["cartao-nao-encontrado"] = "Cartão não encontrado",
-        ["cobranca-nao-encontrada"] = "Cobrança não encontrada",
-        ["cobranca-nao-pendente"] = "Cobrança já paga ou cancelada",
-        ["fatura-nao-encontrada"] = "Fatura não encontrada",
-        ["fatura-nao-disponivel"] = "Fatura não disponível para pagamento",
-        ["recebivel-nao-encontrado"] = "Recebível não encontrado",
-        ["recebivel-nao-antecipavel"] = "Recebível não pode ser antecipado",
-    });
-
-    private static readonly TitulosProblema Titulos = TitulosNucleo.Combinar(ErrosCartoes.Titulos).Combinar(ErrosIdempotencia.Titulos).Combinar(ErrosIdentidade.Titulos).Combinar(ErrosContas.Titulos);
+    private static readonly TitulosProblema Titulos = ErrosIdempotencia.Titulos.Combinar(ErrosIdentidade.Titulos).Combinar(ErrosContas.Titulos);
 
     public static string Tipo(string codigo) => ResultadoHttp.Tipo(codigo);
 

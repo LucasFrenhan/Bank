@@ -9,7 +9,7 @@ namespace Bank.Worker;
 
 /// <summary>
 /// Raiz de composição do Worker de mensageria (specs/010-mensageria-rabbitmq, research R1):
-/// despachante do outbox, consumidores e processamento diário (specs/014-cartao-credito-cobrancas) ; a limpeza das sessões é registrada pelo módulo Identidade (specs/018-modulo-identidade). Classe explícita (sem top-level statements) para não
+/// despachante do outbox e consumidores; as rotinas diárias são registradas pelos módulos (limpeza das sessões em Identidade, specs/018-modulo-identidade; cartões em Cartões, specs/021-modulo-cartoes; recebíveis em Cobranças, specs/022-modulo-cobrancas). Classe explícita (sem top-level statements) para não
 /// gerar um segundo <c>Program</c> público, que conflitaria com o da API nos testes.
 /// </summary>
 public static class ProgramaWorker
@@ -22,10 +22,8 @@ public static class ProgramaWorker
 
         builder.Services
             .AddNotificacoes()
-            .AddProcessamento()
             .AddPersistencia(builder.Configuration)
             .AddMensageria()
-            .AddProcessamentoDiario()
             .AddModulos(builder.Configuration);
 
         var app = builder.Build();

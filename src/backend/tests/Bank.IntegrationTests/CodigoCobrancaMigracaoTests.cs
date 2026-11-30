@@ -14,6 +14,12 @@ public class CodigoCobrancaMigracaoTests
 {
     private const string Anterior = "AdicionarCartoesCobrancasERecebiveis";
 
+    /// <summary>
+    /// As cobranças saíram do modelo do núcleo antigo (specs/022-modulo-cobrancas, research R13); a leitura é por SQL, com
+    /// a tabela ainda em <c>public</c> nesta versão.
+    /// </summary>
+    private const string CodigosDasCobrancas = "SELECT codigo AS \"Valor\" FROM cobrancas";
+
     private const string Fotografia =
         "SELECT string_agg((to_jsonb(c) - 'codigo')::text, ';' ORDER BY id) AS \"Value\" FROM cobrancas c";
 
@@ -31,7 +37,7 @@ public class CodigoCobrancaMigracaoTests
         await migrator.MigrateAsync(null, Ct);
 
         Assert.Equal(antes, await contexto.Database.SqlQueryRaw<string>(Fotografia).SingleAsync(Ct));
-        var codigos = await contexto.Cobrancas.Select(c => c.Codigo).ToListAsync(Ct);
+        var codigos = await contexto.Database.SqlQueryRaw<CodigoLido>(CodigosDasCobrancas).ToListAsync(Ct);
         Assert.Equal(1_200, codigos.Count);
         Assert.Equal(codigos.Count, codigos.Select(c => c.Valor).Distinct(StringComparer.Ordinal).Count());
         Assert.All(codigos, c => Assert.Matches("^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$", c.Valor));
@@ -49,7 +55,7 @@ public class CodigoCobrancaMigracaoTests
 
         await migrator.MigrateAsync(null, Ct);
 
-        Assert.Equal(1_200, await contexto.Cobrancas.CountAsync(Ct));
+        Assert.Equal(1_200, await contexto.Database.SqlQueryRaw<CodigoLido>(CodigosDasCobrancas).CountAsync(Ct));
     }
 
     private static async Task<BankDbContext> CriarAsync() =>
@@ -69,4 +75,6 @@ public class CodigoCobrancaMigracaoTests
                now(), CASE WHEN s.status = 'Cancelada' THEN now() END
         FROM generate_series(1, 400) AS n CROSS JOIN (VALUES ('Pendente'), ('Paga'), ('Cancelada')) AS s (status);
         """, Ct);
+
+    private sealed record CodigoLido(string Valor);
 }

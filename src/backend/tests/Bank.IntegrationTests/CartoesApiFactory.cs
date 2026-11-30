@@ -1,7 +1,7 @@
-using Bank.Application;
-using Bank.Application.Processamento;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Application.Processamento;
+using Bank.Modulos.Cobrancas.Application.Observabilidade;
+using Bank.Modulos.Cobrancas.Application.Processamento;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -25,7 +25,7 @@ public class CartoesApiFactory : BankApiFactory
     {
         await using var escopo = CriarEscopo();
         var cartoes = await escopo.ServiceProvider.GetRequiredService<ProcessarCartoesDoDia>().ExecutarAsync(TestContext.Current.CancellationToken);
-        var recebiveis = await escopo.ServiceProvider.GetRequiredService<ProcessarDia>().ExecutarAsync(TestContext.Current.CancellationToken);
+        var recebiveis = await escopo.ServiceProvider.GetRequiredService<ProcessarRecebiveisDoDia>().ExecutarAsync(TestContext.Current.CancellationToken);
         return new ResumoRodada(cartoes.ComprasLancadas, cartoes.FaturasLiberadas, recebiveis.RecebiveisLiquidados, cartoes.Falhas + recebiveis.Falhas);
     }
 
@@ -48,8 +48,10 @@ public class CartoesApiFactory : BankApiFactory
         builder.ConfigureTestServices(servicos =>
         {
             servicos.AddSingleton<TimeProvider>(Relogio);
-            servicos.AddProcessamento();
-            // Rotina de Cartões sem o serviço hospedado do Worker (specs/021-modulo-cartoes, research R9).
+            // Rotinas de Cartões e de recebíveis sem os serviços hospedados do Worker (specs/021-modulo-cartoes, research R9;
+            // specs/022-modulo-cobrancas, research R11).
+            servicos.AddSingleton<MetricasProcessamentoRecebiveis>();
+            servicos.AddScoped<ProcessarRecebiveisDoDia>();
             servicos.AddSingleton<MetricasProcessamentoCartoes>();
             servicos.AddScoped<ProcessarCartoesDoDia>();
         });

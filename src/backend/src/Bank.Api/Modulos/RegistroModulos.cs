@@ -1,4 +1,5 @@
 using Bank.Modulos.Cartoes;
+using Bank.Modulos.Cobrancas;
 using Bank.Modulos.Contas;
 using Bank.Modulos.Identidade;
 using Bank.Modulos.Transferencias;
@@ -26,6 +27,7 @@ public static class RegistroModulos
         servicos.AddModuloContas(configuracao).AddModuloContasApi(configuracao); // specs/019-modulo-contas
         servicos.AddModuloTransferencias(configuracao).AddModuloTransferenciasApi(configuracao); // specs/020-modulo-transferencias
         servicos.AddModuloCartoes(configuracao).AddModuloCartoesApi(configuracao); // specs/021-modulo-cartoes
+        servicos.AddModuloCobrancas(configuracao).AddModuloCobrancasApi(configuracao); // specs/022-modulo-cobrancas
 
         return servicos;
     }
@@ -37,6 +39,7 @@ public static class RegistroModulos
         rotas.MapModuloContas();
         rotas.MapModuloTransferencias();
         rotas.MapModuloCartoes();
+        rotas.MapModuloCobrancas();
         return rotas;
     }
 }

@@ -1,5 +1,5 @@
 using Bank.Application.Abstracoes;
-using Bank.Domain.Cobrancas;
+using Bank.Modulos.Cobrancas.Contratos;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -23,7 +23,7 @@ internal sealed class ConsumidorNotificacoesCobranca(
 {
     protected override DescritorFila Fila => TopologiaMensageria.Cobrancas;
 
-    protected override string TipoEvento => CobrancaPaga.Tipo;
+    protected override string TipoEvento => CobrancaPagaV1.Tipo;
 
     protected override LeituraMensagem<NotificacaoCobranca> Ler(ReadOnlyMemory<byte> corpo, IReadOnlyBasicProperties propriedades) =>
         LeitorCobrancaPaga.Ler(corpo, propriedades);

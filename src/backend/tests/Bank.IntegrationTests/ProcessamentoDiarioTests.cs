@@ -1,9 +1,9 @@
-using Bank.Application.Processamento;
-using Bank.Domain.Cobrancas;
 using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Cartoes.Application.Processamento;
 using Bank.Modulos.Cartoes.Domain;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
+using Bank.Modulos.Cobrancas.Application.Processamento;
+using Bank.Modulos.Cobrancas.Domain;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -210,7 +210,7 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
         await using var conexao = new NpgsqlConnection(factory.ConnectionString);
         await conexao.OpenAsync(Ct);
         await using var trava = await conexao.BeginTransactionAsync(Ct);
-        await using (var comando = new NpgsqlCommand("LOCK TABLE recebiveis IN SHARE ROW EXCLUSIVE MODE", conexao, trava))
+        await using (var comando = new NpgsqlCommand("LOCK TABLE cobrancas.recebiveis IN SHARE ROW EXCLUSIVE MODE", conexao, trava))
         {
             await comando.ExecuteNonQueryAsync(Ct);
         }
@@ -275,7 +275,7 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
     {
         Assert.True(await BankWorkerFactory.AguardarAsync(async () =>
         {
-            await using var comando = new NpgsqlCommand("SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = 'recebiveis'::regclass", conexao, transacao);
+            await using var comando = new NpgsqlCommand("SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = 'cobrancas.recebiveis'::regclass", conexao, transacao);
             return (long)(await comando.ExecuteScalarAsync(Ct))! > 0;
         }), "O pagamento não chegou à gravação.");
     }
@@ -315,7 +315,7 @@ public class ProcessamentoHospedadoTests(AmbienteProcessamento ambiente) : IClas
         Assert.True(await BankWorkerFactory.AguardarAsync(async () =>
             (await FaturaAsync(client, cartao, "2027-12")).GetProperty("total").GetDecimal() == 15m), "A segunda rodada não lançou a compra.");
 
-        Assert.Contains(ambiente.Worker.Spans.Copiar(), s => s.OperationName == ProcessarDia.NomeSpan);
+        Assert.Contains(ambiente.Worker.Spans.Copiar(), s => s.OperationName == ProcessarRecebiveisDoDia.NomeSpan);
         Assert.True(ambiente.Worker.Somar("bank.processamento.execucoes", "resultado", "concluida") >= 2);
         Assert.Equal(2, ambiente.Worker.Somar("bank.processamento.compras_lancadas"));
         Assert.True(ambiente.Worker.Somar("bank.processamento.duracao") >= 0);
