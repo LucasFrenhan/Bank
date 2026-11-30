@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: Issue #67, "Monólito modular: um DbContext e um schema por módulo". É a última
 etapa da #58: separar o contexto de dados único em um por módulo, cada um com schema e

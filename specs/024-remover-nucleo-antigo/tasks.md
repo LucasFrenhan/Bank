@@ -715,7 +715,7 @@ implantação.
   - passo 7: `npx playwright test` em `fe/`.
 
   Registrar qualquer divergência na spec ou no plano.
-- [ ] T059 Fechamento:
+- [X] T059 Fechamento:
   - comentar na #67 o fechamento da migração, com a sequência de deploy (research R14 e R15;
     FR-016, SC-008);
   - marcar na #67 e na #58 os checkboxes efetivamente concluídos;
