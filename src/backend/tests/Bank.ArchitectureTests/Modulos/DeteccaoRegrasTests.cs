@@ -11,12 +11,13 @@ public class DeteccaoRegrasTests
     private const string Gama = "Bank.Modulos.Gama";
     private const string Conversor = "Bank.SharedKernel.Infrastructure.Exemplo.ConversorDeExemplo";
     private const string TradutorWeb = "Bank.SharedKernel.Web.Exemplo.TradutorWebDeExemplo";
+    private const string Transporte = "Bank.SharedKernel.Mensageria.Exemplo.TransporteDeExemplo";
 
     private static readonly Violacao[] Esperadas =
     [
         new("MOD-01", $"{Gama}.Application.UsaDominioDeAlfa", $"{Alfa}.Domain.Alfa"),
         new("MOD-02", $"{Gama}.Infrastructure.UsaAlfaDbContext", $"{Alfa}.Infrastructure.AlfaDbContext"),
-        new("MOD-03", $"{Gama}.Application.UsaNucleoAntigo", "Bank.Domain.Exemplo.TipoDoNucleoAntigo"),
+        new("MOD-03", $"{Gama}.Application.UsaMensageria", Transporte),
         new("MOD-04", $"{Gama}.Domain.UsaInfraDoProprioModulo", $"{Gama}.Infrastructure.RecursoDaInfra"),
         new("MOD-04", $"{Gama}.Contratos.ContratoUsaInterno", $"{Gama}.Infrastructure.RecursoDaInfra"),
         new("MOD-05", "Bank.SharedKernel.Exemplo.KernelUsaModulo", $"{Alfa}.Contratos.AlfaResumo"),
@@ -25,19 +26,12 @@ public class DeteccaoRegrasTests
         new("MOD-07", $"{Gama}.Domain.UsaInfraComum", Conversor),
         new("MOD-07", $"{Gama}.Endpoints.EndpointUsaInfraComum", Conversor),
 
+        // Bloco de mensageria (specs/024-remover-nucleo-antigo, research R11): o módulo não o usa, e ele não usa módulo.
+        new("MOD-05", "Bank.SharedKernel.Mensageria.Exemplo.MensageriaUsaModulo", $"{Alfa}.Contratos.AlfaResumo"),
+
         // Web comum (specs/018-modulo-identidade, research R10): Alfa.Endpoints e o tradutor usam ASP.NET Core sem violação.
         new("MOD-05", "Bank.SharedKernel.Web.Exemplo.WebComumUsaModulo", $"{Alfa}.Contratos.AlfaResumo"),
         new("MOD-07", $"{Gama}.Application.AplicacaoUsaWebComum", TradutorWeb),
-
-        // Núcleo antigo usando o interno de Cartões em vez do contrato (specs/021-modulo-cartoes, US4, Independent Test).
-        new("MOD-06", "Bank.Domain.Exemplo.NucleoUsaCartaoInterno", "Bank.Modulos.Cartoes.Domain.Cartao"),
-
-        // Núcleo antigo usando o interno de Cobranças em vez do contrato (specs/022-modulo-cobrancas, US5, Independent Test).
-        new("MOD-06", "Bank.Application.Exemplo.NucleoUsaCobrancaInterna", "Bank.Modulos.Cobrancas.Domain.Cobranca"),
-
-        // Núcleo antigo usando o interno de Notificações, que não tem contrato de negócio (specs/023-modulo-notificacoes,
-        // US3, Independent Test).
-        new("MOD-06", "Bank.Infrastructure.Exemplo.NucleoUsaNotificacaoInterna", "Bank.Modulos.Notificacoes.Domain.NotificacaoAuditoria"),
     ];
 
     private static readonly IReadOnlyList<Violacao> Encontradas = RegrasFronteira.Avaliar(CarregadorArquitetura.Exemplos());
@@ -100,7 +94,7 @@ public class DeteccaoRegrasTests
     [Fact]
     public void ExcecaoSemViolacao_EObsoleta()
     {
-        var sobra = new ExcecaoConhecida("MOD-03", $"{Alfa}.Application.ConsultarAlfa", "Bank.Domain.Exemplo.TipoDoNucleoAntigo", "corrigida", "#123");
+        var sobra = new ExcecaoConhecida("MOD-03", $"{Alfa}.Application.ConsultarAlfa", Transporte, "corrigida", "#123");
 
         var comparacao = ExcecoesConhecidas.Comparar(Encontradas, Esperadas.Select(v => Excecao(v)).Append(sobra));
 

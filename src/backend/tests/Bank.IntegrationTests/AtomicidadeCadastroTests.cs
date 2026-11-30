@@ -15,7 +15,7 @@ namespace Bank.IntegrationTests;
 
 /// <summary>
 /// Fábrica em que a segunda gravação do cadastro falha depois de a primeira já ter sido executada: usuário (Identidade)
-/// e carteira (núcleo antigo) são gravados por contextos diferentes na mesma transação (specs/018-modulo-identidade,
+/// e carteira (Contas) são gravados por contextos diferentes na mesma transação (specs/018-modulo-identidade,
 /// research R2), então qualquer um pode ir primeiro. Os interceptadores entram nos dois contextos, sem trocar a
 /// conexão compartilhada.
 /// </summary>

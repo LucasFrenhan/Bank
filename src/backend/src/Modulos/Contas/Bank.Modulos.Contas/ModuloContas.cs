@@ -51,8 +51,8 @@ public static class ModuloContas
     }
 
     /// <summary>
-    /// Só na API: carteira do titular, a porta de Identidade para a claim <c>carteira_id</c>, as migrations do módulo e as
-    /// aberturas pendentes (nesta ordem, depois das migrations do núcleo antigo e de Identidade; research R12).
+    /// Só na API: carteira do titular, a porta de Identidade para a claim <c>carteira_id</c>, a inscrição do contexto
+    /// no coordenador de migrations e as aberturas pendentes, que partem depois dele (specs/024-remover-nucleo-antigo, R8).
     /// </summary>
     public static IServiceCollection AddModuloContasApi(this IServiceCollection servicos, IConfiguration configuracao)
     {

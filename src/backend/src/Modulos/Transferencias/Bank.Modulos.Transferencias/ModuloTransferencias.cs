@@ -43,8 +43,8 @@ public static class ModuloTransferencias
     }
 
     /// <summary>
-    /// Só na API: limites (validados na inicialização), calendário, métricas, casos de uso e as migrations do módulo,
-    /// depois das do núcleo antigo, de Identidade e de Contas (research R9).
+    /// Só na API: limites (validados na inicialização), calendário, métricas, casos de uso e a inscrição do contexto no
+    /// coordenador de migrations (specs/024-remover-nucleo-antigo, R8).
     /// </summary>
     public static IServiceCollection AddModuloTransferenciasApi(this IServiceCollection servicos, IConfiguration configuracao)
     {

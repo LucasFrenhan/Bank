@@ -59,7 +59,7 @@ public static partial class ExcecoesConhecidas
     public static readonly IReadOnlyList<ExcecaoConhecida> Todas =
     [
         // Formato de uma entrada (comparada por regra, origem e destino):
-        // new("MOD-03", "Bank.Modulos.X.Application.Y", "Bank.Domain.Z", "motivo", "#123"),
+        // new("MOD-03", "Bank.Modulos.X.Application.Y", "Bank.SharedKernel.Mensageria.Z", "motivo", "#123"),
     ];
 
     public static ComparacaoExcecoes Comparar(IEnumerable<Violacao> violacoes, IEnumerable<ExcecaoConhecida> excecoes)

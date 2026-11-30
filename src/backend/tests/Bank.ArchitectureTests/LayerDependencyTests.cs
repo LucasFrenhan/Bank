@@ -1,16 +1,17 @@
 using ArchUnitNET.Domain;
 using ArchUnitNET.Fluent;
+using ArchUnitNET.Fluent.Syntax.Elements.Types;
 using ArchUnitNET.Loader;
 using Bank.Api.Endpoints;
-using ArchUnitNET.Fluent.Syntax.Elements.Types;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
 namespace Bank.ArchitectureTests;
 
 /// <summary>
-/// Direção de dependências entre as camadas (constituição, Princípio II;
-/// specs/002-setup-api, R9; specs/003-usuarios-carteiras, R10). Uma regra por teste para
-/// mensagens de falha claras.
+/// Regras dos hosts (constituição, Princípio II; specs/002-setup-api, R9; specs/010-mensageria-rabbitmq, R1): eles são
+/// raízes de composição e não acessam banco nem broker diretamente. As camadas de cada módulo são verificadas pelas
+/// regras de fronteira (MOD-04); as camadas globais do núcleo antigo saíram com ele (specs/024-remover-nucleo-antigo,
+/// research R11). Uma regra por teste para mensagens de falha claras.
 /// </summary>
 public class LayerDependencyTests
 {
@@ -23,19 +24,16 @@ public class LayerDependencyTests
             typeof(Bank.SharedKernel.Infrastructure.Persistencia.IdentificadorConverter<>).Assembly)
         .Build();
 
-    private const string AspNetCore = @"^Microsoft\.AspNetCore(\..*)?$";
     private const string EntityFrameworkCore = @"^Microsoft\.EntityFrameworkCore(\..*)?$";
-    private const string IdentityModel = @"^Microsoft\.IdentityModel(\..*)?$";
     private const string Npgsql = @"^Npgsql(\..*)?$";
     private const string RabbitMq = @"^RabbitMQ\.Client(\..*)?$";
-    private const string OpenTelemetry = @"^OpenTelemetry(\..*)?$";
+    private const string Mensageria = @"^Bank\.SharedKernel\.Mensageria(\..*)?$";
 
     [Fact]
     public void Endpoints_NaoAcessamInfraestruturaNemDbContext()
     {
         var regra = Types().That().ResideInNamespaceMatching(@"^Bank\.Api\.Endpoints(\..*)?$")
-            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(
-                @"^Bank\.Infrastructure(\..*)?$|" + EntityFrameworkCore);
+            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(Mensageria + "|" + EntityFrameworkCore);
 
         AssertSemViolacoes(regra);
     }
@@ -52,13 +50,13 @@ public class LayerDependencyTests
     [Fact]
     public void Camadas_NaoDependemDoWorker()
     {
-        var regra = Types().That().ResideInNamespaceMatching(@"^Bank\.(Domain|Application|Infrastructure|Api)(\..*)?$")
+        var regra = Types().That().ResideInNamespaceMatching(@"^Bank\.(Api|SharedKernel)(\..*)?$")
             .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(@"^Bank\.Worker(\..*)?$");
 
         AssertSemViolacoes(regra);
     }
 
-    /// <summary>O Worker só compõe: banco e broker são acessados pela Infrastructure (spec 010, R1).</summary>
+    /// <summary>O Worker só compõe: banco e broker são acessados pelo bloco de mensageria (spec 010, R1; spec 024, R3).</summary>
     [Fact]
     public void Worker_NaoAcessaBancoNemBrokerDiretamente()
     {
@@ -72,7 +70,7 @@ public class LayerDependencyTests
     [Fact]
     public void Regras_NaoSaoVazias_CadaCamadaPossuiTipos()
     {
-        foreach (var camada in new[] { @"^Bank\.Api\.Endpoints$", @"^Bank\.Worker$" })
+        foreach (var camada in new[] { @"^Bank\.Api\.Endpoints$", @"^Bank\.Worker$", @"^Bank\.SharedKernel\.Mensageria$" })
         {
             Assert.NotEmpty(Types().That().ResideInNamespaceMatching(camada).GetObjects(Arquitetura));
         }

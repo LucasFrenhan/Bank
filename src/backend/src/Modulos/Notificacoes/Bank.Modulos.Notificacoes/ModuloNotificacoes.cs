@@ -37,7 +37,7 @@ public static class ModuloNotificacoes
         return servicos;
     }
 
-    /// <summary>Só na API: as migrations do módulo, depois das do núcleo antigo e dos outros módulos (research R10).</summary>
+    /// <summary>Só na API: a inscrição do contexto no coordenador de migrations (specs/024-remover-nucleo-antigo, R8).</summary>
     public static IServiceCollection AddModuloNotificacoesApi(this IServiceCollection servicos, IConfiguration configuracao)
     {
         ArgumentNullException.ThrowIfNull(servicos);

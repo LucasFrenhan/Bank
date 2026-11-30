@@ -59,8 +59,8 @@ public static class ModuloCobrancas
     }
 
     /// <summary>
-    /// Só na API: métricas, casos de uso e as migrations do módulo, depois das do núcleo antigo e dos outros módulos
-    /// (research R12).
+    /// Só na API: métricas, casos de uso e a inscrição do contexto no coordenador de
+    /// migrations (specs/024-remover-nucleo-antigo, R8).
     /// </summary>
     public static IServiceCollection AddModuloCobrancasApi(this IServiceCollection servicos, IConfiguration configuracao)
     {

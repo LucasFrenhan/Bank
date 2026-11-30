@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Bank.IntegrationTests;
 
-/// <summary>Porta de Identidade implementada pelo núcleo antigo (specs/018-modulo-identidade, research R5).</summary>
+/// <summary>Porta de Identidade implementada pelo módulo Contas (specs/018-modulo-identidade, research R5; specs/019-modulo-contas, R9).</summary>
 public class CarteiraDoTitularTests(BankApiFactory factory) : IClassFixture<BankApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

@@ -11,7 +11,9 @@ public sealed record Violacao(string Regra, string Origem, string Destino);
 /// Regras de fronteira do Princípio VIII (constituição v1.3.0; specs/017-modulos-fundacao, research R6 e
 /// contracts/regras-fronteira.md). Percorre as dependências de cada tipo no modelo do ArchUnitNET e devolve
 /// pares origem → destino, que são a chave da lista de exceções. Cada dependência recebe só a primeira regra
-/// que casar, na ordem MOD-02, MOD-01, MOD-03, MOD-04, MOD-05, MOD-06, MOD-07.
+/// que casar, na ordem MOD-02, MOD-01, MOD-03, MOD-04, MOD-05, MOD-06, MOD-07. Sem o núcleo antigo desde a
+/// specs/024-remover-nucleo-antigo (research R11): o bloco de mensageria do Shared Kernel é só dos hosts (MOD-03) e
+/// não depende de módulo nem de host (MOD-05).
 /// </summary>
 public static partial class RegrasFronteira
 {
@@ -19,10 +21,10 @@ public static partial class RegrasFronteira
     {
         ["MOD-01"] = "Módulo usa algo de outro módulo fora do contrato público",
         ["MOD-02"] = "Módulo usa a persistência de outro módulo",
-        ["MOD-03"] = "Módulo depende do núcleo antigo ou de um host",
+        ["MOD-03"] = "Módulo depende de um host ou da mensageria",
         ["MOD-04"] = "Camada do módulo depende de camada ou framework proibido",
         ["MOD-05"] = "Shared Kernel depende de módulo, host ou framework proibido",
-        ["MOD-06"] = "Host ou núcleo antigo usa interno de módulo",
+        ["MOD-06"] = "Host usa interno de módulo",
         ["MOD-07"] = "Domínio, aplicação, endpoint ou contrato usa a infraestrutura ou a web comum",
     };
 
@@ -90,7 +92,7 @@ public static partial class RegrasFronteira
                 }
             }
 
-            if (destino.NucleoAntigo || destino.Host)
+            if (destino.Host || destino.KernelMensageria)
             {
                 return "MOD-03";
             }
@@ -101,13 +103,13 @@ public static partial class RegrasFronteira
             }
         }
 
-        if (origem.KernelPuro && (destino.Modulo is not null || destino.NucleoAntigo || destino.Host || destino.KernelInfra || destino.KernelMensageria ||
+        if (origem.KernelPuro && (destino.Modulo is not null || destino.Host || destino.KernelInfra || destino.KernelMensageria ||
                                   FrameworkDoKernel().IsMatch(destino.Namespace)))
         {
             return "MOD-05";
         }
 
-        if (origem.KernelInfra && (destino.Modulo is not null || destino.NucleoAntigo || destino.Host || destino.KernelMensageria))
+        if (origem.KernelInfra && (destino.Modulo is not null || destino.Host || destino.KernelMensageria))
         {
             return "MOD-05";
         }
@@ -120,21 +122,20 @@ public static partial class RegrasFronteira
         }
 
         // Web comum (specs/018-modulo-identidade, research R10): ASP.NET Core e o kernel puro, nada mais.
-        if (origem.KernelWeb && (destino.Modulo is not null || destino.NucleoAntigo || destino.Host || destino.KernelInfra || destino.KernelMensageria ||
+        if (origem.KernelWeb && (destino.Modulo is not null || destino.Host || destino.KernelInfra || destino.KernelMensageria ||
                                  FrameworkProibidoNaWebComum().IsMatch(destino.Namespace)))
         {
             return "MOD-05";
         }
 
-        if ((origem.Host || origem.NucleoAntigo) && destino.Modulo is { } modulo && destino.Parte != Contratos &&
+        if (origem.Host && destino.Modulo is { } modulo && destino.Parte != Contratos &&
             destino.Nome != $"Bank.Modulos.{modulo}.Modulo{modulo}")
         {
             return "MOD-06";
         }
 
-        var nucleoDomainOuApplication = NucleoDomainOuApplication().IsMatch(origem.Namespace);
-        var usaInfraComumIndevido = nucleoDomainOuApplication || origem.Parte is "Domain" or "Application" or "Endpoints" or Contratos;
-        var usaWebComumIndevido = nucleoDomainOuApplication || origem.Parte is "Domain" or "Application" or Contratos;
+        var usaInfraComumIndevido = origem.Parte is "Domain" or "Application" or "Endpoints" or Contratos;
+        var usaWebComumIndevido = origem.Parte is "Domain" or "Application" or Contratos;
         return (usaInfraComumIndevido && destino.KernelInfra) || (usaWebComumIndevido && destino.KernelWeb) ? "MOD-07" : null;
     }
 
@@ -158,11 +159,9 @@ public static partial class RegrasFronteira
     private static bool DerivaDeDbContext(IType alvo) =>
         alvo is Class classe && classe.InheritedClasses.Any(c => c.FullName == DbContext);
 
-    /// <summary>Onde um tipo está: módulo e parte (Domain, Application, …), núcleo antigo, host ou Shared Kernel.</summary>
+    /// <summary>Onde um tipo está: módulo e parte (Domain, Application, …), host ou Shared Kernel (e qual parte dele).</summary>
     private sealed record Local(string Nome, string Namespace, string? Modulo, string? Parte)
     {
-        public bool NucleoAntigo => NucleoAntigoRegex().IsMatch(Namespace);
-
         public bool Host => HostRegex().IsMatch(Namespace);
 
         public bool KernelInfra => KernelInfraRegex().IsMatch(Namespace);
@@ -187,12 +186,6 @@ public static partial class RegrasFronteira
 
     [GeneratedRegex(@"^Bank\.Modulos\.(?<modulo>[^.]+)(\.(?<parte>[^.]+))?")]
     private static partial Regex ModuloRegex();
-
-    [GeneratedRegex(@"^Bank\.(Domain|Application|Infrastructure)(\.|$)")]
-    private static partial Regex NucleoAntigoRegex();
-
-    [GeneratedRegex(@"^Bank\.(Domain|Application)(\.|$)")]
-    private static partial Regex NucleoDomainOuApplication();
 
     [GeneratedRegex(@"^Bank\.(Api|Worker)(\.|$)")]
     private static partial Regex HostRegex();

@@ -32,7 +32,7 @@ internal sealed record TransferenciaConcluida(
 internal sealed record NomesTitulares(string Pagador, string Recebedor);
 
 /// <summary>
-/// O que a transferência grava no núcleo antigo, na mesma transação dos lançamentos de Contas (FR-006;
+/// O que a transferência grava (a transferência e o evento no outbox), na mesma transação dos lançamentos de Contas (FR-006;
 /// specs/019-modulo-contas, research R5).
 /// </summary>
 internal sealed record ExecucaoTransferencia(Transferencia Transferencia, TransferenciaConcluida Evento);

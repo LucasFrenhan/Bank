@@ -4,7 +4,7 @@ using Bank.SharedKernel.Aplicacao;
 namespace Bank.SharedKernel.Mensageria.Transporte;
 
 /// <summary>
-/// <see cref="ISaidaDeEventos"/> sobre a tabela <c>outbox_eventos</c> do núcleo antigo (specs/020-modulo-transferencias,
+/// <see cref="ISaidaDeEventos"/> sobre a tabela <c>mensageria.outbox_eventos</c> (specs/020-modulo-transferencias,
 /// FR-011; research R4): o registro entra no <see cref="MensageriaDbContext"/> do escopo, que participa da transação
 /// compartilhada, e só é gravado com a confirmação da unidade de trabalho. O contexto de trace é capturado aqui.
 /// </summary>

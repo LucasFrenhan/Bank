@@ -5,7 +5,7 @@ namespace Bank.IntegrationTests;
 /// <summary>
 /// O token emitido pelo módulo Identidade tem as mesmas claims, nomes e valores de antes da extração
 /// (specs/018-modulo-identidade, FR-007, SC-002; contracts/usuarios-carteiras-api.md e specs/016-sessao-refresh-token).
-/// A carteira vem da porta implementada pelo núcleo antigo (research R5).
+/// A carteira vem da porta implementada pelo módulo Contas (research R5).
 /// </summary>
 public class ClaimsTokenTests(BankApiFactory factory) : IClassFixture<BankApiFactory>
 {

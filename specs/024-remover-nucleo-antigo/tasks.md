@@ -611,7 +611,7 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
 **Independent Test**: `dotnet test back/tests/Bank.ArchitectureTests` verde com
 `ExcecoesConhecidas.Todas` vazia. `DeteccaoRegrasTests` detecta as iscas novas.
 
-- [ ] T051 [P] [US4] Iscas novas (o teste falha primeiro):
+- [X] T051 [P] [US4] Iscas novas (o teste falha primeiro):
   - em `exe/Violacoes/`, um tipo de módulo fictício (`Bank.Modulos.Gama…`, seguindo o padrão de
     `Gama.cs`) que usa um tipo de `Bank.SharedKernel.Mensageria`;
   - um tipo em namespace `Bank.SharedKernel.Mensageria.Isca` que usa um tipo de módulo;
@@ -621,7 +621,7 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
     `arq/Modulos/DeteccaoRegrasTests.cs` que as esperavam;
   - em `DeteccaoRegrasTests`, casos novos esperando MOD-03 (módulo → mensageria) e MOD-05
     (mensageria → módulo).
-- [ ] T052 [US4] Em `arq/Modulos/RegrasFronteira.cs` (a classificação `KernelMensageria` e a MOD-05 dela já vieram na T029):
+- [X] T052 [US4] Em `arq/Modulos/RegrasFronteira.cs` (a classificação `KernelMensageria` e a MOD-05 dela já vieram na T029):
   - sair `NucleoAntigo`, `NucleoAntigoRegex` e `NucleoDomainOuApplication`, e as menções a
     `destino.NucleoAntigo` em MOD-03 e MOD-05;
   - MOD-03: módulo → host ou `KernelMensageria`, com a descrição "Módulo depende de um host ou
@@ -629,7 +629,7 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
   - MOD-06: só hosts. Descrição "Host usa interno de módulo";
   - MOD-07: só pelas partes do módulo;
   - XML doc com a spec 024.
-- [ ] T053 [US4] Em `arq/LayerDependencyTests.cs`, ficam só as regras dos hosts:
+- [X] T053 [US4] Em `arq/LayerDependencyTests.cs`, ficam só as regras dos hosts:
   - `Endpoints_NaoAcessamInfraestruturaNemDbContext`, com o regex
     `^Bank\.SharedKernel\.Mensageria(\..*)?$|` + EF;
   - `Endpoints_NaoAcessamODriverDoBanco`;
@@ -640,7 +640,7 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
   - resumo da classe atualizado (constituição 1.4.0, Princípio II);
   - conferir `arq/Modulos/PontoDeRegistroTests.cs` e `RegistroModuloTests.cs` por menções ao
     núcleo antigo.
-- [ ] T054 [US4] Rodar `dotnet test back/tests/Bank.ArchitectureTests` e a suíte. Conferir `git grep -nE "Bank\.(Domain|Application|Infrastructure)\b|BankDbContext|DomainAssemblyMarker|núcleo antigo" -- src ":!specs"`: só sobram menções históricas em comentários que citam specs antigas, e essas são reescritas para o estado atual quando descrevem o presente. Commit `test(arquitetura): fronteiras sem o núcleo antigo e com a mensageria`.
+- [X] T054 [US4] Rodar `dotnet test back/tests/Bank.ArchitectureTests` e a suíte. Conferir `git grep -nE "Bank\.(Domain|Application|Infrastructure)\b|BankDbContext|DomainAssemblyMarker|núcleo antigo" -- src ":!specs"`: só sobram menções históricas em comentários que citam specs antigas, e essas são reescritas para o estado atual quando descrevem o presente. Commit `test(arquitetura): fronteiras sem o núcleo antigo e com a mensageria`.
 
 **Checkpoint**: SC-002 e SC-003 atendidos.
 

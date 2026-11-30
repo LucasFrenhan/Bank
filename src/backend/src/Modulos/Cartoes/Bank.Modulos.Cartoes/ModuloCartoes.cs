@@ -59,7 +59,7 @@ public static class ModuloCartoes
 
     /// <summary>
     /// Só na API: opções do cartão e chave de derivação (validadas na inicialização), métricas, casos de uso, o contrato
-    /// público e as migrations do módulo, depois das do núcleo antigo e dos outros módulos (research R13).
+    /// público e a inscrição do contexto no coordenador de migrations (specs/024-remover-nucleo-antigo, R8).
     /// </summary>
     public static IServiceCollection AddModuloCartoesApi(this IServiceCollection servicos, IConfiguration configuracao)
     {
