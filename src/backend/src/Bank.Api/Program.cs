@@ -4,16 +4,17 @@ using Bank.Api.Modulos;
 using Bank.Api.Observability;
 using Bank.Api.OpenApi;
 using Bank.Api.Testing;
-using Bank.Infrastructure;
+using Bank.SharedKernel.Mensageria;
 using Bank.SharedKernel.Calendario;
 
-// Raiz de composição: único ponto da API que conhece a camada de infraestrutura.
+// Raiz de composição: único ponto da API que conhece o bloco de mensageria e os módulos.
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddTelemetria();
 
 builder.Services
-    .AddInfrastructure(builder.Configuration)
+    .AddMensageria(builder.Configuration)
+    .AddMensageriaApi(builder.Configuration)
     .AddTratamentoDeErros()
     .AddDocumentacaoApi()
     .AddHealthEndpoints()

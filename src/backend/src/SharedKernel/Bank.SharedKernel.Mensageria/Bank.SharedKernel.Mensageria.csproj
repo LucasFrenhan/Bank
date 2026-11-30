@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Bloco técnico de mensageria do Shared Kernel (specs/024-remover-nucleo-antigo, research R3): outbox, eventos
+    processados, o SQL deles e todo o transporte RabbitMQ, vindos de Bank.Infrastructure sem mudança de comportamento.
+    Sem regra de nenhum contexto e sem nome de módulo: as filas vêm das assinaturas declaradas pelos módulos (R4).
+    Separado de Bank.SharedKernel.Infrastructure porque só os hosts o referenciam; assim nenhum módulo alcança o broker
+    nem o contexto do outbox (regra MOD-03, research R11). Pacotes herdados de Bank.Infrastructure, nenhum novo (R13).
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Bank.SharedKernel\Bank.SharedKernel.csproj" />
+    <ProjectReference Include="..\Bank.SharedKernel.Infrastructure\Bank.SharedKernel.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <!-- Fixa o EF Core em 10.0.15 (o Npgsql 10.0.3 exige >= 10.0.4) - specs/002-setup-api, research R1 -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <!-- Mensageria (specs/010-mensageria-rabbitmq, research R2) -->
+    <PackageReference Include="RabbitMQ.Client" />
+    <PackageReference Include="OpenTelemetry.Api" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- SQL puro em arquivos .sql, dono das tabelas do outbox (constituição, Restrições Técnicas) -->
+    <EmbeddedResource Include="Persistencia/Sql/**/*.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bank.UnitTests" />
+    <InternalsVisibleTo Include="Bank.IntegrationTests" />
+    <InternalsVisibleTo Include="Bank.ArchitectureTests" />
+  </ItemGroup>
+</Project>

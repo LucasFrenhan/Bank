@@ -18,7 +18,6 @@
     <ProjectReference Include="..\..\src\Modulos\Cobrancas\Bank.Modulos.Cobrancas\Bank.Modulos.Cobrancas.csproj" />
     <ProjectReference Include="..\..\src\Modulos\Notificacoes\Bank.Modulos.Notificacoes\Bank.Modulos.Notificacoes.csproj" />
     <ProjectReference Include="..\..\src\SharedKernel\Bank.SharedKernel.Web\Bank.SharedKernel.Web.csproj" />
-    <ProjectReference Include="..\..\src\Bank.Domain\Bank.Domain.csproj" />
-    <ProjectReference Include="..\..\src\Bank.Infrastructure\Bank.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\SharedKernel\Bank.SharedKernel.Mensageria\Bank.SharedKernel.Mensageria.csproj" />
   </ItemGroup>
 </Project>

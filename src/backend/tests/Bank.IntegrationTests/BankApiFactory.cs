@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using Bank.Infrastructure.Persistencia;
+using Bank.SharedKernel.Mensageria.Persistencia;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Bank.Modulos.Cobrancas.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Infrastructure.Persistencia;
@@ -48,7 +48,7 @@ public class BankApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     /// <summary>Abre um contexto direto no banco desta fábrica (asserções sobre a base).</summary>
-    public BankDbContext CriarContexto()
+    internal BankDbContext CriarContexto()
     {
         _ = Server; // garante a API iniciada (e as migrations aplicadas)
         return new BankDbContext(new DbContextOptionsBuilder<BankDbContext>().UseNpgsql(ConnectionString).Options);

@@ -2,14 +2,13 @@ using System.Reflection;
 using ArchUnitNET.Domain;
 using ArchUnitNET.Loader;
 using Bank.Api.Endpoints;
-using Bank.Domain;
 using Assembly = System.Reflection.Assembly;
 
 namespace Bank.ArchitectureTests.Modulos;
 
 /// <summary>
 /// Arquiteturas avaliadas pelas regras de fronteira (specs/017-modulos-fundacao, research R6): a real
-/// (núcleo antigo, hosts, Shared Kernel e todo módulo presente na saída dos testes, sem configuração por
+/// (hosts, Shared Kernel, inclusive o bloco de mensageria, e todo módulo presente na saída dos testes, sem configuração por
 /// módulo) e a dos módulos de exemplo, carregadas uma única vez.
 /// </summary>
 internal static class CarregadorArquitetura
@@ -28,15 +27,13 @@ internal static class CarregadorArquitetura
 
     private static Architecture CarregarReal()
     {
-        Assembly[] nucleoEHosts =
+        Assembly[] hosts =
         [
-            typeof(DomainAssemblyMarker).Assembly,
-            typeof(Bank.Infrastructure.DependencyInjection).Assembly,
             typeof(HealthEndpoints).Assembly,
             typeof(Bank.Worker.WorkerAssemblyMarker).Assembly,
         ];
 
-        var assemblies = nucleoEHosts
+        var assemblies = hosts
             .Concat(CarregarDaSaida("Bank.SharedKernel*.dll"))
             .Concat(AssembliesDeModulos())
             .Distinct()

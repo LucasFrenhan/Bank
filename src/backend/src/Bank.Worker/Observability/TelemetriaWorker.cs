@@ -1,4 +1,4 @@
-using Bank.Infrastructure.Mensageria;
+using Bank.SharedKernel.Mensageria.Transporte;
 using OpenTelemetry;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;

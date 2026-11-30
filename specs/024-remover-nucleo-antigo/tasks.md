@@ -298,7 +298,7 @@ mudança de lugar. O `BankDbContext` vai junto, ainda em `public` e com as 19 mi
 
 **Independent Test**: suíte inteira verde, sem mudar asserções; só referências mudam.
 
-- [ ] T021 [US2] Criar `skm/Bank.SharedKernel.Mensageria.csproj`:
+- [X] T021 [US2] Criar `skm/Bank.SharedKernel.Mensageria.csproj`:
   - copiar de `infra/Bank.Infrastructure.csproj` as `PackageReference` de `RabbitMQ.Client`,
     `OpenTelemetry.Api`, `Npgsql.EntityFrameworkCore.PostgreSQL`,
     `Microsoft.EntityFrameworkCore.Relational`, `Microsoft.EntityFrameworkCore.Design`
@@ -311,7 +311,7 @@ mudança de lugar. O `BankDbContext` vai junto, ainda em `public` e com as 19 mi
   - comentário de cabeçalho com a justificativa do R3;
   - incluir em `back/Bank.slnx` (pasta `/src/SharedKernel/`) e em `back/Dockerfile`, um `COPY` ao
     lado do de `Bank.SharedKernel.Infrastructure`.
-- [ ] T022 [US2] Mover o código:
+- [X] T022 [US2] Mover o código:
   - `git mv infra/Mensageria skm/Transporte` (research R3);
   - `git mv infra/Persistencia skm/Persistencia`, com `BankDbContext`, `Configuracoes/`,
     `Migrations/` (19 + snapshot), `Sql/`, `SqlEmbutido`, `PersistenciaOptions` e
@@ -321,7 +321,7 @@ mudança de lugar. O `BankDbContext` vai junto, ainda em `public` e com as 19 mi
     nos `.Designer.cs`, no snapshot e nos atributos `[DbContext(typeof(…))]`;
   - o prefixo do recurso embutido muda com o namespace raiz. Ajustar `SqlEmbutido` e
     `LeitorSqlEmbutido` se o nome do recurso for montado a partir de texto fixo.
-- [ ] T023 [US2] Criar `skm/RegistroMensageria.cs` (public static), substituindo `infra/DependencyInjection.cs` (`git mv` e reescrita), com os métodos do contrato [registro-mensageria.md](contracts/registro-mensageria.md):
+- [X] T023 [US2] Criar `skm/RegistroMensageria.cs` (public static), substituindo `infra/DependencyInjection.cs` (`git mv` e reescrita), com os métodos do contrato [registro-mensageria.md](contracts/registro-mensageria.md):
   - `AddMensageria(cfg)` = o antigo `AddPersistencia`;
   - `AddMensageriaApi(cfg)` = o registro de `MigracoesNaInicializacao`;
   - `AddMensageriaWorker()` = o antigo `AddMensageria`, inclusive o
@@ -330,7 +330,7 @@ mudança de lugar. O `BankDbContext` vai junto, ainda em `public` e com as 19 mi
 
   Tipos públicos só `RegistroMensageria`, `MensageriaOptions`, `EstadoMensageria` e
   `TelemetriaMensageria` (com `Nome`). Todo o resto `internal`. O que já era `internal` continua.
-- [ ] T024 [US2] Hosts:
+- [X] T024 [US2] Hosts:
   - `api/Program.cs`: `using Bank.SharedKernel.Mensageria` e
     `.AddMensageria(builder.Configuration).AddMensageriaApi(builder.Configuration)` no lugar de
     `.AddInfrastructure(...)`, na mesma posição (antes de `AddModulos`);
@@ -339,25 +339,25 @@ mudança de lugar. O `BankDbContext` vai junto, ainda em `public` e com as 19 mi
   - `api/Bank.Api.csproj` e `wrk/Bank.Worker.csproj`: `ProjectReference` para `skm/` no lugar de
     `Bank.Infrastructure` e `Bank.Domain`;
   - comentários dos dois `RegistroModulos.cs` sem "núcleo antigo".
-- [ ] T025 [US2] Remover `Bank.Domain` e `Bank.Infrastructure`:
+- [X] T025 [US2] Remover `Bank.Domain` e `Bank.Infrastructure`:
   - tirar de `back/Bank.slnx`, `back/Dockerfile` e dos `.csproj` de teste (trocar por `skm/`);
   - `git rm -r dom/ infra/`;
   - conferir `ski/Persistencia/LeitorSqlEmbutido.cs`, que tem uma menção ao núcleo antigo em
     comentário ou nome de recurso, e atualizá-la.
-- [ ] T026 [P] [US2] Testes de unidade com as referências novas:
+- [X] T026 [P] [US2] Testes de unidade com as referências novas:
   - `ut/Infrastructure/*.cs` (`CabecalhosMensagem`, `ConsumidorSemManipulador`, `ContratoEventos`,
     `DespachanteOutbox`, `EventoOutbox`, `MensagemRabbitMq`, `MensageriaOptions`,
     `PoliticaNovaTentativa` e `TopologiaMensageria`) passam para `ut/Mensageria/` com `git mv`, e
     os `using` vão para `Bank.SharedKernel.Mensageria.*`;
   - `ut/Infrastructure/Notificacoes/Leitor*Tests.cs` vão para a pasta de Notificações já
     existente em `ut/Modulos/Notificacoes/`.
-- [ ] T027 [P] [US2] Testes de integração com as referências novas: `BankDbContext` continua com o mesmo nome nesta fase, só o namespace muda. Arquivos:
+- [X] T027 [P] [US2] Testes de integração com as referências novas: `BankDbContext` continua com o mesmo nome nesta fase, só o namespace muda. Arquivos:
   - `AtomicidadeCadastroTests` e `AtomicidadeMovimentacaoTests`;
   - `BankApiFactory`;
   - `NotificacoesAuditoriaTests` e `ProcessamentoDiarioTests`;
   - `RestricoesCartoesTests`;
   - os `Migracao*Tests` e `*MigracaoTests`.
-- [ ] T028 [P] [US2] Arquitetura:
+- [X] T028 [P] [US2] Arquitetura:
   - `arq/LayerDependencyTests.cs`: sem `DomainAssemblyMarker` nem `Bank.Infrastructure` no
     carregador, com o assembly de `RegistroMensageria`;
   - as regras `Domain_*`, `Infrastructure_*` e `DomainEApplication_*` saem;
@@ -367,7 +367,7 @@ mudança de lugar. O `BankDbContext` vai junto, ainda em `public` e com as 19 mi
   - `arq/Modulos/CarregadorArquitetura.cs`, `arq/IdentificadoresTipadosTests.cs`, `arq/SqlEmbutidoTests.cs`
     e `arq/Bank.ArchitectureTests.csproj` com o assembly e o namespace novos.
 
-- [ ] T029 [P] [US2] Em `arq/Modulos/RegrasFronteira.cs`, classificar o bloco de mensageria já nesta fase (research R11, "Momento"):
+- [X] T029 [P] [US2] Em `arq/Modulos/RegrasFronteira.cs`, classificar o bloco de mensageria já nesta fase (research R11, "Momento"):
   - `KernelMensageria` (`^Bank\.SharedKernel\.Mensageria(\.|$)`) e `KernelMensageriaRegex`;
   - `KernelPuro` passa a excluir `KernelMensageria`, como já exclui `KernelInfra` e
     `KernelWeb`;
@@ -379,7 +379,7 @@ mudança de lugar. O `BankDbContext` vai junto, ainda em `public` e com as 19 mi
   viraria MOD-05 no `FronteirasTests`. O resto das regras (núcleo antigo, MOD-03, MOD-06, MOD-07)
   muda na Phase 7. O regex do núcleo antigo não casa mais com nada, e `ExcecoesConhecidas`
   continua vazia.
-- [ ] T030 [US2] Rodar build com `-warnaserror` e a suíte inteira. Commit `refactor(mensageria): bloco técnico Bank.SharedKernel.Mensageria`.
+- [X] T030 [US2] Rodar build com `-warnaserror` e a suíte inteira. Commit `refactor(mensageria): bloco técnico Bank.SharedKernel.Mensageria`.
 
 **Checkpoint**: `Bank.Domain`, `Bank.Application` e `Bank.Infrastructure` não existem. O banco
 ainda é igual ao da `main`.

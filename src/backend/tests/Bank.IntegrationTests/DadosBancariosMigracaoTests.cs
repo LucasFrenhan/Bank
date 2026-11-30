@@ -1,4 +1,4 @@
-using Bank.Infrastructure.Persistencia;
+using Bank.SharedKernel.Mensageria.Persistencia;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Domain.Bancos;
 using Bank.Modulos.Contas.Infrastructure.Persistencia;

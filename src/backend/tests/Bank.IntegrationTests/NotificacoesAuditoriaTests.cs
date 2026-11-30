@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using Bank.Modulos.Notificacoes.Application.Abstracoes;
 using Bank.Modulos.Notificacoes.Domain;
 using Bank.Modulos.Notificacoes.Infrastructure.Persistencia;
-using Bank.Infrastructure.Persistencia;
+using Bank.SharedKernel.Mensageria.Persistencia;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Contratos;

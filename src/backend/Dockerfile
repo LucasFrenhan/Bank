@@ -11,6 +11,7 @@ WORKDIR /source
 COPY Directory.Build.props Directory.Packages.props ./
 COPY src/SharedKernel/Bank.SharedKernel/Bank.SharedKernel.csproj src/SharedKernel/Bank.SharedKernel/
 COPY src/SharedKernel/Bank.SharedKernel.Infrastructure/Bank.SharedKernel.Infrastructure.csproj src/SharedKernel/Bank.SharedKernel.Infrastructure/
+COPY src/SharedKernel/Bank.SharedKernel.Mensageria/Bank.SharedKernel.Mensageria.csproj src/SharedKernel/Bank.SharedKernel.Mensageria/
 COPY src/SharedKernel/Bank.SharedKernel.Web/Bank.SharedKernel.Web.csproj src/SharedKernel/Bank.SharedKernel.Web/
 COPY src/Modulos/Identidade/Bank.Modulos.Identidade.Contratos/Bank.Modulos.Identidade.Contratos.csproj src/Modulos/Identidade/Bank.Modulos.Identidade.Contratos/
 COPY src/Modulos/Identidade/Bank.Modulos.Identidade/Bank.Modulos.Identidade.csproj src/Modulos/Identidade/Bank.Modulos.Identidade/
@@ -24,8 +25,6 @@ COPY src/Modulos/Cobrancas/Bank.Modulos.Cobrancas.Contratos/Bank.Modulos.Cobranc
 COPY src/Modulos/Cobrancas/Bank.Modulos.Cobrancas/Bank.Modulos.Cobrancas.csproj src/Modulos/Cobrancas/Bank.Modulos.Cobrancas/
 COPY src/Modulos/Notificacoes/Bank.Modulos.Notificacoes.Contratos/Bank.Modulos.Notificacoes.Contratos.csproj src/Modulos/Notificacoes/Bank.Modulos.Notificacoes.Contratos/
 COPY src/Modulos/Notificacoes/Bank.Modulos.Notificacoes/Bank.Modulos.Notificacoes.csproj src/Modulos/Notificacoes/Bank.Modulos.Notificacoes/
-COPY src/Bank.Domain/Bank.Domain.csproj src/Bank.Domain/
-COPY src/Bank.Infrastructure/Bank.Infrastructure.csproj src/Bank.Infrastructure/
 COPY src/Bank.Api/Bank.Api.csproj src/Bank.Api/
 COPY src/Bank.Worker/Bank.Worker.csproj src/Bank.Worker/
 RUN dotnet restore src/Bank.Api/Bank.Api.csproj \

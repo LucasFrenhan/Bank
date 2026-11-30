@@ -1,4 +1,4 @@
-using Bank.Infrastructure.Mensageria;
+using Bank.SharedKernel.Mensageria.Transporte;
 
 namespace Bank.Worker.Saude;
 

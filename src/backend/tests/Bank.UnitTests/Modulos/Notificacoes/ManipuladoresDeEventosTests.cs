@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
-using Bank.Infrastructure.Mensageria;
+using Bank.SharedKernel.Mensageria.Transporte;
 using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Notificacoes;
 using Bank.Modulos.Notificacoes.Application.Abstracoes;

@@ -1,6 +1,5 @@
 using System.Reflection;
-using Bank.Domain;
-using Bank.Infrastructure.Persistencia;
+using Bank.SharedKernel.Mensageria.Persistencia;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Contratos;
 using Bank.SharedKernel;
@@ -20,12 +19,11 @@ public class IdentificadoresTipadosTests
     private const BindingFlags Propriedades = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
     private const BindingFlags MembrosPublicos = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.DeclaredOnly;
 
-    // Identificadores do Domain, do Shared Kernel (EventoId; specs/017-modulos-fundacao, R1) e dos módulos (contratos e
+    // Identificadores do Shared Kernel (EventoId; specs/017-modulos-fundacao, R1) e dos módulos (contratos e
     // domínio: UsuarioId, SessaoId, CredencialRenovacaoId; specs/018-modulo-identidade, R14).
     private static readonly Type[] TiposDosModulos = [.. Modulos.CarregadorArquitetura.AssembliesDeModulos().SelectMany(a => a.GetTypes())];
 
-    private static readonly Type[] Identificadores = typeof(DomainAssemblyMarker).Assembly.GetTypes()
-        .Concat(typeof(IIdentificador<>).Assembly.GetTypes())
+    private static readonly Type[] Identificadores = typeof(IIdentificador<>).Assembly.GetTypes()
         .Concat(TiposDosModulos)
         .Where(ImplementaIdentificador)
         .ToArray();
@@ -33,8 +31,7 @@ public class IdentificadoresTipadosTests
     [Fact]
     public void Domain_NaoUsaGuidCruComoIdentificador()
     {
-        var violacoes = typeof(DomainAssemblyMarker).Assembly.GetTypes()
-            .Concat(TiposDosModulos.Where(t => t.Namespace?.Contains(".Domain", StringComparison.Ordinal) == true))
+        var violacoes = TiposDosModulos.Where(t => t.Namespace?.Contains(".Domain", StringComparison.Ordinal) == true)
             .SelectMany(tipo => tipo.GetProperties(Propriedades).Select(p => (Tipo: tipo, Propriedade: p)))
             .Where(x => TerminaEmId(x.Propriedade.Name) && EhGuid(x.Propriedade.PropertyType))
             .Select(x => $"{x.Tipo.FullName}.{x.Propriedade.Name}")

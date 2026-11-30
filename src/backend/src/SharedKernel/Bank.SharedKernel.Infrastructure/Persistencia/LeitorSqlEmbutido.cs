@@ -9,7 +9,7 @@ namespace Bank.SharedKernel.Infrastructure.Persistencia;
 /// Caminhos relativos a <c>Persistencia/Sql</c>, por exemplo <c>Consultas/BloquearSessao.sql</c>.
 /// </summary>
 /// <param name="assembly">Assembly que embute os arquivos.</param>
-/// <param name="prefixo">Prefixo dos recursos, por exemplo <c>Bank.Infrastructure.Persistencia.Sql.</c>.</param>
+/// <param name="prefixo">Prefixo dos recursos, por exemplo <c>Bank.SharedKernel.Mensageria.Persistencia.Sql.</c>.</param>
 public sealed class LeitorSqlEmbutido(Assembly assembly, string prefixo)
 {
     private readonly ConcurrentDictionary<string, string> _cache = new(StringComparer.Ordinal);

@@ -21,7 +21,7 @@ public static partial class RegrasFronteira
         ["MOD-02"] = "Módulo usa a persistência de outro módulo",
         ["MOD-03"] = "Módulo depende do núcleo antigo ou de um host",
         ["MOD-04"] = "Camada do módulo depende de camada ou framework proibido",
-        ["MOD-05"] = "Shared Kernel depende de módulo, núcleo antigo, host ou framework",
+        ["MOD-05"] = "Shared Kernel depende de módulo, host ou framework proibido",
         ["MOD-06"] = "Host ou núcleo antigo usa interno de módulo",
         ["MOD-07"] = "Domínio, aplicação, endpoint ou contrato usa a infraestrutura ou a web comum",
     };
@@ -101,19 +101,26 @@ public static partial class RegrasFronteira
             }
         }
 
-        if (origem.KernelPuro && (destino.Modulo is not null || destino.NucleoAntigo || destino.Host || destino.KernelInfra ||
+        if (origem.KernelPuro && (destino.Modulo is not null || destino.NucleoAntigo || destino.Host || destino.KernelInfra || destino.KernelMensageria ||
                                   FrameworkDoKernel().IsMatch(destino.Namespace)))
         {
             return "MOD-05";
         }
 
-        if (origem.KernelInfra && (destino.Modulo is not null || destino.NucleoAntigo || destino.Host))
+        if (origem.KernelInfra && (destino.Modulo is not null || destino.NucleoAntigo || destino.Host || destino.KernelMensageria))
+        {
+            return "MOD-05";
+        }
+
+        // Bloco de mensageria (specs/024-remover-nucleo-antigo, research R11): EF Core, Npgsql e RabbitMQ são permitidos;
+        // módulos e hosts, não.
+        if (origem.KernelMensageria && (destino.Modulo is not null || destino.Host))
         {
             return "MOD-05";
         }
 
         // Web comum (specs/018-modulo-identidade, research R10): ASP.NET Core e o kernel puro, nada mais.
-        if (origem.KernelWeb && (destino.Modulo is not null || destino.NucleoAntigo || destino.Host || destino.KernelInfra ||
+        if (origem.KernelWeb && (destino.Modulo is not null || destino.NucleoAntigo || destino.Host || destino.KernelInfra || destino.KernelMensageria ||
                                  FrameworkProibidoNaWebComum().IsMatch(destino.Namespace)))
         {
             return "MOD-05";
@@ -162,7 +169,9 @@ public static partial class RegrasFronteira
 
         public bool KernelWeb => KernelWebRegex().IsMatch(Namespace);
 
-        public bool KernelPuro => KernelRegex().IsMatch(Namespace) && !KernelInfra && !KernelWeb;
+        public bool KernelMensageria => KernelMensageriaRegex().IsMatch(Namespace);
+
+        public bool KernelPuro => KernelRegex().IsMatch(Namespace) && !KernelInfra && !KernelWeb && !KernelMensageria;
 
         public static Local De(IType tipo)
         {
@@ -196,6 +205,10 @@ public static partial class RegrasFronteira
 
     [GeneratedRegex(@"^Bank\.SharedKernel\.Web(\.|$)")]
     private static partial Regex KernelWebRegex();
+
+    /// <summary>Bloco técnico de mensageria (specs/024-remover-nucleo-antigo, research R3 e R11).</summary>
+    [GeneratedRegex(@"^Bank\.SharedKernel\.Mensageria(\.|$)")]
+    private static partial Regex KernelMensageriaRegex();
 
     /// <summary>Web comum: ASP.NET Core e Microsoft.Extensions são permitidos; persistência, broker e telemetria não.</summary>
     [GeneratedRegex(@"^(Microsoft\.EntityFrameworkCore|RabbitMQ\.Client|OpenTelemetry|Npgsql)(\.|$)")]
