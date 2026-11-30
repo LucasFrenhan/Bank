@@ -1,5 +1,4 @@
 using Bank.Modulos.Notificacoes.Application.Abstracoes;
-using Bank.Application.Usuarios;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Contas.Application.Abertura;
 using Bank.Modulos.Contas.Application.Abstracoes;

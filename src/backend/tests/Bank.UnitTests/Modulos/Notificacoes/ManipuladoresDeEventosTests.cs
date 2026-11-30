@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
-using Bank.Infrastructure.Mensageria;
+using Bank.SharedKernel.Mensageria.Transporte;
 using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Notificacoes;
 using Bank.Modulos.Notificacoes.Application.Abstracoes;
@@ -23,7 +23,7 @@ public class ManipuladoresDeEventosTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public void CadaConsumidorDaTopologia_TemUmManipuladorKeyed_EViceVersa()
+    public void CadaAssinatura_TemUmManipuladorKeyed_EViceVersa()
     {
         var servicos = new ServiceCollection().AddModuloNotificacoesWorker(new ConfigurationBuilder().Build());
 
@@ -31,9 +31,9 @@ public class ManipuladoresDeEventosTests
             .Where(d => d.IsKeyedService && d.ServiceType == typeof(IManipuladorDeEventos))
             .Select(d => (string)d.ServiceKey!)
             .Order(StringComparer.Ordinal);
-        var consumidores = TopologiaMensageria.Filas
-            .Where(f => f.ComFilasEspera)
-            .Select(f => f.NomeConsumidor)
+        var consumidores = servicos
+            .Where(d => d.ServiceType == typeof(AssinaturaDeEventos))
+            .Select(d => ((AssinaturaDeEventos)d.ImplementationInstance!).NomeConsumidor)
             .Order(StringComparer.Ordinal);
 
         Assert.Equal(consumidores, chaves);
@@ -53,10 +53,10 @@ public class ManipuladoresDeEventosTests
 
         Assert.Equal(
             TransferenciaConcluidaV1.Tipo,
-            escopo.ServiceProvider.GetRequiredKeyedService<IManipuladorDeEventos>(TopologiaMensageria.Transferencias.NomeConsumidor).TipoEvento);
+            escopo.ServiceProvider.GetRequiredKeyedService<IManipuladorDeEventos>(AssinaturasNotificacoes.Transferencias.NomeConsumidor).TipoEvento);
         Assert.Equal(
             CobrancaPagaV1.Tipo,
-            escopo.ServiceProvider.GetRequiredKeyedService<IManipuladorDeEventos>(TopologiaMensageria.Cobrancas.NomeConsumidor).TipoEvento);
+            escopo.ServiceProvider.GetRequiredKeyedService<IManipuladorDeEventos>(AssinaturasNotificacoes.Cobrancas.NomeConsumidor).TipoEvento);
     }
 
     [Fact]

@@ -4,9 +4,8 @@
     (specs/010-mensageria-rabbitmq, research R1). SDK Web só para os endpoints de saúde.
   -->
   <ItemGroup>
-    <ProjectReference Include="..\Bank.Application\Bank.Application.csproj" />
-    <!-- Somente para a raiz de composição (Program.cs) -->
-    <ProjectReference Include="..\Bank.Infrastructure\Bank.Infrastructure.csproj" />
+    <!-- Raiz de composição, saúde e telemetria (specs/024-remover-nucleo-antigo, R3) -->
+    <ProjectReference Include="..\SharedKernel\Bank.SharedKernel.Mensageria\Bank.SharedKernel.Mensageria.csproj" />
     <!-- Módulos, registrados em Modulos/RegistroModulos.cs (specs/017-modulos-fundacao; specs/018-modulo-identidade) -->
     <ProjectReference Include="..\Modulos\Identidade\Bank.Modulos.Identidade\Bank.Modulos.Identidade.csproj" />
     <ProjectReference Include="..\Modulos\Contas\Bank.Modulos.Contas\Bank.Modulos.Contas.csproj" />

@@ -9,8 +9,8 @@ namespace Bank.Modulos.Identidade.Application.Usuarios;
 
 /// <summary>
 /// Parte de Identidade do cadastro (US1 da spec 003; specs/018-modulo-identidade, research R6): valida todos os
-/// campos, garante unicidade de e-mail e documento e inclui o usuário na unidade de trabalho do escopo. O núcleo
-/// antigo cria a carteira e confirma tudo numa transação (RN-04).
+/// campos, garante unicidade de e-mail e documento e inclui o usuário na unidade de trabalho do escopo.
+/// <see cref="RegistrarUsuario"/> abre a conta e confirma tudo numa transação (RN-04; specs/024-remover-nucleo-antigo, R2).
 /// </summary>
 internal sealed partial class CadastroIdentidade(
     IUsuarioRepositorio repositorio,

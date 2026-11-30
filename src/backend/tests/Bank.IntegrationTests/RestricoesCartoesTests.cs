@@ -1,12 +1,10 @@
-using Bank.Infrastructure.Persistencia;
+using Bank.SharedKernel.Mensageria.Persistencia;
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cartoes.Domain;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Contas.Contratos;
 using Bank.SharedKernel;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using static Bank.IntegrationTests.ApiTransferencias;
@@ -117,33 +115,6 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
         var erro = await Assert.ThrowsAsync<PostgresException>(() => contexto.Database.ExecuteSqlRawAsync("UPDATE cobrancas.cobrancas SET codigo = NULL", Ct));
 
         Assert.Equal((PostgresErrorCodes.NotNullViolation, "codigo"), (erro.SqlState, erro.ColumnName));
-    }
-
-    [Fact]
-    public async Task DownEUp_PreservamOsDadosAnteriores()
-    {
-        var connectionString = await PostgresCompartilhado.CriarConnectionStringAsync();
-        await using var contexto = new BankDbContext(new DbContextOptionsBuilder<BankDbContext>().UseNpgsql(connectionString).Options);
-        var migrator = contexto.GetService<IMigrator>();
-        await migrator.MigrateAsync("AdicionarDadosBancariosCarteira", Ct);
-        await contexto.Database.ExecuteSqlRawAsync(
-            """
-            INSERT INTO usuarios (id, nome_completo, email, documento, tipo_conta, senha_hash, criado_em)
-            VALUES ('019a8f77-0000-7000-8000-000000000001', 'Antigo', 'antigo@exemplo.com.br', '52998224725', 'PessoaFisica', 'x', now());
-            INSERT INTO carteiras (id, usuario_id, saldo, moeda, atualizado_em, codigo_banco, agencia, numero_conta, digito_conta, tipo_conta_bancaria)
-            VALUES ('019a8f77-0000-7000-8000-000000000002', '019a8f77-0000-7000-8000-000000000001', 10, 'BRL', now(), '001', '0001', '00000001', '6', 'conta_corrente');
-            INSERT INTO lancamentos (id, carteira_id, tipo, direcao, valor, descricao, criado_em)
-            VALUES ('019a8f77-0000-7000-8000-000000000003', '019a8f77-0000-7000-8000-000000000002', 'Abertura', 'Entrada', 10, 'Saldo inicial de demonstração', now());
-            """, Ct);
-
-        await migrator.MigrateAsync("AdicionarCartoesCobrancasERecebiveis", Ct);
-        Assert.Equal(["001", "002"], await contexto.Database.SqlQueryRaw<string>("SELECT codigo AS \"Value\" FROM bandeiras ORDER BY codigo").ToListAsync(Ct));
-        await migrator.MigrateAsync("AdicionarDadosBancariosCarteira", Ct);
-        await migrator.MigrateAsync("AdicionarCartoesCobrancasERecebiveis", Ct);
-
-        // Carteiras e lançamentos saíram do modelo do núcleo antigo (specs/019-modulo-contas): lidos por SQL de teste.
-        Assert.Equal(10m, await contexto.Database.SqlQueryRaw<decimal>("SELECT saldo AS \"Value\" FROM carteiras").SingleAsync(Ct));
-        Assert.Equal(nameof(TipoLancamento.Abertura), await contexto.Database.SqlQueryRaw<string>("SELECT tipo AS \"Value\" FROM lancamentos").SingleAsync(Ct));
     }
 
     /// <summary>Um pagamento completo, com a compra lançada.</summary>

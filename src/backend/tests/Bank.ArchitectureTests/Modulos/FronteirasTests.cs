@@ -2,7 +2,7 @@ namespace Bank.ArchitectureTests.Modulos;
 
 /// <summary>
 /// Regras de fronteira do Princípio VIII (constituição v1.3.0; specs/017-modulos-fundacao, US2 e US3) sobre a
-/// arquitetura real: núcleo antigo, hosts, Shared Kernel e todo assembly Bank.Modulos.*. Violação nova, exceção
+/// arquitetura real: hosts, Shared Kernel e todo assembly Bank.Modulos.*. Violação nova, exceção
 /// obsoleta e exceção incompleta quebram o build.
 /// </summary>
 public class FronteirasTests

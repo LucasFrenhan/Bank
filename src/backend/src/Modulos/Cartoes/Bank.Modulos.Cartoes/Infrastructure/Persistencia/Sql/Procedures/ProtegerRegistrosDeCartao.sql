@@ -1,7 +1,6 @@
 -- Origem: specs/021-modulo-cartoes (FR-020, FR-023; research R16); regra da specs/014-cartao-credito-cobrancas (FR-017,
--- FR-026; research R5; constituição, Princípio IV). Executado pela migration MoverParaSchemaCartoes, com as tabelas já
--- no schema cartoes. Autorizações, compras e lançamentos de fatura são imutáveis. A função passa a ser de Cartões; a de
--- public (impedir_alteracao_de_registro_imutavel) fica sem trigger, porque os Down das migrations antigas dependem dela.
+-- FR-026; research R5; constituição, Princípio IV). Executado no fim da migration Inicial de Cartões
+-- (specs/024-remover-nucleo-antigo, research R6). Autorizações, compras e lançamentos de fatura são imutáveis.
 
 CREATE OR REPLACE FUNCTION cartoes.impedir_alteracao_de_registro_de_cartao()
 RETURNS trigger

@@ -9,19 +9,19 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 namespace Bank.SharedKernel.Infrastructure.Persistencia;
 
 /// <summary>
-/// Banco compartilhado pelos contextos de dados do núcleo antigo e dos módulos (specs/018-modulo-identidade,
+/// Banco compartilhado pelos contextos de dados dos módulos e da mensageria (specs/018-modulo-identidade,
 /// research R2; contracts/unidade-de-trabalho.md): uma conexão por escopo, usada por todos os <c>DbContext</c>
 /// registrados por <see cref="AddContextoDeDados{TContexto}"/>, para que <see cref="IUnidadeDeTrabalho"/> abranja
 /// todos numa única transação.
 /// </summary>
 public static class BancoCompartilhado
 {
-    /// <summary>Connection string usada pelo núcleo antigo e pelos módulos (<c>ConnectionStrings:Bank</c>).</summary>
+    /// <summary>Connection string usada pelos módulos e pela mensageria (<c>ConnectionStrings:Bank</c>).</summary>
     public const string NomeConnectionString = "Bank";
 
     /// <summary>
     /// <see cref="NpgsqlDataSource"/> singleton, uma <see cref="NpgsqlConnection"/> por escopo e a unidade de trabalho.
-    /// Idempotente: o núcleo antigo e cada módulo chamam.
+    /// Idempotente: a mensageria e cada módulo chamam.
     /// </summary>
     public static IServiceCollection AddBancoCompartilhado(this IServiceCollection servicos, IConfiguration configuracao)
     {

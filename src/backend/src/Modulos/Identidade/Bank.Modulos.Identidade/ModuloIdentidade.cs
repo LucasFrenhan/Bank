@@ -6,6 +6,7 @@ using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Endpoints;
 using Bank.Modulos.Identidade.Endpoints.Seguranca;
 using Bank.Modulos.Identidade.Infrastructure.Persistencia;
+using Bank.Modulos.Identidade.Infrastructure.Persistencia.Migrations;
 using Bank.Modulos.Identidade.Infrastructure.Seguranca;
 using Bank.Modulos.Identidade.Infrastructure.Sessoes;
 using Bank.SharedKernel.Infrastructure.Persistencia;
@@ -72,13 +73,13 @@ public static class ModuloIdentidade
         servicos.AddScoped<EncerrarSessao>();
         servicos.AddScoped<ObterTitular>();
         servicos.AddScoped<ICadastroIdentidade, CadastroIdentidade>();
+        servicos.AddScoped<RegistrarUsuario>();
 
         AutenticacaoJwt.Adicionar(servicos);
         PoliticasAutorizacao.Adicionar(servicos);
 
-        // Depois do serviço de migrations do núcleo antigo, registrado antes pelo host (research R11).
-        servicos.AddOptions<PersistenciaIdentidadeOptions>().BindConfiguration(PersistenciaIdentidadeOptions.Secao);
-        servicos.AddHostedService<MigracoesIdentidadeNaInicializacao>();
+        // Inscrito no coordenador de migrations, depois da mensageria (specs/024-remover-nucleo-antigo, research R8).
+        servicos.AddMigracoesNaInicializacao<IdentidadeDbContext>(HistoricoDaMain.Ids);
 
         return servicos;
     }

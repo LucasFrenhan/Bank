@@ -1,7 +1,7 @@
 // Módulo violador: um tipo por regra de fronteira (contracts/regras-fronteira.md). O nome de cada tipo diz a
 // regra que ele viola; DeteccaoRegrasTests espera exatamente essas violações.
 
-using Bank.Domain.Exemplo;
+using Bank.SharedKernel.Mensageria.Exemplo;
 using Bank.Modulos.Alfa.Infrastructure;
 using Bank.SharedKernel.Infrastructure.Exemplo;
 
@@ -27,10 +27,10 @@ namespace Bank.Modulos.Gama.Application
         public static string Nome(Alfa.Domain.Alfa alfa) => alfa.Nome;
     }
 
-    /// <summary>MOD-03: depende do núcleo antigo.</summary>
-    internal static class UsaNucleoAntigo
+    /// <summary>MOD-03: depende do bloco de mensageria (specs/024-remover-nucleo-antigo, research R11).</summary>
+    internal static class UsaMensageria
     {
-        public static string Valor() => TipoDoNucleoAntigo.Valor();
+        public static string Valor() => TransporteDeExemplo.Valor();
     }
 
     /// <summary>Convenção do ponto de registro: tipo público fora de Modulo&lt;Nome&gt; e dos contratos.</summary>

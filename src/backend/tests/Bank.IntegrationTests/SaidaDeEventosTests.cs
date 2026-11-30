@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Bank.IntegrationTests;
 
 /// <summary>
-/// Saída de eventos do Shared Kernel sobre o outbox do núcleo antigo (specs/020-modulo-transferencias, FR-011; research
+/// Saída de eventos do Shared Kernel sobre o outbox do schema mensageria (specs/020-modulo-transferencias, FR-011; research
 /// R4): o evento só existe depois da confirmação da unidade de trabalho, some com ela desfeita e guarda o
 /// <c>traceparent</c> ativo na gravação.
 /// </summary>

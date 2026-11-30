@@ -6,6 +6,7 @@ using Bank.Modulos.Cartoes.Application.Processamento;
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cartoes.Endpoints;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
+using Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations;
 using Bank.Modulos.Cartoes.Infrastructure.Processamento;
 using Bank.Modulos.Cartoes.Infrastructure.Seguranca;
 using Bank.SharedKernel.Calendario;
@@ -58,7 +59,7 @@ public static class ModuloCartoes
 
     /// <summary>
     /// Só na API: opções do cartão e chave de derivação (validadas na inicialização), métricas, casos de uso, o contrato
-    /// público e as migrations do módulo, depois das do núcleo antigo e dos outros módulos (research R13).
+    /// público e a inscrição do contexto no coordenador de migrations (specs/024-remover-nucleo-antigo, R8).
     /// </summary>
     public static IServiceCollection AddModuloCartoesApi(this IServiceCollection servicos, IConfiguration configuracao)
     {
@@ -86,8 +87,7 @@ public static class ModuloCartoes
         servicos.AddScoped<IPagamentosCartoes, PagamentosCartoes>();
         servicos.AddSingleton<IConsultasCartoes, ConsultasCartoes>();
 
-        servicos.AddOptions<PersistenciaCartoesOptions>().BindConfiguration(PersistenciaCartoesOptions.Secao);
-        servicos.AddHostedService<MigracoesCartoesNaInicializacao>();
+        servicos.AddMigracoesNaInicializacao<CartoesDbContext>(HistoricoDaMain.Ids);
 
         return servicos;
     }

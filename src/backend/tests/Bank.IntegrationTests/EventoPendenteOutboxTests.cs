@@ -37,7 +37,7 @@ public class EventoPendenteOutboxTests(AmbienteMensageria ambiente) : IClassFixt
         {
             await conexao.OpenAsync(Ct);
             await using var comando = new NpgsqlCommand(
-                "INSERT INTO outbox_eventos (id, tipo, versao, payload, ocorrido_em) VALUES (@id, 'transferencia.concluida', 1, @payload::jsonb, @ocorridoEm)",
+                "INSERT INTO mensageria.outbox_eventos (id, tipo, versao, payload, ocorrido_em) VALUES (@id, 'transferencia.concluida', 1, @payload::jsonb, @ocorridoEm)",
                 conexao);
             comando.Parameters.AddWithValue("id", eventoId);
             comando.Parameters.AddWithValue("payload", payload);

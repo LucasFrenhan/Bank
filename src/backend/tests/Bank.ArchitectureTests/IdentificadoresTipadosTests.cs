@@ -1,7 +1,5 @@
 using System.Reflection;
-using Bank.Application;
-using Bank.Domain;
-using Bank.Infrastructure.Persistencia;
+using Bank.SharedKernel.Mensageria.Persistencia;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Contratos;
 using Bank.SharedKernel;
@@ -21,12 +19,11 @@ public class IdentificadoresTipadosTests
     private const BindingFlags Propriedades = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
     private const BindingFlags MembrosPublicos = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.DeclaredOnly;
 
-    // Identificadores do Domain, do Shared Kernel (EventoId; specs/017-modulos-fundacao, R1) e dos módulos (contratos e
+    // Identificadores do Shared Kernel (EventoId; specs/017-modulos-fundacao, R1) e dos módulos (contratos e
     // domínio: UsuarioId, SessaoId, CredencialRenovacaoId; specs/018-modulo-identidade, R14).
     private static readonly Type[] TiposDosModulos = [.. Modulos.CarregadorArquitetura.AssembliesDeModulos().SelectMany(a => a.GetTypes())];
 
-    private static readonly Type[] Identificadores = typeof(DomainAssemblyMarker).Assembly.GetTypes()
-        .Concat(typeof(IIdentificador<>).Assembly.GetTypes())
+    private static readonly Type[] Identificadores = typeof(IIdentificador<>).Assembly.GetTypes()
         .Concat(TiposDosModulos)
         .Where(ImplementaIdentificador)
         .ToArray();
@@ -34,35 +31,11 @@ public class IdentificadoresTipadosTests
     [Fact]
     public void Domain_NaoUsaGuidCruComoIdentificador()
     {
-        var violacoes = typeof(DomainAssemblyMarker).Assembly.GetTypes()
-            .Concat(TiposDosModulos.Where(t => t.Namespace?.Contains(".Domain", StringComparison.Ordinal) == true))
+        var violacoes = TiposDosModulos.Where(t => t.Namespace?.Contains(".Domain", StringComparison.Ordinal) == true)
             .SelectMany(tipo => tipo.GetProperties(Propriedades).Select(p => (Tipo: tipo, Propriedade: p)))
             .Where(x => TerminaEmId(x.Propriedade.Name) && EhGuid(x.Propriedade.PropertyType))
             .Select(x => $"{x.Tipo.FullName}.{x.Propriedade.Name}")
             .ToList();
-
-        Assert.True(violacoes.Count == 0, "Use um identificador tipado (IIdentificador<T>) em: " + string.Join(", ", violacoes));
-    }
-
-    [Fact]
-    public void Application_AssinaturasPublicasNaoUsamGuidCruComoIdentificador()
-    {
-        var tiposPublicos = typeof(DependencyInjection).Assembly.GetExportedTypes();
-
-        var propriedades = tiposPublicos
-            .SelectMany(tipo => tipo.GetProperties(MembrosPublicos).Select(p => (Tipo: tipo, Nome: p.Name, p.PropertyType)))
-            .Where(x => TerminaEmId(x.Nome) && EhGuid(x.PropertyType))
-            .Select(x => $"{x.Tipo.FullName}.{x.Nome}");
-
-        var parametros = tiposPublicos
-            .SelectMany(tipo => tipo.GetMethods(MembrosPublicos).Cast<MethodBase>()
-                .Concat(tipo.GetConstructors(BindingFlags.Instance | BindingFlags.Public))
-                .Where(m => !m.IsSpecialName || m is ConstructorInfo)
-                .SelectMany(m => m.GetParameters().Select(p => (Tipo: tipo, Metodo: m.Name, Parametro: p))))
-            .Where(x => TerminaEmId(x.Parametro.Name ?? string.Empty) && EhGuid(x.Parametro.ParameterType))
-            .Select(x => $"{x.Tipo.FullName}.{x.Metodo}({x.Parametro.Name})");
-
-        var violacoes = propriedades.Concat(parametros).Distinct().ToList();
 
         Assert.True(violacoes.Count == 0, "Use um identificador tipado (IIdentificador<T>) em: " + string.Join(", ", violacoes));
     }
@@ -115,7 +88,7 @@ public class IdentificadoresTipadosTests
         // specs/022-modulo-cobrancas, R7; specs/023-modulo-notificacoes, R9).
         using DbContext contexto = nome switch
         {
-            "Bank" => new BankDbContext(new DbContextOptionsBuilder<BankDbContext>().UseNpgsql("Host=localhost").Options),
+            "Bank" => new MensageriaDbContext(new DbContextOptionsBuilder<MensageriaDbContext>().UseNpgsql("Host=localhost").Options),
             "Identidade" => new Bank.Modulos.Identidade.Infrastructure.Persistencia.IdentidadeDbContext(
                 new DbContextOptionsBuilder<Bank.Modulos.Identidade.Infrastructure.Persistencia.IdentidadeDbContext>().UseNpgsql("Host=localhost").Options),
             "Cartoes" => new Bank.Modulos.Cartoes.Infrastructure.Persistencia.CartoesDbContext(

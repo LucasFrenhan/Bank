@@ -2,8 +2,8 @@
   <!--
     Shared Kernel, infraestrutura comum (specs/017-modulos-fundacao, research R1): conversões de persistência dos
     identificadores tipados, banco compartilhado e unidade de trabalho entre contextos de dados, leitura de SQL
-    embutido (specs/018-modulo-identidade, research R2 e R12). Usada apenas pela Infrastructure (do núcleo antigo e
-    dos módulos). O provedor Npgsql já é dependência do núcleo antigo (research R16).
+    embutido (specs/018-modulo-identidade, research R2 e R12). Usada pela Infrastructure dos módulos e pelo
+    bloco de mensageria (specs/024-remover-nucleo-antigo), inclusive o coordenador de migrations da inicialização.
   -->
   <!--
     Base de agendamento das rotinas diárias (specs/021-modulo-cartoes, research R10 e R19): o framework compartilhado

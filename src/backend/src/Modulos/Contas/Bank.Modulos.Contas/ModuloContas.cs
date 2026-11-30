@@ -6,6 +6,7 @@ using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Contas.Endpoints;
 using Bank.Modulos.Contas.Infrastructure.Identidade;
 using Bank.Modulos.Contas.Infrastructure.Persistencia;
+using Bank.Modulos.Contas.Infrastructure.Persistencia.Migrations;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Routing;
@@ -50,8 +51,8 @@ public static class ModuloContas
     }
 
     /// <summary>
-    /// Só na API: carteira do titular, a porta de Identidade para a claim <c>carteira_id</c>, as migrations do módulo e as
-    /// aberturas pendentes (nesta ordem, depois das migrations do núcleo antigo e de Identidade; research R12).
+    /// Só na API: carteira do titular, a porta de Identidade para a claim <c>carteira_id</c>, a inscrição do contexto
+    /// no coordenador de migrations e as aberturas pendentes, que partem depois dele (specs/024-remover-nucleo-antigo, R8).
     /// </summary>
     public static IServiceCollection AddModuloContasApi(this IServiceCollection servicos, IConfiguration configuracao)
     {
@@ -61,8 +62,8 @@ public static class ModuloContas
         servicos.AddScoped<ObterMinhaCarteira>();
         servicos.AddScoped<ICarteiraDoTitular, CarteiraDoTitular>();
 
+        servicos.AddMigracoesNaInicializacao<ContasDbContext>(HistoricoDaMain.Ids);
         servicos.AddOptions<PersistenciaContasOptions>().BindConfiguration(PersistenciaContasOptions.Secao);
-        servicos.AddHostedService<MigracoesContasNaInicializacao>();
         servicos.AddHostedService<LancamentosDeAberturaNaInicializacao>();
 
         return servicos;

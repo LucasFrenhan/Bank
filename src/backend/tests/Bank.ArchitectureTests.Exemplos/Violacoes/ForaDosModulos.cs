@@ -38,32 +38,11 @@ namespace Bank.SharedKernel.Web.Exemplo
     }
 }
 
-namespace Bank.Domain.Exemplo
+namespace Bank.SharedKernel.Mensageria.Exemplo
 {
-    /// <summary>MOD-06: o núcleo antigo usa o interno do módulo Cartões em vez do contrato (specs/021-modulo-cartoes, US4).</summary>
-    internal static class NucleoUsaCartaoInterno
+    /// <summary>MOD-05: o bloco de mensageria depende de um módulo (specs/024-remover-nucleo-antigo, research R11).</summary>
+    internal static class MensageriaUsaModulo
     {
-        public static string Digitos(Modulos.Cartoes.Domain.Cartao cartao) => cartao.UltimosDigitos;
-    }
-}
-
-namespace Bank.Application.Exemplo
-{
-    /// <summary>MOD-06: o núcleo antigo usa o interno do módulo Cobranças em vez do contrato (specs/022-modulo-cobrancas, US5).</summary>
-    internal static class NucleoUsaCobrancaInterna
-    {
-        public static decimal Valor(Modulos.Cobrancas.Domain.Cobranca cobranca) => cobranca.Valor;
-    }
-}
-
-namespace Bank.Infrastructure.Exemplo
-{
-    /// <summary>
-    /// MOD-06: o núcleo antigo usa o interno do módulo Notificações, que não tem contrato de negócio
-    /// (specs/023-modulo-notificacoes, US3).
-    /// </summary>
-    internal static class NucleoUsaNotificacaoInterna
-    {
-        public static string Mensagem(Modulos.Notificacoes.Domain.NotificacaoAuditoria notificacao) => notificacao.Mensagem;
+        public static string Nome(AlfaResumo resumo) => resumo.Nome;
     }
 }

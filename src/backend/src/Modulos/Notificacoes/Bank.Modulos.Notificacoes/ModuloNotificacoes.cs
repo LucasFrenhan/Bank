@@ -3,7 +3,9 @@ using Bank.Modulos.Notificacoes.Application.Notificacoes;
 using Bank.Modulos.Notificacoes.Application.Observabilidade;
 using Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 using Bank.Modulos.Notificacoes.Infrastructure.Persistencia;
+using Bank.Modulos.Notificacoes.Infrastructure.Persistencia.Migrations;
 using Bank.SharedKernel.Aplicacao;
+using Bank.SharedKernel.Infrastructure.Mensageria;
 using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,14 +37,13 @@ public static class ModuloNotificacoes
         return servicos;
     }
 
-    /// <summary>Só na API: as migrations do módulo, depois das do núcleo antigo e dos outros módulos (research R10).</summary>
+    /// <summary>Só na API: a inscrição do contexto no coordenador de migrations (specs/024-remover-nucleo-antigo, R8).</summary>
     public static IServiceCollection AddModuloNotificacoesApi(this IServiceCollection servicos, IConfiguration configuracao)
     {
         ArgumentNullException.ThrowIfNull(servicos);
         ArgumentNullException.ThrowIfNull(configuracao);
 
-        servicos.AddOptions<PersistenciaNotificacoesOptions>().BindConfiguration(PersistenciaNotificacoesOptions.Secao);
-        servicos.AddHostedService<MigracoesNotificacoesNaInicializacao>();
+        servicos.AddMigracoesNaInicializacao<NotificacoesDbContext>(HistoricoDaMain.Ids);
 
         return servicos;
     }
@@ -62,8 +63,8 @@ public static class ModuloNotificacoes
         servicos.AddScoped<INotificadorTransferencia, NotificarTransferenciaConcluida>();
         servicos.AddScoped<INotificadorCobranca, NotificarCobrancaPaga>();
 
-        servicos.AddKeyedScoped<IManipuladorDeEventos, ManipuladorTransferenciaConcluida>(NomesConsumidores.Transferencias);
-        servicos.AddKeyedScoped<IManipuladorDeEventos, ManipuladorCobrancaPaga>(NomesConsumidores.Cobrancas);
+        servicos.AddEntradaDeEventos<ManipuladorTransferenciaConcluida>(AssinaturasNotificacoes.Transferencias);
+        servicos.AddEntradaDeEventos<ManipuladorCobrancaPaga>(AssinaturasNotificacoes.Cobrancas);
 
         return servicos;
     }

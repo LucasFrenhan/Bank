@@ -1,7 +1,7 @@
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
-using Bank.Infrastructure.Persistencia;
+using Bank.SharedKernel.Mensageria.Persistencia;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Infrastructure.Persistencia;
@@ -15,7 +15,7 @@ namespace Bank.IntegrationTests;
 
 /// <summary>
 /// Fábrica em que a segunda gravação do cadastro falha depois de a primeira já ter sido executada: usuário (Identidade)
-/// e carteira (núcleo antigo) são gravados por contextos diferentes na mesma transação (specs/018-modulo-identidade,
+/// e carteira (Contas) são gravados por contextos diferentes na mesma transação (specs/018-modulo-identidade,
 /// research R2), então qualquer um pode ir primeiro. Os interceptadores entram nos dois contextos, sem trocar a
 /// conexão compartilhada.
 /// </summary>
@@ -28,7 +28,7 @@ public sealed class FalhaNaCarteiraApiFactory : BankApiFactory
         base.ConfigureWebHost(builder);
         builder.ConfigureTestServices(services =>
         {
-            services.ConfigureDbContext<BankDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
+            services.ConfigureDbContext<MensageriaDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
             services.ConfigureDbContext<IdentidadeDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
             services.ConfigureDbContext<ContasDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
         });

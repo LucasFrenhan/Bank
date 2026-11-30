@@ -20,7 +20,7 @@ public class AberturaNaInicializacaoTests(BankApiFactory factory) : IClassFixtur
     public async Task CarteiraSemAbertura_RecebeAoReiniciar_SemDuplicar_ESoComAFlag()
     {
         // Carteira gravada sem o lançamento, como as criadas pela spec 003.
-        // Usuário em Identidade e carteira no núcleo antigo, cada um no seu contexto (specs/018-modulo-identidade, R12).
+        // Usuário em Identidade e carteira em Contas, cada um no seu contexto (specs/018-modulo-identidade, R12).
         Carteira legado;
         var criadoEm = DateTimeOffset.UtcNow;
         await using (var identidade = factory.CriarContextoIdentidade())

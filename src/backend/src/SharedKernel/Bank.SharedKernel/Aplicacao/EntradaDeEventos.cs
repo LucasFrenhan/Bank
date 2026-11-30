@@ -64,3 +64,41 @@ public interface IManipuladorDeEventos
     /// </summary>
     Task ProcessarAsync(LeituraDeEvento leitura, CancellationToken cancellationToken);
 }
+
+/// <summary>
+/// Fila consumida por um manipulador, declarada pelo módulo dono (specs/024-remover-nucleo-antigo, research R4;
+/// contracts/assinatura-de-eventos.md). A mensageria deriva dela a DLQ, a routing key da DLQ e as filas de espera, e não
+/// conhece nenhum nome de módulo.
+/// </summary>
+/// <param name="NomeConsumidor">Chave do <see cref="IManipuladorDeEventos"/> e valor de <c>eventos_processados.nome_consumidor</c>.</param>
+/// <param name="Fila">Fila principal; termina em <c>.fila</c>, para os nomes derivados.</param>
+/// <param name="RoutingKey">Routing key ligada à exchange de eventos.</param>
+/// <param name="ComFilasEspera">Se a nova tentativa passa pelas filas de espera.</param>
+public sealed record AssinaturaDeEventos(string NomeConsumidor, string Fila, string RoutingKey, bool ComFilasEspera)
+{
+    /// <summary>Sufixo obrigatório da fila principal.</summary>
+    public const string SufixoFila = ".fila";
+
+    public string NomeConsumidor { get; init; } = Obrigatorio(NomeConsumidor, nameof(NomeConsumidor));
+
+    public string Fila { get; init; } = ValidarFila(Fila);
+
+    public string RoutingKey { get; init; } = Obrigatorio(RoutingKey, nameof(RoutingKey));
+
+    private static string Obrigatorio(string valor, string nome)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(valor, nome);
+        return valor;
+    }
+
+    private static string ValidarFila(string fila)
+    {
+        Obrigatorio(fila, nameof(Fila));
+        if (!fila.EndsWith(SufixoFila, StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"A fila '{fila}' precisa terminar em '{SufixoFila}'.", nameof(fila));
+        }
+
+        return fila;
+    }
+}

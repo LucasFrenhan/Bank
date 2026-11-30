@@ -53,10 +53,9 @@ docker compose down -v
 ## Backend (API)
 
 Solução .NET 10 em `src/backend/Bank.slnx`, definida em
-[`specs/002-setup-api`](../specs/002-setup-api/spec.md): camadas `Bank.Api`,
-`Bank.Application`, `Bank.Domain` e `Bank.Infrastructure` (núcleo antigo), o Shared Kernel
-(`src/backend/src/SharedKernel/`, spec 017) e os projetos de teste unitário, de integração e de
-arquitetura.
+[`specs/002-setup-api`](../specs/002-setup-api/spec.md): hosts `Bank.Api` e `Bank.Worker`, os seis
+módulos (`src/backend/src/Modulos/`), o Shared Kernel (`src/backend/src/SharedKernel/`, spec 017) e os projetos de
+teste unitário, de integração e de arquitetura.
 
 **Pré-requisito:** SDK do .NET 10 (`dotnet --version` na raiz deve mostrar `10.0.4xx`; o
 `global.json` fixa a versão).
@@ -101,19 +100,18 @@ dotnet user-secrets set "Cartoes:ChaveDerivacao" "bank-dev-only-card-derivation-
 
 ### Módulos e fronteiras
 
-O backend está migrando do monólito em camadas para o **monólito modular** (constituição v1.3.0,
-Princípio VIII; issue #58). A fundação está em
+O backend é um **monólito modular** (constituição, Princípio VIII; issue #58, transição concluída na
+[`specs/024-remover-nucleo-antigo`](../specs/024-remover-nucleo-antigo/spec.md)). A fundação está em
 [`specs/017-modulos-fundacao`](../specs/017-modulos-fundacao/spec.md) , o primeiro módulo, **Identidade**,
 em [`specs/018-modulo-identidade`](../specs/018-modulo-identidade/spec.md), o segundo, **Contas**, em
 [`specs/019-modulo-contas`](../specs/019-modulo-contas/spec.md), o terceiro, **Transferências**, em
 [`specs/020-modulo-transferencias`](../specs/020-modulo-transferencias/spec.md), o quarto, **Cartões**, em
 [`specs/021-modulo-cartoes`](../specs/021-modulo-cartoes/spec.md), o quinto, **Cobranças**, em
 [`specs/022-modulo-cobrancas`](../specs/022-modulo-cobrancas/spec.md), e o sexto, **Notificações**, em
-[`specs/023-modulo-notificacoes`](../specs/023-modulo-notificacoes/spec.md). Enquanto a migração não termina,
-os projetos `Bank.Domain`, `Bank.Application` e `Bank.Infrastructure` formam o **núcleo antigo** e
-convivem com os módulos. Depois da spec 023, o núcleo antigo só tem o cadastro de usuário (`Bank.Application`), o
-outbox, os eventos processados e a mensageria técnica (`Bank.Infrastructure`); `Bank.Domain` ficou vazio (só o
-marcador do assembly) e sai na #67.
+[`specs/023-modulo-notificacoes`](../specs/023-modulo-notificacoes/spec.md). A spec 024 removeu o
+antigo núcleo em camadas (`Bank.Domain`, `Bank.Application` e `Bank.Infrastructure`): o cadastro de usuário foi para
+Identidade, e o outbox, os eventos processados e o RabbitMQ foram para o bloco de mensageria do Shared Kernel. Para
+extrair um módulo como serviço, veja [extração de módulo](extracao-de-modulo.md).
 
 - **Shared Kernel** (`src/backend/src/SharedKernel/`):
   - `Bank.SharedKernel` não tem nenhuma dependência e contém:
@@ -125,20 +123,22 @@ marcador do assembly) e sai na #67.
     - `IUnidadeDeTrabalho` e `Confirmacao` (a restrição única violada volta por nome) e `TitulosProblema`
       (namespace `.Aplicacao`; spec 018);
     - `ISaidaDeEventos` e `EventoDeIntegracao` (namespace `.Aplicacao`; spec 020): um módulo grava um evento de
-      integração no outbox, na unidade de trabalho em andamento, sem usar o contexto de dados do núcleo antigo. O núcleo
-      antigo a implementa sobre `outbox_eventos` (`SaidaDeEventosOutbox`), e o evento só existe se a unidade for
+      integração no outbox, na unidade de trabalho em andamento, sem usar o contexto de dados da mensageria. O bloco de
+      mensageria a implementa sobre `mensageria.outbox_eventos` (`SaidaDeEventosOutbox`), e o evento só existe se a unidade for
       confirmada. O módulo dono do evento define e serializa o formato no próprio contrato (por exemplo,
       `TransferenciaConcluidaV1`).
     - `IManipuladorDeEventos`, `MensagemDeEvento` e `LeituraDeEvento` (namespace `.Aplicacao`; spec 023), o par de
-      entrada da saída de eventos: um módulo consome uma fila sem conhecer o broker. O módulo registra o manipulador
-      como serviço keyed scoped, com a chave igual ao nome do consumidor
-      (`AddKeyedScoped<IManipuladorDeEventos, …>("notificacoes-transferencias")`). A mensageria técnica do núcleo
-      antigo monta a `MensagemDeEvento` (tipo, id, versão do cabeçalho e corpo), chama `Ler` e, se a leitura for
-      válida, abre a `IUnidadeDeTrabalho`, registra o evento em `eventos_processados`, chama `ProcessarAsync` e
-      confirma, tudo antes do ACK. Leitura inválida vai para a DLQ sem nova tentativa; sem manipulador registrado, o
-      consumidor não parte.
+      entrada da saída de eventos: um módulo consome uma fila sem conhecer o broker. O módulo declara a fila que consome numa
+      `AssinaturaDeEventos` (nome do consumidor, fila, routing key e uso de filas de espera; spec 024) e a registra com
+      `AddEntradaDeEventos<TManipulador>(assinatura)`, que inscreve o manipulador keyed scoped pelo nome do consumidor.
+      A mensageria deriva DLQ e filas de espera da assinatura, monta a `MensagemDeEvento` (tipo, id, versão do cabeçalho e corpo), chama `Ler` e, se a leitura for
+      válida, abre a `IUnidadeDeTrabalho`, registra o evento em `mensageria.eventos_processados`, chama `ProcessarAsync` e
+      confirma, tudo antes do ACK. Leitura inválida vai para a DLQ sem nova tentativa. O Worker não parte se uma
+      assinatura não tiver manipulador, um manipulador não tiver assinatura ou um nome de consumidor ou fila se repetir.
   - `Bank.SharedKernel.Infrastructure` só pode ser usado por Infrastructure e contém:
     - o `IdentificadorConverter`;
+    - `AddEntradaDeEventos` (namespace `.Mensageria`; spec 024) e `AddMigracoesNaInicializacao`, com o coordenador das
+      migrations da inicialização (ver "Migrations", abaixo);
     - `AddBancoCompartilhado` e `AddContextoDeDados<T>`: uma conexão por escopo, compartilhada por todos os
       `DbContext`, e a unidade de trabalho que confirma ou desfaz todos juntos (spec 018, research R2);
     - `LeitorSqlEmbutido`, a leitura dos `.sql` embutidos de cada assembly.
@@ -151,6 +151,11 @@ marcador do assembly) e sai na #67.
     aplicação ou contrato. Os títulos de cada código ficam com o contexto dono dele (por exemplo,
     `ErrosIdentidade.Titulos`, no contrato de Identidade). Também tem `EndpointsIdempotentes`: o cabeçalho
     `Idempotency-Key` obrigatório no OpenAPI, usado pelos módulos e pelo host (spec 020).
+  - `Bank.SharedKernel.Mensageria` (spec 024), referenciado só pelos hosts: o outbox e os eventos processados (schema
+    `mensageria`, `MensageriaDbContext`), o SQL deles em `Persistencia/Sql/Consultas`, e todo o RabbitMQ (`Transporte/`:
+    conexão, topologia, despachante e consumidores). Os hosts o registram com `AddMensageria(cfg)` (os dois),
+    `AddMensageriaApi(cfg)` (API) e `AddMensageriaWorker()` (Worker), antes de `AddModulos`. Nenhum módulo usa um tipo
+    dele (regra MOD-03).
   - Não entram no kernel os identificadores de cada contexto (`UsuarioId`, `CarteiraId`…), que ficam no
     contexto dono: `UsuarioId` é do contrato de Identidade e `CarteiraId`, do de Contas.
   - Para incluir algo no kernel, a justificativa vai no `plan.md` da spec que o inclui.
@@ -186,35 +191,47 @@ marcador do assembly) e sai na #67.
 - **Dados de um módulo**: schema próprio no PostgreSQL (`identidade`, `contas`, `transferencias`, `cartoes`, `cobrancas` e `notificacoes`), `DbContext` e migrations
   na Infrastructure do módulo, com histórico em `<schema>.__EFMigrationsHistory`. O contexto é registrado por
   `AddContextoDeDados<T>` para participar da transação compartilhada. Não há chave estrangeira, join nem SQL
-  entre schemas: o núcleo antigo lê dados de Identidade e de Contas pelos contratos (`IConsultasIdentidade`,
-  `IConsultasContas`). Uma referência a dado de outro módulo fica só no identificador, com índice. Os objetos de banco
+  entre schemas: um módulo lê dados de outro pelos contratos (`IConsultasIdentidade`, `IConsultasContas`). Uma referência a dado de outro módulo fica só no identificador, com índice. Os objetos de banco
   do módulo (sequências, functions, triggers) também vão para o schema dele, e o SQL os cita com o schema.
-  - Migrations do módulo:
+  - **Migrations** (spec 024): cada contexto tem uma migration `Inicial`, gerada do modelo, que cria o próprio
+    schema num banco vazio (funções e triggers pelos `.sql` do módulo). A próxima migration de um módulo:
 
     ```bash
-    dotnet ef migrations add <Nome> --project src/Modulos/Identidade/Bank.Modulos.Identidade \
-      --startup-project src/Bank.Api --context IdentidadeDbContext --output-dir Infrastructure/Persistencia/Migrations
+    dotnet ef migrations add <Nome> --project src/Modulos/Identidade/Bank.Modulos.Identidade \n      --startup-project src/Bank.Api --context IdentidadeDbContext --output-dir Infrastructure/Persistencia/Migrations
     ```
 
     As classes geradas pelo EF são `public`; troque para `internal` (o formato de módulo exige). O EF encontra
-    tipos não públicos.
-  - Ordem na inicialização: o núcleo antigo migra primeiro e os módulos depois (Identidade → Contas →
-    Transferências → Cartões → Cobranças → Notificações, na ordem do `RegistroModulos`). Os serviços hospedados seguem a mesma ordem. O serviço de migrations de cada
-    módulo é registrado no `AddModulo<Nome>Api`, depois do `AddInfrastructure`.
-  - `has-pending-model-changes` precisa ficar limpo em todos os contextos (`BankDbContext`, `IdentidadeDbContext`,
+    tipos não públicos. A pasta `Migrations/` tem um `.editorconfig` que trata o código gerado como gerado. Na
+    mensageria, `--project src/SharedKernel/Bank.SharedKernel.Mensageria --context MensageriaDbContext
+    --output-dir Persistencia/Migrations`.
+  - **Coordenador** (`MigracoesNaInicializacao`, em `Bank.SharedKernel.Infrastructure`): só a API migra. Cada contexto
+    se inscreve com `AddMigracoesNaInicializacao<TContexto>(HistoricoDaMain.Ids)` no `AddModulo<Nome>Api` (a mensageria
+    no `AddMensageriaApi`, primeiro). Na partida, ele classifica todos os contextos pelo histórico (Vazio, Na main,
+    Atual ou Desatualizado) antes de mudar qualquer coisa e então aplica as migrations na ordem de registro
+    (mensageria, Identidade, Contas, Transferências, Cartões, Cobranças e Notificações).
+  - **Banco na main anterior à spec 024**: o coordenador o converte numa única transação: move `outbox_eventos` e
+    `eventos_processados` do `public` para `mensageria` (sem cópia), apaga do `public` o histórico e a função do
+    núcleo antigo e troca o histórico de cada contexto pela `Inicial`. Nenhuma linha dos módulos é tocada.
+  - **Banco desatualizado** (qualquer outro histórico, ou um contexto vazio misturado com outros): a API não sobe, e a
+    mensagem lista cada contexto com o estado, as migrations aplicadas e as esperadas. Nada é alterado; o banco precisa
+    primeiro chegar à main anterior à spec 024.
+  - `has-pending-model-changes` precisa ficar limpo em todos os contextos (`MensageriaDbContext`, `IdentidadeDbContext`,
     `ContasDbContext`, `TransferenciasDbContext`, `CartoesDbContext`, `CobrancasDbContext` e `NotificacoesDbContext`).
   - Para trocar uma chave estrangeira por uma referência sem chave (como a origem do lançamento, spec 019), use
     expandir e contrair, um commit por fase: (1) coluna nova preenchida pela migration; (2) código grava nos dois
     formatos e lê da nova; (3) código para de gravar na antiga, com a restrição nova no lugar da antiga; (4) a
-    coluna e a chave antigas saem. Um teste de migração por fase confere dados e `Down`. Se a tabela for imutável,
+    coluna e a chave antigas saem. Um teste de migração por fase confere dados e `Down`. O teste
+    `MigracaoBancoTests` compara o banco vazio migrado com o banco da main (`Migracao/BancoNaMain.sql`, congelado)
+    migrado; uma diferença de estrutura se corrige no código, nunca no script. Se a tabela for imutável,
     o `.sql` do preenchimento desliga o trigger só durante o `UPDATE`, dentro da transação da migration.
 - **Regras de fronteira (MOD-01 a MOD-07)** ficam em `tests/Bank.ArchitectureTests/Modulos/` e valem
   para todo namespace `Bank.Modulos.<Nome>`, sem configuração por módulo. As regras proíbem:
   - módulo usar algo de outro fora do contrato público, ou a persistência de outro;
-  - módulo depender do núcleo antigo;
+  - módulo depender de um host ou do bloco de mensageria;
   - módulo ferir as camadas do Princípio II;
-  - Shared Kernel depender de módulos ou frameworks (a web comum pode usar ASP.NET Core);
-  - host ou núcleo antigo usar o interno de um módulo;
+  - Shared Kernel depender de módulos ou frameworks (a web comum pode usar ASP.NET Core; a mensageria, EF Core,
+    Npgsql e RabbitMQ, mas não módulos nem hosts);
+  - host usar o interno de um módulo;
   - domínio, aplicação ou contrato usar a infraestrutura ou a web comum (endpoints podem usar a web comum).
 
   A falha lista uma linha por violação, no formato `MOD-0X <descrição>: <Origem> → <Destino>`. A tabela
@@ -240,12 +257,10 @@ definidos em [`specs/003-usuarios-carteiras`](../specs/003-usuarios-carteiras/sp
   `dotnet user-secrets` (comando acima); no Compose, `JWT_CHAVE_ASSINATURA` do `.env`, com
   um padrão só de desenvolvimento em `.env.example`.
 - **Banco**: fora de `Production`, as migrations são aplicadas automaticamente ao subir a
-  API (`Persistencia:AplicarMigracoesNaInicializacao`). Para criar uma migration:
-
-  ```bash
-  dotnet ef migrations add NomeDaMigration --project src/backend/src/Bank.Infrastructure \
-    --startup-project src/backend/src/Bank.Api --output-dir Persistencia/Migrations
-  ```
+  API (`Persistencia:AplicarMigracoesNaInicializacao`). Para criar uma migration, veja "Módulos e fronteiras",
+  acima.
+- **Cadastro**: caso de uso `RegistrarUsuario` e endpoint no módulo Identidade (spec 024), que abre a conta pelo
+  contrato de Contas (`IAberturaContas`) na mesma unidade de trabalho.
 
 - **Saldo de demonstração**: fora de `Production`, contas PF nascem com R$ 10,00 e PJ com
   R$ 0,00 (`Carteiras:SaldoInicial`); em `Production` ambos são R$ 0,00 e a API recusa subir
@@ -320,7 +335,7 @@ Definidos em [`specs/006-transferencias`](../specs/006-transferencias/spec.md) �
   em `transferencias.transferencias`, com o trigger de imutabilidade em `transferencias.impedir_alteracao_de_transferencia`.
 - **Razão**: transferências e lançamentos são imutáveis (trigger no banco) e toda carteira tem
   saldo = soma dos lançamentos. Cada lançamento guarda a origem (`tipo_origem` + `origem_id`, sem chave estrangeira;
-  spec 019), e o banco aceita uma só movimentação por origem e direção. O evento `transferencia.concluida` é gravado em `outbox_eventos`
+  spec 019), e o banco aceita uma só movimentação por origem e direção. O evento `transferencia.concluida` é gravado em `mensageria.outbox_eventos`
   na mesma transação e publicado pelo Worker (ver "Mensageria", abaixo).
 - **Abertura**: o saldo de demonstração vira um lançamento `Abertura` no cadastro; fora de
   `Production`, ao subir a API, carteiras antigas sem abertura a recebem
@@ -329,7 +344,8 @@ Definidos em [`specs/006-transferencias`](../specs/006-transferencias/spec.md) �
   (constituição v1.1.0): o de carteiras e lançamentos em
   `src/backend/src/Modulos/Contas/Bank.Modulos.Contas/Infrastructure/Persistencia/Sql/` (schema `contas`), o de
   transferências em `src/backend/src/Modulos/Transferencias/Bank.Modulos.Transferencias/Infrastructure/Persistencia/Sql/`
-  (schema `transferencias`), o restante em `src/backend/src/Bank.Infrastructure/Persistencia/Sql/`.
+  (schema `transferencias`), o do outbox em
+  `src/backend/src/SharedKernel/Bank.SharedKernel.Mensageria/Persistencia/Sql/` (schema `mensageria`).
 
 ### Cartão de crédito, cobranças, faturas e recebíveis
 
@@ -398,17 +414,17 @@ Definida em [`specs/010-mensageria-rabbitmq`](../specs/010-mensageria-rabbitmq/s
   despachante do outbox, os consumidores de notificações e o processamento diário; a API não fala com o broker. Pelo SDK:
   `dotnet run --project src/backend/src/Bank.Worker` (porta 5081), com a API já tendo aplicado
   as migrations.
-- **Publicação**: a cada 1 s o despachante reserva até 50 eventos pendentes de `outbox_eventos`
+- **Publicação**: a cada 1 s o despachante reserva até 50 eventos pendentes de `mensageria.outbox_eventos`
   (`FOR UPDATE SKIP LOCKED`), publica em `banco.eventos.topic` com `mandatory` e confirmação do
   broker e só então preenche `publicado_em`. Com o broker fora do ar, as transferências seguem
   concluindo e os eventos esperam no outbox.
 - **Consumo**: `notificacoes.transferencias.fila` e `notificacoes.cobrancas.fila` (spec 014, com as
   próprias filas de espera e DLQ); cada evento é registrado em
-  `eventos_processados` na mesma transação da notificação, então entregas duplicadas são
-  descartadas. Desde a spec 023, os consumidores do núcleo antigo (`ConsumidorNotificacoesTransferencia` e
-  `ConsumidorNotificacoesCobranca`) só conhecem a fila: a leitura e o efeito são do manipulador registrado pelo módulo
-  Notificações com o nome do consumidor, e a transação é a `IUnidadeDeTrabalho` compartilhada (ver o Shared Kernel,
-  acima).
+  `mensageria.eventos_processados` na mesma transação da notificação, então entregas duplicadas são
+  descartadas. O módulo Notificações declara as duas filas em `AssinaturasNotificacoes` (spec 024), e um único
+  `ConsumidoresDeEventos` roda um consumidor por assinatura: a leitura e o efeito são do manipulador do módulo, e a
+  transação é a `IUnidadeDeTrabalho` compartilhada (ver o Shared Kernel, acima). Os logs do consumo têm a categoria
+  `ConsumidoresDeEventos`; o consumidor aparece no campo `Consumidor` e no span `<fila> process`.
 - **Notificações** ([spec 011](../specs/011-notificacoes-auditoria/spec.md),
   [contrato](../specs/011-notificacoes-auditoria/contracts/notificacoes-auditoria.md)): cada
   transferência gera duas linhas em `notificacoes.notificacoes_auditoria`, o comprovante de envio (pagador) e
@@ -423,7 +439,7 @@ Definida em [`specs/010-mensageria-rabbitmq`](../specs/010-mensageria-rabbitmq/s
   uso de transferência concluída e cobrança paga, a verificação dos destinatários em Identidade, as métricas
   (medidor `Bank.Notificacoes`, exportado pelo Worker pelo nome de `ModuloNotificacoes`), os leitores dos dois eventos
   e os manipuladores. Sem rotas. A tabela fica no schema `notificacoes`, sem chave estrangeira; o registro dos eventos
-  processados continua no núcleo antigo, em `public.eventos_processados`.
+  processados fica no bloco de mensageria, em `mensageria.eventos_processados`.
 - **Falhas**: 3 novas tentativas pelas filas `notificacoes.transferencias.espera.{1000,2000,4000}`;
   depois, ou se a mensagem for inválida, ela vai para `notificacoes.transferencias.dlq` com os
   headers `x-tentativas`, `x-motivo`, `x-ultimo-erro` e `x-falhou-em`.
@@ -437,6 +453,10 @@ Definida em [`specs/010-mensageria-rabbitmq`](../specs/010-mensageria-rabbitmq/s
 - **Configuração** (seção `Mensageria`): `Host`, `Porta`, `VirtualHost`, `Usuario`, `Senha`,
   `IntervalosNovaTentativaMs`, `Prefetch`, `IntervaloDespachoMs`, `TamanhoLoteDespacho` e
   `TimeoutConfirmacaoMs`. No Compose, vêm das variáveis `RABBITMQ_*` do `.env`.
+- **Deploy da versão da spec 024** (converte o banco): pare o Worker, suba a API (que migra) e só então suba o Worker
+  novo. Fora dessa ordem, um Worker novo num banco não convertido (ou um antigo num banco convertido) falha nas
+  consultas do outbox; as sessões do despachante e dos consumidores se reabrem com espera crescente, os eventos ficam no
+  outbox e as mensagens na fila, e o Worker se recupera sozinho quando banco e código coincidem.
 
 ## Frontend
 

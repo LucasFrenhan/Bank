@@ -9,7 +9,7 @@ namespace Bank.Api.Modulos;
 
 /// <summary>
 /// Ponto único de registro dos módulos na API (constituição v1.3.0, Princípio VIII; specs/017-modulos-fundacao,
-/// contracts/formato-modulo.md 1.1.0). Chamado no Program depois do registro do núcleo antigo, sem mudar a ordem dele.
+/// contracts/formato-modulo.md 1.1.0). Chamado no Program depois do registro da mensageria, sem mudar a ordem dele.
 /// Incluir um módulo é uma linha em cada método:
 /// <code>
 /// servicos.AddModulo&lt;Nome&gt;(configuracao).AddModulo&lt;Nome&gt;Api(configuracao);   // em AddModulos ("Api" só se o módulo tiver)

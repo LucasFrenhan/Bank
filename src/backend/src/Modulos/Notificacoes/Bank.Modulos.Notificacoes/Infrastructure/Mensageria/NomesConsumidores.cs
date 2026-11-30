@@ -2,8 +2,8 @@ namespace Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 
 /// <summary>
 /// Nomes dos consumidores de Notificações (<c>eventos_processados.nome_consumidor</c>), usados como chave dos
-/// manipuladores keyed (specs/023-modulo-notificacoes, research R6). A topologia mantém os próprios literais; um teste
-/// compara as duas listas.
+/// manipuladores keyed (specs/023-modulo-notificacoes, research R6) e nas assinaturas de
+/// <see cref="AssinaturasNotificacoes"/> (specs/024-remover-nucleo-antigo, research R4).
 /// </summary>
 internal static class NomesConsumidores
 {
