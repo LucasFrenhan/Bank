@@ -1,10 +1,10 @@
-using Bank.Domain.Notificacoes;
+using Bank.Modulos.Notificacoes.Domain;
 using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace Bank.Infrastructure.Persistencia.Configuracoes;
+namespace Bank.Modulos.Notificacoes.Infrastructure.Persistencia.Configuracoes;
 
 /// <summary>
 /// Tabela <c>notificacoes_auditoria</c> (specs/011-notificacoes-auditoria, data-model, FR-006,

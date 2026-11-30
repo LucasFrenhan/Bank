@@ -1,10 +1,10 @@
-using Bank.Application.Abstracoes;
-using Bank.Application.Observabilidade;
-using Bank.Domain.Notificacoes;
+using Bank.Modulos.Notificacoes.Application.Abstracoes;
+using Bank.Modulos.Notificacoes.Application.Observabilidade;
+using Bank.Modulos.Notificacoes.Domain;
 using Bank.Modulos.Identidade.Contratos;
 using Microsoft.Extensions.Logging;
 
-namespace Bank.Application.Notificacoes;
+namespace Bank.Modulos.Notificacoes.Application.Notificacoes;
 
 /// <summary>
 /// Notifica pagador e recebedor de uma transferência concluída (specs/010-mensageria-rabbitmq,
@@ -14,7 +14,7 @@ namespace Bank.Application.Notificacoes;
 /// estruturado e a métrica por destinatário, sem nome, descrição nem texto (FR-023 da 010). Não há
 /// envio real: o canal é <see cref="CanalNotificacao.Simulado"/>. O envio real (e-mail, push) entra aqui.
 /// </summary>
-public sealed partial class NotificarTransferenciaConcluida(
+internal sealed partial class NotificarTransferenciaConcluida(
     MetricasNotificacoes metricas,
     INotificacoesAuditoria notificacoes,
     IConsultasIdentidade identidade,

@@ -1,12 +1,12 @@
 using System.Globalization;
 using System.Text.Json;
-using Bank.Application.Abstracoes;
+using Bank.Modulos.Notificacoes.Application.Abstracoes;
 using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
 
-namespace Bank.Infrastructure.Mensageria;
+namespace Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 
 /// <summary>
 /// Lê o contrato <c>cobranca.paga</c> v1 (specs/014-cartao-credito-cobrancas, contracts/evento-cobranca-paga.md)

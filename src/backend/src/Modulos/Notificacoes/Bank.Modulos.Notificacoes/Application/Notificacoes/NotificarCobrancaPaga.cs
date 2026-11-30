@@ -1,17 +1,17 @@
-using Bank.Application.Abstracoes;
-using Bank.Application.Observabilidade;
-using Bank.Domain.Notificacoes;
+using Bank.Modulos.Notificacoes.Application.Abstracoes;
+using Bank.Modulos.Notificacoes.Application.Observabilidade;
+using Bank.Modulos.Notificacoes.Domain;
 using Bank.Modulos.Identidade.Contratos;
 using Microsoft.Extensions.Logging;
 
-namespace Bank.Application.Notificacoes;
+namespace Bank.Modulos.Notificacoes.Application.Notificacoes;
 
 /// <summary>
 /// Notifica pagador e lojista de uma cobrança paga (specs/014-cartao-credito-cobrancas, US7; FR-035), com as
 /// mesmas garantias de <see cref="NotificarTransferenciaConcluida"/>: grava na transação do consumidor, e log e
 /// métrica saem sem nome nem dados de cartão.
 /// </summary>
-public sealed partial class NotificarCobrancaPaga(
+internal sealed partial class NotificarCobrancaPaga(
     MetricasNotificacoes metricas,
     INotificacoesAuditoria notificacoes,
     IConsultasIdentidade identidade,

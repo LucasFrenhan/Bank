@@ -1,8 +1,8 @@
-using Bank.Application.Abstracoes;
+using Bank.Modulos.Notificacoes.Application.Abstracoes;
 using Bank.Modulos.Cobrancas.Contratos;
 using Bank.SharedKernel.Aplicacao;
 
-namespace Bank.Infrastructure.Mensageria;
+namespace Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 
 /// <summary>
 /// Manipulador do consumidor <c>notificacoes-cobrancas</c> (specs/023-modulo-notificacoes, research R6): lê

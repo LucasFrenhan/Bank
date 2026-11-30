@@ -1,9 +1,9 @@
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Notificacoes;
+namespace Bank.Modulos.Notificacoes.Domain;
 
 /// <summary>Identificador de uma <see cref="NotificacaoAuditoria"/>.</summary>
-public readonly record struct NotificacaoAuditoriaId(Guid Valor) : IIdentificador<NotificacaoAuditoriaId>
+internal readonly record struct NotificacaoAuditoriaId(Guid Valor) : IIdentificador<NotificacaoAuditoriaId>
 {
     public static NotificacaoAuditoriaId De(Guid valor) => new(valor);
 

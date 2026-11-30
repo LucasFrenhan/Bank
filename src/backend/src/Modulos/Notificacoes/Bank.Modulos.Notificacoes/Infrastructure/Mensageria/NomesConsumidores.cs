@@ -1,4 +1,4 @@
-namespace Bank.Infrastructure.Mensageria;
+namespace Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 
 /// <summary>
 /// Nomes dos consumidores de Notificações (<c>eventos_processados.nome_consumidor</c>), usados como chave dos

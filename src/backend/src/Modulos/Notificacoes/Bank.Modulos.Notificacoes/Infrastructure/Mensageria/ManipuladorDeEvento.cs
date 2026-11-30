@@ -1,6 +1,6 @@
 using Bank.SharedKernel.Aplicacao;
 
-namespace Bank.Infrastructure.Mensageria;
+namespace Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 
 /// <summary>
 /// Base dos manipuladores de eventos de Notificações (specs/023-modulo-notificacoes, research R6): converte a

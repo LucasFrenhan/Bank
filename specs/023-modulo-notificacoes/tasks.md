@@ -195,29 +195,29 @@ mudança de asserção.
 `NotificacoesDbContext` ainda em `public` (research R6 a R11). **Commit intermediário**: hosts e
 testes ainda não compilam (religados na Phase 5).
 
-- [ ] T015 [US1] Criar `mnc/Bank.Modulos.Notificacoes.Contratos.csproj` no padrão do contrato de
+- [X] T015 [US1] Criar `mnc/Bank.Modulos.Notificacoes.Contratos.csproj` no padrão do contrato de
   Cobranças (só `Bank.SharedKernel`, sem pacotes; MOD-04) e `mnc/ContratosNotificacoesAssemblyMarker.cs`
   (`public static class`, sem membros; research R7). Nenhum tipo de negócio (FR-010).
-- [ ] T016 [US1] Criar `mno/Bank.Modulos.Notificacoes.csproj` no padrão de `mco/Bank.Modulos.Cobrancas.csproj`
+- [X] T016 [US1] Criar `mno/Bank.Modulos.Notificacoes.csproj` no padrão de `mco/Bank.Modulos.Cobrancas.csproj`
   (research R14):
   - referências: contrato de Notificações, contratos de Identidade, Transferências e Cobranças,
     `Bank.SharedKernel` e `Bank.SharedKernel.Infrastructure`; `FrameworkReference`
     `Microsoft.AspNetCore.App`; pacotes EF Core já usados pelos módulos; nenhum pacote novo;
   - `InternalsVisibleTo` para `Bank.UnitTests`, `Bank.IntegrationTests`, `Bank.ArchitectureTests` e
     `DynamicProxyGenAssembly2`.
-- [ ] T017 [US1] Incluir os dois projetos em `back/Bank.slnx` e os `COPY` dos `.csproj` em
+- [X] T017 [US1] Incluir os dois projetos em `back/Bank.slnx` e os `COPY` dos `.csproj` em
   `back/Dockerfile`; referenciar o módulo em `api/Bank.Api.csproj`, `wrk/Bank.Worker.csproj` e nos três
   projetos de teste.
-- [ ] T018 [US1] Criar `mno/ModuloNotificacoes.cs` (única classe pública do módulo) com
+- [X] T018 [US1] Criar `mno/ModuloNotificacoes.cs` (única classe pública do módulo) com
   `AddModuloNotificacoes`, `AddModuloNotificacoesApi`, `AddModuloNotificacoesWorker` e
   `public const string NomeMedidor = "Bank.Notificacoes"`; sem `MapModuloNotificacoes` (FR-002).
-- [ ] T019 [US1] Acrescentar a linha de Notificações **depois da de Cobranças** em
+- [X] T019 [US1] Acrescentar a linha de Notificações **depois da de Cobranças** em
   `api/Modulos/RegistroModulos.cs` (`AddModuloNotificacoes().AddModuloNotificacoesApi()`) e
   `wrk/Modulos/RegistroModulos.cs` (`AddModuloNotificacoes().AddModuloNotificacoesWorker()`) (research R10).
-- [ ] T020 [US1] `git mv` do domínio para `mno/Domain/`:
+- [X] T020 [US1] `git mv` do domínio para `mno/Domain/`:
   `dom/Notificacoes/{NotificacaoAuditoria,NotificacaoAuditoriaId,TipoNotificacao,CanalNotificacao}.cs`.
   `Bank.Domain` fica só com `DomainAssemblyMarker` (não remover o projeto; FR-018).
-- [ ] T021 [US1] `git mv` da aplicação para `mno/Application/` (research R8):
+- [X] T021 [US1] `git mv` da aplicação para `mno/Application/` (research R8):
   - `app/Notificacoes/{NotificarTransferenciaConcluida,NotificarCobrancaPaga,DestinatariosNotificacao}.cs`
     → `mno/Application/Notificacoes/`;
   - `app/Abstracoes/{INotificadorTransferencia,INotificadorCobranca,INotificacoesAuditoria}.cs`
@@ -227,11 +227,11 @@ testes ainda não compilam (religados na Phase 5).
     e dimensão `papel`;
   - `DestinatariosNotificacao` continua usando `IConsultasIdentidade.ObterTitularesAsync`, com a mesma
     exceção para destinatário inexistente (FR-009).
-- [ ] T022 [US1] `git mv` da mensageria do contexto para `mno/Infrastructure/Mensageria/`:
+- [X] T022 [US1] `git mv` da mensageria do contexto para `mno/Infrastructure/Mensageria/`:
   `msg/{LeitorTransferenciaConcluida,LeitorCobrancaPaga,ManipuladorDeEvento,ManipuladorTransferenciaConcluida,ManipuladorCobrancaPaga}.cs`
   (com `LeituraMensagem<T>`) e `msg/NomesConsumidores.cs`. A `TopologiaMensageria` do núcleo mantém os
   seus literais (comparados na T028).
-- [ ] T023 [US1] Persistência no módulo (research R9):
+- [X] T023 [US1] Persistência no módulo (research R9):
   - `git mv infra/Persistencia/Configuracoes/NotificacaoAuditoriaConfiguracao.cs mno/Infrastructure/Persistencia/Configuracoes/`
     sem mudar tabela `notificacoes_auditoria`, colunas, PK `pk_notificacoes_auditoria`, checks
     `ck_notificacoes_auditoria_tipo` (`comprovante_envio`, `aviso_credito`, `comprovante_cobranca`,
@@ -245,14 +245,14 @@ testes ainda não compilam (religados na Phase 5).
     `notificacoes.__EFMigrationsHistory`);
   - criar `MigracoesNotificacoesNaInicializacao` (lê `Persistencia:AplicarMigracoesNaInicializacao`), no
     padrão de `MigracoesCobrancasNaInicializacao`.
-- [ ] T024 [US1] Preencher `mno/ModuloNotificacoes.cs` (research R10):
+- [X] T024 [US1] Preencher `mno/ModuloNotificacoes.cs` (research R10):
   - `AddModuloNotificacoes`: `AddBancoCompartilhado`, `AddContextoDeDados<NotificacoesDbContext>` e
     `INotificacoesAuditoria`;
   - `AddModuloNotificacoesApi`: só `MigracoesNotificacoesNaInicializacao`;
   - `AddModuloNotificacoesWorker`: `TimeProvider`, `MetricasNotificacoes`, os dois casos de uso,
     `DestinatariosNotificacao` e os manipuladores keyed `notificacoes-transferencias` e
     `notificacoes-cobrancas`.
-- [ ] T025 [US1] Núcleo antigo sem Notificações:
+- [X] T025 [US1] Núcleo antigo sem Notificações:
   - `infra/Persistencia/BankDbContext.cs`: sem o `DbSet`, a configuração e o conversor de
     `NotificacaoAuditoriaId`; sem o de `UsuarioId` se não sobrar uso (R9);
   - `infra/DependencyInjection.cs`: sem `INotificacoesAuditoria` e sem os manipuladores da T011
@@ -260,12 +260,12 @@ testes ainda não compilam (religados na Phase 5).
   - `app/DependencyInjection.cs`: sem `AddNotificacoes`;
   - `app/Bank.Application.csproj` e `infra/Bank.Infrastructure.csproj`: tirar as referências aos
     contratos de Transferências e Cobranças se não sobrar uso (R14).
-- [ ] T026 [US1] Migrations:
+- [X] T026 [US1] Migrations:
   - núcleo: `RemoverNotificacoesDoNucleo` (`BankDbContext`), **editada** para `Up` e `Down` vazios (sem
     `DropTable`; research R12);
   - módulo: `LinhaDeBase` (`NotificacoesDbContext`, em `mno/Infrastructure/Persistencia/Migrations/`) com
     `Up` e `Down` vazios, classe `internal`.
-- [ ] T027 [US1] Commit intermediário `refactor(notificacoes): Notificações como módulo` (o build dos
+- [X] T027 [US1] Commit intermediário `refactor(notificacoes): Notificações como módulo` (o build dos
   hosts e testes volta na Phase 5; o projeto do módulo compila sozinho:
   `dotnet build back/src/Modulos/Notificacoes/Bank.Modulos.Notificacoes -warnaserror`).
 

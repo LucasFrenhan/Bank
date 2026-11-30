@@ -2,7 +2,7 @@ using System.Globalization;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
-namespace Bank.Domain.Notificacoes;
+namespace Bank.Modulos.Notificacoes.Domain;
 
 /// <summary>
 /// Registro imutável de uma notificação de transferência gerada para um titular
@@ -11,7 +11,7 @@ namespace Bank.Domain.Notificacoes;
 /// de crédito (recebedor). O texto leva o valor e, quando o evento traz, o nome da outra parte;
 /// nunca a descrição da transferência.
 /// </summary>
-public sealed class NotificacaoAuditoria
+internal sealed class NotificacaoAuditoria
 {
     public const int TamanhoMaximoMensagem = 500;
     public const int TamanhoMaximoTipo = 30;

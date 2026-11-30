@@ -1,11 +1,11 @@
 using System.Text.Json;
-using Bank.Application.Abstracoes;
+using Bank.Modulos.Notificacoes.Application.Abstracoes;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Transferencias.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
 
-namespace Bank.Infrastructure.Mensageria;
+namespace Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 
 /// <summary>Resultado da leitura de uma mensagem: válida (com o conteúdo) ou inválida (com o motivo).</summary>
 internal sealed record LeituraMensagem<T>(T? Conteudo, Guid? EventoId, string? Erro)

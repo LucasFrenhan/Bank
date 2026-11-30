@@ -13,6 +13,7 @@
     <ProjectReference Include="..\Modulos\Transferencias\Bank.Modulos.Transferencias\Bank.Modulos.Transferencias.csproj" />
     <ProjectReference Include="..\Modulos\Cartoes\Bank.Modulos.Cartoes\Bank.Modulos.Cartoes.csproj" />
     <ProjectReference Include="..\Modulos\Cobrancas\Bank.Modulos.Cobrancas\Bank.Modulos.Cobrancas.csproj" />
+    <ProjectReference Include="..\Modulos\Notificacoes\Bank.Modulos.Notificacoes\Bank.Modulos.Notificacoes.csproj" />
     <ProjectReference Include="..\SharedKernel\Bank.SharedKernel.Web\Bank.SharedKernel.Web.csproj" />
   </ItemGroup>
   <ItemGroup>

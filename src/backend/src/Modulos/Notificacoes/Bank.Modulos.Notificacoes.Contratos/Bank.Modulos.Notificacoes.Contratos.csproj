@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Contrato público do módulo Notificações (constituição, Princípio VIII; specs/023-modulo-notificacoes,
+    contracts/contrato-publico-notificacoes.md): vazio até a #71, só o marcador do assembly. Só a BCL e o Shared Kernel
+    puro, sem pacotes (regra MOD-04 de .Contratos).
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\SharedKernel\Bank.SharedKernel\Bank.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

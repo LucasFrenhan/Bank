@@ -1,4 +1,3 @@
-using Bank.Application.Abstracoes;
 using Bank.Infrastructure.Mensageria;
 using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Contratos;
@@ -40,7 +39,6 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         // Gravação no outbox para os módulos, na transação compartilhada (specs/020-modulo-transferencias, research R4).
         services.AddScoped<ISaidaDeEventos, SaidaDeEventosOutbox>();
-        services.AddScoped<INotificacoesAuditoria, NotificacoesAuditoriaRepositorio>(); // spec 011, R2
 
         return services;
     }
@@ -64,9 +62,6 @@ public static class DependencyInjection
         services.AddHostedService<DespachanteOutbox>();
         services.AddHostedService<ConsumidorNotificacoesTransferencia>();
         services.AddHostedService<ConsumidorNotificacoesCobranca>(); // spec 014, US7
-        // Manipuladores keyed pelo nome do consumidor (specs/023-modulo-notificacoes, research R4).
-        services.AddKeyedScoped<IManipuladorDeEventos, ManipuladorTransferenciaConcluida>(NomesConsumidores.Transferencias);
-        services.AddKeyedScoped<IManipuladorDeEventos, ManipuladorCobrancaPaga>(NomesConsumidores.Cobrancas);
 
         return services;
     }

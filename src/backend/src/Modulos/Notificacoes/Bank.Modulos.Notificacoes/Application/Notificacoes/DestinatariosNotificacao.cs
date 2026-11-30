@@ -1,6 +1,6 @@
 using Bank.Modulos.Identidade.Contratos;
 
-namespace Bank.Application.Notificacoes;
+namespace Bank.Modulos.Notificacoes.Application.Notificacoes;
 
 /// <summary>
 /// Destinatários de uma notificação precisam existir em Identidade (specs/011-notificacoes-auditoria, FR-006). Antes da

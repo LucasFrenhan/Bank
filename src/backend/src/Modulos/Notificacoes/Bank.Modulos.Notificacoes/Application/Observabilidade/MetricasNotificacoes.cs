@@ -1,14 +1,14 @@
 using System.Diagnostics.Metrics;
 
-namespace Bank.Application.Observabilidade;
+namespace Bank.Modulos.Notificacoes.Application.Observabilidade;
 
 /// <summary>
 /// Métricas das notificações (specs/010-mensageria-rabbitmq, research R10). As tags nunca carregam
 /// dados pessoais nem identificadores.
 /// </summary>
-public sealed class MetricasNotificacoes
+internal sealed class MetricasNotificacoes
 {
-    public const string NomeMeter = "Bank.Notificacoes";
+    public const string NomeMeter = ModuloNotificacoes.NomeMedidor;
     public const string NomeEnviadas = "bank.notificacoes.enviadas";
 
     private readonly Counter<long> _enviadas;

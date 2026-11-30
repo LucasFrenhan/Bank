@@ -22,6 +22,8 @@ COPY src/Modulos/Cartoes/Bank.Modulos.Cartoes.Contratos/Bank.Modulos.Cartoes.Con
 COPY src/Modulos/Cartoes/Bank.Modulos.Cartoes/Bank.Modulos.Cartoes.csproj src/Modulos/Cartoes/Bank.Modulos.Cartoes/
 COPY src/Modulos/Cobrancas/Bank.Modulos.Cobrancas.Contratos/Bank.Modulos.Cobrancas.Contratos.csproj src/Modulos/Cobrancas/Bank.Modulos.Cobrancas.Contratos/
 COPY src/Modulos/Cobrancas/Bank.Modulos.Cobrancas/Bank.Modulos.Cobrancas.csproj src/Modulos/Cobrancas/Bank.Modulos.Cobrancas/
+COPY src/Modulos/Notificacoes/Bank.Modulos.Notificacoes.Contratos/Bank.Modulos.Notificacoes.Contratos.csproj src/Modulos/Notificacoes/Bank.Modulos.Notificacoes.Contratos/
+COPY src/Modulos/Notificacoes/Bank.Modulos.Notificacoes/Bank.Modulos.Notificacoes.csproj src/Modulos/Notificacoes/Bank.Modulos.Notificacoes/
 COPY src/Bank.Domain/Bank.Domain.csproj src/Bank.Domain/
 COPY src/Bank.Application/Bank.Application.csproj src/Bank.Application/
 COPY src/Bank.Infrastructure/Bank.Infrastructure.csproj src/Bank.Infrastructure/
