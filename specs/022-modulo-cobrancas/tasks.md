@@ -395,11 +395,11 @@ fronteira passa com a lista vazia.
 
 ## Phase 7: Polish & Cross-Cutting Concerns — etapa 5
 
-- [ ] T047 [P] `docs/desenvolvimento.md`, seção de módulos: Cobranças e o contrato público
+- [X] T047 [P] `docs/desenvolvimento.md`, seção de módulos: Cobranças e o contrato público
   (`CobrancaId`, `CobrancaPagaV1`), o evento pela `ISaidaDeEventos`, a rotina de liquidação no
   módulo, o medidor `Bank.Cartoes` herdado (research R10), a avaliação da RN-03 (FR-011) e o schema
   `cobrancas`; o núcleo antigo restante (só Notificações, #61).
-- [ ] T048 Seguir o [quickstart.md](quickstart.md), passos 5 e 6:
+- [X] T048 Seguir o [quickstart.md](quickstart.md), passos 5 e 6:
   - OpenAPI normalizado igual ao `openapi-main.json`;
   - `npm --prefix src/frontend run api:tipos` sem mudança em `fe/src/api/schema.d.ts` (ou só na posição
     dos blocos de `/api/v1/cobrancas` e `/api/v1/recebiveis`; commit `chore(frontend): …` se mudar);
@@ -409,12 +409,12 @@ fronteira passa com a lista vazia.
     `bank.recebiveis.antecipados` no medidor `Bank.Cartoes` (complementa a T038);
   - pagar uma cobrança no Compose e conferir na fila `notificacoes.cobrancas.fila` o mesmo corpo e
     cabeçalhos e as duas notificações gravadas.
-- [ ] T049 Banco populado (quickstart, passo 4): Compose da `main` com cobranças emitida, paga, cancelada
+- [X] T049 Banco populado (quickstart, passo 4): Compose da `main` com cobranças emitida, paga, cancelada
   e recebível antecipado; subir a branch sobre o mesmo volume e conferir schema, FKs, histórico e o
   reenvio do pagamento e da antecipação com as chaves guardadas.
-- [ ] T050 Testes e2e (quickstart, passo 7): `recebiveis.spec.ts` e `telasCartao.spec.ts` verdes sem
+- [X] T050 Testes e2e (quickstart, passo 7): `recebiveis.spec.ts` e `telasCartao.spec.ts` verdes sem
   mudança.
-- [ ] T051 Fechamento:
+- [X] T051 Fechamento:
   - comentar na #67 o que foi migrado (schema, tabelas movidas, `LinhaDeBase`, histórico próprio, FK
     interna mantida, o que sobrou no `BankDbContext`: outbox, eventos processados, notificações);
   - marcar na #65 os checkboxes efetivamente concluídos;

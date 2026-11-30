@@ -106,10 +106,12 @@ Princípio VIII; issue #58). A fundação está em
 [`specs/017-modulos-fundacao`](../specs/017-modulos-fundacao/spec.md) , o primeiro módulo, **Identidade**,
 em [`specs/018-modulo-identidade`](../specs/018-modulo-identidade/spec.md), o segundo, **Contas**, em
 [`specs/019-modulo-contas`](../specs/019-modulo-contas/spec.md), o terceiro, **Transferências**, em
-[`specs/020-modulo-transferencias`](../specs/020-modulo-transferencias/spec.md), e o quarto, **Cartões**, em
-[`specs/021-modulo-cartoes`](../specs/021-modulo-cartoes/spec.md). Enquanto a migração não termina,
+[`specs/020-modulo-transferencias`](../specs/020-modulo-transferencias/spec.md), o quarto, **Cartões**, em
+[`specs/021-modulo-cartoes`](../specs/021-modulo-cartoes/spec.md), e o quinto, **Cobranças**, em
+[`specs/022-modulo-cobrancas`](../specs/022-modulo-cobrancas/spec.md). Enquanto a migração não termina,
 os projetos `Bank.Domain`, `Bank.Application` e `Bank.Infrastructure` formam o **núcleo antigo** e
-convivem com os módulos.
+convivem com os módulos. Depois da spec 022, o núcleo antigo só tem Notificações (#61): outbox, eventos processados,
+notificações, mensageria e o cadastro no host.
 
 - **Shared Kernel** (`src/backend/src/SharedKernel/`):
   - `Bank.SharedKernel` não tem nenhuma dependência e contém:
@@ -165,7 +167,10 @@ convivem com os módulos.
   consumido, a autorização e a compra) e `IConsultasCartoes` (bandeira do catálogo). O pagamento de cobrança bloqueia a
   cobrança e depois chama `AutorizarAsync`, que bloqueia o cartão; uma chave repetida aparece na confirmação como
   duplicidade reconhecida por `RestricoesCartoes.EhPagamentoDuplicado`.
-- **Dados de um módulo**: schema próprio no PostgreSQL (`identidade`, `contas`, `transferencias` e `cartoes`), `DbContext` e migrations
+  Cobranças expõe só `CobrancaId` e `CobrancaPagaV1` (o formato de `cobranca.paga`, com as opções de JSON). O
+  pagamento grava o evento pela `ISaidaDeEventos`, no mesmo commit da cobrança paga, do recebível e da compra em
+  Cartões; o consumidor de notificações (núcleo antigo, até a #61) lê o evento só pelo contrato.
+- **Dados de um módulo**: schema próprio no PostgreSQL (`identidade`, `contas`, `transferencias`, `cartoes` e `cobrancas`), `DbContext` e migrations
   na Infrastructure do módulo, com histórico em `<schema>.__EFMigrationsHistory`. O contexto é registrado por
   `AddContextoDeDados<T>` para participar da transação compartilhada. Não há chave estrangeira, join nem SQL
   entre schemas: o núcleo antigo lê dados de Identidade e de Contas pelos contratos (`IConsultasIdentidade`,
@@ -181,10 +186,10 @@ convivem com os módulos.
     As classes geradas pelo EF são `public`; troque para `internal` (o formato de módulo exige). O EF encontra
     tipos não públicos.
   - Ordem na inicialização: o núcleo antigo migra primeiro e os módulos depois (Identidade → Contas →
-    Transferências → Cartões, na ordem do `RegistroModulos`). Os serviços hospedados seguem a mesma ordem. O serviço de migrations de cada
+    Transferências → Cartões → Cobranças, na ordem do `RegistroModulos`). Os serviços hospedados seguem a mesma ordem. O serviço de migrations de cada
     módulo é registrado no `AddModulo<Nome>Api`, depois do `AddInfrastructure`.
   - `has-pending-model-changes` precisa ficar limpo em todos os contextos (`BankDbContext`, `IdentidadeDbContext`,
-    `ContasDbContext`, `TransferenciasDbContext` e `CartoesDbContext`).
+    `ContasDbContext`, `TransferenciasDbContext`, `CartoesDbContext` e `CobrancasDbContext`).
   - Para trocar uma chave estrangeira por uma referência sem chave (como a origem do lançamento, spec 019), use
     expandir e contrair, um commit por fase: (1) coluna nova preenchida pela migration; (2) código grava nos dois
     formatos e lê da nova; (3) código para de gravar na antiga, com a restrição nova no lugar da antiga; (4) a
@@ -341,13 +346,16 @@ Definidos em [`specs/014-cartao-credito-cobrancas`](../specs/014-cartao-credito-
   instâncias não duplica. Desligar: `ProcessamentoDiario:Habilitado=false`.
   São duas rotinas independentes (spec 021), cada uma com o próprio serviço hospedado sobre a
   `RotinaDiariaHospedada`: a de Cartões (lançar compras e liberar faturas, registrada pelo módulo) e a de recebíveis
-  (liquidar, no núcleo antigo). Uma não chama a outra, e a falha ou a demora de uma não afeta a outra. Cada rodada com
+  (liquidar, registrada pelo módulo Cobranças). Uma não chama a outra, e a falha ou a demora de uma não afeta a outra. Cada rodada com
   trabalho registra a própria conclusão no log, o próprio span `processamento diario` e a própria execução e duração.
 - **Dias úteis**: `CalendarioBancario` (Domain), calculado pela Páscoa; sem cadastro de feriados.
 - **Métricas**: `bank.cartoes.*`, `bank.cobrancas.*`, `bank.faturas.*`, `bank.recebiveis.*` (API) e
   `bank.processamento.*` (Worker). Cada dono emite as suas (spec 021, research R11), com os mesmos medidores
   (`Bank.Cartoes`, `Bank.Processamento`), instrumentos e tags: Cartões emite cartões, autorizações, faturas e o
-  lançamento e a liberação; o núcleo antigo emite cobranças, recebíveis e a liquidação. Duas contagens mudaram:
+  lançamento e a liberação; o módulo Cobranças emite cobranças, recebíveis e a liquidação (spec 022). O medidor
+  `Bank.Cartoes` das métricas de cobranças é herança da spec 014 e não foi renomeado, para não mudar os painéis
+  (spec 022, research R10); a API e o Worker exportam pelos nomes de `ModuloCartoes` e de `ModuloCobrancas`, e o
+  OpenTelemetry ignora o nome repetido. Duas contagens mudaram:
   - `bank.processamento.execucoes` e `bank.processamento.duracao` têm um registro por rotina com trabalho, até dois por
     rodada;
   - `bank.cobrancas.autorizacoes` conta a decisão da bandeira no momento em que ela é tomada. Na corrida de duas
@@ -357,9 +365,14 @@ Definidos em [`specs/014-cartao-credito-cobrancas`](../specs/014-cartao-credito-
   lançamento e liberação são do módulo **Cartões** (`src/backend/src/Modulos/Cartoes/`; spec 021), que mapeia
   `/api/v1/cartoes` e `/api/v1/faturas`. As seis tabelas ficam no schema `cartoes`, com os triggers de imutabilidade
   em `cartoes.impedir_alteracao_de_registro_de_cartao`. Autorizações e compras guardam a cobrança como
-  `ReferenciaCobranca`, sem chave estrangeira, e a cobrança guarda o código da bandeira, também sem chave. Cobranças,
-  recebíveis e o evento `cobranca.paga` continuam no núcleo antigo e usam Cartões só pelo contrato
-  (`Bank.Modulos.Cartoes.Contratos`).
+  `ReferenciaCobranca`, sem chave estrangeira, e a cobrança guarda o código da bandeira, também sem chave.
+- **Módulo Cobranças** (`src/backend/src/Modulos/Cobrancas/`; spec 022): emissão, código curto, consulta,
+  cancelamento, pagamento com cartão, recebíveis, antecipação e a rotina de liquidação (`ProcessarRecebiveisDoDia`,
+  `ProcessamentoRecebiveisHospedado`), com `/api/v1/cobrancas` e `/api/v1/recebiveis`. As tabelas `cobrancas` e
+  `recebiveis` ficam no schema `cobrancas`, sem trigger; a única chave estrangeira é a interna
+  `fk_recebiveis_cobrancas`. O módulo usa Identidade, Contas e Cartões só pelos contratos. O recebível continua sendo
+  criado na mesma transação do pagamento (RN-03, FR-011): cobrança e recebível são do mesmo módulo, e criá-lo por
+  evento só traria consistência eventual, sem tirar dependência entre módulos.
 
 ### Mensageria (Worker)
 

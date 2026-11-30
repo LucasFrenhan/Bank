@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-29
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: Issue #65, "Monólito modular: módulo Cobranças". O objetivo é extrair o contexto
 Cobranças (emissão, consulta por identificador e por código curto, listagem, cancelamento e
