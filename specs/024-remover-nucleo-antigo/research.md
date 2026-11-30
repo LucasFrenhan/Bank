@@ -15,7 +15,7 @@ Levantamento em `1918b2e` (merge da spec 023):
 - `Bank.Infrastructure`:
   - `Persistencia/`: `BankDbContext` (`EventoOutbox` e `EventoProcessado`, schema `public`),
     configurações das duas tabelas, `PersistenciaOptions`, `MigracoesNaInicializacao`,
-    `SqlEmbutido`, 21 migrations e o snapshot;
+    `SqlEmbutido`, 19 migrations e o snapshot;
   - `Persistencia/Sql/`: `Consultas/` (`RegistrarEventoProcessado.sql` e
     `ReservarEventosPendentes.sql`), `Migracoes/` (4 scripts de preenchimento) e `Procedures/`
     (6 scripts, todos usados só pelas migrations antigas);
@@ -28,7 +28,7 @@ Levantamento em `1918b2e` (merge da spec 023):
   `Bank.Api/Endpoints/AutenticacaoEndpoints.cs`; o Worker chama `AddPersistencia().AddMensageria()`
   e usa `EstadoMensageria` (saúde) e `TelemetriaMensageria.Nome` (exportação).
 - Objetos de banco no `public` na `main`: `outbox_eventos`, `eventos_processados`, o histórico
-  `__EFMigrationsHistory` (21 linhas) e a função `impedir_alteracao_de_registro_imutavel()`, sem
+  `__EFMigrationsHistory` (19 linhas) e a função `impedir_alteracao_de_registro_imutavel()`, sem
   nenhum trigger que a use.
 - Testes: 13 arquivos de integração, 13 de unidade e 6 de arquitetura citam o núcleo antigo
   (lista no plano).
@@ -218,7 +218,7 @@ Saem os `.sql` usados só pelas migrations antigas:
 `LancamentosDeAberturaNaInicializacao` (Contas) continua igual.
 
 **Motivo**: as linhas de base de hoje não criam nada (R1 da spec 018 a 023), e reconstruir num
-banco vazio a sequência antiga (21 migrations do núcleo intercaladas com 12 dos módulos) exigiria
+banco vazio a sequência antiga (19 migrations do núcleo intercaladas com 12 dos módulos) exigiria
 manter o `BankDbContext` e o SQL de `public`. Uma migration por contexto, do modelo, é
 independente de qualquer outro contexto (FR-011).
 
@@ -255,7 +255,7 @@ PostgreSQL (DDL é transacional). Ele leva um banco na versão da `main` ao esta
    - **Atual**: todos os ids aplicados estão entre as migrations do assembly (hoje, `{Inicial}`;
      no futuro, podem existir pendentes);
    - **Na main**: os ids aplicados (ou os do legado) são exatamente o `historicoDaMain` do
-     contexto (para a mensageria, as 21 migrations do núcleo antigo);
+     contexto (para a mensageria, as 19 migrations do núcleo antigo);
    - **Vazio**: não há histórico próprio nem legado;
    - **Desatualizado**: qualquer outro caso.
 2. **Consistência**: só seguem dois casos. Ou todos os contextos são Vazio (banco novo), ou
@@ -350,6 +350,11 @@ lista por DI. O Worker continua sem migrar.
   Inclui estrutura, dados semeados e os sete históricos. Linhas `\restrict`/`\unrestrict` (pg_dump
   18) e `SET` de sessão incompatíveis com execução pelo Npgsql são removidos. O cabeçalho registra
   a origem, o comando e o commit.
+- **Achado da T002**: reaplicado pelo Npgsql e despejado de novo, o script dá o mesmo dump, exceto
+  o texto de 13 `CHECK … IN (…)`, que o PostgreSQL reescreve de forma equivalente na ida e volta
+  (`ANY ((ARRAY[…])::text[])` vira `ANY (ARRAY[(…)::text, …])`). A comparação de estrutura do
+  `MigracaoBancoTests` normaliza as duas formas. Na mesma conferência, o histórico do núcleo
+  antigo tem 19 migrations, e não 21 como estava no levantamento; os documentos foram corrigidos.
 - `MigracaoBancoTests` (FR-020a) com quatro testes:
   1. **Banco vazio**: migra; confere os sete schemas e que `public` não tem objeto de aplicação
      (SC-005).
@@ -476,7 +481,7 @@ restante os usa: Identidade já os referencia.
 Ao abrir o PR, um comentário na #67 registra:
 
 - o que foi para `mensageria` (2 tabelas, com linhas, índices e restrições);
-- o que saiu de `public`: o histórico com 21 linhas e a função
+- o que saiu de `public`: o histórico com 19 linhas e a função
   `impedir_alteracao_de_registro_imutavel()`;
 - que cada contexto passou a ter uma `Inicial` gerada do modelo;
 - como a conversão da `main` funciona, e que um banco desatualizado falha sem migrar;

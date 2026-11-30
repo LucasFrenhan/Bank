@@ -78,7 +78,7 @@ testes e do `back/Dockerfile` (linhas `COPY src/Bank.<X>/Bank.<X>.csproj`), e s�
 **Purpose**: reproduzir nos testes o banco na versão da `main` antes de qualquer mudança de código
 (research R9, plano etapa 1).
 
-- [ ] T001 Gerar `it/Migracao/BancoNaMain.sql` a partir do código em `1918b2e` (o HEAD atual, antes de qualquer mudança):
+- [X] T001 Gerar `it/Migracao/BancoNaMain.sql` a partir do código em `1918b2e` (o HEAD atual, antes de qualquer mudança):
   - subir um PostgreSQL 18 descartável: `docker run -d --name bank-main -e POSTGRES_PASSWORD=bank -p 55432:5432 postgres:18`;
   - migrar com a API em `Testing`
     (`dotnet run --project back/src/Bank.Api --no-launch-profile`):
@@ -97,7 +97,7 @@ testes e do `back/Dockerfile` (linhas `COPY src/Bank.<X>/Bank.<X>.csproj`), e s�
   - remover o `CREATE SCHEMA public` se o dump o tiver;
   - cabeçalho com a origem (`specs/024-remover-nucleo-antigo`, research R9), o commit `1918b2e`, o
     comando usado e o aviso "não editar à mão; congelado".
-- [ ] T002 Conferir o script: aplicar `BancoNaMain.sql` num banco vazio do mesmo contêiner pelo
+- [X] T002 Conferir o script: aplicar `BancoNaMain.sql` num banco vazio do mesmo contêiner pelo
   Npgsql (um `NpgsqlCommand` com o texto inteiro), despejar de novo com o mesmo comando e comparar
   com o original (diferença zero, exceto o cabeçalho). Incluir `Migracao/BancoNaMain.sql` como
   `<None CopyToOutputDirectory="PreserveNewest" />` em `it/Bank.IntegrationTests.csproj`. Remover o
@@ -293,7 +293,7 @@ sem mudar asserções, mais os testes novos abaixo.
 ## Phase 5: User Story 2 (parte 2) - Bloco técnico de mensageria (Priority: P1)
 
 **Goal**: o que resta de `Bank.Infrastructure` vai para `Bank.SharedKernel.Mensageria`, só como
-mudança de lugar. O `BankDbContext` vai junto, ainda em `public` e com as 21 migrations.
+mudança de lugar. O `BankDbContext` vai junto, ainda em `public` e com as 19 migrations.
 `Bank.Infrastructure` e `Bank.Domain` saem (FR-005, FR-017; research R3 e R10; plano etapa 4).
 
 **Independent Test**: suíte inteira verde, sem mudar asserções; só referências mudam.
@@ -314,7 +314,7 @@ mudança de lugar. O `BankDbContext` vai junto, ainda em `public` e com as 21 mi
 - [ ] T022 [US2] Mover o código:
   - `git mv infra/Mensageria skm/Transporte` (research R3);
   - `git mv infra/Persistencia skm/Persistencia`, com `BankDbContext`, `Configuracoes/`,
-    `Migrations/` (21 + snapshot), `Sql/`, `SqlEmbutido`, `PersistenciaOptions` e
+    `Migrations/` (19 + snapshot), `Sql/`, `SqlEmbutido`, `PersistenciaOptions` e
     `MigracoesNaInicializacao`;
   - namespaces `Bank.Infrastructure.Mensageria` → `Bank.SharedKernel.Mensageria.Transporte`
     e `Bank.Infrastructure.Persistencia` → `Bank.SharedKernel.Mensageria.Persistencia`, inclusive
@@ -531,7 +531,7 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
       - os dois `ALTER TABLE public.… SET SCHEMA mensageria`;
       - `DROP FUNCTION public.impedir_alteracao_de_registro_imutavel()`;
       - `DROP TABLE public."__EFMigrationsHistory"`;
-  - `skm/Persistencia/HistoricoDoNucleoAntigo.cs` (internal static `Ids`): os 21 ids copiados dos
+  - `skm/Persistencia/HistoricoDoNucleoAntigo.cs` (internal static `Ids`): os 19 ids copiados dos
     nomes de arquivo das migrations em `1918b2e`, de `20261117163212_CriarUsuariosECarteiras` a
     `20261130115244_RemoverNotificacoesDoNucleo`;
   - `skm/Persistencia/LegadoDoNucleoAntigo.cs` (internal sealed, `ILegadoDeMigracoes<MensageriaDbContext>`):
@@ -542,7 +542,7 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
     `AddMigracoesNaInicializacao(HistoricoDoNucleoAntigo.Ids, new LegadoDoNucleoAntigo())`;
   - remover `skm/Persistencia/MigracoesNaInicializacao.cs` e `PersistenciaOptions.cs`.
 - [ ] T042 [US3] Migrations da mensageria:
-  - `git rm` de `skm/Persistencia/Migrations/*` (21 migrations, `.Designer` e snapshot);
+  - `git rm` de `skm/Persistencia/Migrations/*` (19 migrations, `.Designer` e snapshot);
   - `git rm -r skm/Persistencia/Sql/Procedures skm/Persistencia/Sql/Migracoes/Preencher*.sql`;
   - gerar a `Inicial` do `MensageriaDbContext` (convenção de migrations, `--output-dir Persistencia/Migrations`)
     e conferir que ela só cria o schema `mensageria`, as duas tabelas, as PKs e

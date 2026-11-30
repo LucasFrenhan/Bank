@@ -40,7 +40,7 @@ Nenhum comportamento visível muda: contrato HTTP, eventos, topologia, métricas
 **Storage**: PostgreSQL 18. Novo schema `mensageria` (2 tabelas e histórico). O `public` fica sem
 objetos de aplicação. Migrations:
 
-- removidas: 21 do núcleo antigo e 12 dos módulos (`LinhaDeBase` e `MoverParaSchema…`);
+- removidas: 19 do núcleo antigo e 12 dos módulos (`LinhaDeBase` e `MoverParaSchema…`);
 - novas: 7 `Inicial`, uma por contexto (6 módulos e a mensageria);
 - conversão de banco existente feita pelo coordenador, fora das migrations (R7).
 
@@ -243,7 +243,7 @@ Cada etapa vira um commit. Build e suíte ficam verdes ao fim de cada etapa.
      casos de assinatura sem manipulador e repetida) e a suíte do Worker verdes.
 4. **Bloco de mensageria** (US2, US4):
    - projeto `Bank.SharedKernel.Mensageria` e `git mv` de `Mensageria/` e `Persistencia/`;
-   - `BankDbContext` vai junto, com as 21 migrations e ainda em `public`, para a etapa ser só
+   - `BankDbContext` vai junto, com as 19 migrations e ainda em `public`, para a etapa ser só
      mudança de lugar;
    - `RegistroMensageria` e os hosts;
    - `Bank.Infrastructure` e `Bank.Domain` removidos;

@@ -46,7 +46,7 @@ mudança; só o schema padrão do contexto muda.
 
 | Contexto | Tabela de histórico | Na `main` (antes) | Depois |
 | --- | --- | --- | --- |
-| Mensageria | `mensageria.__EFMigrationsHistory` | não existia; as 21 do núcleo em `public.__EFMigrationsHistory` | `Inicial` |
+| Mensageria | `mensageria.__EFMigrationsHistory` | não existia; as 19 do núcleo em `public.__EFMigrationsHistory` | `Inicial` |
 | Identidade | `identidade.__EFMigrationsHistory` | `LinhaDeBase`, `MoverParaSchemaIdentidade` | `Inicial` |
 | Contas | `contas.__EFMigrationsHistory` | `LinhaDeBase`, `MoverParaSchemaContas` | `Inicial` |
 | Transferências | `transferencias.__EFMigrationsHistory` | `LinhaDeBase`, `MoverParaSchemaTransferencias` | `Inicial` |
@@ -72,7 +72,7 @@ Desatualizado / misto ──► falha na partida, nada muda
 | --- | --- | --- |
 | `outbox_eventos` | tabela | movida para `mensageria` |
 | `eventos_processados` | tabela | movida para `mensageria` |
-| `__EFMigrationsHistory` | 21 linhas do núcleo antigo | removida (por `AssumirOutboxDoNucleoAntigo.sql`) |
+| `__EFMigrationsHistory` | 19 linhas do núcleo antigo | removida (por `AssumirOutboxDoNucleoAntigo.sql`) |
 | `impedir_alteracao_de_registro_imutavel()` | função sem trigger | removida |
 
 Depois da migração, `public` fica sem nenhum objeto de aplicação (SC-005). Extensões e o próprio

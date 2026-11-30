@@ -105,7 +105,7 @@ DROP FUNCTION public.impedir_alteracao_de_registro_imutavel();
 DROP TABLE public."__EFMigrationsHistory";
 ```
 
-O `historicoDaMain` da mensageria são os 21 ids do núcleo antigo
+O `historicoDaMain` da mensageria são os 19 ids do núcleo antigo
 (`HistoricoDoNucleoAntigo.Ids`). Os índices, a chave primária e as restrições acompanham as
 tabelas. Não há sequência própria (os ids são UUID).
 

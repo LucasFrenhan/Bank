@@ -25,6 +25,8 @@
   <ItemGroup>
     <!-- Recorte versionado do contrato HTTP de Identidade na main (specs/018-modulo-identidade, T056) -->
     <None Include="Contratos\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Banco congelado na versão da main anterior à spec 024 (specs/024-remover-nucleo-antigo, R9) -->
+    <None Include="Migracao\BancoNaMain.sql" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\Bank.Infrastructure\Bank.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Bank.Worker\Bank.Worker.csproj" />
   </ItemGroup>

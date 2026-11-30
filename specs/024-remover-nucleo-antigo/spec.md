@@ -36,7 +36,7 @@ O que sobrou no núcleo antigo, e que esta spec precisa resolver:
   - a mensageria técnica: conexão com o RabbitMQ, topologia, despachante do outbox, base de
     consumo com nova tentativa e DLQ, e os dois consumidores de Notificações que entregam as
     mensagens aos manipuladores do módulo;
-  - o histórico de 21 migrations do núcleo antigo, que ainda é quem cria as tabelas dos módulos
+  - o histórico de 19 migrations do núcleo antigo, que ainda é quem cria as tabelas dos módulos
     num banco vazio (as linhas de base dos módulos não criam nada) e depende de SQL antigo,
     como a função `public.impedir_alteracao_de_registro_imutavel()`, que ficou sem nenhum
     trigger;
