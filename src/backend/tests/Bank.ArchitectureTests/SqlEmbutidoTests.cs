@@ -13,12 +13,14 @@ namespace Bank.ArchitectureTests;
 /// </summary>
 public class SqlEmbutidoTests
 {
+    /// <summary>SQL do bloco de mensageria, dono do outbox (specs/024-remover-nucleo-antigo, research R3 e R7).</summary>
     public static TheoryData<string> Arquivos() =>
     [
-        "Procedures/ImpedirAlteracaoDeRegistrosImutaveis.sql",
-        "Procedures/RemoverImpedimentoDeAlteracao.sql",
-        "Procedures/ImpedirAlteracaoDeRegistrosDeCartao.sql",
-        "Procedures/RemoverImpedimentoDeRegistrosDeCartao.sql",
+        "Consultas/ExisteHistoricoDoNucleoAntigo.sql",
+        "Consultas/LerHistoricoDoNucleoAntigo.sql",
+        "Consultas/RegistrarEventoProcessado.sql",
+        "Consultas/ReservarEventosPendentes.sql",
+        "Migracoes/AssumirOutboxDoNucleoAntigo.sql",
     ];
 
     [Theory]
@@ -44,8 +46,8 @@ public class SqlEmbutidoTests
         string[] esperados =
         [
             "Consultas/BloquearCarteiras.sql", "Consultas/CarteirasSemAbertura.sql", "Consultas/InserirLancamentoDeAbertura.sql",
-            "Consultas/ObterProximoNumeroConta.sql", "Procedures/DevolverFuncaoDigitoParaPublic.sql", "Procedures/MoverFuncaoDigitoParaContas.sql",
-            "Procedures/ProtegerLancamentosEmContas.sql", "Procedures/RemoverProtecaoLancamentosEmContas.sql",
+            "Consultas/ObterProximoNumeroConta.sql", "Procedures/CriarFuncaoDigitoConta.sql", "Procedures/ProtegerLancamentosEmContas.sql",
+            "Procedures/RemoverFuncoesDeContas.sql",
         ];
 
         Assert.Equal(esperados, SqlContas.Disponiveis().Order(StringComparer.Ordinal));
@@ -56,7 +58,7 @@ public class SqlEmbutidoTests
     [Fact]
     public void ModuloTransferencias_ArquivosSqlEstaoEmbutidosEPodemSerLidos()
     {
-        string[] esperados = ["Procedures/ProtegerTransferencias.sql", "Procedures/RemoverProtecaoTransferencias.sql"];
+        string[] esperados = ["Procedures/ProtegerTransferencias.sql", "Procedures/RemoverFuncaoDeTransferencias.sql"];
 
         Assert.Equal(esperados, SqlTransferencias.Disponiveis().Order(StringComparer.Ordinal));
         Assert.All(esperados, caminho => Assert.StartsWith("-- Origem:", SqlTransferencias.Ler(caminho), StringComparison.Ordinal));
@@ -66,7 +68,7 @@ public class SqlEmbutidoTests
     [Fact]
     public void ModuloCartoes_ArquivosSqlEstaoEmbutidosEPodemSerLidos()
     {
-        string[] esperados = ["Consultas/BloquearCartao.sql", "Procedures/ProtegerRegistrosDeCartao.sql", "Procedures/RemoverProtecaoRegistrosDeCartao.sql"];
+        string[] esperados = ["Consultas/BloquearCartao.sql", "Procedures/ProtegerRegistrosDeCartao.sql", "Procedures/RemoverFuncaoDeCartoes.sql"];
 
         Assert.Equal(esperados, SqlCartoes.Disponiveis().Order(StringComparer.Ordinal));
         Assert.All(esperados, caminho => Assert.StartsWith("-- Origem:", SqlCartoes.Ler(caminho), StringComparison.Ordinal));

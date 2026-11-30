@@ -29,7 +29,7 @@ public sealed class FalhaNoLancamentoApiFactory : CartoesApiFactory
         base.ConfigureWebHost(builder);
         builder.ConfigureTestServices(services =>
         {
-            services.ConfigureDbContext<BankDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
+            services.ConfigureDbContext<MensageriaDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
             services.ConfigureDbContext<ContasDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
         });
     }
@@ -94,7 +94,7 @@ public class AtomicidadeMovimentacaoTests(FalhaNoLancamentoApiFactory factory) :
         var pagador = await CriarPfAsync(client);
         var recebedor = await CriarPfAsync(client);
         var saldos = (await SaldoAsync(client, pagador), await SaldoAsync(client, recebedor));
-        var eventos = await ContarAsync("SELECT count(*) FROM outbox_eventos");
+        var eventos = await ContarAsync("SELECT count(*) FROM mensageria.outbox_eventos");
 
         using (await ComFalhaAsync(() => TransferirAsync(client, pagador, recebedor.Documento, 1m), HttpStatusCode.InternalServerError))
         {
@@ -102,7 +102,7 @@ public class AtomicidadeMovimentacaoTests(FalhaNoLancamentoApiFactory factory) :
 
         Assert.Equal(saldos, (await SaldoAsync(client, pagador), await SaldoAsync(client, recebedor)));
         Assert.Equal(0, await ContarAsync($"SELECT count(*) FROM transferencias.transferencias WHERE carteira_origem_id = '{pagador.CarteiraId}'"));
-        Assert.Equal(eventos, await ContarAsync("SELECT count(*) FROM outbox_eventos"));
+        Assert.Equal(eventos, await ContarAsync("SELECT count(*) FROM mensageria.outbox_eventos"));
         await AssertSemMovimentoAsync(pagador.CarteiraId, recebedor.CarteiraId);
     }
 

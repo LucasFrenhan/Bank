@@ -167,7 +167,7 @@ internal sealed partial class ConsumidorEventos(
         IServiceProvider servicos, IManipuladorDeEventos manipulador, LeituraDeEvento leitura, CancellationToken cancellationToken)
     {
         var unidade = servicos.GetRequiredService<IUnidadeDeTrabalho>();
-        var contexto = servicos.GetRequiredService<BankDbContext>();
+        var contexto = servicos.GetRequiredService<MensageriaDbContext>();
         await unidade.IniciarAsync(cancellationToken);
 
         var inseridas = await contexto.Database.ExecuteSqlRawAsync(

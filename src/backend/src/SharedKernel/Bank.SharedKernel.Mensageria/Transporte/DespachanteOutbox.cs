@@ -93,7 +93,7 @@ internal sealed partial class DespachanteOutbox(
     private async Task<ResultadoLote> DespacharLoteAsync(IPublicadorConfirmado publicador, CancellationToken cancellationToken)
     {
         await using var escopo = scopeFactory.CreateAsyncScope();
-        var contexto = escopo.ServiceProvider.GetRequiredService<BankDbContext>();
+        var contexto = escopo.ServiceProvider.GetRequiredService<MensageriaDbContext>();
 
         await using var transacao = await contexto.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
         var eventos = await contexto.EventosOutbox

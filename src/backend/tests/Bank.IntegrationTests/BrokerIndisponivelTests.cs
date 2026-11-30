@@ -105,7 +105,7 @@ public class BrokerIndisponivelTests(AmbienteMensageriaExclusivo ambiente) : ICl
         // Como uma queda entre a confirmação do broker e o commit: o evento volta a ficar pendente.
         await using (var contexto = ambiente.Api.CriarContexto())
         {
-            await contexto.Database.ExecuteSqlAsync($"UPDATE outbox_eventos SET publicado_em = NULL WHERE id = {Guid.Parse(eventoId)}", Ct);
+            await contexto.Database.ExecuteSqlAsync($"UPDATE mensageria.outbox_eventos SET publicado_em = NULL WHERE id = {Guid.Parse(eventoId)}", Ct);
         }
 
         Assert.True(await BankWorkerFactory.AguardarAsync(() => worker.Somar("banco.eventos.processados", "status", "duplicado") > duplicadosAntes),

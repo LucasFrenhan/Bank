@@ -398,7 +398,7 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
 
 ### Testes primeiro
 
-- [ ] T031 [US3] Criar `it/MigracaoBancoTests.cs` (classe com `IClassFixture<AmbienteMensageria>`, cada teste num banco próprio de `PostgresCompartilhado.CriarConnectionStringAsync()`). Auxiliares:
+- [X] T031 [US3] Criar `it/MigracaoBancoTests.cs` (classe com `IClassFixture<AmbienteMensageria>`, cada teste num banco próprio de `PostgresCompartilhado.CriarConnectionStringAsync()`). Auxiliares:
   - `AplicarBancoNaMainAsync(cs)`: executa `Migracao/BancoNaMain.sql`;
   - `PopularAsync(cs)`: SQL de teste nos schemas da `main`. Insere 2 usuários (PF e PJ), as
     carteiras, os lançamentos de abertura, 1 transferência com os lançamentos, 1 cartão com
@@ -434,14 +434,14 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
     - conteúdo de `contas.bancos` e `cartoes.bandeiras`.
 
   Os testes falham até a T047.
-- [ ] T032 [US3] Teste `BancoVazio_CriaOsSeteSchemas`:
+- [X] T032 [US3] Teste `BancoVazio_CriaOsSeteSchemas`:
   - migra um banco vazio;
   - confere que os sete schemas existem e que cada `__EFMigrationsHistory` tem só a `Inicial` do
     contexto;
   - confere que `public` não tem tabela, função, sequência nem trigger: zero linhas em
     `pg_class` com `relkind in ('r','S','v','m')` e em `pg_proc` no `public`, excluindo
     extensões (SC-005).
-- [ ] T033 [US3] Teste `BancoExistente_PreservaTudoEMoveOOutbox` (FR-012, SC-004):
+- [X] T033 [US3] Teste `BancoExistente_PreservaTudoEMoveOOutbox` (FR-012, SC-004):
   - `AplicarBancoNaMainAsync` e `PopularAsync`;
   - fotografar as linhas de todas as tabelas dos seis módulos, de `public.outbox_eventos` e de
     `public.eventos_processados`, e o `last_value` de `contas.seq_numero_conta_one_bank`;
@@ -452,14 +452,14 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
   - sequência com o mesmo valor;
   - `public` vazio, como na T032;
   - cada histórico só com a `Inicial`.
-- [ ] T034 [US3] Teste `BancoExistente_EventoPendentePublicadoEDuplicadoDescartado` (US3, cenário 4):
+- [X] T034 [US3] Teste `BancoExistente_EventoPendentePublicadoEDuplicadoDescartado` (US3, cenário 4):
   - depois da T033, subir o Worker (`BankWorkerFactory`) contra o banco migrado e o RabbitMQ do
     `AmbienteMensageria`;
   - esperar `publicado_em` preenchido no evento pendente;
   - republicar na exchange o evento já processado e conferir que nenhuma notificação nova
     aparece e que `eventos_processados` continua com uma linha para ele. Reaproveitar os
     auxiliares de `ConsumoIdempotenteTests`.
-- [ ] T035 [US3] Teste `BancoDesatualizado_FalhaSemMigrar` (FR-014):
+- [X] T035 [US3] Teste `BancoDesatualizado_FalhaSemMigrar` (FR-014):
   - `AplicarBancoNaMainAsync`;
   - `DELETE FROM public."__EFMigrationsHistory" WHERE "MigrationId" LIKE '%_RemoverNotificacoesDoNucleo'`;
   - guardar `EstruturaAsync`;
@@ -469,15 +469,15 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
 
   Segundo caso, no mesmo teste ou num `[Theory]`: apagar a linha `_MoverParaSchemaNotificacoes` do
   histórico de `notificacoes`.
-- [ ] T036 [US3] Teste `BancoVazioEExistente_TemAMesmaEstrutura` (FR-013, SC-004):
+- [X] T036 [US3] Teste `BancoVazioEExistente_TemAMesmaEstrutura` (FR-013, SC-004):
   - `EstruturaAsync` do banco vazio migrado igual ao do banco existente migrado (este sem
     `PopularAsync`, para os valores de sequência coincidirem);
   - em caso de diferença, a mensagem lista os itens que só existem de um lado.
-- [ ] T037 [US3] Teste `SegundaInicializacao_NaoAplicaNada` (FR-015, US3 cenário 5): migrar duas vezes; na segunda, nenhuma linha nova em nenhum histórico e `GetPendingMigrationsAsync` vazio para os sete contextos.
+- [X] T037 [US3] Teste `SegundaInicializacao_NaoAplicaNada` (FR-015, US3 cenário 5): migrar duas vezes; na segunda, nenhuma linha nova em nenhum histórico e `GetPendingMigrationsAsync` vazio para os sete contextos.
 
 ### Implementação
 
-- [ ] T038 [US3] Criar `ski/Persistencia/MigracoesRegistro.cs` conforme o contrato:
+- [X] T038 [US3] Criar `ski/Persistencia/MigracoesRegistro.cs` conforme o contrato:
   - `AddMigracoesNaInicializacao<TContexto>(IReadOnlyCollection<string> historicoDaMain, ILegadoDeMigracoes<TContexto>? legado = null)`;
   - interface pública `ILegadoDeMigracoes<in TContexto>`, com
     `Task<IReadOnlyCollection<string>?> LerHistoricoAsync(TContexto, CancellationToken)` e
@@ -487,7 +487,7 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
   - na primeira chamada, `TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, MigracoesNaInicializacao>())`
     e `AddOptions<OpcoesMigracoes>().BindConfiguration("Persistencia")`, com a propriedade
     `AplicarMigracoesNaInicializacao`.
-- [ ] T039 [US3] Criar `ski/Persistencia/MigracoesNaInicializacao.cs` (internal sealed, `IHostedService`), com os passos do contrato:
+- [X] T039 [US3] Criar `ski/Persistencia/MigracoesNaInicializacao.cs` (internal sealed, `IHostedService`), com os passos do contrato:
   - com a opção desligada, retorna;
   - abre um escopo, a `NpgsqlConnection` do escopo e uma transação;
   - resolve cada contexto e o associa à transação (`Database.UseTransactionAsync`);
@@ -510,7 +510,7 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
   - `MigrateAsync` de cada contexto, na ordem de registro;
   - **nenhum SQL escrito à mão no coordenador** e nenhum identificador montado por string. O
     que for específico de `public` fica no legado da mensageria (T041).
-- [ ] T040 [US3] Mensageria no schema `mensageria`:
+- [X] T040 [US3] Mensageria no schema `mensageria`:
   - `git mv skm/Persistencia/BankDbContext.cs skm/Persistencia/MensageriaDbContext.cs`;
   - classe `internal sealed class MensageriaDbContext` com `public const string Schema = "mensageria"`
     e `modelBuilder.HasDefaultSchema(Schema)`;
@@ -520,7 +520,7 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
     `SaidaDeEventosOutbox`, testes);
   - nas duas consultas `skm/Persistencia/Sql/Consultas/*.sql`, qualificar `mensageria.outbox_eventos`
     e `mensageria.eventos_processados` e citar a spec 024 no cabeçalho.
-- [ ] T041 [US3] Legado do núcleo antigo na mensageria (contrato, seção "Legado da mensageria"):
+- [X] T041 [US3] Legado do núcleo antigo na mensageria (contrato, seção "Legado da mensageria"):
   - três `.sql` fixos, com cabeçalho citando a spec 024, R7, e `public` escrito literalmente:
     - `skm/Persistencia/Sql/Consultas/ExisteHistoricoDoNucleoAntigo.sql`:
       `SELECT to_regclass('public."__EFMigrationsHistory"') IS NOT NULL AS "Value"`;
@@ -541,14 +541,14 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
   - em `RegistroMensageria.AddMensageriaApi`, trocar o registro antigo por
     `AddMigracoesNaInicializacao(HistoricoDoNucleoAntigo.Ids, new LegadoDoNucleoAntigo())`;
   - remover `skm/Persistencia/MigracoesNaInicializacao.cs` e `PersistenciaOptions.cs`.
-- [ ] T042 [US3] Migrations da mensageria:
+- [X] T042 [US3] Migrations da mensageria:
   - `git rm` de `skm/Persistencia/Migrations/*` (19 migrations, `.Designer` e snapshot);
   - `git rm -r skm/Persistencia/Sql/Procedures skm/Persistencia/Sql/Migracoes/Preencher*.sql`;
   - gerar a `Inicial` do `MensageriaDbContext` (convenção de migrations, `--output-dir Persistencia/Migrations`)
     e conferir que ela só cria o schema `mensageria`, as duas tabelas, as PKs e
     `ix_outbox_eventos_pendentes` com o filtro.
-- [ ] T043 [P] [US3] Identidade: `git rm` de `mid/Infrastructure/Persistencia/Migrations/*`, gerar `Inicial` do `IdentidadeDbContext` e criar `mid/Infrastructure/Persistencia/Migrations/HistoricoDaMain.cs` (internal static) com `["20261128205743_LinhaDeBase", "20261128211622_MoverParaSchemaIdentidade"]`. Em `ModuloIdentidade.AddModuloIdentidadeApi`, trocar `AddHostedService<MigracoesIdentidadeNaInicializacao>()` e as opções por `AddMigracoesNaInicializacao<IdentidadeDbContext>(HistoricoDaMain.Ids)`, e `git rm` de `MigracoesIdentidadeNaInicializacao.cs`.
-- [ ] T044 [P] [US3] Contas:
+- [X] T043 [P] [US3] Identidade: `git rm` de `mid/Infrastructure/Persistencia/Migrations/*`, gerar `Inicial` do `IdentidadeDbContext` e criar `mid/Infrastructure/Persistencia/Migrations/HistoricoDaMain.cs` (internal static) com `["20261128205743_LinhaDeBase", "20261128211622_MoverParaSchemaIdentidade"]`. Em `ModuloIdentidade.AddModuloIdentidadeApi`, trocar `AddHostedService<MigracoesIdentidadeNaInicializacao>()` e as opções por `AddMigracoesNaInicializacao<IdentidadeDbContext>(HistoricoDaMain.Ids)`, e `git rm` de `MigracoesIdentidadeNaInicializacao.cs`.
+- [X] T044 [P] [US3] Contas:
   - `git rm` de `mct/Infrastructure/Persistencia/Migrations/*`;
   - `HistoricoDaMain` com `["20261129033410_LinhaDeBase", "20261129051451_MoverParaSchemaContas"]`;
   - criar `mct/Infrastructure/Persistencia/Sql/Procedures/CriarFuncaoDigitoConta.sql`: a função
@@ -567,14 +567,14 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
     `PersistenciaContasOptions` fica só com `CriarLancamentosDeAberturaNaInicializacao`;
   - `git rm` de `MigracoesContasNaInicializacao.cs` (a classe de opções vai para o arquivo de
     `LancamentosDeAberturaNaInicializacao`, se morar no arquivo removido).
-- [ ] T045 [P] [US3] Transferências:
+- [X] T045 [P] [US3] Transferências:
   - `git rm` das migrations;
   - `HistoricoDaMain` `["20261129144200_LinhaDeBase", "20261129144940_MoverParaSchemaTransferencias"]`;
   - `git rm` de `RemoverProtecaoTransferencias.sql`;
   - gerar `Inicial` e acrescentar no fim do `Up` o `ProtegerTransferencias.sql`, e no `Down` o
     `DROP FUNCTION` correspondente;
   - registro pelo coordenador e `git rm` de `MigracoesTransferenciasNaInicializacao.cs`.
-- [ ] T046 [P] [US3] Cartões, Cobranças e Notificações, no mesmo molde:
+- [X] T046 [P] [US3] Cartões, Cobranças e Notificações, no mesmo molde:
   - Cartões: `HistoricoDaMain` `["20261129174617_LinhaDeBase", "20261129175413_MoverParaSchemaCartoes"]`,
     `git rm` de `RemoverProtecaoRegistrosDeCartao.sql` e `ProtegerRegistrosDeCartao.sql` no fim do
     `Up`;
@@ -582,8 +582,8 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
   - Notificações: `["20261130115249_LinhaDeBase", "20261130115915_MoverParaSchemaNotificacoes"]`;
   - nos três, `git rm` do `Migracoes<X>NaInicializacao.cs` e das opções de persistência do
     módulo, se ficarem sem uso, e registro pelo coordenador.
-- [ ] T047 [US3] Conferir a ordem de registro na API: `AddMensageriaApi` antes de `AddModulos`. Os módulos na ordem de `api/Modulos/RegistroModulos.cs`. Rodar `dotnet ef migrations has-pending-model-changes` nos sete contextos (zero pendências). Rodar a T031 a T037: se a comparação de estrutura mostrar diferenças, corrigir na `Inicial` ou no `.sql` do contexto até zerar. Nunca editar `BancoNaMain.sql` (nomes de índice, padrões, corpo de função, ordem de colunas ignorada pela comparação).
-- [ ] T048 [P] [US3] Testes de integração com o schema novo:
+- [X] T047 [US3] Conferir a ordem de registro na API: `AddMensageriaApi` antes de `AddModulos`. Os módulos na ordem de `api/Modulos/RegistroModulos.cs`. Rodar `dotnet ef migrations has-pending-model-changes` nos sete contextos (zero pendências). Rodar a T031 a T037: se a comparação de estrutura mostrar diferenças, corrigir na `Inicial` ou no `.sql` do contexto até zerar. Nunca editar `BancoNaMain.sql` (nomes de índice, padrões, corpo de função, ordem de colunas ignorada pela comparação).
+- [X] T048 [P] [US3] Testes de integração com o schema novo:
   - `BankDbContext` → `MensageriaDbContext` em `BankApiFactory` (`CriarContexto`),
     `AtomicidadeCadastroTests`, `AtomicidadeMovimentacaoTests`, `NotificacoesAuditoriaTests` e
     `ProcessamentoDiarioTests`;
@@ -593,11 +593,11 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
     mostrar;
   - os testes que migravam o banco chamando `MigrateAsync` de um contexto passam a usar o mesmo
     auxiliar `MigrarAsync` da T031, movido para `it/Migracao/MigracoesDeTeste.cs`.
-- [ ] T049 [US3] Remover os testes das migrations antigas (research R9), depois de conferir, para cada asserção de estado final, um equivalente em `MigracaoBancoTests`, `DadosBancariosRestricoesTests`, `RestricoesCartoesTests` (restante) ou `RazaoEImutabilidadeTests`. O que faltar vai para `MigracaoBancoTests` antes da remoção. Arquivos:
+- [X] T049 [US3] Remover os testes das migrations antigas (research R9), depois de conferir, para cada asserção de estado final, um equivalente em `MigracaoBancoTests`, `DadosBancariosRestricoesTests`, `RestricoesCartoesTests` (restante) ou `RazaoEImutabilidadeTests`. O que faltar vai para `MigracaoBancoTests` antes da remoção. Arquivos:
   - `git rm it/MigracaoIdentidadeTests.cs it/MigracaoContasTests.cs it/MigracaoTransferenciasTests.cs it/MigracaoCartoesTests.cs it/MigracaoCobrancasTests.cs it/MigracaoNotificacoesTests.cs it/MigracaoOrigemLancamentoTests.cs it/CodigoCobrancaMigracaoTests.cs it/DadosBancariosMigracaoTests.cs it/ScriptsDadosBancariosTests.cs`;
   - remover de `it/RestricoesCartoesTests.cs` o teste `DownEUp_PreservamOsDadosAnteriores` e os
     auxiliares que só ele usa.
-- [ ] T050 [US3] Rodar build com `-warnaserror` e a suíte inteira. Commit `feat(migracoes): uma migration por contexto e outbox no schema mensageria`.
+- [X] T050 [US3] Rodar build com `-warnaserror` e a suíte inteira. Commit `feat(migracoes): uma migration por contexto e outbox no schema mensageria`.
 
 **Checkpoint**: banco vazio, banco existente e banco desatualizado cobertos; `public` vazio.
 

@@ -88,7 +88,7 @@ public class IdentificadoresTipadosTests
         // specs/022-modulo-cobrancas, R7; specs/023-modulo-notificacoes, R9).
         using DbContext contexto = nome switch
         {
-            "Bank" => new BankDbContext(new DbContextOptionsBuilder<BankDbContext>().UseNpgsql("Host=localhost").Options),
+            "Bank" => new MensageriaDbContext(new DbContextOptionsBuilder<MensageriaDbContext>().UseNpgsql("Host=localhost").Options),
             "Identidade" => new Bank.Modulos.Identidade.Infrastructure.Persistencia.IdentidadeDbContext(
                 new DbContextOptionsBuilder<Bank.Modulos.Identidade.Infrastructure.Persistencia.IdentidadeDbContext>().UseNpgsql("Host=localhost").Options),
             "Cartoes" => new Bank.Modulos.Cartoes.Infrastructure.Persistencia.CartoesDbContext(

@@ -9,12 +9,22 @@ using Npgsql;
 
 namespace Bank.Modulos.Contas.Infrastructure.Persistencia;
 
+/// <summary>Opções de inicialização do banco lidas por Contas (seção <c>Persistencia</c>; as migrations são do coordenador comum,
+/// specs/024-remover-nucleo-antigo, research R8).</summary>
+internal sealed class PersistenciaContasOptions
+{
+    public const string Secao = "Persistencia";
+
+    /// <summary>Cria o lançamento de abertura das carteiras anteriores ao razão (spec 006, FR-016; só fora de Production).</summary>
+    public bool CriarLancamentosDeAberturaNaInicializacao { get; set; }
+}
+
 /// <summary>
 /// Cria, ao iniciar, o lançamento de abertura das carteiras cujo saldo não está coberto por
 /// lançamentos (carteiras anteriores ao razão) — specs/006-transferencias, FR-016; research R5.
 /// Só roda com <see cref="PersistenciaContasOptions.CriarLancamentosDeAberturaNaInicializacao"/>
-/// ligado (Development e Testing; nunca em Production). Registrado depois das migrations de Contas
-/// (specs/019-modulo-contas, research R12). A data de cadastro do titular vem do contrato de Identidade, sem join entre
+/// ligado (Development e Testing; nunca em Production). Parte depois do coordenador de migrations, registrado antes
+/// pela mensageria (specs/024-remover-nucleo-antigo, research R8). A data de cadastro do titular vem do contrato de Identidade, sem join entre
 /// schemas (specs/018-modulo-identidade, research R12).
 /// </summary>
 internal sealed partial class LancamentosDeAberturaNaInicializacao(

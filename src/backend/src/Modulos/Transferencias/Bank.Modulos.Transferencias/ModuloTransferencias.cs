@@ -3,6 +3,7 @@ using Bank.Modulos.Transferencias.Application.Observabilidade;
 using Bank.Modulos.Transferencias.Application.Transferencias;
 using Bank.Modulos.Transferencias.Endpoints;
 using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
+using Bank.Modulos.Transferencias.Infrastructure.Persistencia.Migrations;
 using Bank.SharedKernel.Calendario;
 using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Routing;
@@ -66,8 +67,7 @@ public static class ModuloTransferencias
         servicos.AddScoped<ConsultarTransferencia>();
         servicos.AddScoped<ConsultarLimites>();
 
-        servicos.AddOptions<PersistenciaTransferenciasOptions>().BindConfiguration(PersistenciaTransferenciasOptions.Secao);
-        servicos.AddHostedService<MigracoesTransferenciasNaInicializacao>();
+        servicos.AddMigracoesNaInicializacao<TransferenciasDbContext>(HistoricoDaMain.Ids);
 
         return servicos;
     }

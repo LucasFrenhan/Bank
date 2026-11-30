@@ -3,6 +3,7 @@ using Bank.Modulos.Notificacoes.Application.Notificacoes;
 using Bank.Modulos.Notificacoes.Application.Observabilidade;
 using Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 using Bank.Modulos.Notificacoes.Infrastructure.Persistencia;
+using Bank.Modulos.Notificacoes.Infrastructure.Persistencia.Migrations;
 using Bank.SharedKernel.Aplicacao;
 using Bank.SharedKernel.Infrastructure.Mensageria;
 using Bank.SharedKernel.Infrastructure.Persistencia;
@@ -42,8 +43,7 @@ public static class ModuloNotificacoes
         ArgumentNullException.ThrowIfNull(servicos);
         ArgumentNullException.ThrowIfNull(configuracao);
 
-        servicos.AddOptions<PersistenciaNotificacoesOptions>().BindConfiguration(PersistenciaNotificacoesOptions.Secao);
-        servicos.AddHostedService<MigracoesNotificacoesNaInicializacao>();
+        servicos.AddMigracoesNaInicializacao<NotificacoesDbContext>(HistoricoDaMain.Ids);
 
         return servicos;
     }

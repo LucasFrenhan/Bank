@@ -11,7 +11,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Bank.Modulos.Identidade.Infrastructure.Persistencia.Migrations
 {
     [DbContext(typeof(IdentidadeDbContext))]
-    internal partial class IdentidadeDbContextModelSnapshot : ModelSnapshot
+    partial class IdentidadeDbContextModelSnapshot : ModelSnapshot
     {
         protected override void BuildModel(ModelBuilder modelBuilder)
         {

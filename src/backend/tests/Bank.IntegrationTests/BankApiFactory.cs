@@ -48,10 +48,10 @@ public class BankApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     }
 
     /// <summary>Abre um contexto direto no banco desta fábrica (asserções sobre a base).</summary>
-    internal BankDbContext CriarContexto()
+    internal MensageriaDbContext CriarContexto()
     {
         _ = Server; // garante a API iniciada (e as migrations aplicadas)
-        return new BankDbContext(new DbContextOptionsBuilder<BankDbContext>().UseNpgsql(ConnectionString).Options);
+        return new MensageriaDbContext(new DbContextOptionsBuilder<MensageriaDbContext>().UseNpgsql(ConnectionString).Options);
     }
 
     /// <summary>

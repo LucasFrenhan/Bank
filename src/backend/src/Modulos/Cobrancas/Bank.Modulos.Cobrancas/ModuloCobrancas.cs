@@ -5,6 +5,7 @@ using Bank.Modulos.Cobrancas.Application.Processamento;
 using Bank.Modulos.Cobrancas.Application.Recebiveis;
 using Bank.Modulos.Cobrancas.Endpoints;
 using Bank.Modulos.Cobrancas.Infrastructure.Persistencia;
+using Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations;
 using Bank.Modulos.Cobrancas.Infrastructure.Processamento;
 using Bank.SharedKernel.Calendario;
 using Bank.SharedKernel.Infrastructure.Hospedagem;
@@ -78,8 +79,7 @@ public static class ModuloCobrancas
         servicos.AddScoped<ObterRecebivel>();
         servicos.AddScoped<AnteciparRecebivel>();
 
-        servicos.AddOptions<PersistenciaCobrancasOptions>().BindConfiguration(PersistenciaCobrancasOptions.Secao);
-        servicos.AddHostedService<MigracoesCobrancasNaInicializacao>();
+        servicos.AddMigracoesNaInicializacao<CobrancasDbContext>(HistoricoDaMain.Ids);
 
         return servicos;
     }

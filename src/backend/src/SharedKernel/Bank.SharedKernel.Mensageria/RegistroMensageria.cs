@@ -25,9 +25,9 @@ public static class RegistroMensageria
         ArgumentNullException.ThrowIfNull(servicos);
         ArgumentNullException.ThrowIfNull(configuracao);
 
-        servicos.AddOptions<PersistenciaOptions>().BindConfiguration(PersistenciaOptions.Secao);
         // Conexão do escopo compartilhada com os contextos dos módulos (specs/018-modulo-identidade, research R2).
-        servicos.AddBancoCompartilhado(configuracao).AddContextoDeDados<BankDbContext>();
+        servicos.AddBancoCompartilhado(configuracao).AddContextoDeDados<MensageriaDbContext>(npgsql =>
+            npgsql.MigrationsHistoryTable("__EFMigrationsHistory", MensageriaDbContext.Schema));
         servicos.TryAddSingleton(TimeProvider.System);
         // Gravação no outbox para os módulos, na transação compartilhada (specs/020-modulo-transferencias, research R4).
         servicos.AddScoped<ISaidaDeEventos, SaidaDeEventosOutbox>();
@@ -35,14 +35,17 @@ public static class RegistroMensageria
         return servicos;
     }
 
-    /// <summary>Só a API: migrations do contexto do outbox na inicialização (specs/010-mensageria-rabbitmq, R9).</summary>
+    /// <summary>
+    /// Só a API: inscreve o contexto do outbox nas migrations da inicialização, com o legado do núcleo antigo no
+    /// <c>public</c> (specs/024-remover-nucleo-antigo, research R7 e R8).
+    /// </summary>
     public static IServiceCollection AddMensageriaApi(this IServiceCollection servicos, IConfiguration configuracao)
     {
         ArgumentNullException.ThrowIfNull(servicos);
         ArgumentNullException.ThrowIfNull(configuracao);
 
-        // Antes das migrations dos módulos, registradas depois por AddModulos (research R8).
-        servicos.AddHostedService<MigracoesNaInicializacao>();
+        // Primeiro inscrito: converte e migra antes dos módulos, registrados depois por AddModulos (research R8).
+        servicos.AddMigracoesNaInicializacao(HistoricoDoNucleoAntigo.Ids, new LegadoDoNucleoAntigo());
 
         return servicos;
     }

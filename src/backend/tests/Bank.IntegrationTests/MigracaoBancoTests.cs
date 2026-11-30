@@ -1,0 +1,241 @@
+using Bank.IntegrationTests.Migracao;
+using static Bank.IntegrationTests.Migracao.MigracoesDeTeste;
+
+namespace Bank.IntegrationTests;
+
+/// <summary>
+/// Migrations sem o núcleo antigo (specs/024-remover-nucleo-antigo, US3, FR-011 a FR-015, FR-020a; research R6 a R9;
+/// contracts/migracoes-na-inicializacao.md): banco vazio, banco na versão da main (script congelado
+/// <c>Migracao/BancoNaMain.sql</c>), banco desatualizado, estrutura igual nos dois caminhos e segunda inicialização.
+/// Cada teste usa um banco próprio.
+/// </summary>
+public class MigracaoBancoTests
+{
+    private static readonly Guid UsuarioPf = Guid.Parse("01938a00-0000-7000-8000-000000000001");
+    private static readonly Guid UsuarioPj = Guid.Parse("01938a00-0000-7000-8000-000000000002");
+    private static readonly Guid CarteiraPf = Guid.Parse("01938a00-0000-7000-8000-000000000011");
+    private static readonly Guid CarteiraPj = Guid.Parse("01938a00-0000-7000-8000-000000000012");
+    private static readonly Guid Transferencia = Guid.Parse("01938a00-0000-7000-8000-000000000021");
+    private static readonly Guid Cobranca = Guid.Parse("01938a00-0000-7000-8000-000000000031");
+    private static readonly Guid EventoPublicado = Guid.Parse("01938a00-0000-7000-8000-000000000041");
+    private static readonly Guid EventoPendente = Guid.Parse("01938a00-0000-7000-8000-000000000042");
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task BancoVazio_CriaOsSeteSchemas()
+    {
+        var cs = await PostgresCompartilhado.CriarConnectionStringAsync();
+
+        await MigrarAsync(cs, Ct);
+
+        foreach (var schema in Schemas.Where(s => s != "public"))
+        {
+            var historico = await HistoricoAsync(cs, schema, Ct);
+            Assert.Single(historico);
+            Assert.EndsWith("_Inicial", historico[0].Split(' ')[0], StringComparison.Ordinal);
+        }
+
+        Assert.Empty(await ObjetosNoPublicAsync(cs, Ct));
+    }
+
+    [Fact]
+    public async Task BancoExistente_PreservaTudoEMoveOOutbox()
+    {
+        var cs = await PrepararBancoNaMainPopuladoAsync();
+        var tabelasDosModulos = await TabelasAsync(cs, SchemasDosModulos, Ct);
+        var modulosAntes = await FotografarLinhasAsync(cs, tabelasDosModulos, Ct);
+        var outboxAntes = await FotografarLinhasAsync(cs, ["public.outbox_eventos", "public.eventos_processados"], Ct);
+        var sequenciaAntes = await EscalarAsync<long>(cs, "SELECT last_value FROM contas.seq_numero_conta_one_bank", Ct);
+        Assert.All(modulosAntes.Where(t => !EhSemeada(t.Key) && !EhIdentidadeSemLinhas(t.Key)), t => Assert.NotEmpty(t.Value));
+
+        await MigrarAsync(cs, Ct);
+
+        Assert.Equal(modulosAntes, await FotografarLinhasAsync(cs, tabelasDosModulos, Ct));
+        Assert.Equal(
+            outboxAntes.Values,
+            (await FotografarLinhasAsync(cs, ["mensageria.outbox_eventos", "mensageria.eventos_processados"], Ct)).Values);
+        Assert.Equal(sequenciaAntes, await EscalarAsync<long>(cs, "SELECT last_value FROM contas.seq_numero_conta_one_bank", Ct));
+        Assert.Equal(
+            ["ix_outbox_eventos_pendentes", "pk_eventos_processados", "pk_outbox_eventos"],
+            await ListarAsync(cs, "SELECT indexname FROM pg_indexes WHERE schemaname = 'mensageria' AND tablename <> '__EFMigrationsHistory' ORDER BY 1", Ct));
+        Assert.Empty(await ObjetosNoPublicAsync(cs, Ct));
+        foreach (var schema in Schemas.Where(s => s != "public"))
+        {
+            var historico = await HistoricoAsync(cs, schema, Ct);
+            Assert.Single(historico);
+            Assert.EndsWith("_Inicial", historico[0].Split(' ')[0], StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>US3, cenário 4: o pendente é publicado e o já processado, entregue de novo, é descartado.</summary>
+    [Fact]
+    public async Task BancoExistente_EventoPendentePublicadoEDuplicadoDescartado()
+    {
+        var cs = await PrepararBancoNaMainPopuladoAsync();
+        await MigrarAsync(cs, Ct);
+
+        await using var worker = new BankWorkerFactory(cs, await RabbitMqCompartilhado.CriarVirtualHostAsync());
+        await worker.IniciarProntoAsync();
+
+        Assert.True(await BankWorkerFactory.AguardarAsync(
+            async () => await EscalarAsync<long>(
+                cs, $"SELECT count(*) FROM mensageria.outbox_eventos WHERE id = '{EventoPendente}' AND publicado_em IS NOT NULL", Ct) == 1,
+            TimeSpan.FromSeconds(30)));
+
+        var (conexao, canal) = await worker.AbrirCanalAsync(Ct);
+        await using (conexao)
+        await using (canal)
+        {
+            await BankWorkerFactory.PublicarAsync(
+                canal, ConsumoIdempotenteTests.Payload(EventoPublicado, UsuarioPf, UsuarioPj), EventoPublicado.ToString(), cancellationToken: Ct);
+        }
+
+        Assert.True(await BankWorkerFactory.AguardarAsync(() =>
+            worker.Medicoes.Any(m => m.Nome == "banco.eventos.processados" && m.Tags["status"] == "duplicado")));
+        Assert.Equal(1, await EscalarAsync<long>(
+            cs, $"SELECT count(*) FROM mensageria.eventos_processados WHERE evento_id = '{EventoPublicado}'", Ct));
+        Assert.Equal(2, await EscalarAsync<long>(
+            cs, $"SELECT count(*) FROM notificacoes.notificacoes_auditoria WHERE evento_id = '{EventoPublicado}'", Ct));
+    }
+
+    [Theory]
+    [InlineData("public", "%_RemoverNotificacoesDoNucleo", "mensageria", "RemoverNotificacoesDoNucleo")]
+    [InlineData("notificacoes", "%_MoverParaSchemaNotificacoes", "notificacoes", "MoverParaSchemaNotificacoes")]
+    public async Task BancoDesatualizado_FalhaSemMigrar(string schema, string migracao, string contexto, string esperada)
+    {
+        var cs = await PostgresCompartilhado.CriarConnectionStringAsync();
+        await AplicarBancoNaMainAsync(cs, Ct);
+        await ExecutarAsync(cs, $"DELETE FROM {schema}.\"__EFMigrationsHistory\" WHERE \"MigrationId\" LIKE '{migracao}'", Ct);
+        var antes = await EstruturaAsync(cs, Ct);
+
+        var excecao = await Assert.ThrowsAsync<InvalidOperationException>(() => MigrarAsync(cs, Ct));
+
+        Assert.Contains(contexto, excecao.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Desatualizado", excecao.Message, StringComparison.Ordinal);
+        Assert.Contains(esperada, excecao.Message, StringComparison.Ordinal);
+        Assert.Equal(antes, await EstruturaAsync(cs, Ct));
+    }
+
+    [Fact]
+    public async Task BancoVazioEExistente_TemAMesmaEstrutura()
+    {
+        var vazio = await PostgresCompartilhado.CriarConnectionStringAsync();
+        await MigrarAsync(vazio, Ct);
+        var existente = await PostgresCompartilhado.CriarConnectionStringAsync();
+        await AplicarBancoNaMainAsync(existente, Ct);
+        await MigrarAsync(existente, Ct);
+
+        var doVazio = await EstruturaAsync(vazio, Ct);
+        var doExistente = await EstruturaAsync(existente, Ct);
+
+        var soNoVazio = doVazio.Except(doExistente, StringComparer.Ordinal).ToList();
+        var soNoExistente = doExistente.Except(doVazio, StringComparer.Ordinal).ToList();
+        Assert.True(
+            soNoVazio.Count == 0 && soNoExistente.Count == 0,
+            "Só no banco vazio migrado:" + Environment.NewLine + string.Join(Environment.NewLine, soNoVazio) + Environment.NewLine +
+            "Só no banco existente migrado:" + Environment.NewLine + string.Join(Environment.NewLine, soNoExistente));
+    }
+
+    /// <summary>US3, cenário 5 (FR-015): reiniciar não converte nem aplica nada.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SegundaInicializacao_NaoAplicaNada(bool bancoNaMain)
+    {
+        var cs = await PostgresCompartilhado.CriarConnectionStringAsync();
+        if (bancoNaMain)
+        {
+            await AplicarBancoNaMainAsync(cs, Ct);
+        }
+
+        await MigrarAsync(cs, Ct);
+        var antes = await EstruturaAsync(cs, Ct);
+
+        await MigrarAsync(cs, Ct);
+
+        Assert.Equal(antes, await EstruturaAsync(cs, Ct));
+    }
+
+    private static async Task<string> PrepararBancoNaMainPopuladoAsync()
+    {
+        var cs = await PostgresCompartilhado.CriarConnectionStringAsync();
+        await AplicarBancoNaMainAsync(cs, Ct);
+        await PopularAsync(cs);
+        return cs;
+    }
+
+    private static bool EhSemeada(string tabela) => tabela is "contas.bancos" or "cartoes.bandeiras";
+
+    private static bool EhIdentidadeSemLinhas(string tabela) => tabela is "identidade.sessoes" or "identidade.credenciais_renovacao";
+
+    /// <summary>
+    /// Dados de teste nos schemas da main, respeitando checks e chaves: usuários PF e PJ com carteiras e lançamentos de
+    /// abertura, uma conta externa, uma transferência com os lançamentos, um cartão com fatura, autorização, compra e
+    /// lançamento de fatura, uma cobrança paga com recebível, duas notificações, dois eventos no outbox (publicado e
+    /// pendente) e o processado do publicado.
+    /// </summary>
+    private static Task PopularAsync(string cs) => ExecutarAsync(cs, $$"""
+        INSERT INTO identidade.usuarios VALUES
+          ('{{UsuarioPf}}', 'Pessoa Física', 'pf@exemplo.com', '52998224725', 'PessoaFisica', 'hash-pf', '2026-11-01T10:00:00Z'),
+          ('{{UsuarioPj}}', 'Loja PJ Ltda', 'pj@exemplo.com', '11222333000181', 'PessoaJuridica', 'hash-pj', '2026-11-01T10:05:00Z');
+
+        INSERT INTO contas.carteiras VALUES
+          ('{{CarteiraPf}}', '{{UsuarioPf}}', 990.00, 'BRL', '2026-11-02T10:00:00Z', '001', '0001', '00000001',
+           contas.calcular_digito_conta('0001', '00000001'), 'conta_corrente'),
+          ('{{CarteiraPj}}', '{{UsuarioPj}}', 1110.00, 'BRL', '2026-11-02T10:00:00Z', '001', '0001', '00000002',
+           contas.calcular_digito_conta('0001', '00000002'), 'conta_corrente');
+        SELECT setval('contas.seq_numero_conta_one_bank', 2);
+
+        INSERT INTO contas.contas_externas VALUES
+          ('01938a00-0000-7000-8000-000000000013', '002', '1234', '00012345', contas.calcular_digito_conta('1234', '00012345'),
+           'conta_poupanca', 'Titular Externo', '39053344705', '2026-11-03T10:00:00Z');
+
+        INSERT INTO contas.lancamentos VALUES
+          ('01938a00-0000-7000-8000-000000000051', '{{CarteiraPf}}', 'Abertura', 'Entrada', 1000.00, NULL, '2026-11-01T10:00:00Z', NULL, NULL),
+          ('01938a00-0000-7000-8000-000000000052', '{{CarteiraPj}}', 'Abertura', 'Entrada', 1000.00, NULL, '2026-11-01T10:05:00Z', NULL, NULL),
+          ('01938a00-0000-7000-8000-000000000053', '{{CarteiraPf}}', 'Transferencia', 'Saida', 10.00, 'Almoço', '2026-11-02T10:00:00Z', '{{Transferencia}}', 'Transferencia'),
+          ('01938a00-0000-7000-8000-000000000054', '{{CarteiraPj}}', 'Transferencia', 'Entrada', 10.00, 'Almoço', '2026-11-02T10:00:00Z', '{{Transferencia}}', 'Transferencia');
+
+        INSERT INTO transferencias.transferencias VALUES
+          ('{{Transferencia}}', '01938a00-0000-7000-8000-000000000022', '{{CarteiraPf}}', '{{CarteiraPj}}', 10.00, 'Almoço', 'Concluida', '2026-11-02T10:00:00Z');
+
+        INSERT INTO cartoes.cartoes VALUES
+          ('01938a00-0000-7000-8000-000000000061', '{{UsuarioPf}}', '001', 'PESSOA FISICA', '1234', 2030, 12, 0,
+           'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', 1000.00, 100.00, '2026-11-01T11:00:00Z');
+        INSERT INTO cartoes.faturas VALUES
+          ('01938a00-0000-7000-8000-000000000062', '01938a00-0000-7000-8000-000000000061', '2026-11-01', '2026-10-25', '2026-11-24',
+           '2026-12-04', 100.00, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+        INSERT INTO cartoes.autorizacoes_cartao VALUES
+          ('01938a00-0000-7000-8000-000000000063', '{{Cobranca}}', '{{UsuarioPf}}', '01938a00-0000-7000-8000-000000000061', '001',
+           '1234', 100.00, 'Aprovada', NULL, 'A1B2C3', '01938a00-0000-7000-8000-000000000064', '2026-11-05T10:00:00Z');
+        INSERT INTO cartoes.compras_cartao VALUES
+          ('01938a00-0000-7000-8000-000000000065', '01938a00-0000-7000-8000-000000000061', '{{Cobranca}}',
+           '01938a00-0000-7000-8000-000000000063', '01938a00-0000-7000-8000-000000000062', 'Loja PJ Ltda', 'Cobrança paga',
+           100.00, '2026-11-05', '2026-11-05T10:00:00Z');
+        INSERT INTO cartoes.lancamentos_fatura VALUES
+          ('01938a00-0000-7000-8000-000000000066', '01938a00-0000-7000-8000-000000000062', '01938a00-0000-7000-8000-000000000065',
+           'Loja PJ Ltda', 'Cobrança paga', 100.00, '2026-11-05', '2026-11-05T10:00:00Z');
+
+        INSERT INTO cobrancas.cobrancas VALUES
+          ('{{Cobranca}}', '{{UsuarioPj}}', '{{CarteiraPj}}', 100.00, 'Cobrança paga', 'Paga', '{{UsuarioPf}}', '001', '1234',
+           'A1B2C3', '2026-11-05T10:00:00Z', NULL, NULL, '2026-11-04T10:00:00Z', NULL, 'ABCD2345');
+        INSERT INTO cobrancas.recebiveis VALUES
+          ('01938a00-0000-7000-8000-000000000032', '{{Cobranca}}', '{{UsuarioPj}}', '{{CarteiraPj}}', 100.00, 0.00, 100.00,
+           '2026-12-05', 'Pendente', '2026-11-05T10:00:00Z', NULL, NULL);
+
+        INSERT INTO notificacoes.notificacoes_auditoria VALUES
+          ('01938a00-0000-7000-8000-000000000071', '{{EventoPublicado}}', '{{UsuarioPf}}', 'comprovante_envio', 'simulado',
+           'Você enviou R$ 10,00 para Loja PJ Ltda.', '2026-11-02T10:00:01Z'),
+          ('01938a00-0000-7000-8000-000000000072', '{{EventoPublicado}}', '{{UsuarioPj}}', 'aviso_credito', 'simulado',
+           'Você recebeu R$ 10,00 de Pessoa Física.', '2026-11-02T10:00:01Z');
+
+        INSERT INTO public.outbox_eventos VALUES
+          ('{{EventoPublicado}}', 'transferencia.concluida', 1, '{{ConsumoIdempotenteTests.Payload(EventoPublicado, UsuarioPf, UsuarioPj)}}',
+           '2026-11-02T10:00:00Z', '2026-11-02T10:00:01Z', NULL, NULL),
+          ('{{EventoPendente}}', 'transferencia.concluida', 1, '{{ConsumoIdempotenteTests.Payload(EventoPendente, UsuarioPf, UsuarioPj)}}',
+           '2026-11-06T10:00:00Z', NULL, NULL, NULL);
+        INSERT INTO public.eventos_processados VALUES
+          ('{{EventoPublicado}}', 'notificacoes-transferencias', '2026-11-02T10:00:01Z');
+        """, Ct);
+}

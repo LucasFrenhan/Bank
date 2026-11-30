@@ -6,6 +6,7 @@ using Bank.Modulos.Cartoes.Application.Processamento;
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cartoes.Endpoints;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
+using Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations;
 using Bank.Modulos.Cartoes.Infrastructure.Processamento;
 using Bank.Modulos.Cartoes.Infrastructure.Seguranca;
 using Bank.SharedKernel.Calendario;
@@ -86,8 +87,7 @@ public static class ModuloCartoes
         servicos.AddScoped<IPagamentosCartoes, PagamentosCartoes>();
         servicos.AddSingleton<IConsultasCartoes, ConsultasCartoes>();
 
-        servicos.AddOptions<PersistenciaCartoesOptions>().BindConfiguration(PersistenciaCartoesOptions.Secao);
-        servicos.AddHostedService<MigracoesCartoesNaInicializacao>();
+        servicos.AddMigracoesNaInicializacao<CartoesDbContext>(HistoricoDaMain.Ids);
 
         return servicos;
     }

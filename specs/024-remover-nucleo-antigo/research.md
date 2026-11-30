@@ -316,6 +316,24 @@ próprio EF, sem SQL escrito à mão por contexto.
 - Exigir que quem opera rode um script manual antes do deploy: viola o critério de subir a
   aplicação nos dois casos (US3).
 
+**Achados da implementação (Phase 6)**:
+
+- **Classificação fora da transação**: no EF 10, a verificação do histórico consulta a tabela de
+  histórico e trata o erro "relação não existe" como resposta. Dentro de uma transação do
+  PostgreSQL, esse erro aborta a transação (25P02). Por isso a classificação, que só lê, roda
+  antes; a transação é aberta só para a conversão, e só quando há contexto Na main. A garantia do
+  FR-014 se mantém: todos os contextos são classificados antes de qualquer mudança, e a conversão
+  é atômica.
+- **Banco inexistente**: os testes (e um ambiente novo sem `POSTGRES_DB`) partem de um banco que
+  ainda não existe, e quem o cria é o `MigrateAsync` do EF. O coordenador trata esse caso como
+  "todos Vazio" e vai direto às migrations.
+- **`Down` das `Inicial`**: o `DROP FUNCTION` das funções criadas por SQL fica em `.sql` do módulo
+  (`RemoverFuncoesDeContas.sql`, `RemoverFuncaoDeTransferencias.sql`,
+  `RemoverFuncaoDeCartoes.sql`), e não como texto no C# (regra de SQL puro). Os `.sql` de remoção
+  antigos religavam os triggers à função do `public` e não serviam.
+- **Código gerado**: as pastas `Migrations/` dos seis módulos ganharam o mesmo `.editorconfig` da
+  mensageria (`generated_code = true`), porque a `Inicial` gerada usa matrizes constantes (CA1861).
+
 ## R8. Onde fica a ordem das migrations (FR-015)
 
 **Decisão**: os sete serviços `Migracoes<X>NaInicializacao` e o do núcleo antigo são substituídos
@@ -401,6 +419,18 @@ congelado é o único jeito de reproduzir fielmente o banco de produção.
 
 **Alternativa rejeitada**: manter as migrations antigas num projeto só de teste. Seria o
 `BankDbContext` de volta, com o SQL de `public`.
+
+**Achados da implementação (Phase 6)**:
+
+- **`ScriptsDadosBancariosTests` fica**: ele não testa migration, e sim os scripts operacionais de
+  `scripts/sql/dados-bancarios` contra o banco migrado; os scripts só usam os schemas `identidade`
+  e `contas`. Removê-lo tiraria cobertura de comportamento (FR-020). Saíram 9 arquivos, não 10.
+- **Fins de linha do script congelado**: o `pg_dump` sai em LF, mas o `Out-File` do PowerShell,
+  usado para gravá-lo, trocou por CRLF. Isso mudava o corpo das funções em relação ao banco real
+  (a comparação de estrutura apontou a diferença). O arquivo voltou a LF, a saída fiel do
+  `pg_dump`; nenhuma linha de conteúdo mudou.
+- **Worker no cenário 4**: o teste sobe o `BankWorkerFactory` contra o banco convertido e um vhost
+  próprio do RabbitMQ, sem a API do `AmbienteMensageria`.
 
 ## R10. Hosts, build e container (FR-017)
 

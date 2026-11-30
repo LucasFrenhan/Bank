@@ -28,7 +28,7 @@ public sealed class FalhaNaCarteiraApiFactory : BankApiFactory
         base.ConfigureWebHost(builder);
         builder.ConfigureTestServices(services =>
         {
-            services.ConfigureDbContext<BankDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
+            services.ConfigureDbContext<MensageriaDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
             services.ConfigureDbContext<IdentidadeDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
             services.ConfigureDbContext<ContasDbContext>(opcoes => opcoes.AddInterceptors(Interceptador));
         });

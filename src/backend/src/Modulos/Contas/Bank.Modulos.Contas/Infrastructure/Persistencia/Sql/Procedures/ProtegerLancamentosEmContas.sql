@@ -1,7 +1,6 @@
 -- Origem: specs/019-modulo-contas (FR-018, FR-019; research R13); regra da specs/006-transferencias (FR-008, research R2;
--- constituição, Princípio IV). Executado pela migration MoverParaSchemaContas, com lancamentos já no schema contas.
--- Lançamentos são imutáveis: correções são novos lançamentos compensatórios. A função passa a ser de Contas; a de public
--- (impedir_alteracao_de_registro_imutavel) continua só para transferencias e para as tabelas de cartão.
+-- constituição, Princípio IV). Executado no fim da migration Inicial de Contas (specs/024-remover-nucleo-antigo,
+-- research R6). Lançamentos são imutáveis: correções são novos lançamentos compensatórios.
 
 CREATE OR REPLACE FUNCTION contas.impedir_alteracao_de_lancamento()
 RETURNS trigger
