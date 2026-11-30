@@ -17,6 +17,7 @@ namespace Bank.Modulos.Notificacoes.Infrastructure.Persistencia.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("notificacoes")
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -68,7 +69,7 @@ namespace Bank.Modulos.Notificacoes.Infrastructure.Persistencia.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_notificacoes_auditoria_evento_tipo");
 
-                    b.ToTable("notificacoes_auditoria", null, t =>
+                    b.ToTable("notificacoes_auditoria", "notificacoes", t =>
                         {
                             t.HasCheckConstraint("ck_notificacoes_auditoria_canal", "canal IN ('simulado')");
 

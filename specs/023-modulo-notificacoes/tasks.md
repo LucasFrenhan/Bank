@@ -344,7 +344,7 @@ fronteira passa com a lista vazia.
 
 ### Testes da US4 (escrever antes)
 
-- [ ] T037 [US4] Criar `it/MigracaoNotificacoesTests.cs` (falha primeiro), no padrão de
+- [X] T037 [US4] Criar `it/MigracaoNotificacoesTests.cs` (falha primeiro), no padrão de
   `it/MigracaoCobrancasTests.cs`:
   - migradores na ordem do research R10: primeiro o `BankDbContext` (até `RemoverNotificacoesDoNucleo`)
     e depois o `NotificacoesDbContext` (`LinhaDeBase`, `MoverParaSchemaNotificacoes`);
@@ -361,19 +361,19 @@ fronteira passa com a lista vazia.
 
 ### Implementação da US4
 
-- [ ] T038 [US4] `HasDefaultSchema("notificacoes")` e `Schema = "notificacoes"` no `NotificacoesDbContext`.
-- [ ] T039 [US4] Gerar `MoverParaSchemaNotificacoes` (`NotificacoesDbContext`) e editar:
+- [X] T038 [US4] `HasDefaultSchema("notificacoes")` e `Schema = "notificacoes"` no `NotificacoesDbContext`.
+- [X] T039 [US4] Gerar `MoverParaSchemaNotificacoes` (`NotificacoesDbContext`) e editar:
   `EnsureSchema("notificacoes")` e `RenameTable("notificacoes_auditoria", newSchema: "notificacoes")`
   (sem trigger, sem cópia; o EF gera `ALTER TABLE … SET SCHEMA`, como no data-model); `Down` com `RenameTable` de volta (`newSchema: "public"`) e `DropSchema` só
   se vazio; classe `internal`.
-- [ ] T040 [P] [US4] SQL de preparação dos testes de integração (research R13): **hoje nenhum teste toca
+- [X] T040 [P] [US4] SQL de preparação dos testes de integração (research R13): **hoje nenhum teste toca
   a tabela depois da migração completa**. O único SQL sobre ela é o de `MigracaoIdentidadeTests`, que
   roda antes e continua com `public.notificacoes_auditoria`, sem mudança; em
   `NotificacoesAuditoriaTests` o nome aparece só em comentário e na asserção do nome da restrição.
   Tarefa de verificação: `git grep -n "notificacoes_auditoria" -- back/tests` só pode listar esses dois
   arquivos e o `MigracaoNotificacoesTests` (T037); se aparecer outro SQL executado depois da migração,
   usar `notificacoes.notificacoes_auditoria`.
-- [ ] T041 [US4] Verificar:
+- [X] T041 [US4] Verificar:
   - os sete `has-pending-model-changes` (quickstart, passo 3), build e suíte verdes;
   - `git grep -n "notificacoes_auditoria" -- back/src ':!back/src/Bank.Infrastructure/Persistencia/Migrations' ':!back/src/Modulos/Notificacoes'`
     vazio (FR-016);

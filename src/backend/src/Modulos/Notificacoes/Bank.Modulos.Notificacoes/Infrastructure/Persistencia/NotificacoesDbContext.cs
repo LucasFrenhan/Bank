@@ -30,6 +30,7 @@ internal sealed class NotificacoesDbContext(DbContextOptions<NotificacoesDbConte
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+        modelBuilder.HasDefaultSchema(Schema); // dados do módulo no schema próprio (research R12)
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(NotificacoesDbContext).Assembly,
             tipo => tipo.Namespace == typeof(Configuracoes.NotificacaoAuditoriaConfiguracao).Namespace);
