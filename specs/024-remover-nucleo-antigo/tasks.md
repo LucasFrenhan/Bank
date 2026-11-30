@@ -653,7 +653,7 @@ estrutura igual e segunda inicialização) e a suíte inteira verdes.
 **Independent Test**: o documento existe, cita Notificações e cobre dados, comunicação, transação e
 implantação.
 
-- [ ] T055 [US5] Criar `docs/extracao-de-modulo.md` em português, no tom de `docs/desenvolvimento.md`, com as seções:
+- [X] T055 [US5] Criar `docs/extracao-de-modulo.md` em português, no tom de `docs/desenvolvimento.md`, com as seções:
   1. Objetivo e o que já está pronto (specs 017 a 024: módulo isolado, schema próprio,
      `Inicial` própria, contrato público, entrada de eventos por assinatura, idempotência em duas
      camadas, `traceparent` nas mensagens);
@@ -675,7 +675,7 @@ implantação.
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T056 Atualizar `docs/desenvolvimento.md` (FR-019):
+- [X] T056 Atualizar `docs/desenvolvimento.md` (FR-019):
   - remover as descrições do núcleo antigo;
   - seção "Mensageria": `Bank.SharedKernel.Mensageria`, o outbox e o SQL em
     `Persistencia/Sql/Consultas`, e como um módulo declara uma `AssinaturaDeEventos` com
