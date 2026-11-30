@@ -44,8 +44,8 @@
 
 <!--
   Princípio VIII (monólito modular), sempre verificar no backend:
-  - módulo(s) dono(s) da feature e se o código novo fica no módulo ou no núcleo antigo
-    (núcleo antigo só recebe correções quando o contexto já tem módulo);
+  - módulo(s) dono(s) da feature (todo código de negócio fica num módulo; o Shared Kernel
+    só recebe código técnico comum, com justificativa);
   - dependências entre módulos apenas pelo contrato público (listar o que é usado ou
     acrescentado ao contrato);
   - dados no schema do próprio módulo, sem FK, join ou navegação entre módulos;

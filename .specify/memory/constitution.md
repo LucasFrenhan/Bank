@@ -25,15 +25,15 @@ rastreável.
   clientes de mensageria ou qualquer tipo da camada de infraestrutura.
 - Endpoints MUST NOT conter regras de negócio. Orquestração de casos de uso fica na camada
   de Application (serviços); invariantes e regras ficam no Domain.
-- Direção das dependências: `Api → Application → Domain`; `Infrastructure` implementa
-  abstrações declaradas em `Application`/`Domain`. `Domain` MUST NOT depender de nenhuma
+- As camadas existem dentro de cada módulo (Princípio VIII). Direção das dependências:
+  `Endpoints → Application → Domain`; a `Infrastructure` do módulo implementa abstrações
+  declaradas na `Application` ou no `Domain` dele. O `Domain` MUST NOT depender de nenhuma
   outra camada nem de pacotes de infraestrutura.
+- `Bank.Api` e `Bank.Worker` são as raízes de composição: registram os módulos e o bloco de
+  mensageria e expõem os endpoints e consumidores, sem conhecer os tipos internos dos
+  módulos nem acessar banco ou broker diretamente.
 - Essas regras MUST ser verificadas por testes de arquitetura automatizados que falham o
   build quando violadas.
-- As camadas valem dentro de cada módulo (Princípio VIII): o `Domain`, a `Application` e a
-  `Infrastructure` de um módulo seguem a mesma direção de dependências. `Bank.Api` e
-  `Bank.Worker` são as raízes de composição: registram os módulos e expõem os endpoints e
-  consumidores, sem conhecer os tipos internos deles.
 
 Racional: manter regras de negócio testáveis isoladamente e impedir que detalhes de
 persistência vazem para o contrato HTTP. A separação por camadas organiza o código de um
@@ -157,13 +157,16 @@ cresça.
 - O Shared Kernel é mínimo: dinheiro, identificadores tipados, calendário e as abstrações
   técnicas comuns (por exemplo resultado tipado e unidade de trabalho). Ele MUST NOT
   conter regras de um contexto específico. Incluir algo nele exige justificativa no
-  `plan.md` da spec.
+  `plan.md` da spec. O bloco técnico de mensageria (`Bank.SharedKernel.Mensageria`: outbox,
+  eventos processados e transporte RabbitMQ) faz parte do Shared Kernel, mas só os hosts o
+  referenciam; um módulo grava e recebe eventos pelas abstrações do kernel e declara as
+  filas que consome.
 - Um módulo existe mesmo que fique pequeno: o critério é o contexto de negócio, não o
   tamanho.
 
-Racional: as camadas sozinhas não verificam fronteiras entre contextos. Hoje `Domain` e
-`Application` reúnem todos os contextos separados só por pasta, e `lancamentos` tem
-chave estrangeira para transferências, faturas e recebíveis. Com fronteiras explícitas,
+Racional: as camadas sozinhas não verificam fronteiras entre contextos. Numa organização
+só por camadas, todos os contextos ficam separados apenas por pasta, e uma tabela como
+`lancamentos` acaba com chave estrangeira para todos os outros. Com fronteiras explícitas,
 cada contexto pode ser entendido, testado e, se um dia for necessário, extraído como
 serviço sem reescrita.
 
@@ -182,7 +185,8 @@ Estrutura obrigatória do repositório:
 │   │   │   ├── Bank.Worker/     # raiz de composição de processos em segundo plano
 │   │   │   ├── Modulos/<Nome>/  # um módulo por contexto (Domain, Application,
 │   │   │   │                    # Infrastructure e contrato público)
-│   │   │   └── SharedKernel/    # núcleo compartilhado mínimo (Princípio VIII)
+│   │   │   └── SharedKernel/    # núcleo compartilhado mínimo (Princípio VIII), inclusive
+│   │   │                        # Bank.SharedKernel.Mensageria (outbox e RabbitMQ; só dos hosts)
 │   │   └── tests/               # unitários, integração e arquitetura
 │   └── frontend/          # aplicação React
 └── .specify/              # configuração do Spec Kit (constituição, templates, scripts)
@@ -204,8 +208,8 @@ Por que não manter só as camadas:
 
 - As fronteiras entre contextos não são verificadas: qualquer caso de uso alcança
   qualquer entidade, e o acoplamento cresce sem aparecer em revisão.
-- `lancamentos` já conhece todos os outros contextos por chave estrangeira, o que inverte
-  a dependência e impede separar os dados depois.
+- `lancamentos` conhecia todos os outros contextos por chave estrangeira, o que invertia a
+  dependência e impedia separar os dados depois.
 
 Objetivo declarado: mostrar um caminho possível de migração para microsserviços. Com
 contextos isolados em código, dados e comunicação, extrair um módulo passa a ser uma
@@ -213,12 +217,11 @@ mudança de implantação (trocar a chamada síncrona por um contrato remoto e a
 compartilhada por uma saga), não uma reescrita. A extração em si está fora do escopo desta
 emenda.
 
-Período de transição: a migração é incremental. Os projetos atuais
-(`Bank.Domain`, `Bank.Application` e `Bank.Infrastructure`) formam o núcleo antigo e
-convivem com os módulos até serem esvaziados; cada etapa entra em `main` por pull request
-com o CI verde. Código novo de um contexto que já tem módulo MUST ficar no módulo; o
-núcleo antigo só recebe correções. As violações do Princípio VIII que existirem durante a
-transição ficam na lista de exceções conhecidas (Princípio VII).
+Transição concluída (#58, spec 024): a migração foi incremental, uma etapa por pull
+request com o CI verde, e terminou com a remoção do núcleo antigo (`Bank.Domain`,
+`Bank.Application` e `Bank.Infrastructure`). Todo código de negócio fica num módulo; o
+código técnico comum fica no Shared Kernel. A lista de exceções conhecidas (Princípio VII)
+terminou vazia e continua só podendo diminuir.
 
 Stack:
 
@@ -228,9 +231,10 @@ Stack:
 - SQL puro: consultas e comandos de produção usam LINQ/EF Core por padrão. Quando for
   necessário SQL puro (consulta nativa, stored procedure, function ou view), ele MUST ser
   escrito primeiro em um arquivo `.sql` próprio, versionado na pasta `Persistencia/Sql/` da
-  `Infrastructure` do módulo dono dos dados (no núcleo antigo,
-  `src/backend/src/Bank.Infrastructure/Persistencia/Sql/`), e MUST NOT aparecer como string
-  no código C#. O SQL de um módulo só toca o schema desse módulo:
+  `Infrastructure` do módulo dono dos dados (para o outbox e os eventos processados, o
+  bloco de mensageria, em `src/backend/src/SharedKernel/Bank.SharedKernel.Mensageria/Persistencia/Sql/`),
+  e MUST NOT aparecer como string no código C#. O SQL de um módulo só toca o schema desse
+  módulo:
   - `Sql/Procedures/` — procedures, functions e views, criadas e alteradas exclusivamente
     por migrations que leem o arquivo `.sql` correspondente;
   - `Sql/Consultas/` — consultas nativas executadas em tempo de execução, carregadas como
@@ -315,4 +319,4 @@ Violações são corrigidas antes do merge ou justificadas explicitamente na se�
 A constituição é revisada sempre que arquitetura, contratos, segurança ou plataforma
 mudarem materialmente.
 
-**Version**: 1.3.0 | **Ratified**: 2026-11-16 | **Last Amended**: 2026-11-27
+**Version**: 1.4.0 | **Ratified**: 2026-11-16 | **Last Amended**: 2026-11-30
