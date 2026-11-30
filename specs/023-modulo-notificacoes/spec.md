@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-29
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: Issue #61, "Monólito modular: módulo Notificações". O objetivo é extrair o contexto
 Notificações (as notificações de auditoria geradas pelos eventos `transferencia.concluida` e

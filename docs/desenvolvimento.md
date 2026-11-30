@@ -107,11 +107,13 @@ Princípio VIII; issue #58). A fundação está em
 em [`specs/018-modulo-identidade`](../specs/018-modulo-identidade/spec.md), o segundo, **Contas**, em
 [`specs/019-modulo-contas`](../specs/019-modulo-contas/spec.md), o terceiro, **Transferências**, em
 [`specs/020-modulo-transferencias`](../specs/020-modulo-transferencias/spec.md), o quarto, **Cartões**, em
-[`specs/021-modulo-cartoes`](../specs/021-modulo-cartoes/spec.md), e o quinto, **Cobranças**, em
-[`specs/022-modulo-cobrancas`](../specs/022-modulo-cobrancas/spec.md). Enquanto a migração não termina,
+[`specs/021-modulo-cartoes`](../specs/021-modulo-cartoes/spec.md), o quinto, **Cobranças**, em
+[`specs/022-modulo-cobrancas`](../specs/022-modulo-cobrancas/spec.md), e o sexto, **Notificações**, em
+[`specs/023-modulo-notificacoes`](../specs/023-modulo-notificacoes/spec.md). Enquanto a migração não termina,
 os projetos `Bank.Domain`, `Bank.Application` e `Bank.Infrastructure` formam o **núcleo antigo** e
-convivem com os módulos. Depois da spec 022, o núcleo antigo só tem Notificações (#61): outbox, eventos processados,
-notificações, mensageria e o cadastro no host.
+convivem com os módulos. Depois da spec 023, o núcleo antigo só tem o cadastro de usuário (`Bank.Application`), o
+outbox, os eventos processados e a mensageria técnica (`Bank.Infrastructure`); `Bank.Domain` ficou vazio (só o
+marcador do assembly) e sai na #67.
 
 - **Shared Kernel** (`src/backend/src/SharedKernel/`):
   - `Bank.SharedKernel` não tem nenhuma dependência e contém:
@@ -127,6 +129,14 @@ notificações, mensageria e o cadastro no host.
       antigo a implementa sobre `outbox_eventos` (`SaidaDeEventosOutbox`), e o evento só existe se a unidade for
       confirmada. O módulo dono do evento define e serializa o formato no próprio contrato (por exemplo,
       `TransferenciaConcluidaV1`).
+    - `IManipuladorDeEventos`, `MensagemDeEvento` e `LeituraDeEvento` (namespace `.Aplicacao`; spec 023), o par de
+      entrada da saída de eventos: um módulo consome uma fila sem conhecer o broker. O módulo registra o manipulador
+      como serviço keyed scoped, com a chave igual ao nome do consumidor
+      (`AddKeyedScoped<IManipuladorDeEventos, …>("notificacoes-transferencias")`). A mensageria técnica do núcleo
+      antigo monta a `MensagemDeEvento` (tipo, id, versão do cabeçalho e corpo), chama `Ler` e, se a leitura for
+      válida, abre a `IUnidadeDeTrabalho`, registra o evento em `eventos_processados`, chama `ProcessarAsync` e
+      confirma, tudo antes do ACK. Leitura inválida vai para a DLQ sem nova tentativa; sem manipulador registrado, o
+      consumidor não parte.
   - `Bank.SharedKernel.Infrastructure` só pode ser usado por Infrastructure e contém:
     - o `IdentificadorConverter`;
     - `AddBancoCompartilhado` e `AddContextoDeDados<T>`: uma conexão por escopo, compartilhada por todos os
@@ -169,8 +179,11 @@ notificações, mensageria e o cadastro no host.
   duplicidade reconhecida por `RestricoesCartoes.EhPagamentoDuplicado`.
   Cobranças expõe só `CobrancaId` e `CobrancaPagaV1` (o formato de `cobranca.paga`, com as opções de JSON). O
   pagamento grava o evento pela `ISaidaDeEventos`, no mesmo commit da cobrança paga, do recebível e da compra em
-  Cartões; o consumidor de notificações (núcleo antigo, até a #61) lê o evento só pelo contrato.
-- **Dados de um módulo**: schema próprio no PostgreSQL (`identidade`, `contas`, `transferencias`, `cartoes` e `cobrancas`), `DbContext` e migrations
+  Cartões; o módulo Notificações lê o evento só pelo contrato.
+  Notificações tem o contrato vazio (só o marcador do assembly, até a #71): nenhum outro contexto usa tipos dele. Ele
+  consome `transferencia.concluida` e `cobranca.paga` pela entrada de eventos e consulta os destinatários em
+  Identidade por `IConsultasIdentidade`.
+- **Dados de um módulo**: schema próprio no PostgreSQL (`identidade`, `contas`, `transferencias`, `cartoes`, `cobrancas` e `notificacoes`), `DbContext` e migrations
   na Infrastructure do módulo, com histórico em `<schema>.__EFMigrationsHistory`. O contexto é registrado por
   `AddContextoDeDados<T>` para participar da transação compartilhada. Não há chave estrangeira, join nem SQL
   entre schemas: o núcleo antigo lê dados de Identidade e de Contas pelos contratos (`IConsultasIdentidade`,
@@ -186,10 +199,10 @@ notificações, mensageria e o cadastro no host.
     As classes geradas pelo EF são `public`; troque para `internal` (o formato de módulo exige). O EF encontra
     tipos não públicos.
   - Ordem na inicialização: o núcleo antigo migra primeiro e os módulos depois (Identidade → Contas →
-    Transferências → Cartões → Cobranças, na ordem do `RegistroModulos`). Os serviços hospedados seguem a mesma ordem. O serviço de migrations de cada
+    Transferências → Cartões → Cobranças → Notificações, na ordem do `RegistroModulos`). Os serviços hospedados seguem a mesma ordem. O serviço de migrations de cada
     módulo é registrado no `AddModulo<Nome>Api`, depois do `AddInfrastructure`.
   - `has-pending-model-changes` precisa ficar limpo em todos os contextos (`BankDbContext`, `IdentidadeDbContext`,
-    `ContasDbContext`, `TransferenciasDbContext`, `CartoesDbContext` e `CobrancasDbContext`).
+    `ContasDbContext`, `TransferenciasDbContext`, `CartoesDbContext`, `CobrancasDbContext` e `NotificacoesDbContext`).
   - Para trocar uma chave estrangeira por uma referência sem chave (como a origem do lançamento, spec 019), use
     expandir e contrair, um commit por fase: (1) coluna nova preenchida pela migration; (2) código grava nos dois
     formatos e lê da nova; (3) código para de gravar na antiga, com a restrição nova no lugar da antiga; (4) a
@@ -303,7 +316,7 @@ Definidos em [`specs/006-transferencias`](../specs/006-transferencias/spec.md) �
     `E. South America Standard Time`; sem nenhum dos dois, a API não sobe.
 - **Módulo**: tudo acima é do módulo **Transferências** (`src/backend/src/Modulos/Transferencias/`; spec 020), que
   mapeia as rotas de `/api/v1/transferencias`. O contrato público só tem `TransferenciaId` e o formato V1 da
-  mensagem `transferencia.concluida`; o leitor de Notificações (núcleo antigo) lê a mensagem por ele. A tabela fica
+  mensagem `transferencia.concluida`; o leitor do módulo Notificações lê a mensagem por ele. A tabela fica
   em `transferencias.transferencias`, com o trigger de imutabilidade em `transferencias.impedir_alteracao_de_transferencia`.
 - **Razão**: transferências e lançamentos são imutáveis (trigger no banco) e toda carteira tem
   saldo = soma dos lançamentos. Cada lançamento guarda a origem (`tipo_origem` + `origem_id`, sem chave estrangeira;
@@ -392,17 +405,25 @@ Definida em [`specs/010-mensageria-rabbitmq`](../specs/010-mensageria-rabbitmq/s
 - **Consumo**: `notificacoes.transferencias.fila` e `notificacoes.cobrancas.fila` (spec 014, com as
   próprias filas de espera e DLQ); cada evento é registrado em
   `eventos_processados` na mesma transação da notificação, então entregas duplicadas são
-  descartadas.
+  descartadas. Desde a spec 023, os consumidores do núcleo antigo (`ConsumidorNotificacoesTransferencia` e
+  `ConsumidorNotificacoesCobranca`) só conhecem a fila: a leitura e o efeito são do manipulador registrado pelo módulo
+  Notificações com o nome do consumidor, e a transação é a `IUnidadeDeTrabalho` compartilhada (ver o Shared Kernel,
+  acima).
 - **Notificações** ([spec 011](../specs/011-notificacoes-auditoria/spec.md),
   [contrato](../specs/011-notificacoes-auditoria/contracts/notificacoes-auditoria.md)): cada
-  transferência gera duas linhas em `notificacoes_auditoria`, o comprovante de envio (pagador) e
+  transferência gera duas linhas em `notificacoes.notificacoes_auditoria`, o comprovante de envio (pagador) e
   o aviso de crédito (recebedor), no canal `simulado` (não há envio real), além de um log
   estruturado sem nomes. Para consultar:
 
   ```sql
   SELECT tipo, usuario_destino_id, mensagem, criado_em
-  FROM notificacoes_auditoria ORDER BY criado_em DESC, tipo LIMIT 10;
+  FROM notificacoes.notificacoes_auditoria ORDER BY criado_em DESC, tipo LIMIT 10;
   ```
+- **Módulo Notificações** (`src/backend/src/Modulos/Notificacoes/`; spec 023): notificação de auditoria, os casos de
+  uso de transferência concluída e cobrança paga, a verificação dos destinatários em Identidade, as métricas
+  (medidor `Bank.Notificacoes`, exportado pelo Worker pelo nome de `ModuloNotificacoes`), os leitores dos dois eventos
+  e os manipuladores. Sem rotas. A tabela fica no schema `notificacoes`, sem chave estrangeira; o registro dos eventos
+  processados continua no núcleo antigo, em `public.eventos_processados`.
 - **Falhas**: 3 novas tentativas pelas filas `notificacoes.transferencias.espera.{1000,2000,4000}`;
   depois, ou se a mensagem for inválida, ela vai para `notificacoes.transferencias.dlq` com os
   headers `x-tentativas`, `x-motivo`, `x-ultimo-erro` e `x-falhou-em`.

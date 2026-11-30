@@ -387,19 +387,19 @@ fronteira passa com a lista vazia.
 
 ## Phase 7: Polish & Cross-Cutting Concerns — etapa 5
 
-- [ ] T042 [P] `docs/desenvolvimento.md`, seção de módulos: Notificações, o contrato vazio, a entrada
+- [X] T042 [P] `docs/desenvolvimento.md`, seção de módulos: Notificações, o contrato vazio, a entrada
   de eventos (`IManipuladorDeEventos` keyed pelo nome do consumidor, transação pela unidade
   compartilhada), o schema `notificacoes` e o núcleo antigo restante (cadastro de usuário, outbox,
   eventos processados e mensageria técnica; `Bank.Domain` vazio, para a #67).
-- [ ] T043 Worker (quickstart, passo 5): consumidores, filas, filas de espera e DLQs iguais à `main`;
+- [X] T043 Worker (quickstart, passo 5): consumidores, filas, filas de espera e DLQs iguais à `main`;
   transferência e cobrança paga com duas notificações cada e o mesmo texto; logs 5100 e 5110 com os
   mesmos campos; `bank.notificacoes.enviadas` por `papel`; mensagem com `type` errado vai para a DLQ
   sem nova tentativa, com o mesmo motivo.
-- [ ] T044 Banco populado (quickstart, passo 4): Compose da `main` com as quatro notificações; subir a
+- [X] T044 Banco populado (quickstart, passo 4): Compose da `main` com as quatro notificações; subir a
   branch sobre o mesmo volume e conferir schema, total de linhas, índices, ausência de FK e o reenvio de
   um evento já processado sem notificação nova.
-- [ ] T045 Testes e2e (quickstart, passo 6): `npx playwright test` verde sem mudança.
-- [ ] T046 Fechamento:
+- [X] T045 Testes e2e (quickstart, passo 6): `npx playwright test` verde sem mudança.
+- [X] T046 Fechamento:
   - comentar na #67 o que foi migrado (schema `notificacoes`, tabela movida, `LinhaDeBase`, histórico
     próprio, o que sobrou no `BankDbContext`: outbox e eventos processados, e que `Bank.Domain` ficou
     vazio, para ser removido na #67) (FR-018, SC-007);
