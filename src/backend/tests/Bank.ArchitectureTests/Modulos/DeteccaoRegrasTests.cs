@@ -34,6 +34,10 @@ public class DeteccaoRegrasTests
 
         // Núcleo antigo usando o interno de Cobranças em vez do contrato (specs/022-modulo-cobrancas, US5, Independent Test).
         new("MOD-06", "Bank.Application.Exemplo.NucleoUsaCobrancaInterna", "Bank.Modulos.Cobrancas.Domain.Cobranca"),
+
+        // Núcleo antigo usando o interno de Notificações, que não tem contrato de negócio (specs/023-modulo-notificacoes,
+        // US3, Independent Test).
+        new("MOD-06", "Bank.Infrastructure.Exemplo.NucleoUsaNotificacaoInterna", "Bank.Modulos.Notificacoes.Domain.NotificacaoAuditoria"),
     ];
 
     private static readonly IReadOnlyList<Violacao> Encontradas = RegrasFronteira.Avaliar(CarregadorArquitetura.Exemplos());

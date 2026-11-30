@@ -2,6 +2,7 @@ using Bank.Modulos.Cartoes;
 using Bank.Modulos.Cobrancas;
 using Bank.Modulos.Contas;
 using Bank.Modulos.Identidade;
+using Bank.Modulos.Notificacoes;
 using Bank.Modulos.Transferencias;
 
 namespace Bank.Api.Modulos;
@@ -28,6 +29,7 @@ public static class RegistroModulos
         servicos.AddModuloTransferencias(configuracao).AddModuloTransferenciasApi(configuracao); // specs/020-modulo-transferencias
         servicos.AddModuloCartoes(configuracao).AddModuloCartoesApi(configuracao); // specs/021-modulo-cartoes
         servicos.AddModuloCobrancas(configuracao).AddModuloCobrancasApi(configuracao); // specs/022-modulo-cobrancas
+        servicos.AddModuloNotificacoes(configuracao).AddModuloNotificacoesApi(configuracao); // specs/023-modulo-notificacoes
 
         return servicos;
     }

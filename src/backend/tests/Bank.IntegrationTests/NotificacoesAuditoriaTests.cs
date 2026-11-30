@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
-using Bank.Application.Abstracoes;
-using Bank.Domain.Notificacoes;
+using Bank.Modulos.Notificacoes.Application.Abstracoes;
+using Bank.Modulos.Notificacoes.Domain;
+using Bank.Modulos.Notificacoes.Infrastructure.Persistencia;
 using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
@@ -42,7 +43,7 @@ public sealed class FalhasDeGravacao
 /// Repositório real que, quando configurado, grava a 1ª notificação (com <c>SaveChangesAsync</c>, na
 /// transação do consumidor) e falha antes da 2ª: a falha acontece com uma linha já escrita.
 /// </summary>
-internal sealed class NotificacoesAuditoriaQueFalham(BankDbContext contexto, FalhasDeGravacao falhas) : INotificacoesAuditoria
+internal sealed class NotificacoesAuditoriaQueFalham(NotificacoesDbContext contexto, FalhasDeGravacao falhas) : INotificacoesAuditoria
 {
     private readonly NotificacoesAuditoriaRepositorio _real = new(contexto);
 
@@ -70,7 +71,7 @@ public sealed class AmbienteNotificacoesControlaveis : AmbienteMensageria
     public FalhasDeGravacao Falhas { get; } = new();
 
     protected override void ConfigurarServicosDoWorker(IServiceCollection services) =>
-        services.AddScoped<INotificacoesAuditoria>(sp => new NotificacoesAuditoriaQueFalham(sp.GetRequiredService<BankDbContext>(), Falhas));
+        services.AddScoped<INotificacoesAuditoria>(sp => new NotificacoesAuditoriaQueFalham(sp.GetRequiredService<NotificacoesDbContext>(), Falhas));
 }
 
 /// <summary>
@@ -182,7 +183,7 @@ public class NotificacoesAuditoriaFalhasTests(AmbienteNotificacoesControlaveis a
 
     private async Task<List<TipoNotificacao>> TiposGravadosAsync(Guid eventoId)
     {
-        await using var contexto = ambiente.Api.CriarContexto();
+        await using var contexto = ambiente.Api.CriarContextoNotificacoes();
         var tipos = await contexto.NotificacoesAuditoria.Where(n => n.EventoId == EventoId.De(eventoId)).Select(n => n.Tipo).ToListAsync(Ct);
         return [.. tipos.Order()];
     }
@@ -206,13 +207,13 @@ public class NotificacoesAuditoriaIntegridadeTests(BankApiFactory factory) : ICl
         var eventoId = EventoId.De(Guid.CreateVersion7());
         var agora = DateTimeOffset.UtcNow;
 
-        await using (var contexto = factory.CriarContexto())
+        await using (var contexto = factory.CriarContextoNotificacoes())
         {
             contexto.NotificacoesAuditoria.Add(NotificacaoAuditoria.ComprovanteEnvio(eventoId, UsuarioId.De(pf.UsuarioId), 1m, null, agora));
             await contexto.SaveChangesAsync(Ct);
         }
 
-        await using (var contexto = factory.CriarContexto())
+        await using (var contexto = factory.CriarContextoNotificacoes())
         {
             contexto.NotificacoesAuditoria.Add(NotificacaoAuditoria.ComprovanteEnvio(eventoId, UsuarioId.De(pf.UsuarioId), 1m, null, agora));
             var erro = await Assert.ThrowsAsync<DbUpdateException>(() => contexto.SaveChangesAsync(Ct));

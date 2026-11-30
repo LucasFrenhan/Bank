@@ -1,5 +1,5 @@
 using System.Net;
-using Bank.Domain.Notificacoes;
+using Bank.Modulos.Notificacoes.Domain;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
@@ -64,7 +64,7 @@ public class ConsumoIdempotenteTests(AmbienteMensageria ambiente) : IClassFixtur
         await worker.IniciarProntoAsync();
         var eventoId = Guid.CreateVersion7();
         var (pagador, recebedor) = await UsuariosDeTeste.CriarParAsync(ambiente.Api);
-        await using (var contexto = ambiente.Api.CriarContexto())
+        await using (var contexto = ambiente.Api.CriarContextoNotificacoes())
         {
             var agora = DateTimeOffset.UtcNow;
             contexto.NotificacoesAuditoria.AddRange(
@@ -183,7 +183,7 @@ public class ConsumoIdempotenteTests(AmbienteMensageria ambiente) : IClassFixtur
     /// <summary>Exatamente 2 notificações persistidas, uma de cada tipo (spec 011, FR-006; SC-003).</summary>
     private async Task AssertUmParGravadoAsync(Guid eventoId)
     {
-        await using var contexto = ambiente.Api.CriarContexto();
+        await using var contexto = ambiente.Api.CriarContextoNotificacoes();
         var tipos = await contexto.NotificacoesAuditoria
             .Where(n => n.EventoId == EventoId.De(eventoId))
             .Select(n => n.Tipo)

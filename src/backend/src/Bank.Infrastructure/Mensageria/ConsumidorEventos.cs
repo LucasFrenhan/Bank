@@ -1,6 +1,6 @@
-using System.Data;
 using System.Diagnostics;
 using Bank.Infrastructure.Persistencia;
+using Bank.SharedKernel.Aplicacao;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -15,35 +15,35 @@ namespace Bank.Infrastructure.Mensageria;
 /// <summary>
 /// Base dos consumidores (specs/010-mensageria-rabbitmq, FR-015–FR-018c, FR-021, research R7):
 /// sessão com canal de consumo (ACK manual, prefetch, uma entrega por vez) e canal de publicação
-/// com confirms; para cada entrega, lê o contrato, registra <c>eventos_processados</c> e executa o
-/// efeito na mesma transação, e só então dá ACK. Falhas vão para a fila de espera ou para a DLQ
-/// conforme a <see cref="PoliticaNovaTentativa"/>; se a republicação não for confirmada, NACK sem
-/// requeue (a dead letter exchange da fila leva a mensagem à DLQ).
+/// com confirms. Para cada entrega, abre um escopo, entrega a mensagem ao <see cref="IManipuladorDeEventos"/>
+/// registrado com o nome do consumidor e, se a leitura for válida, registra <c>eventos_processados</c> e executa o
+/// efeito na mesma <see cref="IUnidadeDeTrabalho"/>, e só então dá ACK (specs/023-modulo-notificacoes, research R4 e
+/// R5). Falhas vão para a fila de espera ou para a DLQ conforme a <see cref="PoliticaNovaTentativa"/>; se a
+/// republicação não for confirmada, NACK sem requeue (a dead letter exchange da fila leva a mensagem à DLQ).
 /// </summary>
-internal abstract partial class ConsumidorEventos<TMensagem>(
+internal abstract partial class ConsumidorEventos(
     IServiceScopeFactory scopeFactory,
+    IServiceProviderIsKeyedService servicosRegistrados,
     ConexaoRabbitMq conexao,
     IOptions<MensageriaOptions> opcoes,
     TelemetriaMensageria telemetria,
     EstadoMensageria estado,
     TimeProvider relogio,
     ILogger logger) : BackgroundService
-    where TMensagem : class
 {
     public const string ArquivoRegistro = "Consultas/RegistrarEventoProcessado.sql";
 
     protected abstract DescritorFila Fila { get; }
 
-    /// <summary>Tipo do evento nas métricas (ex.: <c>transferencia.concluida</c>).</summary>
-    protected abstract string TipoEvento { get; }
-
-    protected abstract LeituraMensagem<TMensagem> Ler(ReadOnlyMemory<byte> corpo, IReadOnlyBasicProperties propriedades);
-
-    /// <summary>Efeito do consumo, dentro da transação do registro de processado.</summary>
-    protected abstract Task ProcessarAsync(IServiceProvider servicos, TMensagem mensagem, CancellationToken cancellationToken);
-
+    /// <summary>Sem manipulador para o nome do consumidor, o consumidor não parte (research R4).</summary>
     public override Task StartAsync(CancellationToken cancellationToken)
     {
+        if (!servicosRegistrados.IsKeyedService(typeof(IManipuladorDeEventos), Fila.NomeConsumidor))
+        {
+            throw new InvalidOperationException(
+                $"Nenhum {nameof(IManipuladorDeEventos)} registrado para o consumidor '{Fila.NomeConsumidor}'.");
+        }
+
         estado.Registrar(Fila.NomeConsumidor);
         return base.StartAsync(cancellationToken);
     }
@@ -110,41 +110,54 @@ internal abstract partial class ConsumidorEventos<TMensagem>(
 
         try
         {
-            var leitura = Ler(entrega.Body, propriedades);
+            string tipoEvento;
+            LeituraDeEvento leitura;
+            Exception? falha = null;
+            var duplicado = false;
+
+            // Um escopo por entrega: manipulador, unidade de trabalho e contextos de dados vêm dele (FR-006). Ele é
+            // descartado antes do ACK ou do encaminhamento da falha; sem commit, a unidade desfaz a transação.
+            await using (var escopo = scopeFactory.CreateAsyncScope())
+            {
+                var manipulador = escopo.ServiceProvider.GetRequiredKeyedService<IManipuladorDeEventos>(Fila.NomeConsumidor);
+                tipoEvento = manipulador.TipoEvento;
+                leitura = manipulador.Ler(MensagemRabbitMq.De(entrega.Body, propriedades));
+                if (leitura.Valida)
+                {
+                    try
+                    {
+                        duplicado = !await ProcessarUmaVezAsync(escopo.ServiceProvider, manipulador, leitura, cancellationToken);
+                    }
+                    catch (Exception excecao) when (excecao is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                    {
+                        falha = excecao;
+                    }
+                }
+            }
+
             if (!leitura.Valida)
             {
-                await EncaminharFalhaAsync(entrega, canalConsumo, publicador, leitura.EventoId, erro: null, leitura.Erro, atividade, cancellationToken);
+                await EncaminharFalhaAsync(entrega, canalConsumo, publicador, tipoEvento, leitura.EventoId, erro: null, leitura.Erro, atividade, cancellationToken);
                 return;
             }
 
             var eventoId = leitura.EventoId!.Value;
-            Exception? falha = null;
-            var duplicado = false;
-            try
-            {
-                duplicado = !await ProcessarUmaVezAsync(eventoId, leitura.Conteudo!, cancellationToken);
-            }
-            catch (Exception excecao) when (excecao is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-            {
-                falha = excecao;
-            }
-
             if (falha is not null)
             {
-                await EncaminharFalhaAsync(entrega, canalConsumo, publicador, eventoId, falha, null, atividade, cancellationToken);
+                await EncaminharFalhaAsync(entrega, canalConsumo, publicador, tipoEvento, eventoId, falha, null, atividade, cancellationToken);
                 return;
             }
 
             await canalConsumo.BasicAckAsync(entrega.DeliveryTag, multiple: false, cancellationToken);
             if (duplicado)
             {
-                telemetria.RegistrarProcessado(TipoEvento, TelemetriaMensageria.StatusDuplicado);
+                telemetria.RegistrarProcessado(tipoEvento, TelemetriaMensageria.StatusDuplicado);
                 atividade?.SetTag("bank.mensageria.resultado", TelemetriaMensageria.StatusDuplicado);
                 LogDuplicado(logger, eventoId, Fila.NomeConsumidor);
                 return;
             }
 
-            telemetria.RegistrarProcessado(TipoEvento, TelemetriaMensageria.StatusSucesso);
+            telemetria.RegistrarProcessado(tipoEvento, TelemetriaMensageria.StatusSucesso);
             atividade?.SetTag("bank.mensageria.resultado", TelemetriaMensageria.StatusSucesso);
             if (reprocessamentos > 0)
             {
@@ -157,17 +170,21 @@ internal abstract partial class ConsumidorEventos<TMensagem>(
         }
     }
 
-    /// <summary>Registra o processado e executa o efeito numa transação; falso = já processado.</summary>
-    private async Task<bool> ProcessarUmaVezAsync(Guid eventoId, TMensagem mensagem, CancellationToken cancellationToken)
+    /// <summary>
+    /// Registra o processado e executa o efeito na unidade de trabalho do escopo (<c>ReadCommitted</c>), com um só
+    /// commit; falso = já processado (research R5).
+    /// </summary>
+    private async Task<bool> ProcessarUmaVezAsync(
+        IServiceProvider servicos, IManipuladorDeEventos manipulador, LeituraDeEvento leitura, CancellationToken cancellationToken)
     {
-        await using var escopo = scopeFactory.CreateAsyncScope();
-        var contexto = escopo.ServiceProvider.GetRequiredService<BankDbContext>();
-        await using var transacao = await contexto.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        var unidade = servicos.GetRequiredService<IUnidadeDeTrabalho>();
+        var contexto = servicos.GetRequiredService<BankDbContext>();
+        await unidade.IniciarAsync(cancellationToken);
 
         var inseridas = await contexto.Database.ExecuteSqlRawAsync(
             SqlEmbutido.Ler(ArquivoRegistro),
             [
-                new NpgsqlParameter("evento_id", eventoId),
+                new NpgsqlParameter("evento_id", leitura.EventoId!.Value),
                 new NpgsqlParameter("nome_consumidor", Fila.NomeConsumidor),
                 new NpgsqlParameter("processado_em", relogio.GetUtcNow()),
             ],
@@ -175,19 +192,30 @@ internal abstract partial class ConsumidorEventos<TMensagem>(
 
         if (inseridas == 0)
         {
-            await transacao.CommitAsync(cancellationToken);
+            await ConfirmarAsync(unidade, cancellationToken);
             return false;
         }
 
-        await ProcessarAsync(escopo.ServiceProvider, mensagem, cancellationToken);
-        await transacao.CommitAsync(cancellationToken);
+        await manipulador.ProcessarAsync(leitura, cancellationToken);
+        await ConfirmarAsync(unidade, cancellationToken);
         return true;
+    }
+
+    /// <summary>Nada fica pendente para o commit; uma duplicidade aqui é falha do consumo (research R5).</summary>
+    private static async Task ConfirmarAsync(IUnidadeDeTrabalho unidade, CancellationToken cancellationToken)
+    {
+        var confirmacao = await unidade.ConfirmarAsync(cancellationToken);
+        if (!confirmacao.Sucesso)
+        {
+            throw new InvalidOperationException($"Violação de unicidade ao confirmar o consumo: {confirmacao.Restricao}.");
+        }
     }
 
     private async Task EncaminharFalhaAsync(
         BasicDeliverEventArgs entrega,
         IChannel canalConsumo,
         IPublicadorConfirmado publicador,
+        string tipoEvento,
         Guid? eventoId,
         Exception? erro,
         string? erroLeitura,
@@ -208,7 +236,7 @@ internal abstract partial class ConsumidorEventos<TMensagem>(
         {
             // Rede de segurança (FR-018): a dead letter exchange da fila leva a original à DLQ.
             await canalConsumo.BasicNackAsync(entrega.DeliveryTag, multiple: false, requeue: false, cancellationToken);
-            telemetria.RegistrarProcessado(TipoEvento, TelemetriaMensageria.StatusFalhaDlq, motivo);
+            telemetria.RegistrarProcessado(tipoEvento, TelemetriaMensageria.StatusFalhaDlq, motivo);
             LogRepublicacaoFalhou(logger, eventoId, DespachanteOutbox.Motivo(publicado), destino.RoutingKey);
             return;
         }
@@ -217,12 +245,12 @@ internal abstract partial class ConsumidorEventos<TMensagem>(
         var tipoErro = erro?.GetType().Name ?? "MensagemInvalida";
         if (destino.ParaDlq)
         {
-            telemetria.RegistrarProcessado(TipoEvento, status, destino.Motivo);
+            telemetria.RegistrarProcessado(tipoEvento, status, destino.Motivo);
             LogEnviadoParaDlq(logger, eventoId, destino.Motivo!, tipoErro, destino.Execucao, destino.Reprocessamentos);
         }
         else
         {
-            telemetria.RegistrarProcessado(TipoEvento, status);
+            telemetria.RegistrarProcessado(tipoEvento, status);
             LogNovaTentativa(logger, eventoId, destino.Execucao, destino.IntervaloMs!.Value, tipoErro);
         }
     }

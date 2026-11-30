@@ -31,6 +31,10 @@
     <Project Path="src/Modulos/Cobrancas/Bank.Modulos.Cobrancas/Bank.Modulos.Cobrancas.csproj" />
     <Project Path="src/Modulos/Cobrancas/Bank.Modulos.Cobrancas.Contratos/Bank.Modulos.Cobrancas.Contratos.csproj" />
   </Folder>
+  <Folder Name="/src/Modulos/Notificacoes/">
+    <Project Path="src/Modulos/Notificacoes/Bank.Modulos.Notificacoes/Bank.Modulos.Notificacoes.csproj" />
+    <Project Path="src/Modulos/Notificacoes/Bank.Modulos.Notificacoes.Contratos/Bank.Modulos.Notificacoes.Contratos.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Bank.ArchitectureTests/Bank.ArchitectureTests.csproj" />
     <Project Path="tests/Bank.ArchitectureTests.Exemplos/Bank.ArchitectureTests.Exemplos.csproj" />

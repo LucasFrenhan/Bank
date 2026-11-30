@@ -104,15 +104,15 @@ public class IdentificadoresTipadosTests
         Assert.True(violacoes.Count == 0, string.Join("; ", violacoes));
     }
 
-    public static TheoryData<string> Contextos() => ["Bank", "Identidade", "Transferencias", "Cartoes", "Cobrancas"];
+    public static TheoryData<string> Contextos() => ["Bank", "Identidade", "Transferencias", "Cartoes", "Cobrancas", "Notificacoes"];
 
     [Theory]
     [MemberData(nameof(Contextos))]
     public void Infrastructure_PersisteTodoIdentificadorComoUuid(string nome)
     {
-        // Só monta o modelo; não abre conexão. Identidade, Transferências, Cartões e Cobranças têm contexto próprio
+        // Só monta o modelo; não abre conexão. Identidade, Transferências, Cartões, Cobranças e Notificações têm contexto próprio
         // (specs/018-modulo-identidade, R11; specs/020-modulo-transferencias, R10; specs/021-modulo-cartoes, R12;
-        // specs/022-modulo-cobrancas, R7).
+        // specs/022-modulo-cobrancas, R7; specs/023-modulo-notificacoes, R9).
         using DbContext contexto = nome switch
         {
             "Bank" => new BankDbContext(new DbContextOptionsBuilder<BankDbContext>().UseNpgsql("Host=localhost").Options),
@@ -122,6 +122,8 @@ public class IdentificadoresTipadosTests
                 new DbContextOptionsBuilder<Bank.Modulos.Cartoes.Infrastructure.Persistencia.CartoesDbContext>().UseNpgsql("Host=localhost").Options),
             "Cobrancas" => new Bank.Modulos.Cobrancas.Infrastructure.Persistencia.CobrancasDbContext(
                 new DbContextOptionsBuilder<Bank.Modulos.Cobrancas.Infrastructure.Persistencia.CobrancasDbContext>().UseNpgsql("Host=localhost").Options),
+            "Notificacoes" => new Bank.Modulos.Notificacoes.Infrastructure.Persistencia.NotificacoesDbContext(
+                new DbContextOptionsBuilder<Bank.Modulos.Notificacoes.Infrastructure.Persistencia.NotificacoesDbContext>().UseNpgsql("Host=localhost").Options),
             _ => new Bank.Modulos.Transferencias.Infrastructure.Persistencia.TransferenciasDbContext(
                 new DbContextOptionsBuilder<Bank.Modulos.Transferencias.Infrastructure.Persistencia.TransferenciasDbContext>().UseNpgsql("Host=localhost").Options),
         };

@@ -4,6 +4,7 @@ using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 using Bank.Modulos.Cobrancas.Infrastructure.Persistencia;
 using Bank.Modulos.Contas.Infrastructure.Persistencia;
 using Bank.Modulos.Identidade.Infrastructure.Persistencia;
+using Bank.Modulos.Notificacoes.Infrastructure.Persistencia;
 using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -100,6 +101,16 @@ public class BankApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         _ = Server;
         return new CobrancasDbContext(new DbContextOptionsBuilder<CobrancasDbContext>().UseNpgsql(ConnectionString).Options);
+    }
+
+    /// <summary>
+    /// Abre um contexto de Notificações direto no banco desta fábrica: notificações de auditoria
+    /// (specs/023-modulo-notificacoes, research R9).
+    /// </summary>
+    internal NotificacoesDbContext CriarContextoNotificacoes()
+    {
+        _ = Server;
+        return new NotificacoesDbContext(new DbContextOptionsBuilder<NotificacoesDbContext>().UseNpgsql(ConnectionString).Options);
     }
 
     /// <summary>Escopo de serviços da API (para obter serviços registrados nos testes).</summary>

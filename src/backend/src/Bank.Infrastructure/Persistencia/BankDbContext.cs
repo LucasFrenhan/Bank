@@ -1,6 +1,4 @@
-using Bank.Domain.Notificacoes;
 using Bank.Infrastructure.Mensageria;
-using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
@@ -17,15 +15,11 @@ public sealed class BankDbContext(DbContextOptions<BankDbContext> options) : DbC
 
     public DbSet<EventoProcessado> EventosProcessados => Set<EventoProcessado>();
 
-    public DbSet<NotificacaoAuditoria> NotificacoesAuditoria => Set<NotificacaoAuditoria>();
-
     /// <summary>Identificadores tipados do Domain gravados como <c>uuid</c> (issue #43).</summary>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
-        configurationBuilder.Properties<UsuarioId>().HaveConversion<IdentificadorConverter<UsuarioId>>();
         configurationBuilder.Properties<EventoId>().HaveConversion<IdentificadorConverter<EventoId>>();
-        configurationBuilder.Properties<NotificacaoAuditoriaId>().HaveConversion<IdentificadorConverter<NotificacaoAuditoriaId>>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

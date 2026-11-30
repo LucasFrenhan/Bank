@@ -1,4 +1,3 @@
-using Bank.Application;
 using Bank.Infrastructure;
 using Bank.SharedKernel.Calendario;
 using Bank.Worker.Modulos;
@@ -21,7 +20,6 @@ public static class ProgramaWorker
         builder.AddTelemetriaWorker();
 
         builder.Services
-            .AddNotificacoes()
             .AddPersistencia(builder.Configuration)
             .AddMensageria()
             .AddModulos(builder.Configuration);

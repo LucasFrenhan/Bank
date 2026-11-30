@@ -1,5 +1,5 @@
-using Bank.Application.Abstracoes;
-using Bank.Application.Observabilidade;
+using Bank.Modulos.Notificacoes.Application.Abstracoes;
+using Bank.Modulos.Notificacoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Application.Cartoes;
 using Bank.Modulos.Cartoes.Application.Faturas;

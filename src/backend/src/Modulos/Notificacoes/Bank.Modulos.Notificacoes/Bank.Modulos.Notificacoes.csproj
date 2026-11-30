@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Módulo Notificações (specs/023-modulo-notificacoes): notificações de auditoria de transferências concluídas e
+    cobranças pagas, consumidas pela entrada de eventos do Shared Kernel. Tudo internal, exceto ModuloNotificacoes
+    (formato de módulo, specs/017-modulos-fundacao, contracts/formato-modulo.md). Pacotes já usados pelos outros
+    módulos, sem dependência nova (research R14).
+  -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Bank.Modulos.Notificacoes.Contratos\Bank.Modulos.Notificacoes.Contratos.csproj" />
+    <ProjectReference Include="..\..\Identidade\Bank.Modulos.Identidade.Contratos\Bank.Modulos.Identidade.Contratos.csproj" />
+    <ProjectReference Include="..\..\Transferencias\Bank.Modulos.Transferencias.Contratos\Bank.Modulos.Transferencias.Contratos.csproj" />
+    <ProjectReference Include="..\..\Cobrancas\Bank.Modulos.Cobrancas.Contratos\Bank.Modulos.Cobrancas.Contratos.csproj" />
+    <ProjectReference Include="..\..\..\SharedKernel\Bank.SharedKernel\Bank.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\..\SharedKernel\Bank.SharedKernel.Infrastructure\Bank.SharedKernel.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bank.UnitTests" />
+    <InternalsVisibleTo Include="Bank.IntegrationTests" />
+    <InternalsVisibleTo Include="Bank.ArchitectureTests" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
+  </ItemGroup>
+</Project>

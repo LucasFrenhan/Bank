@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
-using Bank.Application.Abstracoes;
+using Bank.Modulos.Notificacoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.SharedKernel;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +10,7 @@ using RabbitMQ.Client;
 namespace Bank.IntegrationTests;
 
 /// <summary>Notificador que falha nas N primeiras chamadas de cada evento (ou sempre).</summary>
-public sealed class NotificadorControlavel : INotificadorTransferencia
+internal sealed class NotificadorControlavel : INotificadorTransferencia
 {
     private readonly ConcurrentDictionary<Guid, int> _falhasRestantes = new();
 
@@ -40,7 +40,7 @@ public sealed class NotificadorControlavel : INotificadorTransferencia
 /// <summary>Ambiente com o efeito do consumo trocado pelo <see cref="NotificadorControlavel"/> (T051).</summary>
 public class AmbienteNotificadorControlavel : AmbienteMensageria
 {
-    public NotificadorControlavel Notificador { get; } = new();
+    internal NotificadorControlavel Notificador { get; } = new();
 
     protected override void ConfigurarServicosDoWorker(IServiceCollection services) =>
         services.AddSingleton<INotificadorTransferencia>(Notificador);

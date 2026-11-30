@@ -43,3 +43,12 @@ namespace Bank.Modulos.Cobrancas.Domain
         public decimal Valor { get; } = 299.90m;
     }
 }
+
+namespace Bank.Modulos.Notificacoes.Domain
+{
+    /// <summary>Isca com o nome da notificação interna do módulo Notificações (specs/023-modulo-notificacoes, US3).</summary>
+    internal sealed class NotificacaoAuditoria
+    {
+        public string Mensagem { get; } = "Você recebeu R$ 1,00.";
+    }
+}

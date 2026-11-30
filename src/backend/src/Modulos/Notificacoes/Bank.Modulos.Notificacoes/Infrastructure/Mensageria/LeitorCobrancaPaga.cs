@@ -1,0 +1,93 @@
+using System.Globalization;
+using System.Text.Json;
+using Bank.Modulos.Notificacoes.Application.Abstracoes;
+using Bank.Modulos.Cobrancas.Contratos;
+using Bank.Modulos.Identidade.Contratos;
+using Bank.SharedKernel;
+using Bank.SharedKernel.Aplicacao;
+
+namespace Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
+
+/// <summary>
+/// Lê o contrato <c>cobranca.paga</c> v1 (specs/014-cartao-credito-cobrancas, contracts/evento-cobranca-paga.md)
+/// com as mesmas regras de <see cref="LeitorTransferenciaConcluida"/>: campo obrigatório ausente, tipo ou versão
+/// diferente tornam a mensagem inválida. Os dígitos do cartão são ignorados.
+/// </summary>
+internal static class LeitorCobrancaPaga
+{
+    public static LeituraMensagem<NotificacaoCobranca> Ler(MensagemDeEvento mensagem)
+    {
+        ArgumentNullException.ThrowIfNull(mensagem);
+
+        Guid? idDaMensagem = Guid.TryParse(mensagem.IdDaMensagem, out var id) ? id : null;
+
+        if (!string.Equals(mensagem.Tipo, CobrancaPagaV1.Tipo, StringComparison.Ordinal))
+        {
+            return LeituraMensagem<NotificacaoCobranca>.Invalida($"Tipo de evento desconhecido: '{mensagem.Tipo}'.", idDaMensagem);
+        }
+
+        ConteudoLido? lido;
+        try
+        {
+            lido = JsonSerializer.Deserialize<ConteudoLido>(mensagem.Corpo.Span, CobrancaPagaV1.Json);
+        }
+        catch (JsonException)
+        {
+            // Sem a mensagem da exceção: ela pode repetir trechos do corpo.
+            return LeituraMensagem<NotificacaoCobranca>.Invalida("Corpo inválido.", idDaMensagem);
+        }
+
+        if (lido is null)
+        {
+            return LeituraMensagem<NotificacaoCobranca>.Invalida("Corpo vazio.", idDaMensagem);
+        }
+
+        var versao = mensagem.VersaoNoCabecalho ?? lido.Versao;
+        if (versao != CobrancaPagaV1.VersaoAtual)
+        {
+            return LeituraMensagem<NotificacaoCobranca>.Invalida($"Versão de schema não suportada: {versao?.ToString(CultureInfo.InvariantCulture) ?? "ausente"}.", lido.EventoId ?? idDaMensagem);
+        }
+
+        var ausentes = new List<string>();
+        Exigir(lido.EventoId, "eventoId", ausentes);
+        Exigir(lido.CobrancaId, "cobrancaId", ausentes);
+        Exigir(lido.LojistaUsuarioId, "lojistaUsuarioId", ausentes);
+        Exigir(lido.PagadorUsuarioId, "pagadorUsuarioId", ausentes);
+        Exigir(lido.Valor, "valor", ausentes);
+        Exigir(lido.OcorridoEm, "ocorridoEm", ausentes);
+        if (ausentes.Count > 0)
+        {
+            return LeituraMensagem<NotificacaoCobranca>.Invalida($"Campos obrigatórios ausentes: {string.Join(", ", ausentes)}.", lido.EventoId ?? idDaMensagem);
+        }
+
+        return LeituraMensagem<NotificacaoCobranca>.Ok(
+            new NotificacaoCobranca(
+                EventoId.De(lido.EventoId!.Value),
+                CobrancaId.De(lido.CobrancaId!.Value),
+                UsuarioId.De(lido.LojistaUsuarioId!.Value),
+                UsuarioId.De(lido.PagadorUsuarioId!.Value),
+                lido.Valor!.Value,
+                string.IsNullOrWhiteSpace(lido.LojistaNome) ? null : lido.LojistaNome),
+            lido.EventoId.Value);
+    }
+
+    private static void Exigir<T>(T? valor, string campo, List<string> ausentes)
+        where T : struct
+    {
+        if (valor is null || EqualityComparer<T>.Default.Equals(valor.Value, default))
+        {
+            ausentes.Add(campo);
+        }
+    }
+
+    /// <summary>Forma de leitura: tudo opcional, para distinguir ausência de valor.</summary>
+    private sealed record ConteudoLido(
+        Guid? EventoId,
+        int? Versao,
+        Guid? CobrancaId,
+        Guid? LojistaUsuarioId,
+        Guid? PagadorUsuarioId,
+        decimal? Valor,
+        DateTimeOffset? OcorridoEm,
+        string? LojistaNome);
+}

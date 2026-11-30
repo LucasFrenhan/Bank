@@ -1,5 +1,5 @@
 using System.Diagnostics.Metrics;
-using Bank.Application.Observabilidade;
+using Bank.Modulos.Notificacoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Transferencias.Application.Observabilidade;

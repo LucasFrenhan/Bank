@@ -1,4 +1,4 @@
-using Bank.Domain.Notificacoes;
+using Bank.Modulos.Notificacoes.Domain;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Microsoft.EntityFrameworkCore;
@@ -49,9 +49,10 @@ public class EventoPendenteOutboxTests(AmbienteMensageria ambiente) : IClassFixt
             "O evento pendente não foi processado.");
 
         await using var contexto = ambiente.Api.CriarContexto();
+        await using var notificacoesContexto = ambiente.Api.CriarContextoNotificacoes();
         var evento = EventoId.De(eventoId);
         Assert.NotNull(await contexto.EventosOutbox.Where(e => e.Id == evento).Select(e => e.PublicadoEm).SingleAsync(Ct));
-        var notificacoes = await contexto.NotificacoesAuditoria.Where(n => n.EventoId == evento).ToListAsync(Ct);
+        var notificacoes = await notificacoesContexto.NotificacoesAuditoria.Where(n => n.EventoId == evento).ToListAsync(Ct);
         Assert.Equal(2, notificacoes.Count);
         Assert.Equal(UsuarioId.De(pf.UsuarioId), Assert.Single(notificacoes, n => n.Tipo == TipoNotificacao.ComprovanteEnvio).UsuarioDestinoId);
         Assert.Equal(UsuarioId.De(pj.UsuarioId), Assert.Single(notificacoes, n => n.Tipo == TipoNotificacao.AvisoCredito).UsuarioDestinoId);
