@@ -204,13 +204,13 @@ sem mudar asserções, mais os testes novos abaixo.
 
 ### Testes primeiro
 
-- [ ] T012 [P] [US2] Em `ut/SharedKernel/AssinaturaDeEventosTests.cs` (ou a pasta dos testes do Shared Kernel), testes do construtor de `AssinaturaDeEventos`:
+- [X] T012 [P] [US2] Em `ut/SharedKernel/AssinaturaDeEventosTests.cs` (ou a pasta dos testes do Shared Kernel), testes do construtor de `AssinaturaDeEventos`:
   - campos vazios ou só com espaço lançam `ArgumentException`;
   - uma fila sem o sufixo `.fila` lança `ArgumentException`;
   - a assinatura válida guarda os quatro valores.
 
   Os testes falham (o tipo não existe).
-- [ ] T013 [P] [US2] Em `ut/Infrastructure/TopologiaMensageriaTests.cs`, com uma assinatura de teste `("x-consumidor", "dominio.teste.fila", "teste.ocorrido", true)`, casos para os nomes derivados:
+- [X] T013 [P] [US2] Em `ut/Infrastructure/TopologiaMensageriaTests.cs`, com uma assinatura de teste `("x-consumidor", "dominio.teste.fila", "teste.ocorrido", true)`, casos para os nomes derivados:
   - DLQ `dominio.teste.dlq`;
   - routing key da DLQ `teste.ocorrido.dlq`;
   - filas de espera `dominio.teste.espera.<ms>`;
@@ -221,7 +221,7 @@ sem mudar asserções, mais os testes novos abaixo.
 
   Os casos existentes continuam, com a fonte trocada de `TopologiaMensageria.Transferencias` e
   `.Cobrancas` para as assinaturas de `AssinaturasNotificacoes` (acesso interno).
-- [ ] T014 [P] [US2] Em `ut/Infrastructure/ConsumidorSemManipuladorTests.cs`, casos para a partida de `ConsumidoresDeEventos.StartAsync` com uma coleção de serviços montada no teste. Cada caso lança `InvalidOperationException` com o nome do consumidor na mensagem:
+- [X] T014 [P] [US2] Em `ut/Infrastructure/ConsumidorSemManipuladorTests.cs`, casos para a partida de `ConsumidoresDeEventos.StartAsync` com uma coleção de serviços montada no teste. Cada caso lança `InvalidOperationException` com o nome do consumidor na mensagem:
   - assinatura sem manipulador keyed (o caso atual, adaptado);
   - manipulador keyed sem assinatura;
   - duas assinaturas com o mesmo `NomeConsumidor`;
@@ -230,7 +230,7 @@ sem mudar asserções, mais os testes novos abaixo.
 
 ### Implementação
 
-- [ ] T015 [US2] Em `sk/Aplicacao/EntradaDeEventos.cs`, acrescentar:
+- [X] T015 [US2] Em `sk/Aplicacao/EntradaDeEventos.cs`, acrescentar:
 
   ```csharp
   public sealed record AssinaturaDeEventos(string NomeConsumidor, string Fila, string RoutingKey, bool ComFilasEspera)
@@ -239,7 +239,7 @@ sem mudar asserções, mais os testes novos abaixo.
   - validação no construtor primário: `ArgumentException.ThrowIfNullOrWhiteSpace` nos três
     textos e `Fila` terminando em `.fila` (`StringComparison.Ordinal`), com mensagem clara;
   - XML doc citando a spec 024, R4, e o contrato `assinatura-de-eventos.md`.
-- [ ] T016 [US2] Criar `ski/Mensageria/EntradaDeEventosRegistro.cs`:
+- [X] T016 [US2] Criar `ski/Mensageria/EntradaDeEventosRegistro.cs`:
 
   ```csharp
   public static IServiceCollection AddEntradaDeEventos<TManipulador>(this IServiceCollection servicos, AssinaturaDeEventos assinatura)
@@ -248,14 +248,14 @@ sem mudar asserções, mais os testes novos abaixo.
 
   Registra `AddKeyedScoped<IManipuladorDeEventos, TManipulador>(assinatura.NomeConsumidor)` e
   `AddSingleton(assinatura)`.
-- [ ] T017 [US2] Em `mno/Infrastructure/Mensageria/AssinaturasNotificacoes.cs` (internal static), declarar:
+- [X] T017 [US2] Em `mno/Infrastructure/Mensageria/AssinaturasNotificacoes.cs` (internal static), declarar:
   - `Transferencias = new(NomesConsumidores.Transferencias, "notificacoes.transferencias.fila", "transferencia.concluida", ComFilasEspera: true)`;
   - `Cobrancas = new(NomesConsumidores.Cobrancas, "notificacoes.cobrancas.fila", "cobranca.paga", ComFilasEspera: true)`.
 
   Em `mno/ModuloNotificacoes.cs`, trocar as duas linhas `AddKeyedScoped<IManipuladorDeEventos, …>`
   por `AddEntradaDeEventos<ManipuladorTransferenciaConcluida>(AssinaturasNotificacoes.Transferencias)`
   e `AddEntradaDeEventos<ManipuladorCobrancaPaga>(AssinaturasNotificacoes.Cobrancas)`.
-- [ ] T018 [US2] Topologia pelas assinaturas, em `infra/Mensageria/TopologiaMensageria.cs`:
+- [X] T018 [US2] Topologia pelas assinaturas, em `infra/Mensageria/TopologiaMensageria.cs`:
   - remover `DescritorFila`, `Transferencias`, `Cobrancas` e `Filas`;
   - acrescentar `FilaDlq(AssinaturaDeEventos)` (raiz + `.dlq`) e
     `RoutingKeyDlq(AssinaturaDeEventos)` (routing key + `.dlq`), ao lado de `FilaEspera`;
@@ -266,7 +266,7 @@ sem mudar asserções, mais os testes novos abaixo.
     assinaturas por `IEnumerable<AssinaturaDeEventos>` no construtor e repassam;
   - ajustar `ut/Infrastructure/PoliticaNovaTentativaTests.cs` e `DespachanteOutboxTests.cs` só na
     construção.
-- [ ] T019 [US2] Consumidor genérico:
+- [X] T019 [US2] Consumidor genérico:
   - `infra/Mensageria/ConsumidorEventos.cs`: deixa de ser abstrato e recebe a
     `AssinaturaDeEventos` no construtor no lugar de `protected abstract DescritorFila Fila`.
     Lógica, logs, spans, métricas e `ArquivoRegistro` iguais; o `StartAsync` com a verificação
@@ -284,7 +284,7 @@ sem mudar asserções, mais os testes novos abaixo.
     `AddMensageriaWorker` na T023): as duas linhas `AddHostedService<ConsumidorNotificacoes…>`
     saem e entram `AddSingleton(new ServicosRegistrados(services))` e
     `AddHostedService<ConsumidoresDeEventos>()`.
-- [ ] T020 [US2] Rodar a suíte. Confirmar que T012 a T014 passam e que os testes de integração do Worker continuam verdes sem mudar asserções. Se algum teste localizar o log pela categoria antiga (`ConsumidorNotificacoesTransferencia`/`…Cobranca`), trocar só a categoria (edge case da spec). Commit `refactor(mensageria): assinaturas de eventos declaradas pelo módulo`.
+- [X] T020 [US2] Rodar a suíte. Confirmar que T012 a T014 passam e que os testes de integração do Worker continuam verdes sem mudar asserções. Se algum teste localizar o log pela categoria antiga (`ConsumidorNotificacoesTransferencia`/`…Cobranca`), trocar só a categoria (edge case da spec). Commit `refactor(mensageria): assinaturas de eventos declaradas pelo módulo`.
 
 **Checkpoint**: a mensageria não cita nenhum nome de fila, consumidor ou tipo de Notificações.
 

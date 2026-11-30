@@ -1,4 +1,5 @@
 using System.Globalization;
+using Bank.SharedKernel.Aplicacao;
 
 namespace Bank.Infrastructure.Mensageria;
 
@@ -60,7 +61,7 @@ internal static class PoliticaNovaTentativa
     /// <param name="erro">Exceção do processamento; nulo quando a mensagem é inválida.</param>
     /// <param name="erroLeitura">Motivo da invalidez, quando <paramref name="erro"/> é nulo.</param>
     public static DestinoFalha Decidir(
-        DescritorFila fila,
+        AssinaturaDeEventos fila,
         IReadOnlyList<int> intervalosMs,
         IDictionary<string, object?>? headersOriginais,
         Exception? erro,
@@ -88,7 +89,7 @@ internal static class PoliticaNovaTentativa
         headers[Motivo] = motivo;
         headers[UltimoErro] = Truncar(erro is null ? $"MensagemInvalida: {erroLeitura}" : $"{erro.GetType().Name}: {erro.Message}");
         headers[FalhouEm] = agora.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
-        return new DestinoFalha(TopologiaMensageria.ExchangeDlx, fila.RoutingKeyDlq, headers, execucao, reprocessamentos, null, motivo);
+        return new DestinoFalha(TopologiaMensageria.ExchangeDlx, TopologiaMensageria.RoutingKeyDlq(fila), headers, execucao, reprocessamentos, null, motivo);
     }
 
     private static Dictionary<string, object?> CopiarSemControle(IDictionary<string, object?>? headers)

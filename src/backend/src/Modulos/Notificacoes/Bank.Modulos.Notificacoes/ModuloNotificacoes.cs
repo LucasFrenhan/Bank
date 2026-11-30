@@ -4,6 +4,7 @@ using Bank.Modulos.Notificacoes.Application.Observabilidade;
 using Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 using Bank.Modulos.Notificacoes.Infrastructure.Persistencia;
 using Bank.SharedKernel.Aplicacao;
+using Bank.SharedKernel.Infrastructure.Mensageria;
 using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -62,8 +63,8 @@ public static class ModuloNotificacoes
         servicos.AddScoped<INotificadorTransferencia, NotificarTransferenciaConcluida>();
         servicos.AddScoped<INotificadorCobranca, NotificarCobrancaPaga>();
 
-        servicos.AddKeyedScoped<IManipuladorDeEventos, ManipuladorTransferenciaConcluida>(NomesConsumidores.Transferencias);
-        servicos.AddKeyedScoped<IManipuladorDeEventos, ManipuladorCobrancaPaga>(NomesConsumidores.Cobrancas);
+        servicos.AddEntradaDeEventos<ManipuladorTransferenciaConcluida>(AssinaturasNotificacoes.Transferencias);
+        servicos.AddEntradaDeEventos<ManipuladorCobrancaPaga>(AssinaturasNotificacoes.Cobrancas);
 
         return servicos;
     }

@@ -68,6 +68,7 @@ public sealed class DespachanteOutboxTests : IDisposable
     }
 
     private DespachanteOutbox Despachante() => new(
+        [],
         null!,
         null!,
         Options.Create(new MensageriaOptions()),

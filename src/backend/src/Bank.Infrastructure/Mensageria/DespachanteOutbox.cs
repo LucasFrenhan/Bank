@@ -2,6 +2,7 @@ using System.Data;
 using System.Diagnostics;
 using System.Text;
 using Bank.Infrastructure.Persistencia;
+using Bank.SharedKernel.Aplicacao;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -24,6 +25,7 @@ internal sealed record ResultadoLote(int Lidos, int Publicados, ResultadoPublica
 /// contexto guardado no outbox e injeta o próprio contexto nos headers.
 /// </summary>
 internal sealed partial class DespachanteOutbox(
+    IEnumerable<AssinaturaDeEventos> assinaturas,
     IServiceScopeFactory scopeFactory,
     ConexaoRabbitMq conexao,
     IOptions<MensageriaOptions> opcoes,
@@ -36,6 +38,8 @@ internal sealed partial class DespachanteOutbox(
 
     private static readonly TimeSpan EsperaMaxima = TimeSpan.FromSeconds(10);
 
+    private readonly AssinaturaDeEventos[] _assinaturas = [.. assinaturas];
+
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
         SessaoMensageria.ExecutarAsync("despachante-outbox", SessaoAsync, logger, stoppingToken);
 
@@ -46,7 +50,7 @@ internal sealed partial class DespachanteOutbox(
         await using var canal = await conexaoAberta.CreateChannelAsync(
             new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true),
             cancellationToken);
-        await TopologiaMensageria.DeclararAsync(canal, configuracao.IntervalosNovaTentativaMs, cancellationToken);
+        await TopologiaMensageria.DeclararAsync(canal, _assinaturas, configuracao.IntervalosNovaTentativaMs, cancellationToken);
         var publicador = new PublicadorConfirmado(canal, TimeSpan.FromMilliseconds(configuracao.TimeoutConfirmacaoMs));
         marcarEstabelecida();
 
@@ -62,7 +66,7 @@ internal sealed partial class DespachanteOutbox(
             if (resultado.Falha == ResultadoPublicacao.SemRota)
             {
                 // Fila apagada: declarar de novo recria a rota antes da próxima tentativa.
-                await TopologiaMensageria.DeclararAsync(canal, configuracao.IntervalosNovaTentativaMs, cancellationToken);
+                await TopologiaMensageria.DeclararAsync(canal, _assinaturas, configuracao.IntervalosNovaTentativaMs, cancellationToken);
             }
 
             falhasSeguidas = resultado.Falha is null ? 0 : falhasSeguidas + 1;

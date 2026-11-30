@@ -1,5 +1,6 @@
 using System.Text;
 using Bank.Infrastructure.Mensageria;
+using Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 
 namespace Bank.UnitTests.Infrastructure;
 
@@ -13,7 +14,7 @@ public class PoliticaNovaTentativaTests
     private static readonly DateTimeOffset Agora = new(2026, 11, 21, 12, 0, 0, TimeSpan.Zero);
 
     private static DestinoFalha Falha(IDictionary<string, object?>? headers, Exception? erro = null, string? erroLeitura = null) =>
-        PoliticaNovaTentativa.Decidir(TopologiaMensageria.Transferencias, Intervalos, headers, erro ?? (erroLeitura is null ? new TimeoutException("banco fora") : null), erroLeitura, Agora);
+        PoliticaNovaTentativa.Decidir(AssinaturasNotificacoes.Transferencias, Intervalos, headers, erro ?? (erroLeitura is null ? new TimeoutException("banco fora") : null), erroLeitura, Agora);
 
     [Fact]
     public void Contar_SemHeaders_PrimeiraExecucao()

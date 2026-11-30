@@ -1,3 +1,4 @@
+using Bank.SharedKernel.Aplicacao;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -10,11 +11,14 @@ namespace Bank.Infrastructure.Mensageria;
 /// consumidores também declaram a topologia em cada canal que abrem.
 /// </summary>
 internal sealed partial class TopologiaNaInicializacao(
+    IEnumerable<AssinaturaDeEventos> assinaturas,
     ConexaoRabbitMq conexao,
     IOptions<MensageriaOptions> opcoes,
     ILogger<TopologiaNaInicializacao> logger) : BackgroundService
 {
     private static readonly TimeSpan Espera = TimeSpan.FromSeconds(2);
+
+    private readonly AssinaturaDeEventos[] _assinaturas = [.. assinaturas];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -24,7 +28,7 @@ internal sealed partial class TopologiaNaInicializacao(
             {
                 var conexaoAberta = await conexao.ObterAsync(stoppingToken);
                 await using var canal = await conexaoAberta.CreateChannelAsync(cancellationToken: stoppingToken);
-                await TopologiaMensageria.DeclararAsync(canal, opcoes.Value.IntervalosNovaTentativaMs, stoppingToken);
+                await TopologiaMensageria.DeclararAsync(canal, _assinaturas, opcoes.Value.IntervalosNovaTentativaMs, stoppingToken);
                 LogTopologiaDeclarada(logger);
                 return;
             }

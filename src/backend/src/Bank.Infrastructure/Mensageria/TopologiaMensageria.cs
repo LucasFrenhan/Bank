@@ -1,105 +1,99 @@
+using Bank.SharedKernel.Aplicacao;
 using RabbitMQ.Client;
 
 namespace Bank.Infrastructure.Mensageria;
 
-/// <summary>Uma fila principal do Bank e o que deriva dela (DLQ e, se houver consumidor, as filas de espera).</summary>
-/// <param name="NomeConsumidor">Valor de <c>eventos_processados.nome_consumidor</c>.</param>
-internal sealed record DescritorFila(
-    string NomeConsumidor,
-    string Fila,
-    string RoutingKey,
-    string RoutingKeyDlq,
-    string FilaDlq,
-    bool ComFilasEspera);
-
 /// <summary>
 /// Exchanges, filas e bindings (specs/010-mensageria-rabbitmq, FR-006, research R5;
 /// contracts/topologia-e-mensagens.md), todos duráveis e declarados de forma idempotente. O
-/// despachante e os consumidores usam a mesma função, então as declarações nunca divergem.
+/// despachante e os consumidores usam a mesma função, então as declarações nunca divergem. As filas vêm das
+/// assinaturas declaradas pelos módulos; DLQ e filas de espera derivam delas (specs/024-remover-nucleo-antigo,
+/// research R4; contracts/assinatura-de-eventos.md).
 /// </summary>
 internal static class TopologiaMensageria
 {
     public const string ExchangeEventos = "banco.eventos.topic";
     public const string ExchangeDlx = "banco.eventos.dlx";
 
-    private const string SufixoFila = ".fila";
-
-    public static readonly DescritorFila Transferencias = new(
-        "notificacoes-transferencias",
-        "notificacoes.transferencias.fila",
-        "transferencia.concluida",
-        "transferencia.concluida.dlq",
-        "notificacoes.transferencias.dlq",
-        ComFilasEspera: true);
-
-    /// <summary>Consumidor e filas de espera desde a specs/014-cartao-credito-cobrancas (US7).</summary>
-    public static readonly DescritorFila Cobrancas = new(
-        "notificacoes-cobrancas",
-        "notificacoes.cobrancas.fila",
-        "cobranca.paga",
-        "cobranca.paga.dlq",
-        "notificacoes.cobrancas.dlq",
-        ComFilasEspera: true);
-
-    public static IReadOnlyList<DescritorFila> Filas { get; } = [Transferencias, Cobrancas];
+    private const string SufixoDlq = ".dlq";
 
     /// <summary><c>notificacoes.transferencias.fila</c> + 1000 → <c>notificacoes.transferencias.espera.1000</c>.</summary>
     public static string FilaEspera(string fila, int intervaloMs)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fila);
-        var raiz = fila.EndsWith(SufixoFila, StringComparison.Ordinal) ? fila[..^SufixoFila.Length] : fila;
-        return $"{raiz}.espera.{intervaloMs}";
+        return $"{Raiz(fila)}.espera.{intervaloMs}";
     }
 
-    public static Dictionary<string, object?> ArgumentosFilaPrincipal(DescritorFila descritor)
+    /// <summary><c>notificacoes.transferencias.fila</c> → <c>notificacoes.transferencias.dlq</c>.</summary>
+    public static string FilaDlq(AssinaturaDeEventos assinatura)
     {
-        ArgumentNullException.ThrowIfNull(descritor);
+        ArgumentNullException.ThrowIfNull(assinatura);
+        return Raiz(assinatura.Fila) + SufixoDlq;
+    }
+
+    /// <summary><c>transferencia.concluida</c> → <c>transferencia.concluida.dlq</c>.</summary>
+    public static string RoutingKeyDlq(AssinaturaDeEventos assinatura)
+    {
+        ArgumentNullException.ThrowIfNull(assinatura);
+        return assinatura.RoutingKey + SufixoDlq;
+    }
+
+    public static Dictionary<string, object?> ArgumentosFilaPrincipal(AssinaturaDeEventos assinatura)
+    {
+        ArgumentNullException.ThrowIfNull(assinatura);
         return new Dictionary<string, object?>
         {
             ["x-dead-letter-exchange"] = ExchangeDlx,
-            ["x-dead-letter-routing-key"] = descritor.RoutingKeyDlq,
+            ["x-dead-letter-routing-key"] = RoutingKeyDlq(assinatura),
         };
     }
 
     /// <summary>Ao expirar o TTL, a mensagem volta pela exchange padrão para a fila principal.</summary>
-    public static Dictionary<string, object?> ArgumentosFilaEspera(DescritorFila descritor, int intervaloMs)
+    public static Dictionary<string, object?> ArgumentosFilaEspera(AssinaturaDeEventos assinatura, int intervaloMs)
     {
-        ArgumentNullException.ThrowIfNull(descritor);
+        ArgumentNullException.ThrowIfNull(assinatura);
         return new Dictionary<string, object?>
         {
             ["x-message-ttl"] = intervaloMs,
             ["x-dead-letter-exchange"] = string.Empty,
-            ["x-dead-letter-routing-key"] = descritor.Fila,
+            ["x-dead-letter-routing-key"] = assinatura.Fila,
         };
     }
 
-    public static async Task DeclararAsync(IChannel canal, IReadOnlyList<int> intervalosMs, CancellationToken cancellationToken)
+    public static async Task DeclararAsync(
+        IChannel canal, IReadOnlyList<AssinaturaDeEventos> assinaturas, IReadOnlyList<int> intervalosMs, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(canal);
+        ArgumentNullException.ThrowIfNull(assinaturas);
         ArgumentNullException.ThrowIfNull(intervalosMs);
 
         await canal.ExchangeDeclareAsync(ExchangeEventos, ExchangeType.Topic, durable: true, autoDelete: false, cancellationToken: cancellationToken);
         await canal.ExchangeDeclareAsync(ExchangeDlx, ExchangeType.Topic, durable: true, autoDelete: false, cancellationToken: cancellationToken);
 
-        foreach (var descritor in Filas)
+        foreach (var assinatura in assinaturas)
         {
-            await canal.QueueDeclareAsync(descritor.Fila, durable: true, exclusive: false, autoDelete: false,
-                ArgumentosFilaPrincipal(descritor), cancellationToken: cancellationToken);
-            await canal.QueueBindAsync(descritor.Fila, ExchangeEventos, descritor.RoutingKey, cancellationToken: cancellationToken);
+            await canal.QueueDeclareAsync(assinatura.Fila, durable: true, exclusive: false, autoDelete: false,
+                ArgumentosFilaPrincipal(assinatura), cancellationToken: cancellationToken);
+            await canal.QueueBindAsync(assinatura.Fila, ExchangeEventos, assinatura.RoutingKey, cancellationToken: cancellationToken);
 
-            await canal.QueueDeclareAsync(descritor.FilaDlq, durable: true, exclusive: false, autoDelete: false, cancellationToken: cancellationToken);
-            await canal.QueueBindAsync(descritor.FilaDlq, ExchangeDlx, descritor.RoutingKeyDlq, cancellationToken: cancellationToken);
+            var filaDlq = FilaDlq(assinatura);
+            await canal.QueueDeclareAsync(filaDlq, durable: true, exclusive: false, autoDelete: false, cancellationToken: cancellationToken);
+            await canal.QueueBindAsync(filaDlq, ExchangeDlx, RoutingKeyDlq(assinatura), cancellationToken: cancellationToken);
 
-            if (!descritor.ComFilasEspera)
+            if (!assinatura.ComFilasEspera)
             {
                 continue;
             }
 
             foreach (var intervalo in intervalosMs)
             {
-                await canal.QueueDeclareAsync(FilaEspera(descritor.Fila, intervalo), durable: true, exclusive: false, autoDelete: false,
-                    ArgumentosFilaEspera(descritor, intervalo), cancellationToken: cancellationToken);
+                await canal.QueueDeclareAsync(FilaEspera(assinatura.Fila, intervalo), durable: true, exclusive: false, autoDelete: false,
+                    ArgumentosFilaEspera(assinatura, intervalo), cancellationToken: cancellationToken);
             }
         }
     }
+
+    /// <summary>Fila sem o sufixo <c>.fila</c> (uma fila sem ele fica como está).</summary>
+    private static string Raiz(string fila) =>
+        fila.EndsWith(AssinaturaDeEventos.SufixoFila, StringComparison.Ordinal) ? fila[..^AssinaturaDeEventos.SufixoFila.Length] : fila;
 }

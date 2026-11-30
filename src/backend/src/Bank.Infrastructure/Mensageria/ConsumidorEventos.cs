@@ -3,7 +3,6 @@ using Bank.Infrastructure.Persistencia;
 using Bank.SharedKernel.Aplicacao;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -13,7 +12,8 @@ using RabbitMQ.Client.Events;
 namespace Bank.Infrastructure.Mensageria;
 
 /// <summary>
-/// Base dos consumidores (specs/010-mensageria-rabbitmq, FR-015–FR-018c, FR-021, research R7):
+/// Consumo de uma assinatura (specs/010-mensageria-rabbitmq, FR-015–FR-018c, FR-021, research R7; uma instância por
+/// <see cref="AssinaturaDeEventos"/>, criada por <see cref="ConsumidoresDeEventos"/>, specs/024-remover-nucleo-antigo, R4):
 /// sessão com canal de consumo (ACK manual, prefetch, uma entrega por vez) e canal de publicação
 /// com confirms. Para cada entrega, abre um escopo, entrega a mensagem ao <see cref="IManipuladorDeEventos"/>
 /// registrado com o nome do consumidor e, se a leitura for válida, registra <c>eventos_processados</c> e executa o
@@ -21,34 +21,23 @@ namespace Bank.Infrastructure.Mensageria;
 /// R5). Falhas vão para a fila de espera ou para a DLQ conforme a <see cref="PoliticaNovaTentativa"/>; se a
 /// republicação não for confirmada, NACK sem requeue (a dead letter exchange da fila leva a mensagem à DLQ).
 /// </summary>
-internal abstract partial class ConsumidorEventos(
+internal sealed partial class ConsumidorEventos(
+    AssinaturaDeEventos fila,
+    IReadOnlyList<AssinaturaDeEventos> assinaturas,
     IServiceScopeFactory scopeFactory,
-    IServiceProviderIsKeyedService servicosRegistrados,
     ConexaoRabbitMq conexao,
     IOptions<MensageriaOptions> opcoes,
     TelemetriaMensageria telemetria,
     EstadoMensageria estado,
     TimeProvider relogio,
-    ILogger logger) : BackgroundService
+    ILogger logger)
 {
     public const string ArquivoRegistro = "Consultas/RegistrarEventoProcessado.sql";
 
-    protected abstract DescritorFila Fila { get; }
+    public AssinaturaDeEventos Fila { get; } = fila;
 
-    /// <summary>Sem manipulador para o nome do consumidor, o consumidor não parte (research R4).</summary>
-    public override Task StartAsync(CancellationToken cancellationToken)
-    {
-        if (!servicosRegistrados.IsKeyedService(typeof(IManipuladorDeEventos), Fila.NomeConsumidor))
-        {
-            throw new InvalidOperationException(
-                $"Nenhum {nameof(IManipuladorDeEventos)} registrado para o consumidor '{Fila.NomeConsumidor}'.");
-        }
-
-        estado.Registrar(Fila.NomeConsumidor);
-        return base.StartAsync(cancellationToken);
-    }
-
-    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+    /// <summary>Sessões de consumo até o cancelamento, reabertas com espera crescente após uma perda.</summary>
+    public Task ExecutarAsync(CancellationToken stoppingToken) =>
         SessaoMensageria.ExecutarAsync(Fila.NomeConsumidor, SessaoAsync, logger, stoppingToken);
 
     private async Task SessaoAsync(Action marcarEstabelecida, CancellationToken cancellationToken)
@@ -66,7 +55,7 @@ internal abstract partial class ConsumidorEventos(
         canalConsumo.ChannelShutdownAsync += (_, argumentos) => Perder(perda, $"canal de consumo fechado: {argumentos.ReplyCode} {argumentos.ReplyText}");
         canalPublicacao.ChannelShutdownAsync += (_, argumentos) => Perder(perda, $"canal de publicação fechado: {argumentos.ReplyCode} {argumentos.ReplyText}");
 
-        await TopologiaMensageria.DeclararAsync(canalPublicacao, configuracao.IntervalosNovaTentativaMs, cancellationToken);
+        await TopologiaMensageria.DeclararAsync(canalPublicacao, assinaturas, configuracao.IntervalosNovaTentativaMs, cancellationToken);
         await canalConsumo.BasicQosAsync(0, configuracao.Prefetch, global: false, cancellationToken);
 
         var publicador = new PublicadorConfirmado(canalPublicacao, TimeSpan.FromMilliseconds(configuracao.TimeoutConfirmacaoMs));

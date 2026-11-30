@@ -60,8 +60,9 @@ public static class DependencyInjection
         services.AddSingleton<EstadoMensageria>();
         services.AddHostedService<TopologiaNaInicializacao>();
         services.AddHostedService<DespachanteOutbox>();
-        services.AddHostedService<ConsumidorNotificacoesTransferencia>();
-        services.AddHostedService<ConsumidorNotificacoesCobranca>(); // spec 014, US7
+        // Um consumidor por assinatura declarada pelos módulos (specs/024-remover-nucleo-antigo, research R4).
+        services.AddSingleton(new ServicosRegistrados(services));
+        services.AddHostedService<ConsumidoresDeEventos>();
 
         return services;
     }
