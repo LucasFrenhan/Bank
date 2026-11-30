@@ -1,5 +1,8 @@
+using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Application.Autenticacao;
+using Bank.Modulos.Identidade.Application.Usuarios;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.SharedKernel.Aplicacao;
 using Bank.SharedKernel.Web;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -9,18 +12,35 @@ using Microsoft.AspNetCore.Routing;
 namespace Bank.Modulos.Identidade.Endpoints;
 
 /// <summary>
-/// Login, renovação e saída (contracts/usuarios-carteiras-api.md; specs/016-sessao-refresh-token,
-/// contracts/autenticacao-sessao-api.md). O cadastro fica no host, porque é orquestrado pelo núcleo antigo
-/// (specs/018-modulo-identidade, research R9). Somente transporte: converte o corpo em comando, chama o caso de uso
-/// e traduz o resultado (constituição, Princípio II).
+/// Cadastro, login, renovação e saída (contracts/usuarios-carteiras-api.md; specs/016-sessao-refresh-token,
+/// contracts/autenticacao-sessao-api.md). O cadastro veio do host na spec 024 (research R2). Somente transporte:
+/// converte o corpo em comando, chama o caso de uso e traduz o resultado (constituição, Princípio II).
 /// </summary>
 internal static class AutenticacaoEndpoints
 {
     public const string Grupo = "/api/v1/autenticacao";
 
+    /// <summary>Location do cadastro: a carteira do titular, rota mapeada pelo módulo Contas (specs/019-modulo-contas, R10).</summary>
+    public const string RotaCarteiraDoTitular = "/api/v1/carteiras/minha";
+
+    /// <summary>
+    /// Títulos do cadastro: os mesmos que o host combinava, para nenhum <c>title</c> mudar (specs/024-remover-nucleo-antigo,
+    /// R2). Os de Contas vêm do contrato público de Contas.
+    /// </summary>
+    private static readonly TitulosProblema TitulosCadastro =
+        ErrosIdempotencia.Titulos.Combinar(ErrosIdentidade.Titulos).Combinar(ErrosContas.Titulos);
+
     public static IEndpointRouteBuilder MapAutenticacao(this IEndpointRouteBuilder app)
     {
         var grupo = app.MapGroup(Grupo).WithTags("Autenticação");
+
+        // Primeiro, como quando era mapeado pelo host, para o documento OpenAPI não mudar (FR-003).
+        grupo.MapPost("/registrar", RegistrarAsync)
+            .WithName("Registrar")
+            .WithSummary("Cadastra um usuário PF ou PJ e cria sua carteira.")
+            .Produces<UsuarioRegistradoResposta>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         grupo.MapPost("/login", LoginAsync)
             .WithName("Login")
@@ -44,6 +64,31 @@ internal static class AutenticacaoEndpoints
             .Produces(StatusCodes.Status204NoContent);
 
         return app;
+    }
+
+    private static async Task<IResult> RegistrarAsync(RegistrarRequisicao requisicao, RegistrarUsuario casoDeUso, CancellationToken cancellationToken)
+    {
+        var resultado = await casoDeUso.ExecutarAsync(
+            new RegistrarUsuarioComando(requisicao.NomeCompleto, requisicao.Email, requisicao.Documento, requisicao.TipoConta, requisicao.Senha),
+            cancellationToken);
+
+        if (!resultado.Sucesso)
+        {
+            return resultado.ParaProblema(TitulosCadastro);
+        }
+
+        var usuario = resultado.Valor;
+        return TypedResults.Created(
+            RotaCarteiraDoTitular,
+            new UsuarioRegistradoResposta(
+                usuario.UsuarioId.Valor,
+                usuario.CarteiraId.Valor,
+                usuario.NomeCompleto,
+                usuario.Email,
+                usuario.Documento,
+                usuario.TipoConta.ToString(),
+                usuario.SaldoInicial,
+                usuario.Moeda));
     }
 
     private static async Task<IResult> LoginAsync(LoginRequisicao requisicao, Autenticar casoDeUso, HttpContext contexto, CancellationToken cancellationToken)
@@ -86,6 +131,19 @@ internal static class AutenticacaoEndpoints
             sessao.SessaoExpiraPorInatividadeEmSegundos,
             sessao.SessaoExpiraEmSegundos));
     }
+
+    /// <summary>Campos opcionais: ausências e valores inválidos viram erros por campo (research R6).</summary>
+    internal sealed record RegistrarRequisicao(string? NomeCompleto, string? Email, string? Documento, string? TipoConta, string? Senha);
+
+    internal sealed record UsuarioRegistradoResposta(
+        Guid UsuarioId,
+        Guid CarteiraId,
+        string NomeCompleto,
+        string Email,
+        string Documento,
+        string TipoConta,
+        decimal SaldoInicial,
+        string Moeda);
 
     internal sealed record LoginRequisicao(string? Email, string? Senha);
 

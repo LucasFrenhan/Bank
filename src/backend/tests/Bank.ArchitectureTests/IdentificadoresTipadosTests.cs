@@ -1,5 +1,4 @@
 using System.Reflection;
-using Bank.Application;
 using Bank.Domain;
 using Bank.Infrastructure.Persistencia;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
@@ -40,29 +39,6 @@ public class IdentificadoresTipadosTests
             .Where(x => TerminaEmId(x.Propriedade.Name) && EhGuid(x.Propriedade.PropertyType))
             .Select(x => $"{x.Tipo.FullName}.{x.Propriedade.Name}")
             .ToList();
-
-        Assert.True(violacoes.Count == 0, "Use um identificador tipado (IIdentificador<T>) em: " + string.Join(", ", violacoes));
-    }
-
-    [Fact]
-    public void Application_AssinaturasPublicasNaoUsamGuidCruComoIdentificador()
-    {
-        var tiposPublicos = typeof(DependencyInjection).Assembly.GetExportedTypes();
-
-        var propriedades = tiposPublicos
-            .SelectMany(tipo => tipo.GetProperties(MembrosPublicos).Select(p => (Tipo: tipo, Nome: p.Name, p.PropertyType)))
-            .Where(x => TerminaEmId(x.Nome) && EhGuid(x.PropertyType))
-            .Select(x => $"{x.Tipo.FullName}.{x.Nome}");
-
-        var parametros = tiposPublicos
-            .SelectMany(tipo => tipo.GetMethods(MembrosPublicos).Cast<MethodBase>()
-                .Concat(tipo.GetConstructors(BindingFlags.Instance | BindingFlags.Public))
-                .Where(m => !m.IsSpecialName || m is ConstructorInfo)
-                .SelectMany(m => m.GetParameters().Select(p => (Tipo: tipo, Metodo: m.Name, Parametro: p))))
-            .Where(x => TerminaEmId(x.Parametro.Name ?? string.Empty) && EhGuid(x.Parametro.ParameterType))
-            .Select(x => $"{x.Tipo.FullName}.{x.Metodo}({x.Parametro.Name})");
-
-        var violacoes = propriedades.Concat(parametros).Distinct().ToList();
 
         Assert.True(violacoes.Count == 0, "Use um identificador tipado (IIdentificador<T>) em: " + string.Join(", ", violacoes));
     }

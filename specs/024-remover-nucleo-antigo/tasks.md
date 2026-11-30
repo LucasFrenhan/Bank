@@ -124,24 +124,24 @@ módulo. `Bank.Application` sai da solução (FR-001 a FR-004; research R2; cont
 `DadosBancariosCadastroTests`, `RegistrarUsuarioTests`, `CadastroIdentidadeTests`, `OpenApiTests` e
 `ContratoHttpIdentidadeTests` verdes sem mudar asserções.
 
-- [ ] T003 [US1] Referenciar o contrato de Contas em `mid/Bank.Modulos.Identidade.csproj`:
+- [X] T003 [US1] Referenciar o contrato de Contas em `mid/Bank.Modulos.Identidade.csproj`:
   `<ProjectReference Include="..\..\Contas\Bank.Modulos.Contas.Contratos\Bank.Modulos.Contas.Contratos.csproj" />`,
   com um comentário citando a spec 024, FR-004.
-- [ ] T004 [US1] Tornar internos os tipos de cadastro:
+- [X] T004 [US1] Tornar internos os tipos de cadastro:
   - `git mv midc/ICadastroIdentidade.cs mid/Application/Usuarios/ICadastroIdentidade.cs`;
   - namespace `Bank.Modulos.Identidade.Application.Usuarios`;
   - `ICadastroIdentidade`, `NovoUsuario` e `UsuarioPreparado` (e o que mais o arquivo declarar)
     passam a `internal`;
   - ajustar os `using` de `mid/Application/Usuarios/CadastroIdentidade.cs` e de
     `mid/ModuloIdentidade.cs`.
-- [ ] T005 [US1] Mover o caso de uso:
+- [X] T005 [US1] Mover o caso de uso:
   - `git mv app/Usuarios/RegistrarUsuario.cs mid/Application/Usuarios/RegistrarUsuario.cs`;
   - namespace `Bank.Modulos.Identidade.Application.Usuarios`;
   - `RegistrarUsuarioComando`, `UsuarioRegistrado` e `RegistrarUsuario` `internal`;
   - atualizar o resumo do XML doc: "caso de uso de Identidade que abre a conta pelo contrato de
     Contas (specs/024-remover-nucleo-antigo, R2)", sem mudar a lógica.
-- [ ] T006 [US1] Registrar `services.AddScoped<RegistrarUsuario>()` em `ModuloIdentidade.AddModuloIdentidadeApi` (`mid/ModuloIdentidade.cs`).
-- [ ] T007 [US1] Levar o endpoint de cadastro para o módulo:
+- [X] T006 [US1] Registrar `services.AddScoped<RegistrarUsuario>()` em `ModuloIdentidade.AddModuloIdentidadeApi` (`mid/ModuloIdentidade.cs`).
+- [X] T007 [US1] Levar o endpoint de cadastro para o módulo:
   - mover o conteúdo de `api/Endpoints/AutenticacaoEndpoints.cs` para
     `mid/Endpoints/AutenticacaoEndpoints.cs`: `RegistrarAsync`, `RegistrarRequisicao`,
     `UsuarioRegistradoResposta` e a constante `RotaCarteiraDoTitular` = `"/api/v1/carteiras/minha"`;
@@ -161,24 +161,24 @@ módulo. `Bank.Application` sai da solução (FR-001 a FR-004; research R2; cont
   - se `api/ErrorHandling/ResultadoHttpExtensions.cs` ficar sem uso
     (`git grep -n "ResultadoHttpExtensions\|ParaProblema()" back/src/Bank.Api`), `git rm`, e
     ajustar os testes que o citem só na referência.
-- [ ] T008 [US1] Remover `Bank.Application`:
+- [X] T008 [US1] Remover `Bank.Application`:
   - `api/Program.cs` sem `using Bank.Application` e sem `.AddApplication()`. O `TimeProvider` já
     é registrado pelo `AddBancoCompartilhado`; conferir;
   - `api/Bank.Api.csproj`, `wrk/Bank.Worker.csproj`, `infra/Bank.Infrastructure.csproj` e os
     `.csproj` de `ut/`, `it/` e `arq/` sem a referência;
   - `back/Bank.slnx` e `back/Dockerfile` sem o projeto;
   - `git rm -r app/`.
-- [ ] T009 [P] [US1] Testes de unidade com as referências novas:
+- [X] T009 [P] [US1] Testes de unidade com as referências novas:
   - `git mv ut/Application/RegistrarUsuarioTests.cs ut/Modulos/Identidade/RegistrarUsuarioTests.cs`
     (ou a pasta onde ficam os testes de Identidade) com `using Bank.Modulos.Identidade.Application.Usuarios`;
   - `ut/Application/CadastroIdentidadeTests.cs` com o namespace novo de `ICadastroIdentidade`;
   - o mesmo para qualquer outro teste que use `NovoUsuario` ou `UsuarioPreparado`.
-- [ ] T010 [P] [US1] Arquitetura sem `Bank.Application`:
+- [X] T010 [P] [US1] Arquitetura sem `Bank.Application`:
   - `arq/LayerDependencyTests.cs`: sem `typeof(Bank.Application.DependencyInjection)` no carregador
     e sem as duas regras `Application_*`. As camadas globais saem de vez nas T028 e T053;
   - em `Regras_NaoSaoVazias`, tirar `^Bank\.Application$`;
   - `arq/Modulos/CarregadorArquitetura.cs` sem o assembly.
-- [ ] T011 [US1] Rodar `dotnet build back/Bank.slnx -warnaserror` e `dotnet test back/Bank.slnx`.
+- [X] T011 [US1] Rodar `dotnet build back/Bank.slnx -warnaserror` e `dotnet test back/Bank.slnx`.
   Se `ContratoHttpIdentidadeTests` falhar porque o recorte de Identidade passou a incluir o cadastro
   (research R2):
   - confirmar que `OpenApiTests` (documento completo) está verde;

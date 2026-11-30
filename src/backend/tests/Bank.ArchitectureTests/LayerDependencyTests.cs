@@ -18,7 +18,6 @@ public class LayerDependencyTests
     private static readonly Architecture Arquitetura = new ArchLoader()
         .LoadAssemblies(
             typeof(DomainAssemblyMarker).Assembly,
-            typeof(Bank.Application.DependencyInjection).Assembly,
             typeof(Bank.Infrastructure.DependencyInjection).Assembly,
             typeof(HealthEndpoints).Assembly,
             typeof(Bank.Worker.WorkerAssemblyMarker).Assembly,
@@ -39,16 +38,6 @@ public class LayerDependencyTests
         var regra = Types().That().ResideInNamespaceMatching(@"^Bank\.Domain(\..*)?$")
             .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(
                 @"^Bank\.(Application|Infrastructure|Api)(\..*)?$|" + AspNetCore + "|" + EntityFrameworkCore);
-
-        AssertSemViolacoes(regra);
-    }
-
-    [Fact]
-    public void Application_NaoDependeDeInfrastructureApiNemEfCore()
-    {
-        var regra = Types().That().ResideInNamespaceMatching(@"^Bank\.Application(\..*)?$")
-            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(
-                @"^Bank\.(Infrastructure|Api)(\..*)?$|" + EntityFrameworkCore);
 
         AssertSemViolacoes(regra);
     }
@@ -78,17 +67,6 @@ public class LayerDependencyTests
         var regra = Types().That().ResideInNamespaceMatching(@"^Bank\.Domain(\..*)?$")
             .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(
                 IdentityModel + "|" + Npgsql + "|" + @"^Microsoft\.Extensions\.Identity(\..*)?$");
-
-        AssertSemViolacoes(regra);
-    }
-
-    [Fact]
-    public void Application_NaoDependeDeAspNetCoreJwtNemDoDriverDoBanco()
-    {
-        // Hash de senha e emissão de token ficam atrás de IHasherSenha/IEmissorToken (specs/003, R3/R4).
-        var regra = Types().That().ResideInNamespaceMatching(@"^Bank\.Application(\..*)?$")
-            .Should().NotDependOnAnyTypesThat().ResideInNamespaceMatching(
-                AspNetCore + "|" + IdentityModel + "|" + Npgsql);
 
         AssertSemViolacoes(regra);
     }
@@ -135,7 +113,7 @@ public class LayerDependencyTests
     [Fact]
     public void Regras_NaoSaoVazias_CadaCamadaPossuiTipos()
     {
-        foreach (var camada in new[] { @"^Bank\.Domain$", @"^Bank\.Application$", @"^Bank\.Infrastructure$", @"^Bank\.Api\.Endpoints$", @"^Bank\.Worker$" })
+        foreach (var camada in new[] { @"^Bank\.Domain$", @"^Bank\.Infrastructure$", @"^Bank\.Api\.Endpoints$", @"^Bank\.Worker$" })
         {
             Assert.NotEmpty(Types().That().ResideInNamespaceMatching(camada).GetObjects(Arquitetura));
         }

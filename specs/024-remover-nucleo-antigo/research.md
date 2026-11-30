@@ -69,6 +69,17 @@ Contas já tem. Mantê-lo no host seria regra de aplicação fora de módulo.
 - Manter `ICadastroIdentidade` público: não sobra consumidor externo; manter contrato sem uso
   amplia a superfície que os outros módulos podem acoplar.
 
+**Achados da implementação (Phase 3)**:
+
+- `ICadastroIdentidade.cs` também declarava `ICarteiraDoTitular`, porta implementada pelo módulo Contas. Ela
+  continua pública no contrato de Identidade, agora em arquivo próprio (`ICarteiraDoTitular.cs`); só os tipos de
+  cadastro ficaram internos.
+- `IdentificadoresTipadosTests.Application_AssinaturasPublicasNaoUsamGuidCruComoIdentificador` verificava os tipos
+  públicos do assembly `Bank.Application`. Sem o assembly, o teste ficou sem objeto e saiu; o caso de uso, agora
+  interno, continua usando `UsuarioId` e `CarteiraId`.
+- O recorte `openapi-identidade.main.json` não precisou ser regerado: `ContratoHttpIdentidadeTests` e `OpenApiTests`
+  passaram sem mudança.
+
 **Atenção**: o documento OpenAPI tem de ficar idêntico (`OpenApiTests`). Se o recorte por módulo
 dos testes de contrato HTTP (`Contratos/openapi-identidade.main.json`) for feito pelo assembly do
 endpoint, o cadastro passa a aparecer no recorte de Identidade: a referência é regerada a partir

@@ -31,7 +31,6 @@ internal static class CarregadorArquitetura
         Assembly[] nucleoEHosts =
         [
             typeof(DomainAssemblyMarker).Assembly,
-            typeof(Bank.Application.DependencyInjection).Assembly,
             typeof(Bank.Infrastructure.DependencyInjection).Assembly,
             typeof(HealthEndpoints).Assembly,
             typeof(Bank.Worker.WorkerAssemblyMarker).Assembly,

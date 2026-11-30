@@ -3,17 +3,17 @@ using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
 
-namespace Bank.Application.Usuarios;
+namespace Bank.Modulos.Identidade.Application.Usuarios;
 
 /// <summary>Dados de cadastro; todos opcionais para que ausências virem erros por campo (research R6).</summary>
-public sealed record RegistrarUsuarioComando(
+internal sealed record RegistrarUsuarioComando(
     string? NomeCompleto,
     string? Email,
     string? Documento,
     string? TipoConta,
     string? Senha);
 
-public sealed record UsuarioRegistrado(
+internal sealed record UsuarioRegistrado(
     UsuarioId UsuarioId,
     CarteiraId CarteiraId,
     string NomeCompleto,
@@ -24,11 +24,12 @@ public sealed record UsuarioRegistrado(
     string Moeda);
 
 /// <summary>
-/// Caso de uso de cadastro (US1 da spec 003), orquestrado entre Identidade e Contas numa única transação
-/// (specs/018-modulo-identidade, research R6): Identidade valida e prepara o usuário; Contas abre a conta, com a carteira
-/// e o lançamento de abertura (specs/019-modulo-contas, research R7); a unidade de trabalho confirma tudo junto (RN-04).
+/// Caso de uso de Identidade que abre a conta pelo contrato de Contas (specs/024-remover-nucleo-antigo, R2), numa
+/// única transação (US1 da spec 003; specs/018-modulo-identidade, research R6): Identidade valida e prepara o usuário;
+/// Contas abre a conta, com a carteira e o lançamento de abertura (specs/019-modulo-contas, research R7); a unidade de
+/// trabalho confirma tudo junto (RN-04).
 /// </summary>
-public sealed class RegistrarUsuario(
+internal sealed class RegistrarUsuario(
     ICadastroIdentidade identidade,
     IUnidadeDeTrabalho unidade,
     IAberturaContas contas)

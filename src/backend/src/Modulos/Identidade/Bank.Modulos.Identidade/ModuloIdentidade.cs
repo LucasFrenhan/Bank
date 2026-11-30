@@ -72,6 +72,7 @@ public static class ModuloIdentidade
         servicos.AddScoped<EncerrarSessao>();
         servicos.AddScoped<ObterTitular>();
         servicos.AddScoped<ICadastroIdentidade, CadastroIdentidade>();
+        servicos.AddScoped<RegistrarUsuario>();
 
         AutenticacaoJwt.Adicionar(servicos);
         PoliticasAutorizacao.Adicionar(servicos);

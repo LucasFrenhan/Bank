@@ -4,7 +4,6 @@
     <UserSecretsId>4b1d362b-a40d-42a9-a5e9-a2d9ed0eb7de</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Bank.Application\Bank.Application.csproj" />
     <!-- Somente para a raiz de composição (Program.cs); endpoints não usam a infraestrutura -->
     <ProjectReference Include="..\Bank.Infrastructure\Bank.Infrastructure.csproj" />
     <!-- Módulos, registrados em Modulos/RegistroModulos.cs (specs/017-modulos-fundacao; specs/018-modulo-identidade) -->

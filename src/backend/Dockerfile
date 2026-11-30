@@ -25,7 +25,6 @@ COPY src/Modulos/Cobrancas/Bank.Modulos.Cobrancas/Bank.Modulos.Cobrancas.csproj 
 COPY src/Modulos/Notificacoes/Bank.Modulos.Notificacoes.Contratos/Bank.Modulos.Notificacoes.Contratos.csproj src/Modulos/Notificacoes/Bank.Modulos.Notificacoes.Contratos/
 COPY src/Modulos/Notificacoes/Bank.Modulos.Notificacoes/Bank.Modulos.Notificacoes.csproj src/Modulos/Notificacoes/Bank.Modulos.Notificacoes/
 COPY src/Bank.Domain/Bank.Domain.csproj src/Bank.Domain/
-COPY src/Bank.Application/Bank.Application.csproj src/Bank.Application/
 COPY src/Bank.Infrastructure/Bank.Infrastructure.csproj src/Bank.Infrastructure/
 COPY src/Bank.Api/Bank.Api.csproj src/Bank.Api/
 COPY src/Bank.Worker/Bank.Worker.csproj src/Bank.Worker/

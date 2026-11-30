@@ -9,6 +9,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Bank.Modulos.Identidade.Contratos\Bank.Modulos.Identidade.Contratos.csproj" />
+    <!-- O cadastro abre a conta pelo contrato público de Contas (specs/024-remover-nucleo-antigo, FR-004) -->
+    <ProjectReference Include="..\..\Contas\Bank.Modulos.Contas.Contratos\Bank.Modulos.Contas.Contratos.csproj" />
     <ProjectReference Include="..\..\..\SharedKernel\Bank.SharedKernel\Bank.SharedKernel.csproj" />
     <ProjectReference Include="..\..\..\SharedKernel\Bank.SharedKernel.Infrastructure\Bank.SharedKernel.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\SharedKernel\Bank.SharedKernel.Web\Bank.SharedKernel.Web.csproj" />

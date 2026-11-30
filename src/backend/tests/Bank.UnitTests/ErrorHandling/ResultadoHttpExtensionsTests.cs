@@ -32,7 +32,7 @@ public class ResultadoHttpExtensionsTests
     {
         var resultado = Resultado.Falha(ErrosContas.SaldoInsuficiente);
 
-        var problema = Assert.IsType<ProblemHttpResult>(resultado.ParaProblema()).ProblemDetails;
+        var problema = Assert.IsType<ProblemHttpResult>(resultado.ParaProblema(ErrosContas.Titulos)).ProblemDetails;
 
         Assert.Equal("urn:bank:problema:saldo-insuficiente", problema.Type);
         Assert.Empty(problema.Extensions);
