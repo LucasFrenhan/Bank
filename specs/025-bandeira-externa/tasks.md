@@ -63,10 +63,10 @@ implementação do plano. Cada fase termina num commit verde nos dois serviços.
 
 **Purpose**: emenda na branch, solução da bandeira vazia, certificados e a dependência nova.
 
-- [ ] T001 Trazer a `main` para a branch (`git merge origin/main`), que já tem a emenda 1.5.0 da
+- [X] T001 Trazer a `main` para a branch (`git merge origin/main`), que já tem a emenda 1.5.0 da
   constituição (issue #88, PR #89). Conferir em `.specify/memory/constitution.md`: **Version 1.5.0**
   e `src/bandeira/` na estrutura obrigatória. Sem isso a implementação não começa (plano, gate).
-- [ ] T002 Criar a solução da bandeira, sem nenhuma referência a `back/`:
+- [X] T002 Criar a solução da bandeira, sem nenhuma referência a `back/`:
   - `ban/Bandeira.slnx` com `src/Bandeira.Api` e `tests/Bandeira.Tests`;
   - `ban/Directory.Build.props` com as mesmas regras de `back/Directory.Build.props` (target
     framework, `Nullable`, `ImplicitUsings`, warnings como erro, analisadores);
@@ -79,9 +79,9 @@ implementação do plano. Cada fase termina num commit verde nos dois serviços.
     `Program.cs` mínimo e `public partial class Program;`;
   - `btst/Bandeira.Tests.csproj` referenciando só `Bandeira.Api`;
   - `dotnet build ban/Bandeira.slnx` verde.
-- [ ] T003 [P] `ban/Dockerfile` (multi-stage SDK → aspnet, como `back/Dockerfile`, usuário não root,
+- [X] T003 [P] `ban/Dockerfile` (multi-stage SDK → aspnet, como `back/Dockerfile`, usuário não root,
   porta 8443) e `ban/.dockerignore` (`bin/`, `obj/`, `tests/`).
-- [ ] T004 [P] Scripts `scripts/gerar-certificados-bandeira.ps1` e `scripts/gerar-certificados-bandeira.sh`
+- [X] T004 [P] Scripts `scripts/gerar-certificados-bandeira.ps1` e `scripts/gerar-certificados-bandeira.sh`
   (R10):
   - `openssl` rodando numa imagem de contêiner (sem instalação local);
   - geram em `docker/certs/bandeira/`: `ac.crt`, `ac.key`, `bandeira.crt` e `bandeira.key`;
@@ -90,10 +90,10 @@ implementação do plano. Cada fase termina num commit verde nos dois serviços.
   - não sobrescrevem arquivos existentes sem `-Force` / `--force`;
   - permissões de leitura para o usuário do contêiner;
   - `.gitignore` com `docker/certs/`.
-- [ ] T005 [P] Dependência nova (R5): `Microsoft.Extensions.Http.Resilience` em
+- [X] T005 [P] Dependência nova (R5): `Microsoft.Extensions.Http.Resilience` em
   `back/Directory.Packages.props` (versão da família do .NET 10) e `PackageReference` **só** em
   `mca/Bank.Modulos.Cartoes.csproj`, com comentário citando spec 025, R5.
-- [ ] T006 [P] `ex/README.md` com o formato dos exemplos de contrato (R13):
+- [X] T006 [P] `ex/README.md` com o formato dos exemplos de contrato (R13):
   - um arquivo por caso, `<operacao>.<caso>.json`;
   - `preparacao` (lista opcional de requisições anteriores, para montar o estado);
   - `requisicao`: `metodo`, `rota`, `cabecalhos`, `corpo`;

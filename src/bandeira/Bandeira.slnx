@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Bandeira.Api/Bandeira.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Bandeira.Tests/Bandeira.Tests.csproj" />
+  </Folder>
+</Solution>

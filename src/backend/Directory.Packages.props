@@ -3,7 +3,8 @@
     Versões centralizadas. Toda dependência precisa de justificativa no plan.md da spec que
     a introduz (constituição, Restrições Técnicas). Justificativas:
     specs/002-setup-api/research.md (R3), specs/003-usuarios-carteiras/research.md (R1) e
-    specs/010-mensageria-rabbitmq/research.md (R2).
+    specs/010-mensageria-rabbitmq/research.md (R2) e
+    specs/025-bandeira-externa/research.md (R5).
   -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
@@ -20,6 +21,8 @@
     <PackageVersion Include="Microsoft.Extensions.Identity.Core" Version="10.0.15" />
     <PackageVersion Include="RabbitMQ.Client" Version="7.2.2" />
     <PackageVersion Include="OpenTelemetry.Api" Version="1.21.0" />
+    <!-- Cliente HTTP da bandeira: timeout, nova tentativa e circuit breaker (specs/025-bandeira-externa, R5) -->
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
   </ItemGroup>
   <ItemGroup Label="Api">
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />

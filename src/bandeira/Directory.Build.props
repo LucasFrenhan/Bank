@@ -1,0 +1,14 @@
+<Project>
+  <!--
+    Serviço de bandeira (specs/025-bandeira-externa, R1): solução independente, sem referência a
+    src/backend. Mesmas regras de compilação do backend (src/backend/Directory.Build.props).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+</Project>

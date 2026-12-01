@@ -20,6 +20,8 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <!-- Resiliência do cliente da bandeira; só aqui (specs/025-bandeira-externa, R5) -->
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
   </ItemGroup>
   <ItemGroup>
     <!-- SQL puro em arquivos .sql, só do schema cartoes (constituição, Restrições Técnicas; research R16, R17) -->

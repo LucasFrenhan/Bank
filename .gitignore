@@ -81,3 +81,6 @@ desktop.ini
 
 # ---------- Claude Code ----------
 .claude/settings.local.json
+
+# ---------- Certificados de desenvolvimento (specs/025-bandeira-externa, R10) ----------
+docker/certs/
