@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Scalar.AspNetCore" />
@@ -13,5 +14,10 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Bandeira.Tests" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- SQL puro em .sql (constituição, Restrições Técnicas) -->
+    <EmbeddedResource Include="Infrastructure/Persistencia/Sql/**/*.sql" />
   </ItemGroup>
 </Project>

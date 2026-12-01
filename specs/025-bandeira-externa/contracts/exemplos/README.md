@@ -33,7 +33,9 @@ Um arquivo por caso: `<operacao>.<caso>.json`, por exemplo `autorizar.aprovada.j
 ```
 
 - `preparacao` (opcional): requisições executadas antes, na ordem, para montar o estado. Usam a
-  chave do emissor de teste, como a requisição.
+  chave do emissor de teste, como a requisição. Um passo `{ "acao": "expirar-reservas-vencidas" }`
+  avança o relógio da bandeira de teste em 15 min e roda a expiração (só o lado da bandeira o
+  executa; o Bank ignora a preparação).
 - `requisicao`: `metodo`, `rota`, `cabecalhos` e `corpo` (ausente quando não há corpo).
 - `resposta`: `status` e `corpo` (ausente quando o corpo não importa).
 - `"$chave"` em `X-Api-Key` é a chave do emissor de teste; sem o cabeçalho, a requisição vai sem
@@ -52,5 +54,6 @@ exatamente (números pelo valor, não pela grafia):
 | `"$data-hora"` | data e hora ISO 8601 com fuso |
 | `"$codigo-autorizacao"` | 6 caracteres alfanuméricos maiúsculos |
 | `"$inteiro"` | número inteiro |
+| `"$ausente"` | o campo não pode existir na resposta |
 
 Campos ausentes no exemplo não são verificados na resposta; campos presentes são obrigatórios.

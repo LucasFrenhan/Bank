@@ -1,0 +1,59 @@
+{
+  "descricao": "Confirmação da reserva depois de gravada a compra.",
+  "preparacao": [
+    {
+      "metodo": "POST",
+      "rota": "/v1/cartoes",
+      "cabecalhos": {
+        "X-Api-Key": "$chave",
+        "Idempotency-Key": "0b5f4c1e-2d3a-4f5b-8c6d-7e8f9a0b1c2d"
+      },
+      "corpo": {
+        "numero": "4000123412341234",
+        "rede": "visa",
+        "validade": "11/31",
+        "limiteTotal": 2000.00,
+        "limiteUtilizado": 0.00,
+        "moeda": "BRL",
+        "faturasEmAtraso": []
+      }
+    },
+    {
+      "metodo": "POST",
+      "rota": "/v1/autorizacoes",
+      "cabecalhos": {
+        "X-Api-Key": "$chave",
+        "Idempotency-Key": "5d1c9a7e-3b2f-4e6a-9c8d-1f2e3a4b5c6d"
+      },
+      "corpo": {
+        "numero": "4000123412341234",
+        "validade": "11/31",
+        "valor": 300.00,
+        "moeda": "BRL",
+        "estabelecimento": "Loja Exemplo",
+        "parcelas": 1
+      }
+    }
+  ],
+  "requisicao": {
+    "metodo": "POST",
+    "rota": "/v1/autorizacoes/{autorizacaoId}/confirmacao",
+    "cabecalhos": {
+      "X-Api-Key": "$chave"
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "autorizacaoId": "$uuid",
+      "estado": "confirmada",
+      "tardia": false,
+      "limite": {
+        "total": 2000.00,
+        "disponivel": 1700.00,
+        "moeda": "BRL",
+        "versao": 2
+      }
+    }
+  }
+}

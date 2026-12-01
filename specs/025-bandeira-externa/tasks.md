@@ -116,7 +116,7 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
 
 ### Bandeira: testes primeiro
 
-- [ ] T007 [P] Testes de arquitetura em `btst/Arquitetura/CamadasTests.cs` (ArchUnitNET, por
+- [X] T007 [P] Testes de arquitetura em `btst/Arquitetura/CamadasTests.cs` (ArchUnitNET, por
   namespace, R2):
   - `Bandeira.Api.Domain` não depende de `Application`, `Infrastructure`, `Endpoints`, EF Core nem
     ASP.NET Core;
@@ -127,7 +127,7 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
   - identificadores tipados: entidades e referências entre agregados do `Domain` usam tipos que
     implementam `Bandeira.Api.Domain.Comum.IIdentificador<TSelf>`, nunca `Guid` cru (constituição,
     Restrições).
-- [ ] T008 Fixture `btst/Integracao/BandeiraFactory.cs`:
+- [X] T008 Fixture `btst/Integracao/BandeiraFactory.cs`:
   - `WebApplicationFactory<Program>` com PostgreSQL 18 do Testcontainers (um contêiner por
     coleção);
   - emissores de teste `bank` e `outro`, cada um com uma chave;
@@ -135,10 +135,10 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
     (`btst/Apoio/RelogioAjustavel.cs`, um `TimeProvider` como o `RelogioAjustavel` dos testes do
     Bank);
   - clientes prontos: `ClienteBank`, `ClienteOutro` e `ClienteSemChave`.
-- [ ] T009 [P] `btst/Integracao/AutenticacaoTests.cs` (FR-011): sem `X-Api-Key` → `401`
+- [X] T009 [P] `btst/Integracao/AutenticacaoTests.cs` (FR-011): sem `X-Api-Key` → `401`
   `application/problem+json`; chave errada → `401`; nenhuma linha gravada depois de um `401` com
   corpo válido; `/health` sem chave → `200`.
-- [ ] T010 [P] `btst/Integracao/RegistroCartaoTests.cs` (FR-003, FR-010):
+- [X] T010 [P] `btst/Integracao/RegistroCartaoTests.cs` (FR-003, FR-010):
   - `201` com `Location: /v1/cartoes/{cartaoId}` e o corpo `CartaoBandeira` do contrato;
   - mesma chave e mesmo corpo → `200` com o mesmo `cartaoId`, sem alterar nada;
   - mesma chave e corpo diferente → `422` `idempotencia-divergente`;
@@ -150,19 +150,19 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
     descontado e `inadimplente: true`;
   - `GET /v1/cartoes/{id}` → `200`; id desconhecido ou de outro emissor → `404`
     `cartao-nao-encontrado`.
-- [ ] T011 [P] `btst/Aplicacao/RegistrarCartaoTests.cs` e `ConsultarCartaoTests.cs` (Princípio VII),
+- [X] T011 [P] `btst/Aplicacao/RegistrarCartaoTests.cs` e `ConsultarCartaoTests.cs` (Princípio VII),
   com dublês em `btst/Aplicacao/Dubles.cs`:
   - registro novo; repetição com o mesmo hash devolve o registro original;
   - hash divergente → erro `idempotencia-divergente`;
   - número de outro registro → `numero-ja-registrado`;
   - consulta de cartão de outro emissor → `cartao-nao-encontrado`.
-- [ ] T012 [P] `btst/Dominio/CartaoBandeiraTests.cs`: rede derivada do primeiro dígito;
+- [X] T012 [P] `btst/Dominio/CartaoBandeiraTests.cs`: rede derivada do primeiro dígito;
   `limite_total > 0`; disponível = total − utilizado; `versao_limite` começa em 1 e só aumenta;
   registro com faturas em atraso deixa o cartão inadimplente.
 
 ### Bandeira: implementação
 
-- [ ] T013 Domínio em `bapi/Domain/` (data-model §2), com os campos de todas as tabelas para a
+- [X] T013 Domínio em `bapi/Domain/` (data-model §2), com os campos de todas as tabelas para a
   migration única:
   - `Domain/Comum/IIdentificador.cs` (abstração própria para `readonly record struct` com `De` e,
     quando o id nasce aqui, `Novo(DateTimeOffset)` em UUIDv7; sem referência ao Shared Kernel do
@@ -191,7 +191,7 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
   - `PagamentoFatura` (`cartao_id`, `fatura_id`, `valor_liberado` `> 0`, `recebido_em`).
 
   O comportamento de autorização e de avisos entra nas fases das histórias.
-- [ ] T014 Persistência em `bapi/Infrastructure/Persistencia/`:
+- [X] T014 Persistência em `bapi/Infrastructure/Persistencia/`:
   - `BandeiraDbContext` com schema `bandeira` e uma configuração por tabela (`cartoes`,
     `autorizacoes`, `faturas_em_atraso`, `pagamentos_fatura`), com os tipos, checks e índices da
     T013;
@@ -204,21 +204,21 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
   - `Sql/Consultas/BloquearCartaoBandeira.sql` (`SELECT ... FOR UPDATE` por id, com cabeçalho
     citando a spec 025), carregado como recurso embutido: é o único controle de concorrência do
     limite (data-model §2, Princípio IV).
-- [ ] T015 [P] `bapi/Infrastructure/Seguranca/ImpressaoNumero.cs`: HMAC-SHA256 do número com
+- [X] T015 [P] `bapi/Infrastructure/Seguranca/ImpressaoNumero.cs`: HMAC-SHA256 do número com
   `Bandeira:ChaveImpressao` (obrigatória, ≥ 32 bytes, validada na partida) e os 4 últimos dígitos.
   Testes em `btst/Infraestrutura/ImpressaoNumeroTests.cs`: determinística, muda com a chave e nunca
   contém o número.
-- [ ] T016 Autenticação em `bapi/Endpoints/Autenticacao/` (R11):
+- [X] T016 Autenticação em `bapi/Endpoints/Autenticacao/` (R11):
   - `EmissoresOptions` (`Autenticacao:Emissores`: lista de `{ Codigo, Chaves[] }`, validada na
     partida);
   - filtro em todas as rotas `/v1`: lê `X-Api-Key` e compara com `CryptographicOperations.FixedTimeEquals`
     sobre os bytes, contra todas as chaves;
   - o emissor reconhecido fica num `EmissorAtual` com escopo da requisição;
   - sem chave ou chave errada → `401` `ProblemDetails` antes de ler o corpo.
-- [ ] T017 Idempotência em `bapi/Application/Idempotencia/HashRequisicao.cs` (SHA-256 do corpo
+- [X] T017 Idempotência em `bapi/Application/Idempotencia/HashRequisicao.cs` (SHA-256 do corpo
   normalizado) e `bapi/Endpoints/CabecalhoIdempotencia.cs` (`Idempotency-Key` UUID obrigatório onde
   o contrato pede; ausente ou inválido → `400`).
-- [ ] T018 `bapi/Program.cs`:
+- [X] T018 `bapi/Program.cs`:
   - Kestrel só HTTPS na porta 8443, com `Kestrel:Certificates:Default:Path` / `KeyPath`;
   - `ProblemDetails` com `type` `urn:bandeira:problema:<codigo>`, `title`, `status`, `detail` e
     `traceId` (RFC 9457), e validação `400` com `errors`;
@@ -227,7 +227,7 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
   - OpenTelemetry com traces ASP.NET Core, medidor `Bandeira` e logs, exportação OTLP por
     `OTEL_EXPORTER_OTLP_ENDPOINT`;
   - `appsettings.json` sem segredos e `appsettings.Development.json` com padrões de desenvolvimento.
-- [ ] T019 Registro e consulta (FR-003, FR-010):
+- [X] T019 Registro e consulta (FR-003, FR-010):
   - abstrações em `bapi/Application/Abstracoes/` (`ICartaoBandeiraRepositorio`,
     `IAutorizacaoBandeiraRepositorio`, `IAvisosRepositorio` e `IUnidadeDeTrabalho`), usadas pelos
     testes unitários dos casos de uso;
@@ -237,7 +237,7 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
   - log só com `cartaoId`, rede e 4 últimos dígitos.
 
   Faz T009 a T012 passarem.
-- [ ] T020 [P] Exemplos de contrato em `ex/`, fiéis a [bandeira-api.md](contracts/bandeira-api.md):
+- [X] T020 [P] Exemplos de contrato em `ex/`, fiéis a [bandeira-api.md](contracts/bandeira-api.md):
   - registro e consulta: `registrar.criado`, `registrar.repetido`, `registrar.cartao-antigo`,
     `consultar.ok`, `consultar.nao-encontrado`;
   - autorização: `autorizar.aprovada`, `autorizar.recusada-limite`,
@@ -247,7 +247,7 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
     `pagamento-fatura.acima-do-utilizado`, `inadimplencia.marcada`,
     `inadimplencia.ignorada-fatura-paga`;
   - autenticação: `sem-chave.401`.
-- [ ] T021 Teste de contrato da bandeira em `btst/Contrato/ExemplosContratoTests.cs` (FR-034):
+- [X] T021 Teste de contrato da bandeira em `btst/Contrato/ExemplosContratoTests.cs` (FR-034):
   - os `ex/*.json` entram no projeto como `<None Include="../../../../specs/025-bandeira-externa/contracts/exemplos/*.json" LinkBase="Exemplos" CopyToOutputDirectory="PreserveNewest" />`;
   - para cada exemplo: executa a `preparacao`, envia a `requisicao` e compara status, campos, tipos
     e valores fixos (variáveis só pelo formato);
@@ -396,25 +396,25 @@ passam.
 
 ### Bandeira: testes da US1
 
-- [ ] T040 [P] [US1] `btst/Dominio/DecisaoAutorizacaoTests.cs`:
+- [X] T040 [P] [US1] `btst/Dominio/DecisaoAutorizacaoTests.cs`:
   - ordem da decisão: não registrado → bloqueado → inadimplência → limite;
   - `valor == disponivel` aprova;
   - a aprovação reserva (`limite_utilizado += valor`, `versao_limite + 1`, `reservada_ate` =
     criada + 14 min); a recusa não muda o limite;
   - a confirmação vai de `Reservada` para `Confirmada`, e repetir não tem efeito;
   - confirmar uma recusada é erro.
-- [ ] T041 [P] [US1] `btst/Integracao/AutorizacaoTests.cs` (FR-004, FR-005, FR-023):
+- [X] T041 [P] [US1] `btst/Integracao/AutorizacaoTests.cs` (FR-004, FR-005, FR-023):
   - aprovação com `codigoAutorizacao` de 6 alfanuméricos, `reservadaAte`, `cartaoId` e `limite`;
   - cada motivo do contrato; `cartao-nao-registrado` sem `cartaoId` e sem `limite`; validade
     diferente → `cartao-nao-registrado`; cartão de outro emissor → `cartao-nao-registrado`;
   - mesma chave → mesma resposta e limite consumido uma vez; corpo diferente → `422`;
   - `400` para `valor <= 0`, 3 casas, moeda ≠ `BRL`, `parcelas < 1` e número fora do formato;
   - confirmação: `200`, `404` `autorizacao-nao-encontrada`, `422` `autorizacao-recusada`.
-- [ ] T042 [P] [US1] `btst/Integracao/ConcorrenciaAutorizacaoTests.cs` (FR-006): 10 autorizações
+- [X] T042 [P] [US1] `btst/Integracao/ConcorrenciaAutorizacaoTests.cs` (FR-006): 10 autorizações
   paralelas no mesmo cartão, com soma acima do disponível. A soma das aprovadas fica ≤ disponível e
   `limite_utilizado` = soma das aprovadas.
 
-- [ ] T043 [P] [US1] `btst/Aplicacao/AutorizarCompraTests.cs` e `ConfirmarAutorizacaoTests.cs`
+- [X] T043 [P] [US1] `btst/Aplicacao/AutorizarCompraTests.cs` e `ConfirmarAutorizacaoTests.cs`
   (Princípio VII), com os dublês de `btst/Aplicacao/Dubles.cs`:
   - o cartão é bloqueado antes da decisão;
   - mesma chave e mesmo hash → a decisão gravada, sem nova reserva; hash divergente → erro;
@@ -424,7 +424,7 @@ passam.
 
 ### Bandeira: implementação da US1
 
-- [ ] T044 [US1] Domínio em `bapi/Domain/`:
+- [X] T044 [US1] Domínio em `bapi/Domain/`:
   - `MotivoRecusaBandeira`, com os códigos estáveis `cartao-nao-registrado`, `cartao-bloqueado`,
     `inadimplencia` e `limite-insuficiente`;
   - `CodigoAutorizacao` com geração aleatória de 6 alfanuméricos;
@@ -432,7 +432,7 @@ passam.
     `Confirmar`.
 
   Faz T040 passar.
-- [ ] T045 [US1] `bapi/Application/Autorizacoes/AutorizarCompra.cs`:
+- [X] T045 [US1] `bapi/Application/Autorizacoes/AutorizarCompra.cs`:
   - busca o cartão pela impressão do número e pelo emissor e o bloqueia com
     `BloquearCartaoBandeira.sql` (`FOR UPDATE`);
   - idempotência por (`emissor`, `chave_idempotencia`) com o hash do corpo;
@@ -442,7 +442,7 @@ passam.
   `bapi/Endpoints/AutorizacoesEndpoints.cs`: `POST /v1/autorizacoes` e
   `POST /v1/autorizacoes/{autorizacaoId}/confirmacao`. Métrica `bandeira.autorizacoes`
   (`resultado`, `motivo`). Faz T041, T042 e T043 passarem.
-- [ ] T046 [US1] Acrescentar `autorizar` e `confirmar` às `OperacoesHabilitadas` da T021, exceto
+- [X] T046 [US1] Acrescentar `autorizar` e `confirmar` às `OperacoesHabilitadas` da T021, exceto
   `confirmar.tardia`, que entra na US2.
 
 ### Bank: testes da US1
@@ -609,14 +609,14 @@ no Bank e `btst/Integracao/ExpiracaoReservaTests.cs` na bandeira.
 
 ### Testes da US2
 
-- [ ] T062 [P] [US2] `btst/Integracao/ExpiracaoReservaTests.cs`, com o `RelogioAjustavel`:
+- [X] T062 [P] [US2] `btst/Integracao/ExpiracaoReservaTests.cs`, com o `RelogioAjustavel`:
   - uma reserva não confirmada é desfeita pela rotina depois dos 14 min (limite de volta em até
     15 min, SC-006): limite devolvido,
     `versao_limite + 1` e métrica `bandeira.reservas.expiradas`;
   - uma confirmada não é desfeita;
   - uma confirmação depois de desfeita → `200` com `tardia: true`, consumindo de novo mesmo com o
     disponível negativo, e métrica `bandeira.confirmacoes.tardias`.
-- [ ] T063 [P] [US2] `btst/Aplicacao/ExpirarReservasTests.cs` (Princípio VII): só as reservas com
+- [X] T063 [P] [US2] `btst/Aplicacao/ExpirarReservasTests.cs` (Princípio VII): só as reservas com
   `reservada_ate < agora`, em lotes do tamanho configurado, cada uma com o cartão bloqueado;
   confirmada ou já desfeita não muda.
 - [ ] T064 [P] [US2] `ut/Application/Cartoes/PagamentosCartoesTests.cs`:
@@ -641,7 +641,7 @@ no Bank e `btst/Integracao/ExpiracaoReservaTests.cs` na bandeira.
 
 ### Implementação da US2
 
-- [ ] T067 [US2] Bandeira:
+- [X] T067 [US2] Bandeira:
   - `AutorizacaoBandeira.Desfazer` e `ConfirmarTardia` no domínio;
   - `bapi/Application/Autorizacoes/ExpirarReservas.cs`, que desfaz em lotes as reservas com
     `reservada_ate < agora`, cada uma com o cartão bloqueado por `BloquearCartaoBandeira.sql`;
@@ -758,7 +758,7 @@ uma vez por fatura e com a bandeira fora do ar no momento (FR-008, FR-009, FR-02
 
 ### Testes da US4
 
-- [ ] T080 [P] [US4] `btst/Integracao/AvisosTests.cs`:
+- [X] T080 [P] [US4] `btst/Integracao/AvisosTests.cs`:
   - pagamento de fatura libera o valor; repetido N vezes → `repetido: true`, liberado uma vez só
     (SC-004);
   - valor acima do utilizado → `422` `liberacao-acima-do-utilizado`, sem gravar nada;
@@ -768,7 +768,7 @@ uma vez por fatura e com a bandeira fora do ar no momento (FR-008, FR-009, FR-02
     trocada);
   - o pagamento da fatura em atraso tira a inadimplência e volta a autorizar dentro do limite;
   - cartão desconhecido ou de outro emissor → `404`.
-- [ ] T081 [P] [US4] `btst/Aplicacao/RegistrarAvisosTests.cs` (Princípio VII), com dublês:
+- [X] T081 [P] [US4] `btst/Aplicacao/RegistrarAvisosTests.cs` (Princípio VII), com dublês:
   - `RegistrarPagamentoFatura` e `RegistrarInadimplencia` bloqueiam o cartão antes de mudar o
     limite;
   - repetição pela (`cartao_id`, `fatura_id`) sem novo efeito;
@@ -798,7 +798,7 @@ uma vez por fatura e com a bandeira fora do ar no momento (FR-008, FR-009, FR-02
 
 ### Implementação da US4
 
-- [ ] T087 [US4] Bandeira:
+- [X] T087 [US4] Bandeira:
   - `bapi/Application/Avisos/RegistrarPagamentoFatura.cs`: grava em `pagamentos_fatura`, apaga a
     fatura de `faturas_em_atraso` e faz `limite_utilizado -= valor`, com o cartão bloqueado;
   - `bapi/Application/Avisos/RegistrarInadimplencia.cs`: ignora fatura já paga;
@@ -865,7 +865,7 @@ FR-032).
   - certificado vencido assinado pela AC configurada → `Indisponivel`, nenhum corpo recebido e o
     motivo do erro de TLS no log;
   - URL `http://` → a validação das opções falha na partida.
-- [ ] T094 [P] [US5] `btst/Integracao/AutenticacaoTests.cs`: uma chave válida de outro emissor não
+- [X] T094 [P] [US5] `btst/Integracao/AutenticacaoTests.cs`: uma chave válida de outro emissor não
   enxerga os cartões do `bank` (`404`) e não colide nas chaves de idempotência.
 
 ### Implementação da US5
@@ -879,7 +879,7 @@ FR-032).
     `indisponivel` na métrica.
 
   Faz T090 a T092 passarem.
-- [ ] T096 [US5] Bandeira:
+- [X] T096 [US5] Bandeira:
   - logs estruturados só com `cartaoId`, rede e 4 últimos dígitos;
   - DTO de autorização e de registro com `ToString()` mascarado;
   - nada de corpo HTTP em log;

@@ -1,0 +1,25 @@
+{
+  "descricao": "Sem X-Api-Key: 401 antes de qualquer processamento (FR-011).",
+  "requisicao": {
+    "metodo": "POST",
+    "rota": "/v1/autorizacoes",
+    "cabecalhos": {
+      "Idempotency-Key": "5d1c9a7e-3b2f-4e6a-9c8d-1f2e3a4b5c6d"
+    },
+    "corpo": {
+      "numero": "4000123412341234",
+      "validade": "11/31",
+      "valor": 300.00,
+      "moeda": "BRL",
+      "estabelecimento": "Loja Exemplo",
+      "parcelas": 1
+    }
+  },
+  "resposta": {
+    "status": 401,
+    "corpo": {
+      "type": "urn:bandeira:problema:nao-autenticado",
+      "status": 401
+    }
+  }
+}

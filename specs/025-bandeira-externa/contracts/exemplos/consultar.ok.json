@@ -1,0 +1,45 @@
+{
+  "descricao": "Consulta do cartão registrado.",
+  "preparacao": [
+    {
+      "metodo": "POST",
+      "rota": "/v1/cartoes",
+      "cabecalhos": {
+        "X-Api-Key": "$chave",
+        "Idempotency-Key": "0b5f4c1e-2d3a-4f5b-8c6d-7e8f9a0b1c2d"
+      },
+      "corpo": {
+        "numero": "4000123412341234",
+        "rede": "visa",
+        "validade": "11/31",
+        "limiteTotal": 2000.00,
+        "limiteUtilizado": 0.00,
+        "moeda": "BRL",
+        "faturasEmAtraso": []
+      }
+    }
+  ],
+  "requisicao": {
+    "metodo": "GET",
+    "rota": "/v1/cartoes/{cartaoId}",
+    "cabecalhos": {
+      "X-Api-Key": "$chave"
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "cartaoId": "$uuid",
+      "rede": "visa",
+      "ultimosDigitos": "1234",
+      "estado": "ativo",
+      "inadimplente": false,
+      "limite": {
+        "total": 2000.00,
+        "disponivel": 2000.00,
+        "moeda": "BRL",
+        "versao": 1
+      }
+    }
+  }
+}
