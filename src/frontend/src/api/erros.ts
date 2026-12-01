@@ -95,7 +95,33 @@ export const MENSAGENS = {
 } as const;
 
 /** Recusas da specs/014, com título, orientação e próxima ação próprios (specs/015, FR-017 e SC-006). */
-const RECUSAS: Record<string, { mensagem: string; detalhe: string; variante: VarianteErro; proximaAcao: ProximaAcao }> = {
+const RECUSAS: Record<string, { mensagem: string; detalhe: string; variante: VarianteErro; proximaAcao?: ProximaAcao; acao?: AcaoErro }> = {
+  // Bandeira externa (specs/025-bandeira-externa, R9 e R14; contracts/cartoes-api.md).
+  'cartao-pendente-registro': {
+    mensagem: 'Cartão ainda em registro',
+    detalhe: 'Seu cartão está sendo registrado na bandeira e ainda não pode ser usado. Tente de novo em alguns minutos.',
+    variante: 'info',
+    proximaAcao: { rotulo: 'Ver meu cartão', para: '/cartao' },
+  },
+  'cartao-bloqueado': {
+    mensagem: 'Cartão bloqueado',
+    detalhe: 'A bandeira bloqueou o cartão. Fale com a central de atendimento.',
+    variante: 'atencao',
+    proximaAcao: { rotulo: 'Ver meu cartão', para: '/cartao' },
+  },
+  'recusada-pela-bandeira': {
+    mensagem: 'Compra recusada pela bandeira',
+    detalhe: 'A bandeira não autorizou esta compra. Tente outro meio de pagamento.',
+    variante: 'atencao',
+    proximaAcao: { rotulo: 'Ver meu cartão', para: '/cartao' },
+  },
+  'servico-pagamento-indisponivel': {
+    mensagem: 'Serviço de pagamento indisponível',
+    detalhe: 'Não conseguimos falar com a bandeira agora. Nada foi cobrado; tente de novo em instantes.',
+    variante: 'atencao',
+    // Sem próxima ação própria: o aviso mostra "Tentar de novo", que reenvia com a mesma chave (FR-021).
+    acao: 'tentar-de-novo',
+  },
   'cartao-nao-autorizado': {
     mensagem: 'Cartão não autorizado',
     detalhe: 'Confira os dados do cartão e digite o CVV de novo.',

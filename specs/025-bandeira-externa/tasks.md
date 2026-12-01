@@ -901,9 +901,9 @@ celular (FR-035, R14).
 
 ### Testes da US6
 
-- [ ] T097 [US6] Regenerar `fe/src/api/schema.d.ts` com `npm run api:tipos`, com a API local
+- [X] T097 [US6] Regenerar `fe/src/api/schema.d.ts` com `npm run api:tipos`, com a API local
   atualizada.
-- [ ] T098 [P] [US6] `fe/src/api/errosCartao.test.ts`, com mensagem e próxima ação para:
+- [X] T098 [P] [US6] `fe/src/api/errosCartao.test.ts`, com mensagem e próxima ação para:
   - `cartao-pendente-registro` (422);
   - `cartao-bloqueado` (422);
   - `recusada-pela-bandeira` (422);
@@ -921,11 +921,11 @@ celular (FR-035, R14).
 
 ### Implementação da US6
 
-- [ ] T102 [US6] `fe/src/api/erros.ts`: mensagens e próximas ações dos quatro `type` novos. Faz T098
+- [X] T102 [US6] `fe/src/api/erros.ts`: mensagens e próximas ações dos quatro `type` novos. Faz T098
   passar.
-- [ ] T103 [US6] `fe/src/paginas/cartao/SolicitarCartao.tsx`: campo de limite em reais, com a faixa
+- [X] T103 [US6] `fe/src/paginas/cartao/SolicitarCartao.tsx`: campo de limite em reais, com a faixa
   e a validação local; o servidor continua sendo a fonte da regra. Faz T099 passar.
-- [ ] T104 [US6] `fe/src/paginas/cartao/Cartao.tsx` (e `Cartao.module.css`): aviso de cartão
+- [X] T104 [US6] `fe/src/paginas/cartao/Cartao.tsx` (e `Cartao.module.css`): aviso de cartão
   pendente; limite da cópia. Faz T100 passar.
 - [ ] T105 [US6] `fe/src/paginas/cobrancas/PagarCobranca.tsx` e `ComprovanteCartao.tsx`: mensagens
   dos motivos novos e "Tentar de novo" no `503`, com a mesma chave. Faz T101 passar.

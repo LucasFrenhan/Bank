@@ -7,7 +7,7 @@ import { useDadosCartao } from '../../cartao/useDadosCartao';
 import { caminhoDaCobranca, extrairCodigo } from '../../cobrancas/codigo';
 import { Botao } from '../../design/componentes/Botao';
 import { CampoTexto } from '../../design/componentes/Campos';
-import { AvisoErro, Carregando, Cartao as Quadro } from '../../design/componentes/Feedback';
+import { Aviso, AvisoErro, Carregando, Cartao as Quadro } from '../../design/componentes/Feedback';
 import { SeloSituacao } from '../../design/componentes/SeloSituacao';
 import { formatarDiaCurto, nomeMes } from '../../formatacao/dia';
 import { formatarCentavos, saldoEmCentavos } from '../../formatacao/valor';
@@ -64,6 +64,11 @@ function ConteudoCartao() {
       {consulta.estado === 'pronto' ? (
         <>
           {aviso ? <AvisoErro erro={aviso} /> : null}
+          {consulta.dados.estado === 'pendente-registro' ? (
+            <Aviso variante="info" titulo="Cartão em registro na bandeira">
+              <p>Seu cartão ainda não pode ser usado para pagar. O registro costuma levar poucos minutos; volte em seguida.</p>
+            </Aviso>
+          ) : null}
           <div className={estilos.grade}>
             <MeuCartao cartao={consulta.dados} />
             <Limite cartao={consulta.dados} />
@@ -134,7 +139,7 @@ function Limite({ cartao }: { cartao: CartaoCredito }) {
         <p className={estilos.valorGrande}>{formatarCentavos(disponivel)}</p>
       </div>
       <div className={estilos.barra} aria-hidden="true">
-        <div className={estilos.barraUsada} style={{ width: `${total > 0 ? (usado / total) * 100 : 0}%` }} />
+        <div className={estilos.barraUsada} style={{ width: `${total > 0 ? Math.min(100, Math.max(0, (usado / total) * 100)) : 0}%` }} />
       </div>
       <dl className={estilos.linhas}>
         <Linha rotulo="Usado" valor={formatarCentavos(usado)} />
