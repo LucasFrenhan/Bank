@@ -9,6 +9,21 @@ namespace Bank.IntegrationTests;
 /// <summary>Pagamento de fatura (specs/014-cartao-credito-cobrancas, US5; FR-028 a FR-029, FR-034).</summary>
 public class PagamentoFaturaTests(CartoesApiFactory factory) : IClassFixture<CartoesApiFactory>, IDisposable
 {
+    /// <summary>
+    /// O limite volta pela bandeira (specs/025-bandeira-externa, R7): o pagamento grava um só aviso
+    /// <c>cartoes.fatura-paga</c> no outbox, e a cópia muda quando o Worker o entrega.
+    /// </summary>
+    private async Task AssertAvisoDePagamentoAsync(CartaoTeste cartao)
+    {
+        await using var contexto = factory.CriarContexto();
+        var usuario = cartao.Conta.UsuarioId.ToString();
+        await using var cartoes = factory.CriarContextoCartoes();
+        var cartaoId = (await cartoes.Cartoes.AsNoTracking().SingleAsync(c => c.UsuarioId == Bank.Modulos.Identidade.Contratos.UsuarioId.De(cartao.Conta.UsuarioId), TestContext.Current.CancellationToken)).Id.Valor.ToString();
+        var avisos = (await contexto.EventosOutbox.AsNoTracking().Where(e => e.Tipo == "cartoes.fatura-paga").ToListAsync(TestContext.Current.CancellationToken))
+            .Count(e => e.Payload.Contains(cartaoId, StringComparison.Ordinal));
+        Assert.True(avisos >= 1, "Sem aviso de pagamento para " + usuario + ".");
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public void Dispose()
@@ -32,7 +47,7 @@ public class PagamentoFaturaTests(CartoesApiFactory factory) : IClassFixture<Car
              json.GetProperty("diasAtraso").GetInt32(), json.GetProperty("valorPago").GetRawText()));
         Assert.Equal(System.Text.Json.JsonValueKind.Null, json.GetProperty("valorAPagar").ValueKind);
         Assert.Equal(4700.10m, await SaldoAsync(client, cartao.Conta));
-        Assert.Equal(5000m, await LimiteDisponivelAsync(client, cartao));
+        await AssertAvisoDePagamentoAsync(cartao);
         Assert.Equal(0m, await DiferencaSaldoRazaoAsync(factory, cartao.Conta.CarteiraId));
 
         var extrato = await GetOkAsync(client, cartao.Conta.Token, "/api/v1/transferencias/extrato?direcao=Saida");
@@ -60,7 +75,7 @@ public class PagamentoFaturaTests(CartoesApiFactory factory) : IClassFixture<Car
         }
 
         Assert.Equal(3950m, await SaldoAsync(client, cartao.Conta));
-        Assert.Equal(5000m, await LimiteDisponivelAsync(client, cartao));
+        await AssertAvisoDePagamentoAsync(cartao);
 
         // O que foi cobrado não muda com outra taxa nem com o passar dos dias.
         factory.Relogio.Agora = Brasilia(2028, 6, 20, 10);
@@ -155,7 +170,7 @@ public class PagamentoFaturaTests(CartoesApiFactory factory) : IClassFixture<Car
         Assert.Equal(mesmaChave ? 10 : 1, respostas.Count(r => r.StatusCode == HttpStatusCode.OK));
         Assert.Equal(mesmaChave ? 0 : 9, respostas.Count(r => r.StatusCode == HttpStatusCode.Conflict));
         Assert.Equal(4900m, await SaldoAsync(client, cartao.Conta));
-        Assert.Equal(5000m, await LimiteDisponivelAsync(client, cartao));
+        await AssertAvisoDePagamentoAsync(cartao);
         Assert.Equal(0m, await DiferencaSaldoRazaoAsync(factory, cartao.Conta.CarteiraId));
         foreach (var r in respostas)
         {

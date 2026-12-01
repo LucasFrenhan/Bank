@@ -26,7 +26,7 @@ public class CartoesTests(CartoesApiFactory factory) : IClassFixture<CartoesApiF
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
         var json = await ApiBank.LerJsonAsync(resposta);
         Assert.Equal(
-            ["cartaoId", "bandeira", "nomeImpresso", "ultimosDigitos", "validade", "limiteTotal", "limiteDisponivel", "comprasALancar", "criadoEm"],
+            ["cartaoId", "bandeira", "nomeImpresso", "ultimosDigitos", "validade", "limiteTotal", "limiteDisponivel", "comprasALancar", "criadoEm", "estado"],
             json.EnumerateObject().Select(p => p.Name));
         Assert.Equal((codigo, nome), (json.GetProperty("bandeira").GetProperty("codigo").GetString(), json.GetProperty("bandeira").GetProperty("nome").GetString()));
         Assert.Equal("LUCAS SILVA", json.GetProperty("nomeImpresso").GetString());

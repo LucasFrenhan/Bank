@@ -1,16 +1,20 @@
 using Bank.Modulos.Cartoes.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.BandeiraExterna;
 using Bank.Modulos.Cartoes.Application.Cartoes;
 using Bank.Modulos.Cartoes.Application.Faturas;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Application.Processamento;
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cartoes.Endpoints;
+using Bank.Modulos.Cartoes.Infrastructure.BandeiraExterna;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia;
+using Bank.Modulos.Cartoes.Infrastructure.Mensageria;
 using Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations;
 using Bank.Modulos.Cartoes.Infrastructure.Processamento;
 using Bank.Modulos.Cartoes.Infrastructure.Seguranca;
 using Bank.SharedKernel.Calendario;
 using Bank.SharedKernel.Infrastructure.Hospedagem;
+using Bank.SharedKernel.Infrastructure.Mensageria;
 using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -48,6 +52,7 @@ public static class ModuloCartoes
         servicos.TryAddSingleton(TimeProvider.System);
         servicos.TryAddSingleton<CalendarioBrasilia>();
         servicos.AddMetrics();
+        servicos.TryAddSingleton<MetricasCartoes>();
 
         servicos.AddScoped<ICartaoRepositorio, CartaoRepositorio>();
         servicos.AddScoped<IFaturaRepositorio, FaturaRepositorio>();
@@ -74,8 +79,10 @@ public static class ModuloCartoes
         servicos.AddSingleton<IValidateOptions<ChaveCartoesOptions>, ValidadorChaveCartoesOptions>();
         servicos.AddSingleton<IDadosCartao, DadosCartaoHmac>();
 
-        servicos.AddSingleton<MetricasCartoes>();
+        // Bandeira externa (specs/025-bandeira-externa, R5); o Worker registra o mesmo cliente.
+        servicos.AddClienteBandeira();
 
+        servicos.AddScoped<RegistroNaBandeira>();
         servicos.AddScoped<SolicitarCartao>();
         servicos.AddScoped<ObterMeuCartao>();
         servicos.AddScoped<ExibirDadosCartao>();
@@ -92,7 +99,10 @@ public static class ModuloCartoes
         return servicos;
     }
 
-    /// <summary>Só no Worker: a rotina diária de lançamento de compras e liberação de faturas (research R9, R10).</summary>
+    /// <summary>
+    /// Só no Worker: a rotina diária de lançamento de compras e liberação de faturas (research R9, R10), a rotina de
+    /// registro dos pendentes e os avisos à bandeira (specs/025-bandeira-externa, R6, R7).
+    /// </summary>
     public static IServiceCollection AddModuloCartoesWorker(this IServiceCollection servicos, IConfiguration configuracao)
     {
         ArgumentNullException.ThrowIfNull(servicos);
@@ -101,6 +111,26 @@ public static class ModuloCartoes
         servicos.AddSingleton<MetricasProcessamentoCartoes>();
         servicos.AddScoped<ProcessarCartoesDoDia>();
         servicos.AddRotinaDiaria<ProcessamentoCartoesHospedado>();
+
+        // Bandeira externa (specs/025-bandeira-externa, R6, R7): o mesmo cliente da API, a derivação do número para o
+        // registro dos pendentes e os consumidores dos avisos, com a nova tentativa longa da assinatura.
+        servicos.AddOptions<CartoesOptions>().BindConfiguration(CartoesOptions.Secao).ValidateOnStart();
+        servicos.AddSingleton<IValidateOptions<CartoesOptions>, ValidadorCartoesOptions>();
+        servicos.AddOptions<ChaveCartoesOptions>().BindConfiguration(ChaveCartoesOptions.Secao).ValidateOnStart();
+        servicos.AddSingleton<IValidateOptions<ChaveCartoesOptions>, ValidadorChaveCartoesOptions>();
+        servicos.AddSingleton<IDadosCartao, DadosCartaoHmac>();
+        servicos.AddClienteBandeira();
+        servicos.AddScoped<RegistroNaBandeira>();
+        servicos.AddScoped<RegistrarCartoesPendentes>();
+        servicos.AddHostedService<RegistroPendentesHospedado>();
+        servicos.AddScoped<AvisosBandeira>();
+
+        var bandeira = new BandeiraOptions();
+        configuracao.GetSection(BandeiraOptions.Secao).Bind(bandeira);
+        var intervalos = bandeira.Intervalos;
+        servicos.AddEntradaDeEventos<ManipuladorCompraRegistrada>(AssinaturasCartoes.CompraRegistrada(intervalos));
+        servicos.AddEntradaDeEventos<ManipuladorFaturaPaga>(AssinaturasCartoes.FaturaPaga(intervalos));
+        servicos.AddEntradaDeEventos<ManipuladorFaturaVencida>(AssinaturasCartoes.FaturaVencida(intervalos));
 
         return servicos;
     }

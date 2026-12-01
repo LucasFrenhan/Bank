@@ -1,4 +1,5 @@
 using Bank.Modulos.Cartoes.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.BandeiraExterna.Eventos;
 using Bank.Modulos.Cartoes.Application.Cartoes;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Domain;
@@ -16,7 +17,7 @@ internal sealed record PagarFaturaComando(UsuarioId UsuarioId, string? Competenc
 
 /// <summary>
 /// Pagamento total da fatura com o saldo da carteira (specs/014-cartao-credito-cobrancas, US5; FR-028, FR-028a):
-/// bloqueio cartão → carteira, juros do dia, débito (contrato de Contas), lançamento e liberação do limite numa transação.
+/// bloqueio cartão → carteira, juros do dia, débito (contrato de Contas), lançamento e o aviso à bandeira (evento <c>cartoes.fatura-paga</c>, specs/025-bandeira-externa) numa transação.
 /// </summary>
 internal sealed partial class PagarFatura(
     ICartaoRepositorio cartoes,
@@ -24,6 +25,7 @@ internal sealed partial class PagarFatura(
     IConsultasContas contas,
     IMovimentacaoContas movimentacao,
     IUnidadeDeCartoes unidade,
+    ISaidaDeEventos saida,
     ObterFatura obterFatura,
     IOptionsMonitor<CartoesOptions> opcoes,
     CalendarioBrasilia calendario,
@@ -93,7 +95,20 @@ internal sealed partial class PagarFatura(
                 return await FalharAsync(ErrosFatura.SaldoInsuficiente);
             }
 
-            cartao.LiberarLimite(pagamento.Valor.Total);
+            // O limite é da bandeira (specs/025-bandeira-externa, R7): cartão ativo avisa pelo outbox; cartão antigo ainda
+            // pendente abate o consumo guardado para o primeiro registro (data-model §1). Nunca chama a bandeira aqui.
+            if (cartao.Estado == EstadoCartao.Ativo)
+            {
+                if (pagamento.Valor.Total > 0)
+                {
+                    saida.Adicionar(FaturaPagaV1.Criar(cartao, fatura, pagamento.Valor.Total, agora));
+                }
+            }
+            else if (await cartoes.ObterRegistroInicialAsync(cartao.Id, cancellationToken) is { LimiteUtilizado: > 0 } registro)
+            {
+                registro.Abater(Math.Min(pagamento.Valor.Total, registro.LimiteUtilizado));
+            }
+
             if (await unidade.ConfirmarAsync(cancellationToken) == ResultadoGravacaoCartoes.ChaveDuplicada)
             {
                 existente = await faturas.ObterCompetenciaPorChaveAsync(cartao.Id, chave.Valor, cancellationToken);

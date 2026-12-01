@@ -16,6 +16,9 @@ internal sealed class CartaoRepositorio(CartoesDbContext contexto) : ICartaoRepo
     public Task<Cartao?> ObterDoUsuarioAsync(UsuarioId usuarioId, CancellationToken cancellationToken) =>
         contexto.Cartoes.AsNoTracking().SingleOrDefaultAsync(c => c.UsuarioId == usuarioId, cancellationToken);
 
+    public Task<Cartao?> ObterAsync(CartaoId cartaoId, CancellationToken cancellationToken) =>
+        contexto.Cartoes.AsNoTracking().SingleOrDefaultAsync(c => c.Id == cartaoId, cancellationToken);
+
     public async Task<Cartao?> BloquearAsync(CartaoId cartaoId, CancellationToken cancellationToken)
     {
         var cartoes = await contexto.Cartoes
@@ -47,6 +50,19 @@ internal sealed class CartaoRepositorio(CartoesDbContext contexto) : ICartaoRepo
                 compra.Estabelecimento,
                 autorizacao.CriadoEm))
             .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<RegistroInicialBandeira?> ObterRegistroInicialAsync(CartaoId cartaoId, CancellationToken cancellationToken) =>
+        contexto.RegistrosIniciaisBandeira.SingleOrDefaultAsync(r => r.CartaoId == cartaoId, cancellationToken);
+
+    public void Remover(RegistroInicialBandeira registro) => contexto.RegistrosIniciaisBandeira.Remove(registro);
+
+    public async Task<IReadOnlyList<CartaoId>> ListarPendentesAsync(int lote, CancellationToken cancellationToken) =>
+        await contexto.Cartoes.AsNoTracking()
+            .Where(c => c.Estado == EstadoCartao.PendenteRegistro)
+            .OrderBy(c => c.CriadoEm)
+            .Select(c => c.Id)
+            .Take(lote)
+            .ToListAsync(cancellationToken);
 
     public async Task<decimal> SomarComprasALancarAsync(CartaoId cartaoId, CancellationToken cancellationToken) =>
         await (

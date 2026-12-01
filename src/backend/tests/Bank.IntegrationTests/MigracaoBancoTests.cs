@@ -31,12 +31,41 @@ public class MigracaoBancoTests
 
         foreach (var schema in Schemas.Where(s => s != "public"))
         {
+            // A Inicial e, em Cartões e Cobranças, as migrations da bandeira externa (specs/025-bandeira-externa).
             var historico = await HistoricoAsync(cs, schema, Ct);
-            Assert.Single(historico);
             Assert.EndsWith("_Inicial", historico[0].Split(' ')[0], StringComparison.Ordinal);
+            Assert.Equal(schema is "cartoes" ? 2 : schema is "cobrancas" ? 2 : 1, historico.Count);
         }
 
         Assert.Empty(await ObjetosNoPublicAsync(cs, Ct));
+    }
+
+    /// <summary>
+    /// Migration BandeiraExterna sobre um banco existente (specs/025-bandeira-externa, FR-015; T050): todo cartão vira
+    /// pendente, com a cópia igual ao disponível de antes e o consumo guardado; as autorizações aprovadas antigas ficam,
+    /// com origem Banco.
+    /// </summary>
+    private static void AssertCartoesConvertidos(SortedDictionary<string, List<string>> antes, SortedDictionary<string, List<string>> depois)
+    {
+        var registros = depois["cartoes.registro_inicial_bandeira"].Select(l => System.Text.Json.JsonDocument.Parse(l).RootElement)
+            .ToDictionary(r => r.GetProperty("cartao_id").GetGuid(), r => r.GetProperty("limite_utilizado").GetDecimal());
+        var cartoesDepois = depois["cartoes.cartoes"].Select(l => System.Text.Json.JsonDocument.Parse(l).RootElement)
+            .ToDictionary(c => c.GetProperty("id").GetGuid());
+        Assert.Equal(antes["cartoes.cartoes"].Count, cartoesDepois.Count);
+        foreach (var linha in antes["cartoes.cartoes"])
+        {
+            var cartao = System.Text.Json.JsonDocument.Parse(linha).RootElement;
+            var id = cartao.GetProperty("id").GetGuid();
+            var (total, utilizado) = (cartao.GetProperty("limite_total").GetDecimal(), cartao.GetProperty("limite_utilizado").GetDecimal());
+            var convertido = cartoesDepois[id];
+            Assert.Equal(("PendenteRegistro", total - utilizado, 0L), (convertido.GetProperty("estado").GetString(), convertido.GetProperty("limite_disponivel_informado").GetDecimal(), convertido.GetProperty("versao_limite").GetInt64()));
+            Assert.False(convertido.TryGetProperty("limite_utilizado", out _));
+            Assert.Equal(utilizado, registros[id]);
+        }
+
+        var autorizacoes = depois["cartoes.autorizacoes_cartao"].Select(l => System.Text.Json.JsonDocument.Parse(l).RootElement).ToList();
+        Assert.Equal(antes["cartoes.autorizacoes_cartao"].Count, autorizacoes.Count);
+        Assert.All(autorizacoes, a => Assert.Equal("Banco", a.GetProperty("origem_decisao").GetString()));
     }
 
     [Fact]
@@ -51,7 +80,15 @@ public class MigracaoBancoTests
 
         await MigrarAsync(cs, Ct);
 
-        Assert.Equal(modulosAntes, await FotografarLinhasAsync(cs, tabelasDosModulos, Ct));
+        // Cartões, autorizações e faturas ganham as colunas da bandeira externa (specs/025-bandeira-externa, T050); o resto
+        // fica igual, linha a linha.
+        string[] alteradas = ["cartoes.cartoes", "cartoes.autorizacoes_cartao", "cartoes.faturas"];
+        var modulosDepois = await FotografarLinhasAsync(cs, tabelasDosModulos, Ct);
+        modulosDepois["cartoes.registro_inicial_bandeira"] = (await FotografarLinhasAsync(cs, ["cartoes.registro_inicial_bandeira"], Ct))["cartoes.registro_inicial_bandeira"];
+        Assert.Equal(
+            modulosAntes.Where(t => !alteradas.Contains(t.Key)),
+            modulosDepois.Where(t => !alteradas.Contains(t.Key) && t.Key != "cartoes.registro_inicial_bandeira"));
+        AssertCartoesConvertidos(modulosAntes, modulosDepois);
         Assert.Equal(
             outboxAntes.Values,
             (await FotografarLinhasAsync(cs, ["mensageria.outbox_eventos", "mensageria.eventos_processados"], Ct)).Values);
@@ -62,9 +99,10 @@ public class MigracaoBancoTests
         Assert.Empty(await ObjetosNoPublicAsync(cs, Ct));
         foreach (var schema in Schemas.Where(s => s != "public"))
         {
+            // A Inicial e, em Cartões e Cobranças, as migrations da bandeira externa (specs/025-bandeira-externa).
             var historico = await HistoricoAsync(cs, schema, Ct);
-            Assert.Single(historico);
             Assert.EndsWith("_Inicial", historico[0].Split(' ')[0], StringComparison.Ordinal);
+            Assert.Equal(schema is "cartoes" ? 2 : schema is "cobrancas" ? 2 : 1, historico.Count);
         }
     }
 

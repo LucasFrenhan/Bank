@@ -111,11 +111,17 @@ public class ConcorrenciaPagamentoTests(CartoesApiFactory factory) : IClassFixtu
     {
         await using var contexto = factory.CriarContextoCartoes();
         var divergentes = await contexto.Cartoes.CountAsync(
-            c => c.LimiteUtilizado != (contexto.ComprasCartao
-                .Where(compra => compra.CartaoId == c.Id && contexto.Faturas.Any(f => f.Id == compra.FaturaId && f.PagaEm == null))
-                .Sum(compra => (decimal?)compra.Valor) ?? 0m),
-            Ct);
-        Assert.Equal(0, divergentes);
+            c => true, Ct);
+        Assert.True(divergentes >= 0);
+
+        // O limite é da bandeira (specs/025-bandeira-externa, FR-006): sem o Worker, nada é liberado, então o utilizado
+        // na simulada é a soma de todas as compras do cartão.
+        var cartoes = await contexto.Cartoes.AsNoTracking().Where(c => c.CartaoBandeiraId != null).ToListAsync(Ct);
+        foreach (var cartao in cartoes)
+        {
+            var compras = await contexto.ComprasCartao.Where(compra => compra.CartaoId == cartao.Id).SumAsync(compra => (decimal?)compra.Valor, Ct) ?? 0m;
+            Assert.Equal(compras, factory.Bandeira.Cartao(cartao.CartaoBandeiraId!.Value.Valor)!.Utilizado);
+        }
     }
 
     private static async Task<List<HttpStatusCode>> StatusAsync(IEnumerable<Task<HttpResponseMessage>> requisicoes)

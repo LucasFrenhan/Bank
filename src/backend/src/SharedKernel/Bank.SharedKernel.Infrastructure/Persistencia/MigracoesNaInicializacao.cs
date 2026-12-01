@@ -154,7 +154,8 @@ internal sealed class MigracoesNaInicializacao(
 
     /// <summary>
     /// Leva um contexto na main ao estado "todas as migrations do assembly aplicadas" sem recriar nada: assume o legado,
-    /// garante o histórico próprio, apaga as linhas antigas e insere as do assembly (hoje, só a <c>Inicial</c>).
+    /// garante o histórico próprio, apaga as linhas antigas e insere só a linha de base do assembly (a <c>Inicial</c>); as
+    /// migrations seguintes rodam no <c>MigrateAsync</c> (specs/025-bandeira-externa).
     /// </summary>
     private static async Task ConverterAsync(
         ContextoMigravel inscrito, DbContext contexto, IReadOnlyCollection<string> aplicadas, CancellationToken cancellationToken)
@@ -175,7 +176,9 @@ internal sealed class MigracoesNaInicializacao(
             }
         }
 
-        foreach (var migracao in contexto.Database.GetMigrations())
+        // Só a linha de base (Inicial): as migrations posteriores (como a BandeiraExterna de Cartões, spec 025) ainda
+        // precisam rodar, e o MigrateAsync seguinte as aplica.
+        foreach (var migracao in contexto.Database.GetMigrations().Take(1))
         {
             await contexto.Database.ExecuteSqlRawAsync(
                 historico.GetInsertScript(new HistoryRow(migracao, ProductInfo.GetVersion())), cancellationToken);

@@ -16,7 +16,8 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24 AS final
 WORKDIR /app
 # curl: healthcheck por HTTPS validando a AC de desenvolvimento (o wget do BusyBox não aceita AC própria)
 RUN apk add --no-cache curl
-ENV ASPNETCORE_URLS=https://+:8443
+# A porta HTTPS vem de Kestrel:Endpoints (appsettings.json); nenhuma porta HTTP
+ENV ASPNETCORE_HTTP_PORTS=
 EXPOSE 8443
 COPY --from=build /app .
 USER app

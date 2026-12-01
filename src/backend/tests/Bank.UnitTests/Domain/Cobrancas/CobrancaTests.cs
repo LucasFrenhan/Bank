@@ -87,7 +87,6 @@ public class CobrancaTests
         Assert.Equal((cartao.UsuarioId, "001", "7899", Agora), (cobranca.PagadorUsuarioId!.Value, cobranca.CodigoBandeira, cobranca.UltimosDigitosCartao, cobranca.PagaEm!.Value));
         Assert.Equal(cobranca.CodigoAutorizacao, execucao.Autorizacao.CodigoAutorizacao);
         Assert.Matches("^[A-Z0-9]{6}$", cobranca.CodigoAutorizacao);
-        Assert.Equal(4700.10m, cartao.LimiteDisponivel);
         Assert.Equal(0m, fatura.Total); // só o processamento lança
 
         Assert.Equal((fatura.Id, ReferenciaCobranca.De(cobranca.Id.Valor), 299.90m, CartoesDeTeste.Hoje, "Cafeteria Ltda"),
@@ -103,18 +102,6 @@ public class CobrancaTests
     }
 
     [Fact]
-    public void Pagar_SemLimite_NaoAlteraNada()
-    {
-        var cartao = CartoesDeTeste.Cartao(100m);
-        var cobranca = CartoesDeTeste.Cobranca(100.01m);
-
-        var resultado = PagamentoComCartao.Executar(cobranca, cartao, CartoesDeTeste.Fatura(cartao), "Loja", CartoesDeTeste.Hoje, Guid.NewGuid(), Agora);
-
-        Assert.Equal(ErrosCartao.LimiteInsuficiente, Assert.Single(resultado.Erros));
-        Assert.Equal((StatusCobranca.Pendente, 100m), (cobranca.Status, cartao.LimiteDisponivel));
-    }
-
-    [Fact]
     public void Pagar_CobrancaCancelada_Recusa()
     {
         var cartao = CartoesDeTeste.Cartao();
@@ -124,6 +111,5 @@ public class CobrancaTests
         var resultado = PagamentoComCartao.Executar(cobranca, cartao, CartoesDeTeste.Fatura(cartao), "Loja", CartoesDeTeste.Hoje, Guid.NewGuid(), Agora);
 
         Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(resultado.Erros));
-        Assert.Equal(5000m, cartao.LimiteDisponivel);
     }
 }

@@ -43,6 +43,7 @@ public static class TelemetryExtensions
                 .AddMeter(TelemetriaIdentidade.NomeMeter) // módulo Identidade (specs/018-modulo-identidade, R13)
                 .AddMeter(ModuloTransferencias.NomeMedidor)
                 .AddMeter(ModuloCartoes.NomeMedidor) // cartões e faturas (specs/021-modulo-cartoes, R11)
+                .AddMeter("Polly") // circuit breaker do cliente da bandeira (specs/025-bandeira-externa, R12)
                 .AddMeter(ModuloCobrancas.NomeMedidor)) // cobranças e recebíveis, mesmo nome herdado; repetido é ignorado (specs/022-modulo-cobrancas, R10)
             .WithLogging();
 

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.BandeiraExterna.Eventos;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Domain;
 using Bank.SharedKernel.Aplicacao;
@@ -9,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace Bank.Modulos.Cartoes.Application.Processamento;
 
 /// <summary>O que uma rodada da rotina de Cartões fez.</summary>
-internal sealed record ResumoProcessamentoCartoes(int ComprasLancadas, int FaturasLiberadas, int Falhas)
+internal sealed record ResumoProcessamentoCartoes(int ComprasLancadas, int FaturasLiberadas, int Falhas, int InadimplenciasAvisadas = 0)
 {
     public static readonly ResumoProcessamentoCartoes Vazio = new(0, 0, 0);
 }
@@ -24,6 +25,7 @@ internal sealed partial class ProcessarCartoesDoDia(
     ICartaoRepositorio cartoes,
     IFaturaRepositorio faturas,
     IUnidadeDeCartoes unidade,
+    ISaidaDeEventos saida,
     CalendarioBrasilia calendario,
     TimeProvider relogio,
     MetricasProcessamentoCartoes metricas,
@@ -31,6 +33,7 @@ internal sealed partial class ProcessarCartoesDoDia(
 {
     public const string NomeFonte = "Bank.Processamento";
     public const string NomeSpan = "processamento diario";
+    public const string EtapaInadimplencia = "inadimplencia";
 
     private static readonly ActivitySource Fonte = new(NomeFonte);
 
@@ -43,7 +46,8 @@ internal sealed partial class ProcessarCartoesDoDia(
         }
 
         var cartoesAProcessar = await faturas.ListarCartoesAProcessarAsync(hoje, cancellationToken);
-        if (cartoesAProcessar.Count == 0)
+        var cartoesInadimplentes = await faturas.ListarCartoesComInadimplenciaAAvisarAsync(hoje, cancellationToken);
+        if (cartoesAProcessar.Count == 0 && cartoesInadimplentes.Count == 0)
         {
             return ResumoProcessamentoCartoes.Vazio;
         }
@@ -69,10 +73,61 @@ internal sealed partial class ProcessarCartoesDoDia(
             }
         }
 
+        // Faturas liberadas agora e já vencidas também entram: a consulta é refeita depois do lançamento.
+        var avisadas = 0;
+        foreach (var cartaoId in await faturas.ListarCartoesComInadimplenciaAAvisarAsync(hoje, cancellationToken))
+        {
+            try
+            {
+                avisadas += await AvisarInadimplenciaAsync(cartaoId, hoje, cancellationToken);
+            }
+            catch (Exception excecao) when (!cancellationToken.IsCancellationRequested)
+            {
+                falhas++;
+                metricas.RegistrarFalha();
+                LogFalha(logger, excecao, EtapaInadimplencia, cartaoId.Valor);
+            }
+        }
+
         var duracao = relogio.GetElapsedTime(inicio);
         metricas.RegistrarExecucao(falhas > 0, duracao);
         LogConcluido(logger, hoje, lancadas, liberadas, falhas, duracao.TotalMilliseconds);
-        return new ResumoProcessamentoCartoes(lancadas, liberadas, falhas);
+        return new ResumoProcessamentoCartoes(lancadas, liberadas, falhas, avisadas);
+    }
+
+    /// <summary>
+    /// Grava <c>cartoes.fatura-vencida</c> uma vez por fatura vencida e não paga de cartão ativo, com o cartão bloqueado
+    /// (specs/025-bandeira-externa, R7; FR-009, FR-025). Cartões pendentes levam as faturas em atraso no registro.
+    /// </summary>
+    private async Task<int> AvisarInadimplenciaAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken)
+    {
+        await unidade.IniciarAsync(cancellationToken);
+        try
+        {
+            var cartao = await cartoes.BloquearAsync(cartaoId, cancellationToken)
+                ?? throw new InvalidOperationException("O cartão não foi encontrado para bloqueio.");
+            if (cartao.CartaoBandeiraId is not { } cartaoBandeiraId)
+            {
+                await unidade.DesfazerAsync(cancellationToken);
+                return 0;
+            }
+
+            var agora = relogio.AgoraEmMicrossegundos();
+            var vencidas = await faturas.ListarInadimplenciasAAvisarAsync(cartaoId, hoje, cancellationToken);
+            foreach (var fatura in vencidas)
+            {
+                fatura.MarcarInadimplenciaAvisada(agora);
+                saida.Adicionar(FaturaVencidaV1.Criar(cartaoBandeiraId, fatura, agora));
+            }
+
+            await unidade.ConfirmarAsync(cancellationToken);
+            return vencidas.Count;
+        }
+        catch
+        {
+            await unidade.DesfazerAsync(CancellationToken.None);
+            throw;
+        }
     }
 
     /// <summary>Lança as compras de dias anteriores e libera as faturas fechadas de um cartão, com ele bloqueado (R6).</summary>

@@ -27,5 +27,14 @@ internal interface IFaturaRepositorio
 
     Task<IReadOnlyList<FaturaAProcessar>> ListarNaoLiberadasAsync(CartaoId cartaoId, CancellationToken cancellationToken);
 
+    /// <summary>Faturas liberadas, não pagas e vencidas antes de hoje, rastreadas (registro de cartão antigo, FR-015).</summary>
+    Task<IReadOnlyList<Fatura>> ListarVencidasNaoPagasAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken);
+
+    /// <summary>Cartões ativos com fatura vencida ainda não avisada à bandeira (specs/025-bandeira-externa, R7).</summary>
+    Task<IReadOnlyList<CartaoId>> ListarCartoesComInadimplenciaAAvisarAsync(DateOnly hoje, CancellationToken cancellationToken);
+
+    /// <summary>As faturas vencidas e ainda não avisadas do cartão, rastreadas; chame com o cartão bloqueado.</summary>
+    Task<IReadOnlyList<Fatura>> ListarInadimplenciasAAvisarAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken);
+
     void Adicionar(LancamentoFatura lancamento);
 }

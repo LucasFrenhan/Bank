@@ -15,9 +15,19 @@ internal static class CartoesDeTeste
     public static readonly DateOnly Hoje = new(2026, 11, 24);
     public static readonly NumeroCartao Numero = NumeroCartao.DePrefixo("400000123456789");
 
-    public static Cartao Cartao(decimal limite = 5000m, UsuarioId? usuario = null) => Bank.Modulos.Cartoes.Domain.Cartao.Emitir(
-        CartaoId.Novo(Agora), usuario ?? UsuarioId.Novo(Agora), Bandeira.Visa, "Lucas Silva", ValidadeCartao.DaEmissao(Hoje), 0,
-        Numero.UltimosDigitos, "impressao", limite, Agora);
+    /// <summary>Cartão emitido e, por padrão, ativo na bandeira (specs/025-bandeira-externa).</summary>
+    public static Cartao Cartao(decimal limite = 5000m, UsuarioId? usuario = null, bool ativo = true)
+    {
+        var cartao = Bank.Modulos.Cartoes.Domain.Cartao.Emitir(
+            CartaoId.Novo(Agora), usuario ?? UsuarioId.Novo(Agora), Bandeira.Visa, "Lucas Silva", ValidadeCartao.DaEmissao(Hoje), 0,
+            Numero.UltimosDigitos, "impressao", limite, Agora);
+        if (ativo)
+        {
+            cartao.Ativar(CartaoBandeiraId.De(Guid.NewGuid()), new LimiteInformado(limite, limite, 1), Agora);
+        }
+
+        return cartao;
+    }
 
     public static Cobranca Cobranca(decimal valor = 299.90m, string descricao = "Café Especial", UsuarioId? lojista = null) =>
         Bank.Modulos.Cobrancas.Domain.Cobranca.Emitir(lojista ?? UsuarioId.Novo(Agora), CarteiraId.Novo(Agora), ValorMonetario.Criar(valor).Valor, descricao, CodigoCobranca.Novo(), Agora);
@@ -47,14 +57,8 @@ internal sealed record PagamentoComCartao(AutorizacaoCartao Autorizacao, CompraC
             return Resultado.Falha<PagamentoComCartao>(ErrosCobranca.NaoPendente);
         }
 
-        var limite = cartao.ConsumirLimite(cobranca.Valor);
-        if (!limite.Sucesso)
-        {
-            return Resultado.Falha<PagamentoComCartao>(limite.Erros);
-        }
-
         var referencia = ReferenciaCobranca.De(cobranca.Id.Valor);
-        var autorizacao = AutorizacaoCartao.Aprovar(referencia, cobranca.Valor, cartao, chaveIdempotencia, agora);
+        var autorizacao = AutorizacaoCartao.Aprovar(referencia, cobranca.Valor, cartao, chaveIdempotencia, AutorizacaoBandeiraId.De(Guid.NewGuid()), "A1B2C3", agora);
         var compra = CompraCartao.De(autorizacao, referencia, cobranca.Descricao, cobranca.Valor, fatura, lojistaNome, dataCompra, agora);
         var decisao = new DecisaoBandeira(
             ResultadoDecisao.Aprovada, null, autorizacao.CodigoBandeira, autorizacao.UltimosDigitos, autorizacao.CodigoAutorizacao,

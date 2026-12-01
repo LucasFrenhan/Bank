@@ -11,36 +11,13 @@ internal enum ResultadoAutorizacao
 }
 
 /// <summary>
-/// Autorizador simulado da bandeira (specs/014-cartao-credito-cobrancas, FR-016; research R11):
-/// decide nesta ordem — dados do cartão, fatura vencida, limite.
-/// </summary>
-internal static class AutorizadorBandeira
-{
-    /// <summary>Motivo da recusa, ou nulo se aprovada.</summary>
-    public static MotivoRecusa? Decidir(bool dadosConferem, bool temFaturaVencida, decimal limiteDisponivel, decimal valor)
-    {
-        if (!dadosConferem)
-        {
-            return MotivoRecusa.CartaoNaoAutorizado;
-        }
-
-        if (temFaturaVencida)
-        {
-            return MotivoRecusa.FaturaVencida;
-        }
-
-        return valor > limiteDisponivel ? MotivoRecusa.LimiteInsuficiente : null;
-    }
-
-    public static Erro ErroDe(MotivoRecusa motivo) => ErrosCartoes.De(motivo);
-}
-
-/// <summary>
-/// Decisão imutável da bandeira sobre uma tentativa de pagamento (specs/014-cartao-credito-cobrancas,
+/// Decisão imutável sobre uma tentativa de pagamento, tomada pela bandeira externa (specs/014-cartao-credito-cobrancas,
 /// FR-017). Guarda só a bandeira e os 4 últimos dígitos (FR-008).
 /// </summary>
 internal sealed class AutorizacaoCartao
 {
+    public const int TamanhoCodigoRecusa = 40;
+
     private AutorizacaoCartao()
     {
     }
@@ -68,13 +45,34 @@ internal sealed class AutorizacaoCartao
 
     public string? CodigoAutorizacao { get; private set; }
 
+    /// <summary>Id da reserva na bandeira; obrigatório na aprovação decidida por ela (specs/025-bandeira-externa, R4).</summary>
+    public AutorizacaoBandeiraId? AutorizacaoBandeiraId { get; private set; }
+
+    /// <summary>Código recebido da bandeira quando o motivo é <see cref="MotivoRecusa.RecusadaPelaBandeira"/> (FR-022).</summary>
+    public string? CodigoRecusaBandeira { get; private set; }
+
+    /// <summary><see cref="OrigemDecisao.Banco"/> só no histórico anterior à spec 025.</summary>
+    public OrigemDecisao OrigemDecisao { get; private set; }
+
     public Guid ChaveIdempotencia { get; private set; }
 
     public DateTimeOffset CriadoEm { get; private set; }
 
-    public static AutorizacaoCartao Aprovar(ReferenciaCobranca cobranca, decimal valor, Cartao cartao, Guid chaveIdempotencia, DateTimeOffset agora)
+    /// <summary>Aprovada pela bandeira, com o id da reserva e o código que ela gerou.</summary>
+    public static AutorizacaoCartao Aprovar(
+        ReferenciaCobranca cobranca,
+        decimal valor,
+        Cartao cartao,
+        Guid chaveIdempotencia,
+        AutorizacaoBandeiraId autorizacaoBandeiraId,
+        string codigoAutorizacao,
+        DateTimeOffset agora)
     {
         ArgumentNullException.ThrowIfNull(cartao);
+        if (codigoAutorizacao is not { Length: Domain.CodigoAutorizacao.Tamanho } || !codigoAutorizacao.All(char.IsAsciiLetterOrDigit))
+        {
+            throw new ArgumentException("Código de autorização inválido.", nameof(codigoAutorizacao));
+        }
 
         return new AutorizacaoCartao
         {
@@ -86,7 +84,9 @@ internal sealed class AutorizacaoCartao
             UltimosDigitos = cartao.UltimosDigitos,
             Valor = valor,
             Resultado = ResultadoAutorizacao.Aprovada,
-            CodigoAutorizacao = Domain.CodigoAutorizacao.Novo(),
+            CodigoAutorizacao = codigoAutorizacao.ToUpperInvariant(),
+            AutorizacaoBandeiraId = autorizacaoBandeiraId,
+            OrigemDecisao = OrigemDecisao.Bandeira,
             ChaveIdempotencia = chaveIdempotencia,
             CriadoEm = agora,
         };
@@ -100,9 +100,14 @@ internal sealed class AutorizacaoCartao
         NumeroCartao numeroInformado,
         MotivoRecusa motivo,
         Guid chaveIdempotencia,
-        DateTimeOffset agora)
+        DateTimeOffset agora,
+        string? codigoRecusaBandeira = null)
     {
         ArgumentNullException.ThrowIfNull(numeroInformado);
+        if ((motivo == MotivoRecusa.RecusadaPelaBandeira) != (codigoRecusaBandeira is not null))
+        {
+            throw new ArgumentException("O código da bandeira existe só, e sempre, na recusa pela bandeira com código desconhecido.", nameof(codigoRecusaBandeira));
+        }
 
         return new AutorizacaoCartao
         {
@@ -115,6 +120,8 @@ internal sealed class AutorizacaoCartao
             Valor = valor,
             Resultado = ResultadoAutorizacao.Recusada,
             Motivo = motivo,
+            CodigoRecusaBandeira = codigoRecusaBandeira is null ? null : codigoRecusaBandeira[..Math.Min(codigoRecusaBandeira.Length, TamanhoCodigoRecusa)],
+            OrigemDecisao = OrigemDecisao.Bandeira,
             ChaveIdempotencia = chaveIdempotencia,
             CriadoEm = agora,
         };

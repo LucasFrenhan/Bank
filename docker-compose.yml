@@ -82,6 +82,56 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  bandeira-postgres:
+    # Banco próprio da bandeira (specs/025-bandeira-externa, R1): derrubá-lo não afeta o Bank
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: bandeira
+      POSTGRES_PASSWORD: ${BANDEIRA_POSTGRES_PASSWORD:-bandeira_dev_password}
+      POSTGRES_DB: bandeira
+    volumes:
+      - bandeira-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bandeira -d bandeira"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  bandeira:
+    # Serviço de bandeira externo simulado (specs/025-bandeira-externa, R1 a R3, R10, R11): só HTTPS na 8443.
+    # Certificados: ./scripts/gerar-certificados-bandeira.ps1 (ou .sh) antes do primeiro "up".
+    build:
+      context: ./src/bandeira
+    image: bank/bandeira:local
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
+      ConnectionStrings__Bandeira: Host=bandeira-postgres;Port=5432;Database=bandeira;Username=bandeira;Password=${BANDEIRA_POSTGRES_PASSWORD:-bandeira_dev_password}
+      Kestrel__Certificates__Default__Path: /certs/bandeira.crt
+      Kestrel__Certificates__Default__KeyPath: /certs/bandeira.key
+      # Chaves só de desenvolvimento (FR-032), como a chave JWT
+      Autenticacao__Emissores__0__Codigo: bank
+      Autenticacao__Emissores__0__Chaves__0: ${BANDEIRA_CHAVE_API:-bank-dev-only-bandeira-api-key-change-me}
+      Bandeira__ChaveImpressao: ${BANDEIRA_CHAVE_IMPRESSAO:-bandeira-dev-only-card-fingerprint-key-change-me-0123456789}
+    volumes:
+      - ${BANDEIRA_CERTS:-./docker/certs/bandeira}:/certs:ro
+    ports:
+      - "127.0.0.1:${BANDEIRA_PORT:-8443}:8443"
+    depends_on:
+      bandeira-postgres:
+        condition: service_healthy
+      aspire-dashboard:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--cacert", "/certs/ac.crt", "https://localhost:8443/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
   api:
     # API do Bank — specs/002-setup-api (research R8)
     build:
@@ -110,6 +160,8 @@ services:
       Sessao__InatividadeSegundos: ${SESSAO_INATIVIDADE_SEGUNDOS:-900}
       Sessao__ToleranciaReusoSegundos: ${SESSAO_TOLERANCIA_REUSO_SEGUNDOS:-30}
       Sessao__LimiteAbsolutoHoras: ${SESSAO_LIMITE_ABSOLUTO_HORAS:-8}
+    volumes:
+      - ${BANDEIRA_CERTS:-./docker/certs/bandeira}/ac.crt:/certs/bandeira/ac.crt:ro
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
     depends_on:
@@ -146,7 +198,14 @@ services:
       # Limpeza das sessões encerradas (specs/016-sessao-refresh-token, research R8)
       Sessao__InatividadeSegundos: ${SESSAO_INATIVIDADE_SEGUNDOS:-900}
       Sessao__ToleranciaReusoSegundos: ${SESSAO_TOLERANCIA_REUSO_SEGUNDOS:-30}
+      # Bandeira externa no Worker: avisos e registro dos pendentes, com a chave de derivação para o número (R6, R7)
+      Cartoes__ChaveDerivacao: ${CARTOES_CHAVE_DERIVACAO:-bank-dev-only-card-derivation-key-change-me-0123456789}
+      Cartoes__Bandeira__Url: https://bandeira:8443
+      Cartoes__Bandeira__ChaveApi: ${BANDEIRA_CHAVE_API:-bank-dev-only-bandeira-api-key-change-me}
+      Cartoes__Bandeira__CertificadoAc: /certs/bandeira/ac.crt
       Sessao__LimiteAbsolutoHoras: ${SESSAO_LIMITE_ABSOLUTO_HORAS:-8}
+    volumes:
+      - ${BANDEIRA_CERTS:-./docker/certs/bandeira}/ac.crt:/certs/bandeira/ac.crt:ro
     depends_on:
       # A API aplica as migrations na partida (research R9)
       api:
@@ -190,3 +249,4 @@ services:
 volumes:
   postgres-data:
   rabbitmq-data:
+  bandeira-postgres-data:

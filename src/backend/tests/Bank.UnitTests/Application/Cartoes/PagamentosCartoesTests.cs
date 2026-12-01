@@ -77,7 +77,7 @@ public sealed class PagamentosCartoesTests : IDisposable
         Assert.Equal((ResultadoDecisao.Aprovada, (MotivoRecusa?)null, "001", dados.Numero.UltimosDigitos), (decisao.Resultado, decisao.Motivo, decisao.CodigoBandeira, decisao.UltimosDigitos));
         Assert.Equal((cartao.Id.Valor, CartoesDeTeste.Hoje, CartoesDeTeste.Agora), (decisao.CartaoId, decisao.DataCompra, decisao.Em));
         Assert.Matches("^[A-Z0-9]{6}$", decisao.CodigoAutorizacao);
-        Assert.Equal(4700.10m, cartao.LimiteDisponivel);
+        Assert.Equal(4700.10m, cartao.LimiteDisponivelInformado);
 
         var autorizacao = Assert.Single(_banco.Autorizacoes);
         Assert.Equal((ResultadoAutorizacao.Aprovada, pedido.Cobranca, decisao.CodigoAutorizacao), (autorizacao.Resultado, autorizacao.CobrancaId, autorizacao.CodigoAutorizacao));
@@ -126,7 +126,7 @@ public sealed class PagamentosCartoesTests : IDisposable
         Assert.Equal(4, _banco.Autorizacoes.Count);
         Assert.All(_banco.Autorizacoes, a => Assert.Equal((MotivoRecusa.CartaoNaoAutorizado, null, "001"), (a.Motivo, a.CartaoId, a.CodigoBandeira)));
         Assert.Empty(_banco.Compras);
-        Assert.Equal(5000m, cartao.LimiteDisponivel);
+        Assert.Equal(5000m, cartao.LimiteDisponivelInformado);
     }
 
     [Fact]
@@ -151,20 +151,17 @@ public sealed class PagamentosCartoesTests : IDisposable
         Assert.Equal(MotivoRecusa.LimiteInsuficiente, decisao.Motivo);
         Assert.Empty(_banco.Faturas);
         Assert.Equal(cartao.Id, Assert.Single(_banco.Autorizacoes).CartaoId);
-        Assert.Equal(100m, cartao.LimiteDisponivel);
+        Assert.Equal(100m, cartao.LimiteDisponivelInformado);
         Assert.Contains(_banco.Medicoes, m => m.Tags.GetValueOrDefault("resultado") == "limite-cartao-insuficiente");
     }
 
     [Fact]
-    public async Task FaturaVencida_Recusa_AntesDoLimite()
+    public async Task Inadimplencia_NaBandeira_RecusaComoFaturaVencida_AntesDoLimite()
     {
-        var pj = _banco.CriarPj();
         var (pf, cartao, dados) = _banco.CriarPfComCartao(limite: 100m);
-        var anterior = _banco.Comprar(cartao, pj, 100m);
-        var fatura = _banco.Faturas[0];
-        fatura.Lancar(anterior.Compra, _banco.Relogio.Agora);
-        fatura.Liberar(new DateOnly(2026, 12, 8), _banco.Relogio.Agora);
-        _banco.Relogio.Agora = new DateTimeOffset(2026, 12, 11, 12, 0, 0, TimeSpan.Zero);
+        var naBandeira = _banco.BandeiraExterna.Do(cartao.CartaoBandeiraId)!;
+        naBandeira.Utilizado = 100m;
+        naBandeira.Inadimplente = true;
 
         var decisao = await AutorizarAsync(Pedido(pf.Id, Dados(cartao, dados)));
 

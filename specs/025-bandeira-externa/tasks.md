@@ -286,7 +286,7 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
   [cartoes-api.md](contracts/cartoes-api.md)). Documentação de `IPagamentosCartoes.AutorizarAsync`
   conforme [contrato-publico-cartoes.md](contracts/contrato-publico-cartoes.md) (1.1.0). Faz T026
   passar.
-- [ ] T028 Cobranças aceita os motivos novos:
+- [X] T028 Cobranças aceita os motivos novos:
   - `ck_cobrancas_recusa_motivo` com os 7 nomes em
     `mco/Infrastructure/Persistencia/Configuracoes/CobrancaConfiguracao.cs`;
   - migration `MotivosBandeiraExterna`;
@@ -296,7 +296,7 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
 
 ### Bank: cliente da bandeira
 
-- [ ] T029 Abstração `mca/Application/Abstracoes/IBandeira.cs` e value object
+- [X] T029 Abstração `mca/Application/Abstracoes/IBandeira.cs` e value object
   `mca/Domain/LimiteInformado.cs` (`Total`, `Disponivel`, `Versao`):
   - operações `RegistrarAsync`, `AutorizarAsync`, `ConfirmarAsync`,
     `InformarPagamentoFaturaAsync` e `InformarInadimplenciaAsync`;
@@ -304,14 +304,14 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
     `cartaoBandeiraId` e `LimiteInformado` opcionais) e `Indisponivel` (causa), sem exceção para
     falha de rede;
   - pedidos com `ToString()` mascarado e sem CVV nem nome.
-- [ ] T030 [P] `ut/Infrastructure/Cartoes/BandeiraOptionsTests.cs` (R5, R10, FR-031a):
+- [X] T030 [P] `ut/Infrastructure/Cartoes/BandeiraOptionsTests.cs` (R5, R10, FR-031a):
   - `Url` obrigatória, e `http://` rejeitado na validação;
   - `ChaveApi` obrigatória;
   - padrões: total 4,5 s, tentativa 2 s, 1 nova tentativa de 200 ms, circuito 50% / 30 s /
     mínimo 5 / pausa 15 s;
   - `CertificadoAc` opcional, mas, se informado, precisa ser um certificado legível;
   - `IntervalosNovaTentativaMs` padrão: 5 s, 30 s, 2 min, 10 min, 30 min e 1 h ×19.
-- [ ] T031 [P] `ut/Infrastructure/Cartoes/ClienteBandeiraTests.cs`, com `HttpMessageHandler` falso:
+- [X] T031 [P] `ut/Infrastructure/Cartoes/ClienteBandeiraTests.cs`, com `HttpMessageHandler` falso:
   - cada operação monta a rota, o `X-Api-Key`, o `Idempotency-Key` (quando o contrato pede) e o
     corpo `camelCase` com valores de 2 casas e `BRL`;
   - o número nunca vai na URL nem em cabeçalho;
@@ -319,32 +319,32 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
   - `401`, `404`, `409`, `422`, `5xx`, JSON inválido e `HttpRequestException` viram
     `Indisponivel`, com a causa;
   - histograma `bank.cartoes.bandeira.duracao` com `operacao` e `resultado`.
-- [ ] T032 [P] Teste de contrato do Bank em `ut/Infrastructure/Cartoes/ExemplosContratoBandeiraTests.cs`
+- [X] T032 [P] Teste de contrato do Bank em `ut/Infrastructure/Cartoes/ExemplosContratoBandeiraTests.cs`
   (FR-034):
   - `ex/*.json` linkados no `ut/Bank.UnitTests.csproj` como na T021;
   - os pedidos serializados pelo `ClienteBandeira` batem com cada `requisicao` (rota, cabecalhos
     exigidos, corpo);
   - toda `resposta` é desserializada sem perda de campo.
-- [ ] T033 `mca/Infrastructure/Bandeira/BandeiraOptions.cs` (seção `Cartoes:Bandeira`), com
+- [X] T033 `mca/Infrastructure/Bandeira/BandeiraOptions.cs` (seção `Cartoes:Bandeira`), com
   validador, e os campos da T030, mais `IntervaloRegistroPendentes` (30 s) e
   `LoteRegistroPendentes` (50).
-- [ ] T034 `mca/Infrastructure/Bandeira/ContratoBandeira.cs` (records do contrato v1) e
+- [X] T034 `mca/Infrastructure/Bandeira/ContratoBandeira.cs` (records do contrato v1) e
   `mca/Infrastructure/Bandeira/ClienteBandeira.cs`, que implementa `IBandeira`. Métricas no
   `mca/Application/Observabilidade/MetricasCartoes.cs` (histograma `bank.cartoes.bandeira.duracao`,
   em segundos). Faz T031 e T032 passarem.
-- [ ] T035 `mca/Infrastructure/Bandeira/ValidacaoCertificadoBandeira.cs` (R10):
+- [X] T035 `mca/Infrastructure/Bandeira/ValidacaoCertificadoBandeira.cs` (R10):
   - com `CertificadoAc`: `X509ChainPolicy` com `CustomTrustStore` e
     `TrustMode = X509ChainTrustMode.CustomRootTrust`, mais a verificação do nome do host;
   - sem AC: o repositório do sistema;
   - nunca aceita qualquer certificado;
   - um erro de TLS é registrado em log com o motivo (`SslPolicyErrors` e status da cadeia).
-- [ ] T036 Registro do cliente em `mca/ModuloCartoes.cs`, num método comum à API e ao Worker:
+- [X] T036 Registro do cliente em `mca/ModuloCartoes.cs`, num método comum à API e ao Worker:
   - opções com `ValidateOnStart`;
   - `AddHttpClient<IBandeira, ClienteBandeira>` com `SocketsHttpHandler` e a validação da T035;
   - `AddResilienceHandler` (R5) com tempo total, nova tentativa (só falha transitória: rede, 408,
     429, 5xx e tempo esgotado; jitter), circuit breaker e tempo por tentativa;
   - registrado em `AddModuloCartoesApi` agora; o Worker entra na US1 (T057).
-- [ ] T037 Bandeira simulada dos testes do Bank:
+- [X] T037 Bandeira simulada dos testes do Bank:
   - `it/Bandeira/BandeiraSimulada.cs` é um `HttpMessageHandler` com estado, que segue o contrato:
     registra com idempotência, autoriza com reserva dentro do limite, confirma, aplica pagamento de
     fatura e inadimplência;
@@ -360,7 +360,7 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
 
 ### Entrega: Compose e CI
 
-- [ ] T038 `docker-compose.yml` (FR-033):
+- [X] T038 `docker-compose.yml` (FR-033):
   - serviço `bandeira-postgres` (postgres:18, volume `bandeira-postgres-data`, healthcheck);
   - serviço `bandeira`:
     - build de `src/bandeira`, porta `8443:8443`, `depends_on: bandeira-postgres` saudável;
@@ -373,7 +373,7 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
       `Cartoes__Bandeira__CertificadoAc` (AC montada só leitura);
     - **sem** `depends_on` da bandeira; o healthcheck da API e do Worker não consulta a bandeira
       (FR-033).
-- [ ] T039 `.github/workflows/ci.yml` (FR-034):
+- [X] T039 `.github/workflows/ci.yml` (FR-034):
   - job `bandeira`: setup-dotnet por `global.json`, restore, build Release e
     `dotnet test --solution src/bandeira/Bandeira.slnx`;
   - no `frontend-e2e`, passo `./scripts/gerar-certificados-bandeira.sh` antes do
@@ -447,7 +447,7 @@ passam.
 
 ### Bank: testes da US1
 
-- [ ] T047 [P] [US1] `ut/Domain/Cartoes/CartaoTests.cs` (e `FaturaTests.cs`):
+- [X] T047 [P] [US1] `ut/Domain/Cartoes/CartaoTests.cs` (e `FaturaTests.cs`):
   - `Emitir` cria `PendenteRegistro` com a cópia igual ao total e `VersaoLimite = 0`;
   - `Ativar` só a partir de pendente, gravando `CartaoBandeiraId`, a cópia e `RegistradoEm`;
   - `AtualizarLimite` só aplica versão maior, e a cópia pode ficar negativa;
@@ -456,7 +456,7 @@ passam.
     `OrigemDecisao = Bandeira`;
   - `Fatura.MarcarInadimplenciaAvisada` é idempotente;
   - saem os testes de `ConsumirLimite` e `LiberarLimite`.
-- [ ] T048 [P] [US1] `ut/Application/Cartoes/PagamentosCartoesTests.cs`, com a `BandeiraFalsa`:
+- [X] T048 [P] [US1] `ut/Application/Cartoes/PagamentosCartoesTests.cs`, com a `BandeiraFalsa`:
   - dados que não conferem → `CartaoNaoAutorizado`, sem chamar a bandeira;
   - cartão pendente → `CartaoPendenteRegistro`, sem chamar a bandeira;
   - aprovação → compra na fatura com o código da bandeira, `AutorizacaoBandeiraId`, cópia
@@ -467,7 +467,7 @@ passam.
   - a recusa com `limite` atualiza a cópia;
   - o pedido leva `parcelas = 1`, o estabelecimento e nenhum CVV ou nome;
   - `Idempotency-Key` = UUIDv5 de (`pagador`, `chave`): estável, e diferente entre pagadores.
-- [ ] T049 [P] [US1] `it/AutorizacaoBandeiraTests.cs` (novo; cenários da US1 pela API, com a
+- [X] T049 [P] [US1] `it/AutorizacaoBandeiraTests.cs` (novo; cenários da US1 pela API, com a
   `BandeiraSimulada`):
   - (1) R$ 1.000 disponíveis, cobrança de R$ 300 → aprovada com o código da simulada e
     `GET /api/v1/cartoes/meu` com `limiteDisponivel` 700;
@@ -476,7 +476,7 @@ passam.
   - (3) dados de outro cartão → `422` `cartao-nao-autorizado`, e a simulada não recebe nada;
   - (4) mesma `Idempotency-Key` duas vezes → mesmo comprovante, e uma só reserva na simulada;
   - (5) cartão pendente → `422` `cartao-pendente-registro`, e a simulada não recebe nada.
-- [ ] T050 [P] [US1] Migração dos dados em `it/Migracao/BandeiraExternaMigracaoTests.cs`:
+- [X] T050 [P] [US1] Migração dos dados em `it/Migracao/BandeiraExternaMigracaoTests.cs`:
   - parte do schema de Cartões na `Inicial`, com um cartão com `limite_utilizado = 300` e
     `limite_total = 5000`, e aplica a `BandeiraExterna`;
   - o cartão fica `PendenteRegistro`, com `limite_disponivel_informado = 4700` e
@@ -486,17 +486,17 @@ passam.
     lá, com `origem_decisao = 'Banco'`, e a migration não falha nos checks nem no trigger de
     imutabilidade;
   - uma autorização aprovada nova sem `autorizacao_bandeira_id` é rejeitada pelo check.
-- [ ] T051 [P] [US1] Contrato do evento `cartoes.compra-registrada` v1 em
+- [X] T051 [P] [US1] Contrato do evento `cartoes.compra-registrada` v1 em
   `ut/Mensageria/ContratoEventosTests.cs`: tipo, versão, campos e formato de
   [eventos-cartoes-bandeira.md](contracts/eventos-cartoes-bandeira.md); nenhum dado sensível.
-- [ ] T052 [P] [US1] Teste do consumo em `ut/Application/Cartoes/ConfirmarCompraNaBandeiraTests.cs`:
+- [X] T052 [P] [US1] Teste do consumo em `ut/Application/Cartoes/ConfirmarCompraNaBandeiraTests.cs`:
   - chama `ConfirmarAsync` com `autorizacaoBandeiraId`;
   - atualiza a cópia só com versão maior;
   - com `Indisponivel` lança exceção, para a nova tentativa da mensageria.
 
 ### Bank: implementação da US1
 
-- [ ] T053 [US1] Domínio de Cartões (data-model §1):
+- [X] T053 [US1] Domínio de Cartões (data-model §1):
   - `mca/Domain/Cartao.cs`: `Estado`, `LimiteDisponivelInformado`, `VersaoLimite`,
     `RegistradoEm` e `CartaoBandeiraId`, mais `Emitir` (pendente), `Ativar` e `AtualizarLimite`;
     saem `LimiteUtilizado`, `ConsumirLimite` e `LiberarLimite`;
@@ -512,7 +512,7 @@ passam.
     que lança exceção se ficar negativo).
 
   Faz T047 passar.
-- [ ] T054 [US1] Persistência de Cartões:
+- [X] T054 [US1] Persistência de Cartões:
   - `CartaoConfiguracao.cs`:
     - `estado` `varchar(20)` com check `PendenteRegistro`|`Ativo`;
     - `limite_disponivel_informado` `numeric(18,2)` e `versao_limite` `bigint`;
@@ -533,7 +533,7 @@ passam.
     entram `estado`, `limite_disponivel_informado`, `versao_limite`, `registrado_em` e
     `cartao_bandeira_id` (todas as colunas mapeadas de `Cartao`);
   - `CartoesDbContext`, `CartaoRepositorio`, `ICartaoRepositorio` e `SqlCartoes` ajustados.
-- [ ] T055 [US1] Migration `BandeiraExterna` em Cartões, gerada e depois reordenada:
+- [X] T055 [US1] Migration `BandeiraExterna` em Cartões, gerada e depois reordenada:
   - adiciona as colunas com padrão e cria `registro_inicial_bandeira`;
   - `origem_decisao` entra com padrão `'Banco'` (`ADD COLUMN ... DEFAULT` não dispara o trigger de
     imutabilidade) e o padrão passa a `'Bandeira'` em seguida;
@@ -544,7 +544,7 @@ passam.
   - só então remove `limite_utilizado` e cria os checks de coerência.
 
   `has-pending-model-changes` limpo. Faz T050 passar.
-- [ ] T056 [US1] `mca/Application/Cartoes/PagamentosCartoes.cs`: `AutorizarAsync` reescrito no
+- [X] T056 [US1] `mca/Application/Cartoes/PagamentosCartoes.cs`: `AutorizarAsync` reescrito no
   fluxo do R4:
   1. confere os dados;
   2. recusa local para cartão pendente;
@@ -560,7 +560,7 @@ passam.
   O tipo do evento fica em `mca/Application/Bandeira/Eventos/CompraRegistradaV1.cs`
   (`cartoes.compra-registrada`, v1). `mca/Application/Faturas/PagarFatura.cs` deixa de chamar
   `LiberarLimite`: a liberação volta pelo aviso na US4. Faz T048, T049 e T051 passarem.
-- [ ] T057 [US1] Confirmação pelo Worker (FR-020, R7):
+- [X] T057 [US1] Confirmação pelo Worker (FR-020, R7):
   - caso de uso `mca/Application/Bandeira/ConfirmarCompraNaBandeira.cs`;
   - leitura e manipulador em `mca/Infrastructure/Mensageria/LeitorCompraRegistrada.cs` e
     `ManipuladorCompraRegistrada.cs`;
@@ -576,12 +576,12 @@ passam.
   - uma compra aprovada leva à confirmação na simulada, com a cópia atualizada;
   - reentregar a mesma mensagem não gera nova confirmação efetiva;
   - a assinatura cria uma fila de espera por intervalo distinto.
-- [ ] T059 [US1] Leitura do cartão:
+- [X] T059 [US1] Leitura do cartão:
   - `mca/Application/Cartoes/ObterMeuCartao.cs` e `mca/Endpoints/CartoesEndpoints.cs` devolvem
     `limiteDisponivel` da cópia e `estado` (`"pendente-registro"` | `"ativo"`), compatíveis com
     [cartoes-api.md](contracts/cartoes-api.md);
   - `MetricasCartoes` sem o limite utilizado.
-- [ ] T060 [US1] Ajustar os testes existentes que montam cartões ou dependem do limite local:
+- [X] T060 [US1] Ajustar os testes existentes que montam cartões ou dependem do limite local:
   - unitários: `ut/Application/Cartoes/CartoesDeTeste.cs`, `DublesCartoes.cs`,
     `PagarFaturaTests.cs` e `ut/Application/Cobrancas/PagarCobrancaTests.cs`;
   - domínio: `ut/Domain/Cartoes/DadosDeCartaoTests.cs`;
@@ -590,7 +590,7 @@ passam.
     `it/PagamentoFaturaTests.cs` e `it/ApiCartoes.cs`.
 
   Os ajudantes criam o cartão já ativo, registrado na simulada. As asserções de comportamento ficam.
-- [ ] T061 [US1] Arquitetura do Bank: `arq/` verde com a lista de exceções vazia (o
+- [X] T061 [US1] Arquitetura do Bank: `arq/` verde com a lista de exceções vazia (o
   `ClienteBandeira` fica na Infrastructure e o `IBandeira` na Application).
 
 **Checkpoint**: compras decididas pela bandeira (simulada nos testes); suítes verdes. O e2e do
@@ -619,12 +619,12 @@ no Bank e `btst/Integracao/ExpiracaoReservaTests.cs` na bandeira.
 - [X] T063 [P] [US2] `btst/Aplicacao/ExpirarReservasTests.cs` (Princípio VII): só as reservas com
   `reservada_ate < agora`, em lotes do tamanho configurado, cada uma com o cartão bloqueado;
   confirmada ou já desfeita não muda.
-- [ ] T064 [P] [US2] `ut/Application/Cartoes/PagamentosCartoesTests.cs`:
+- [X] T064 [P] [US2] `ut/Application/Cartoes/PagamentosCartoesTests.cs`:
   - `Indisponivel` → `Recusada` `ServicoPagamentoIndisponivel`, sem compra, sem evento e com a cópia
     intacta;
   - `cartaoId` da resposta diferente do `CartaoBandeiraId` guardado → idem, com log de erro;
   - nenhum caminho lança exceção por falha da bandeira.
-- [ ] T065 [P] [US2] `it/BandeiraIndisponivelTests.cs` (simulada; no teste, pausa do circuito de
+- [X] T065 [P] [US2] `it/BandeiraIndisponivelTests.cs` (simulada; no teste, pausa do circuito de
   1 s):
   - (1) fora do ar → `503` `servico-pagamento-indisponivel` com `Retry-After: 5`, cobrança
     pendente com a recusa registrada e nenhuma compra na fatura;
@@ -635,7 +635,7 @@ no Bank e `btst/Integracao/ExpiracaoReservaTests.cs` na bandeira.
   - mesma `Idempotency-Key` depois de um `503`, com a simulada de volta → aprovada (FR-021);
   - aprovação depois do tempo limite → recusa no Bank e nenhum `cartoes.compra-registrada`, então
     a reserva fica para a expiração.
-- [ ] T066 [P] [US2] `it/BandeiraForaDoArIsolamentoTests.cs` (FR-028, SC-003): com a simulada fora
+- [X] T066 [P] [US2] `it/BandeiraForaDoArIsolamentoTests.cs` (FR-028, SC-003): com a simulada fora
   do ar, transferência, extrato, `GET /api/v1/cartoes/meu` (cópia), lista de faturas e pagamento de
   fatura dão o mesmo resultado de antes.
 
@@ -651,7 +651,7 @@ no Bank e `btst/Integracao/ExpiracaoReservaTests.cs` na bandeira.
   - `confirmar.tardia` passa a fazer parte das `OperacoesHabilitadas`.
 
   Faz T062 e T063 passarem.
-- [ ] T068 [US2] Bank:
+- [X] T068 [US2] Bank:
   - `PagamentosCartoes` trata `Indisponivel` e o `cartaoId` divergente (T064);
   - `mco/Application/Cobrancas/PagarCobranca.cs` grava a recusa `ServicoPagamentoIndisponivel` e
     devolve o `Erro` `Indisponivel` (`503` pelo `ResultadoHttp`), sem marcar a chave como
@@ -675,10 +675,10 @@ cartões ativos.
 
 ### Testes da US3
 
-- [ ] T069 [P] [US3] `ut/Application/Cartoes/CartoesOptionsTests.cs`: `LimiteMinimo` (100,00),
+- [X] T069 [P] [US3] `ut/Application/Cartoes/CartoesOptionsTests.cs`: `LimiteMinimo` (100,00),
   `LimiteMaximo` (5.000,00) e `LimitePadrao` (5.000,00), com mínimo ≤ padrão ≤ máximo, todos > 0
   e no máximo 2 casas.
-- [ ] T070 [P] [US3] `ut/Application/Cartoes/SolicitarCartaoTests.cs`:
+- [X] T070 [P] [US3] `ut/Application/Cartoes/SolicitarCartaoTests.cs`:
   - `limite` fora da faixa ou com 3 casas → erro de validação no campo `limite`; sem `limite` → o
     padrão;
   - o cartão é gravado pendente antes da chamada;
@@ -686,7 +686,7 @@ cartões ativos.
   - a bandeira falha → resultado de sucesso com o cartão pendente;
   - o pedido leva `Idempotency-Key = CartaoId`, número derivado, rede, validade, `limiteUtilizado = 0`
     e `faturasEmAtraso = []`, sem CVV nem nome.
-- [ ] T071 [P] [US3] `ut/Application/Cartoes/RegistrarCartoesPendentesTests.cs`:
+- [X] T071 [P] [US3] `ut/Application/Cartoes/RegistrarCartoesPendentesTests.cs`:
   - registra até 50 por rodada, um por vez, com o cartão bloqueado;
   - cartão antigo: o pedido leva o `limite_utilizado` de `registro_inicial_bandeira` e as faturas
     vencidas não pagas; na mesma transação da ativação, a linha de registro inicial é apagada e as
@@ -694,7 +694,7 @@ cartões ativos.
   - `Indisponivel` encerra a rodada sem exceção;
   - `409`/`422` gera log de erro e a rodada segue com o próximo;
   - cartão já ativo (corrida com a API) é ignorado.
-- [ ] T072 [P] [US3] `it/RegistroBandeiraTests.cs` (simulada):
+- [X] T072 [P] [US3] `it/RegistroBandeiraTests.cs` (simulada):
   - (1) `POST /api/v1/cartoes` `{ "bandeira": "001", "limite": 2000.00 }` → `201` ativo, com
     `limiteDisponivel` 2000 e o mesmo limite na simulada;
   - (2) simulada fora do ar → `201` com `estado = "pendente-registro"`;
@@ -708,22 +708,22 @@ cartões ativos.
   - (6) cartão antigo preparado por SQL (pendente, com `registro_inicial_bandeira` e uma fatura
     vencida) → registrado com `limiteUtilizado` e `faturasEmAtraso`;
   - `GET /api/v1/cartoes/limites` → faixa e padrão; `401` sem token; `403` sem a policy PF.
-- [ ] T073 [P] [US3] `it/ContratoHttpCartoesTests.cs` e `it/OpenApiTests.cs`: as mudanças são
+- [X] T073 [P] [US3] `it/ContratoHttpCartoesTests.cs` e `it/OpenApiTests.cs`: as mudanças são
   compatíveis com `it/Contratos/openapi-cartoes.main.json` (`limite` opcional, `estado` novo, rota
   `/limites` nova) (FR-036).
 
 ### Implementação da US3
 
-- [ ] T074 [US3] `mca/Application/Cartoes/CartoesOptions.cs` e o validador: `LimiteMinimo`,
+- [X] T074 [US3] `mca/Application/Cartoes/CartoesOptions.cs` e o validador: `LimiteMinimo`,
   `LimiteMaximo` e `LimitePadrao`. Faz T069 passar.
-- [ ] T075 [US3] `mca/Application/Cartoes/SolicitarCartao.cs` (R6):
+- [X] T075 [US3] `mca/Application/Cartoes/SolicitarCartao.cs` (R6):
   - valida o `limite` e grava o cartão pendente (commit);
   - chama `IBandeira.RegistrarAsync` fora da transação;
   - com sucesso, ativa numa segunda transação curta, com o cartão bloqueado (ignora se já estiver
     ativo).
 
   Faz T070 passar.
-- [ ] T076 [US3] Rotina de pendentes:
+- [X] T076 [US3] Rotina de pendentes:
   - `mca/Application/Bandeira/RegistrarCartoesPendentes.cs`;
   - `ICartaoRepositorio.ListarPendentesAsync(lote)` e a leitura de `registro_inicial_bandeira`;
   - `IFaturaRepositorio.ListarVencidasNaoPagasAsync(cartaoId, hoje)`;
@@ -732,12 +732,12 @@ cartões ativos.
     `IntervaloRegistroPendentes`, um escopo por rodada e span na fonte de processamento).
 
   Faz T071 passar.
-- [ ] T077 [US3] Worker:
+- [X] T077 [US3] Worker:
   - `AddModuloCartoesWorker` registra `ChaveCartoesOptions`, `IDadosCartao` (`DadosCartaoHmac`) e
     a rotina de pendentes;
   - `docker-compose.yml` passa a chave de derivação de cartões ao `worker` (R6);
   - a configuração de desenvolvimento do Worker é ajustada.
-- [ ] T078 [US3] `mca/Endpoints/CartoesEndpoints.cs`: `limite` opcional na requisição de
+- [X] T078 [US3] `mca/Endpoints/CartoesEndpoints.cs`: `limite` opcional na requisição de
   `POST /api/v1/cartoes` e `GET /api/v1/cartoes/limites` (sessão + policy PF, resposta
   `{ minimo, maximo, padrao, moeda }`), documentados no OpenAPI. Faz T072 e T073 passarem.
 - [ ] T079 [US3] e2e com a bandeira real: `fe/e2e/apoioCartao.ts` solicita o cartão e espera o
@@ -774,19 +774,19 @@ uma vez por fatura e com a bandeira fora do ar no momento (FR-008, FR-009, FR-02
   - repetição pela (`cartao_id`, `fatura_id`) sem novo efeito;
   - valor acima do utilizado → erro sem gravar;
   - inadimplência de fatura já paga é ignorada.
-- [ ] T082 [P] [US4] `ut/Application/Cartoes/PagarFaturaTests.cs`:
+- [X] T082 [P] [US4] `ut/Application/Cartoes/PagarFaturaTests.cs`:
   - cartão ativo → `cartoes.fatura-paga` com `valorLiberado` = total das compras, sem juros;
   - cartão antigo pendente → abate `registro_inicial_bandeira` na mesma transação, sem evento;
   - nunca chama a bandeira.
-- [ ] T083 [P] [US4] `ut/Application/Cartoes/ProcessarCartoesDoDiaTests.cs`: uma fatura vencida não
+- [X] T083 [P] [US4] `ut/Application/Cartoes/ProcessarCartoesDoDiaTests.cs`: uma fatura vencida não
   paga de cartão ativo gera um `cartoes.fatura-vencida` e preenche `inadimplencia_avisada_em`; a
   segunda rodada não repete; cartão pendente não gera.
-- [ ] T084 [P] [US4] `ut/Application/Cartoes/AvisosBandeiraTests.cs`:
+- [X] T084 [P] [US4] `ut/Application/Cartoes/AvisosBandeiraTests.cs`:
   - `InformarPagamentoFatura` e `InformarInadimplencia` chamam a bandeira com
     `Idempotency-Key = faturaId` e atualizam a cópia por versão;
   - `Indisponivel` → exceção, para a nova tentativa;
   - `422` `liberacao-acima-do-utilizado` → exceção, com log de erro e métrica.
-- [ ] T085 [P] [US4] Contrato dos eventos `cartoes.fatura-paga` v1 e `cartoes.fatura-vencida` v1 em
+- [X] T085 [P] [US4] Contrato dos eventos `cartoes.fatura-paga` v1 e `cartoes.fatura-vencida` v1 em
   `ut/Mensageria/ContratoEventosTests.cs`.
 - [ ] T086 [P] [US4] `it/AvisosBandeiraTests.cs` (cenários da US4; intervalos curtos no teste):
   - (1) pagar a fatura de R$ 800 → limite liberado na simulada e em `GET /api/v1/cartoes/meu`;
@@ -808,14 +808,14 @@ uma vez por fatura e com a bandeira fora do ar no momento (FR-008, FR-009, FR-02
   - `pagamento-fatura` e `inadimplencia` passam a fazer parte das `OperacoesHabilitadas`.
 
   Faz T080 e T081 passarem.
-- [ ] T088 [US4] Eventos `mca/Application/Bandeira/Eventos/FaturaPagaV1.cs` e `FaturaVencidaV1.cs`:
+- [X] T088 [US4] Eventos `mca/Application/Bandeira/Eventos/FaturaPagaV1.cs` e `FaturaVencidaV1.cs`:
   - `mca/Application/Faturas/PagarFatura.cs`: cartão ativo grava `cartoes.fatura-paga`; cartão
     antigo pendente abate `registro_inicial_bandeira`;
   - `mca/Application/Processamento/ProcessarCartoesDoDia.cs`: gera `cartoes.fatura-vencida` só para
     cartões ativos, pelo índice parcial, e chama `MarcarInadimplenciaAvisada`.
 
   Faz T082, T083 e T085 passarem.
-- [ ] T089 [US4] Consumo:
+- [X] T089 [US4] Consumo:
   - casos de uso `mca/Application/Bandeira/InformarPagamentoFatura.cs` e `InformarInadimplencia.cs`;
   - leitores e manipuladores em `mca/Infrastructure/Mensageria/`;
   - assinaturas `cartoes.bandeira.fatura-paga` e `cartoes.bandeira.fatura-vencida` em
@@ -870,7 +870,7 @@ FR-032).
 
 ### Implementação da US5
 
-- [ ] T095 [US5] Telemetria do Bank:
+- [X] T095 [US5] Telemetria do Bank:
   - `api/Observability/TelemetryExtensions.cs` com `.AddMeter("Polly")`;
   - `wrk/Observability/TelemetriaWorker.cs` com `AddHttpClientInstrumentation()` (traces e
     métricas), `.AddMeter(ModuloCartoes.NomeMedidor)` e `.AddMeter("Polly")`;

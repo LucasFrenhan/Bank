@@ -35,11 +35,16 @@ internal sealed class FaturaConfiguracao : IEntityTypeConfiguration<Fatura>
         builder.Property(f => f.Juros).HasColumnName("juros").HasColumnType("numeric(18,2)");
         builder.Property(f => f.ValorPago).HasColumnName("valor_pago").HasColumnType("numeric(18,2)");
         builder.Property(f => f.ChaveIdempotencia).HasColumnName("chave_idempotencia");
+        builder.Property(f => f.InadimplenciaAvisadaEm).HasColumnName("inadimplencia_avisada_em");
 
         builder.HasIndex(f => new { f.CartaoId, f.Competencia }).IsUnique().HasDatabaseName("ux_faturas_cartao_competencia");
         builder.HasIndex(f => new { f.CartaoId, f.ChaveIdempotencia }).IsUnique().HasFilter("chave_idempotencia IS NOT NULL").HasDatabaseName(IndiceChave);
         builder.HasIndex(f => f.Fechamento).HasFilter("liberada_em IS NULL").HasDatabaseName("ix_faturas_nao_liberadas");
         builder.HasIndex(f => new { f.CartaoId, f.Vencimento }).HasFilter("liberada_em IS NOT NULL AND paga_em IS NULL").HasDatabaseName("ix_faturas_em_aberto");
+        // Rotina diária: faturas vencidas ainda não avisadas à bandeira (specs/025-bandeira-externa, R7).
+        builder.HasIndex(f => f.Vencimento)
+            .HasFilter("paga_em IS NULL AND inadimplencia_avisada_em IS NULL AND liberada_em IS NOT NULL")
+            .HasDatabaseName("ix_faturas_inadimplencia_a_avisar");
 
         builder.HasOne<Cartao>().WithMany().HasForeignKey(f => f.CartaoId)
             .HasConstraintName("fk_faturas_cartoes").OnDelete(DeleteBehavior.Restrict);

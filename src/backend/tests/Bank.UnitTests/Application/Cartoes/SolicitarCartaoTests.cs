@@ -19,7 +19,7 @@ public sealed class SolicitarCartaoTests : IDisposable
     public void Dispose() => _banco.Dispose();
 
     private SolicitarCartao CasoDeUso() =>
-        new(_banco, _banco, _banco.Dados, _banco, new MonitorDeOpcoes<CartoesOptions>(_banco.Opcoes), _banco.Calendario, _banco.Relogio, _banco.MetricasCartoes, _logger);
+        new(_banco, _banco, _banco.Dados, _banco, _banco.RegistroNaBandeira(), new MonitorDeOpcoes<CartoesOptions>(_banco.Opcoes), _banco.Calendario, _banco.Relogio, _banco.MetricasCartoes, _logger);
 
     [Fact]
     public async Task Solicitar_GravaComLimiteDaConfiguracao()
@@ -99,7 +99,7 @@ public sealed class SolicitarCartaoTests : IDisposable
         Assert.Equal(ErrosCartao.NaoEncontrado, Assert.Single((await new ExibirDadosCartao(_banco, _banco.Dados).ExecutarAsync(semCartao.Id, Ct)).Erros));
 
         var meu = (await new ObterMeuCartao(_banco).ExecutarAsync(pf.Id, Ct)).Valor;
-        Assert.Equal((4990m, 10m), (meu.Cartao.LimiteDisponivel, meu.ComprasALancar));
+        Assert.Equal((5000m, 10m), (meu.Cartao.LimiteDisponivelInformado, meu.ComprasALancar));
         var exibidos = (await new ExibirDadosCartao(_banco, _banco.Dados).ExecutarAsync(pf.Id, Ct)).Valor;
         Assert.Equal((dados.Numero.Valor, "123"), (exibidos.Numero.Valor, exibidos.Cvv.Valor));
         Assert.DoesNotContain(dados.Numero.Valor, exibidos.ToString(), StringComparison.Ordinal);

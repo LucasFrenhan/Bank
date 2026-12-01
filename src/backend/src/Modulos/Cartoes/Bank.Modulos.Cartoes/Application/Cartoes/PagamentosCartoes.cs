@@ -1,4 +1,6 @@
 using Bank.Modulos.Cartoes.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.BandeiraExterna;
+using Bank.Modulos.Cartoes.Application.BandeiraExterna.Eventos;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cartoes.Domain;
@@ -6,23 +8,31 @@ using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
 using Bank.SharedKernel.Calendario;
+using Microsoft.Extensions.Logging;
 
 namespace Bank.Modulos.Cartoes.Application.Cartoes;
 
 /// <summary>
 /// Pagamento com o cartão pelo contrato de Cartões (specs/021-modulo-cartoes, FR-006, FR-007, FR-009; research R4 a R6):
-/// validação dos dados, pagamento aprovado por chave e a decisão da bandeira com a autorização, o consumo do limite e a
-/// compra na fatura do ciclo. Nada é gravado aqui: quem chama confirma a unidade de trabalho.
+/// validação dos dados, pagamento aprovado por chave e a decisão da bandeira externa (specs/025-bandeira-externa, R4)
+/// com a autorização, a compra na fatura do ciclo e o evento <c>cartoes.compra-registrada</c>. Nada é gravado aqui:
+/// quem chama confirma a unidade de trabalho.
 /// </summary>
-internal sealed class PagamentosCartoes(
+internal sealed partial class PagamentosCartoes(
     ICartaoRepositorio cartoes,
     IFaturaRepositorio faturas,
     IDadosCartao dadosCartao,
+    IBandeira bandeira,
+    ISaidaDeEventos saida,
     CalendarioBrasilia calendario,
     TimeProvider relogio,
-    MetricasCartoes metricas) : IPagamentosCartoes
+    MetricasCartoes metricas,
+    ILogger<PagamentosCartoes> logger) : IPagamentosCartoes
 {
     public const string CampoTitular = "nomeTitularCartao";
+
+    /// <summary>Namespace UUIDv5 das chaves de autorização enviadas à bandeira. Fixo: trocá-lo quebra a idempotência.</summary>
+    public static readonly Guid NamespaceChaves = new("6c2f9a1e-4b7d-5e3c-9a8f-0d1e2c3b4a59");
 
     public Resultado<DadosCartaoInformados> ValidarDados(string? nomeTitular, string? numero, string? validade, string? cvv)
     {
@@ -75,40 +85,91 @@ internal sealed class PagamentosCartoes(
             throw new InvalidOperationException("A autorização exige a unidade de trabalho iniciada por quem chama.");
         }
 
-        // Os dados do cartão não mudam depois da emissão: a conferência pode ficar antes do bloqueio.
-        var cartaoDoPagador = await cartoes.ObterDoUsuarioAsync(pedido.PagadorUsuarioId, cancellationToken);
-        var cartao = Conferem(cartaoDoPagador, pedido.Dados) ? await cartoes.BloquearAsync(cartaoDoPagador!.Id, cancellationToken) : null;
+        var numero = NumeroCartao.Criar(pedido.Dados.Numero).Valor;
 
+        // 1. Os dados do cartão não mudam depois da emissão: a conferência fica antes do bloqueio e não chama a bandeira.
+        var cartaoDoPagador = await cartoes.ObterDoUsuarioAsync(pedido.PagadorUsuarioId, cancellationToken);
+        if (!Conferem(cartaoDoPagador, pedido.Dados))
+        {
+            return Recusar(pedido, numero, null, MotivoRecusa.CartaoNaoAutorizado);
+        }
+
+        // 2. Recusa local: o cartão ainda não foi registrado na bandeira (FR-017).
+        if (cartaoDoPagador!.Estado == EstadoCartao.PendenteRegistro)
+        {
+            return Recusar(pedido, numero, cartaoDoPagador.Id, MotivoRecusa.CartaoPendenteRegistro);
+        }
+
+        // 3. Bloqueio: serializa os pagamentos do cartão e a atualização da cópia do limite.
+        var cartao = await cartoes.BloquearAsync(cartaoDoPagador.Id, cancellationToken)
+            ?? throw new InvalidOperationException("O cartão não foi encontrado para bloqueio.");
+
+        // 4. A bandeira decide (R4). Nenhuma falha dela vira exceção nem aprovação (FR-019).
+        var pedidoBandeira = new PedidoAutorizacaoBandeira(
+            ChaveNaBandeira(pedido.PagadorUsuarioId, pedido.ChaveIdempotencia), numero, pedido.Dados.Validade, pedido.Valor,
+            pedido.Estabelecimento, Parcelas: 1);
+        switch (await bandeira.AutorizarAsync(pedidoBandeira, cancellationToken))
+        {
+            case CompraAprovadaNaBandeira aprovada when aprovada.CartaoBandeiraId == cartao.CartaoBandeiraId:
+                return await AprovarAsync(pedido, cartao, aprovada, cancellationToken);
+
+            case CompraRecusadaNaBandeira recusada when recusada.CartaoBandeiraId is null || recusada.CartaoBandeiraId == cartao.CartaoBandeiraId:
+                // 5. Recusa da bandeira, com o motivo traduzido e a cópia do limite atualizada.
+                if (recusada.Limite is { } limite)
+                {
+                    cartao.AtualizarLimite(limite);
+                }
+
+                var motivo = TraducaoMotivos.De(recusada.Codigo);
+                return Recusar(pedido, numero, cartao.Id, motivo, motivo == MotivoRecusa.RecusadaPelaBandeira ? recusada.Codigo : null);
+
+            case CompraAprovadaNaBandeira or CompraRecusadaNaBandeira:
+                // O cartão achado pela bandeira não é o registrado: resposta inválida; a reserva, se houver, expira sozinha.
+                LogCartaoDivergente(logger, cartao.Id.Valor);
+                return Recusar(pedido, numero, cartao.Id, MotivoRecusa.ServicoPagamentoIndisponivel);
+
+            default:
+                return Recusar(pedido, numero, cartao.Id, MotivoRecusa.ServicoPagamentoIndisponivel);
+        }
+    }
+
+    /// <summary>
+    /// Chave enviada à bandeira: UUIDv5 de (pagador, chave do pagamento) em <see cref="NamespaceChaves"/>. A mesma chave
+    /// do cliente gera a mesma chave na bandeira, e chaves de clientes diferentes nunca colidem (specs/025-bandeira-externa, R4).
+    /// </summary>
+    public static Guid ChaveNaBandeira(UsuarioId pagador, Guid chaveIdempotencia) =>
+        Uuid.V5(NamespaceChaves, string.Concat(pagador.Valor.ToString("D"), "/", chaveIdempotencia.ToString("D")));
+
+    /// <summary>6. Aprovada: compra na fatura com o código da bandeira, cópia do limite e o evento para a confirmação.</summary>
+    private async Task<DecisaoBandeira> AprovarAsync(PedidoAutorizacao pedido, Cartao cartao, CompraAprovadaNaBandeira aprovada, CancellationToken cancellationToken)
+    {
         // Relógio lido com o cartão bloqueado: a compra fica no dia certo mesmo na virada (spec 014, research R6).
         var agora = relogio.AgoraEmMicrossegundos();
         var hoje = calendario.Hoje(agora).Data;
 
-        var temVencida = cartao is not null && await faturas.ExisteVencidaAsync(cartao.Id, hoje, cancellationToken);
-        if (AutorizadorBandeira.Decidir(cartao is not null, temVencida, cartao?.LimiteDisponivel ?? 0m, pedido.Valor) is { } motivo)
-        {
-            var numero = NumeroCartao.Criar(pedido.Dados.Numero).Valor;
-            var recusa = AutorizacaoCartao.Recusar(
-                pedido.Cobranca, pedido.Valor, pedido.PagadorUsuarioId, cartao?.Id, numero, motivo, pedido.ChaveIdempotencia, agora);
-            cartoes.Adicionar(recusa);
-            metricas.RegistrarAutorizacao(recusa);
-            return new DecisaoBandeira(ResultadoDecisao.Recusada, motivo, recusa.CodigoBandeira, recusa.UltimosDigitos, null, null, hoje, agora);
-        }
-
-        var limite = cartao!.ConsumirLimite(pedido.Valor);
-        if (!limite.Sucesso)
-        {
-            throw new InvalidOperationException("A bandeira aprovou um pagamento que o limite do cartão recusou.");
-        }
-
+        cartao.AtualizarLimite(aprovada.Limite);
         var (fatura, dataCompra) = await ObterFaturaAsync(cartao.Id, hoje, agora, cancellationToken);
-        var autorizacao = AutorizacaoCartao.Aprovar(pedido.Cobranca, pedido.Valor, cartao, pedido.ChaveIdempotencia, agora);
+        var autorizacao = AutorizacaoCartao.Aprovar(
+            pedido.Cobranca, pedido.Valor, cartao, pedido.ChaveIdempotencia, aprovada.AutorizacaoBandeiraId, aprovada.CodigoAutorizacao, agora);
         cartoes.Adicionar(autorizacao);
         cartoes.Adicionar(CompraCartao.De(autorizacao, pedido.Cobranca, pedido.Descricao, pedido.Valor, fatura, pedido.Estabelecimento, dataCompra, agora));
+        saida.Adicionar(CompraRegistradaV1.Criar(cartao, aprovada.AutorizacaoBandeiraId, pedido.Valor, agora));
         metricas.RegistrarAutorizacao(autorizacao);
 
         return new DecisaoBandeira(
             ResultadoDecisao.Aprovada, null, autorizacao.CodigoBandeira, autorizacao.UltimosDigitos, autorizacao.CodigoAutorizacao,
             cartao.Id.Valor, dataCompra, agora);
+    }
+
+    private DecisaoBandeira Recusar(PedidoAutorizacao pedido, NumeroCartao numero, CartaoId? cartaoId, MotivoRecusa motivo, string? codigoBandeira = null)
+    {
+        var agora = relogio.AgoraEmMicrossegundos();
+        var recusa = AutorizacaoCartao.Recusar(
+            pedido.Cobranca, pedido.Valor, pedido.PagadorUsuarioId, cartaoId, numero, motivo, pedido.ChaveIdempotencia, agora, codigoBandeira);
+        cartoes.Adicionar(recusa);
+        metricas.RegistrarAutorizacao(recusa);
+        return new DecisaoBandeira(
+            ResultadoDecisao.Recusada, motivo, recusa.CodigoBandeira, recusa.UltimosDigitos, null, null, calendario.Hoje(agora).Data, agora);
     }
 
     /// <summary>Os dados informados são do cartão do pagador (comparação em tempo constante no <see cref="IDadosCartao"/>).</summary>
@@ -136,5 +197,7 @@ internal sealed class PagamentosCartoes(
             dataCompra = competencia.Fechamento.AddDays(1);
         }
     }
-}
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "A bandeira respondeu com outro cartão para o cartão {CartaoId}: tratado como indisponível")]
+    private static partial void LogCartaoDivergente(ILogger logger, Guid cartaoId);
+}

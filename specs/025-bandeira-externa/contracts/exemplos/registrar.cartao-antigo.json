@@ -8,7 +8,7 @@
       "Idempotency-Key": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
     },
     "corpo": {
-      "numero": "5000123412341235",
+      "numero": "5000123412341231",
       "rede": "mastercard",
       "validade": "03/30",
       "limiteTotal": 5000.00,
@@ -24,7 +24,7 @@
     "corpo": {
       "cartaoId": "$uuid",
       "rede": "mastercard",
-      "ultimosDigitos": "1235",
+      "ultimosDigitos": "1231",
       "estado": "ativo",
       "inadimplente": true,
       "limite": {

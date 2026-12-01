@@ -37,6 +37,29 @@ jobs:
       - name: Testes (unitários, integração e arquitetura)
         run: dotnet test --solution src/backend/Bank.slnx --no-build -c Release
 
+  # Serviço de bandeira (specs/025-bandeira-externa, R13; FR-034): solução própria, sem referência ao backend.
+  bandeira:
+    name: bandeira
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Instalar SDK do .NET (global.json)
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore src/bandeira/Bandeira.slnx
+
+      - name: Build
+        run: dotnet build src/bandeira/Bandeira.slnx --no-restore -c Release
+
+      - name: Testes (domínio, aplicação, integração, contrato e arquitetura)
+        run: dotnet test --solution src/bandeira/Bandeira.slnx --no-build -c Release
+
   # Frontend (specs/004-frontend-base, research R9): sem filtro de paths, apto a check obrigatório.
   frontend:
     name: frontend
@@ -85,6 +108,9 @@ jobs:
           node-version-file: src/frontend/.nvmrc
           cache: npm
           cache-dependency-path: src/frontend/package-lock.json
+
+      - name: Certificados da bandeira (AC de desenvolvimento, specs/025-bandeira-externa, R10)
+        run: ./scripts/gerar-certificados-bandeira.sh
 
       - name: Subir o ambiente completo (Compose)
         run: docker compose up -d --build --wait --wait-timeout 300

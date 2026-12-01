@@ -60,6 +60,11 @@ public class IdentificadoresTipadosTests
                 violacoes.Add($"{tipo.Name}: não é record struct");
             }
 
+            if (GeradosForaDoBank.Contains(tipo.Name))
+            {
+                continue;
+            }
+
             var novo = tipo.GetMethod("Novo", BindingFlags.Public | BindingFlags.Static, [typeof(DateTimeOffset)]);
             if (novo is null || novo.ReturnType != tipo)
             {
@@ -76,6 +81,12 @@ public class IdentificadoresTipadosTests
 
         Assert.True(violacoes.Count == 0, string.Join("; ", violacoes));
     }
+
+    /// <summary>
+    /// Ids gerados por um serviço externo e só guardados pelo Bank (specs/025-bandeira-externa, R3, R4): têm só <c>De</c>,
+    /// porque o Bank nunca os cria. Continuam sendo readonly record struct e gravados como <c>uuid</c>.
+    /// </summary>
+    private static readonly HashSet<string> GeradosForaDoBank = ["CartaoBandeiraId", "AutorizacaoBandeiraId"];
 
     public static TheoryData<string> Contextos() => ["Bank", "Identidade", "Transferencias", "Cartoes", "Cobrancas", "Notificacoes"];
 

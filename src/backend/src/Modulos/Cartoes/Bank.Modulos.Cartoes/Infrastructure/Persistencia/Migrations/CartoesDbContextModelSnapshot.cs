@@ -29,6 +29,10 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("AutorizacaoBandeiraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("autorizacao_bandeira_id");
+
                     b.Property<Guid?>("CartaoId")
                         .HasColumnType("uuid")
                         .HasColumnName("cartao_id");
@@ -50,6 +54,11 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasColumnType("char(3)")
                         .HasColumnName("codigo_bandeira");
 
+                    b.Property<string>("CodigoRecusaBandeira")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("codigo_recusa_bandeira");
+
                     b.Property<DateTimeOffset>("CriadoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
@@ -58,6 +67,14 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")
                         .HasColumnName("motivo");
+
+                    b.Property<string>("OrigemDecisao")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Bandeira")
+                        .HasColumnName("origem_decisao");
 
                     b.Property<Guid>("PagadorUsuarioId")
                         .HasColumnType("uuid")
@@ -99,7 +116,11 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
 
                     b.ToTable("autorizacoes_cartao", "cartoes", t =>
                         {
-                            t.HasCheckConstraint("ck_autorizacoes_cartao_motivo", "motivo IN ('CartaoNaoAutorizado', 'FaturaVencida', 'LimiteInsuficiente')");
+                            t.HasCheckConstraint("ck_autorizacoes_cartao_bandeira_coerente", "(autorizacao_bandeira_id IS NULL OR resultado = 'Aprovada') AND (resultado <> 'Aprovada' OR origem_decisao = 'Banco' OR autorizacao_bandeira_id IS NOT NULL) AND (codigo_recusa_bandeira IS NULL) = (motivo IS DISTINCT FROM 'RecusadaPelaBandeira')");
+
+                            t.HasCheckConstraint("ck_autorizacoes_cartao_motivo", "motivo IN ('CartaoNaoAutorizado', 'FaturaVencida', 'LimiteInsuficiente', 'CartaoPendenteRegistro', 'ServicoPagamentoIndisponivel', 'CartaoBloqueado', 'RecusadaPelaBandeira')");
+
+                            t.HasCheckConstraint("ck_autorizacoes_cartao_origem", "origem_decisao IN ('Banco', 'Bandeira')");
 
                             t.HasCheckConstraint("ck_autorizacoes_cartao_resultado", "resultado IN ('Aprovada', 'Recusada')");
 
@@ -147,6 +168,10 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("CartaoBandeiraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cartao_bandeira_id");
+
                     b.Property<string>("CodigoBandeira")
                         .IsRequired()
                         .HasColumnType("char(3)")
@@ -156,25 +181,35 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
 
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
                     b.Property<string>("ImpressaoDigital")
                         .IsRequired()
                         .HasMaxLength(44)
                         .HasColumnType("character varying(44)")
                         .HasColumnName("impressao_digital");
 
+                    b.Property<decimal>("LimiteDisponivelInformado")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("limite_disponivel_informado");
+
                     b.Property<decimal>("LimiteTotal")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("limite_total");
-
-                    b.Property<decimal>("LimiteUtilizado")
-                        .HasColumnType("numeric(18,2)")
-                        .HasColumnName("limite_utilizado");
 
                     b.Property<string>("NomeImpresso")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("nome_impresso");
+
+                    b.Property<DateTimeOffset?>("RegistradoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_em");
 
                     b.Property<string>("UltimosDigitos")
                         .IsRequired()
@@ -197,11 +232,24 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("variacao");
 
+                    b.Property<long>("VersaoLimite")
+                        .HasColumnType("bigint")
+                        .HasColumnName("versao_limite");
+
                     b.HasKey("Id")
                         .HasName("pk_cartoes");
 
+                    b.HasIndex("CartaoBandeiraId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_cartoes_cartao_bandeira_id")
+                        .HasFilter("cartao_bandeira_id IS NOT NULL");
+
                     b.HasIndex("CodigoBandeira")
                         .HasDatabaseName("ix_cartoes_codigo_bandeira");
+
+                    b.HasIndex("CriadoEm")
+                        .HasDatabaseName("ix_cartoes_pendentes")
+                        .HasFilter("estado = 'PendenteRegistro'");
 
                     b.HasIndex("ImpressaoDigital")
                         .IsUnique()
@@ -213,13 +261,19 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
 
                     b.ToTable("cartoes", "cartoes", t =>
                         {
-                            t.HasCheckConstraint("ck_cartoes_limite", "limite_total > 0 AND limite_utilizado BETWEEN 0 AND limite_total");
+                            t.HasCheckConstraint("ck_cartoes_estado", "estado IN ('PendenteRegistro', 'Ativo')");
+
+                            t.HasCheckConstraint("ck_cartoes_limite", "limite_total > 0");
+
+                            t.HasCheckConstraint("ck_cartoes_registro_coerente", "(estado = 'Ativo') = (registrado_em IS NOT NULL) AND (estado = 'Ativo') = (cartao_bandeira_id IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_cartoes_ultimos_digitos", "ultimos_digitos ~ '^[0-9]{4}$'");
 
                             t.HasCheckConstraint("ck_cartoes_validade", "validade_mes BETWEEN 1 AND 12");
 
                             t.HasCheckConstraint("ck_cartoes_variacao", "variacao BETWEEN 0 AND 4");
+
+                            t.HasCheckConstraint("ck_cartoes_versao_limite", "versao_limite >= 0");
                         });
                 });
 
@@ -318,6 +372,10 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasColumnType("date")
                         .HasColumnName("fechamento");
 
+                    b.Property<DateTimeOffset?>("InadimplenciaAvisadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("inadimplencia_avisada_em");
+
                     b.Property<DateOnly>("Inicio")
                         .HasColumnType("date")
                         .HasColumnName("inicio");
@@ -356,6 +414,10 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                     b.HasIndex("Fechamento")
                         .HasDatabaseName("ix_faturas_nao_liberadas")
                         .HasFilter("liberada_em IS NULL");
+
+                    b.HasIndex("Vencimento")
+                        .HasDatabaseName("ix_faturas_inadimplencia_a_avisar")
+                        .HasFilter("paga_em IS NULL AND inadimplencia_avisada_em IS NULL AND liberada_em IS NOT NULL");
 
                     b.HasIndex("CartaoId", "ChaveIdempotencia")
                         .IsUnique()
@@ -434,6 +496,25 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Bank.Modulos.Cartoes.Domain.RegistroInicialBandeira", b =>
+                {
+                    b.Property<Guid>("CartaoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cartao_id");
+
+                    b.Property<decimal>("LimiteUtilizado")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("limite_utilizado");
+
+                    b.HasKey("CartaoId")
+                        .HasName("pk_registro_inicial_bandeira");
+
+                    b.ToTable("registro_inicial_bandeira", "cartoes", t =>
+                        {
+                            t.HasCheckConstraint("ck_registro_inicial_bandeira_limite", "limite_utilizado >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Bank.Modulos.Cartoes.Domain.AutorizacaoCartao", b =>
                 {
                     b.HasOne("Bank.Modulos.Cartoes.Domain.Cartao", null)
@@ -508,6 +589,16 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_lancamentos_fatura_faturas");
+                });
+
+            modelBuilder.Entity("Bank.Modulos.Cartoes.Domain.RegistroInicialBandeira", b =>
+                {
+                    b.HasOne("Bank.Modulos.Cartoes.Domain.Cartao", null)
+                        .WithOne()
+                        .HasForeignKey("Bank.Modulos.Cartoes.Domain.RegistroInicialBandeira", "CartaoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_registro_inicial_bandeira_cartoes");
                 });
 #pragma warning restore 612, 618
         }

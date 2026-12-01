@@ -20,7 +20,12 @@ namespace Bank.IntegrationTests;
 /// (specs/010-mensageria-rabbitmq, research R12). Captura spans, logs e cada medição dos meters
 /// do Worker.
 /// </summary>
-public sealed class BankWorkerFactory(string connectionString, BrokerDeTeste broker, Action<IServiceCollection>? servicosDeTeste = null)
+public sealed class BankWorkerFactory(
+    string connectionString,
+    BrokerDeTeste broker,
+    Action<IServiceCollection>? servicosDeTeste = null,
+    Simulacao.BandeiraSimulada? bandeira = null,
+    string? chaveCartoes = null)
     : WebApplicationFactory<WorkerAssemblyMarker>
 {
     private readonly Lock _trava = new();
@@ -153,6 +158,9 @@ public sealed class BankWorkerFactory(string connectionString, BrokerDeTeste bro
     public static Task<bool> AguardarAsync(Func<bool> condicao, TimeSpan? prazo = null) =>
         AguardarAsync(() => Task.FromResult(condicao()), prazo);
 
+    /// <summary>A bandeira simulada que o Worker chama (a da API, quando compartilhada).</summary>
+    public Simulacao.BandeiraSimulada Bandeira { get; } = bandeira ?? new();
+
     public override async ValueTask DisposeAsync()
     {
         _ouvinte?.Dispose();
@@ -170,10 +178,22 @@ public sealed class BankWorkerFactory(string connectionString, BrokerDeTeste bro
         builder.UseSetting("Mensageria:VirtualHost", Broker.VirtualHost);
         builder.UseSetting("Mensageria:Usuario", RabbitMqCompartilhado.Usuario);
         builder.UseSetting("Mensageria:Senha", RabbitMqCompartilhado.Senha);
+        // Bandeira externa no Worker (specs/025-bandeira-externa, R6, R7): mesma chave de derivação da API, intervalos curtos.
+        builder.UseSetting("Cartoes:ChaveDerivacao", chaveCartoes ?? Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48)));
+        builder.UseSetting("Cartoes:Bandeira:Url", BankApiFactory.UrlBandeira);
+        builder.UseSetting("Cartoes:Bandeira:ChaveApi", BankApiFactory.ChaveApiBandeira);
+        builder.UseSetting("Cartoes:Bandeira:IntervaloRegistroPendentes", "00:00:01");
+        builder.UseSetting("Cartoes:Bandeira:IntervalosNovaTentativaMs:0", "200");
+        builder.UseSetting("Cartoes:Bandeira:IntervalosNovaTentativaMs:1", "500");
+        builder.UseSetting("Cartoes:Bandeira:IntervalosNovaTentativaMs:2", "1000");
+        builder.UseSetting("Cartoes:Bandeira:IntervalosNovaTentativaMs:3", "2000");
+        builder.UseSetting("Cartoes:Bandeira:IntervalosNovaTentativaMs:4", "2000");
+        builder.UseSetting("Cartoes:Bandeira:IntervalosNovaTentativaMs:5", "2000");
         builder.ConfigureTestServices(services =>
         {
             services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(Spans));
             services.ConfigureOpenTelemetryLoggerProvider(logging => logging.AddInMemoryExporter(Logs));
+            BankApiFactory.UsarBandeiraSimulada(services, Bandeira);
             servicosDeTeste?.Invoke(services);
         });
     }
@@ -207,7 +227,7 @@ public class AmbienteMensageria : IAsyncLifetime
         await Api.InitializeAsync();
         _ = Api.Server; // migrations aplicadas antes de o Worker usar o banco
         var broker = await CriarBrokerAsync();
-        _worker = new BankWorkerFactory(Api.ConnectionString, broker, ConfigurarServicosDoWorker);
+        _worker = new BankWorkerFactory(Api.ConnectionString, broker, ConfigurarServicosDoWorker, Api.Bandeira, Api.ChaveCartoes);
     }
 
     public virtual async ValueTask DisposeAsync()

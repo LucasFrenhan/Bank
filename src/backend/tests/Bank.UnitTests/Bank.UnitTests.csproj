@@ -20,4 +20,8 @@
     <ProjectReference Include="..\..\src\SharedKernel\Bank.SharedKernel.Web\Bank.SharedKernel.Web.csproj" />
     <ProjectReference Include="..\..\src\SharedKernel\Bank.SharedKernel.Mensageria\Bank.SharedKernel.Mensageria.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Exemplos de contrato da bandeira, compartilhados com ela sem cópia (specs/025-bandeira-externa, R13) -->
+    <None Include="../../../../specs/025-bandeira-externa/contracts/exemplos/*.json" LinkBase="ExemplosBandeira" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
