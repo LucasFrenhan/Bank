@@ -78,6 +78,10 @@ Racional: um único formato de erro, previsível e documentado, para todos os co
   contrato público do outro módulo dentro da mesma transação. Sagas e compensações MUST
   NOT substituir a transação para movimentar saldo enquanto os módulos compartilharem o
   banco.
+- A reserva com confirmação num serviço fora do processo (por exemplo, a autorização e a
+  captura na bandeira) cuida do limite desse serviço, não do saldo do Bank. Ela não é uma
+  saga sobre o dinheiro do Bank: qualquer movimentação de saldo do Bank continua numa
+  única transação, e a regra acima segue valendo entre os módulos.
 
 Racional: em um sistema bancário, perda de precisão, duplicidade ou histórico mutável são
 defeitos de correção, não de qualidade. A modularização não pode trocar um commit ACID por
@@ -188,9 +192,26 @@ Estrutura obrigatória do repositório:
 │   │   │   └── SharedKernel/    # núcleo compartilhado mínimo (Princípio VIII), inclusive
 │   │   │                        # Bank.SharedKernel.Mensageria (outbox e RabbitMQ; só dos hosts)
 │   │   └── tests/               # unitários, integração e arquitetura
+│   ├── bandeira/          # serviço externo simulado (bandeira de cartão): solução .NET,
+│   │                      # dados (PostgreSQL próprio) e implantação próprios
 │   └── frontend/          # aplicação React
 └── .specify/              # configuração do Spec Kit (constituição, templates, scripts)
 ```
+
+### Serviço de Bandeira (`src/bandeira/`)
+
+A bandeira simula um serviço externo ao Bank e roda fora do processo dele:
+
+- Tem solução, `Directory.Build.props`, `Directory.Packages.props`, banco PostgreSQL e
+  implantação próprios. Ela MUST NOT referenciar nenhum projeto de `src/backend/` (nem o
+  Shared Kernel), e o backend MUST NOT referenciar nada dela. A única dependência entre os
+  dois é o contrato HTTP versionado em `specs/` (Princípio V).
+- Os Princípios I a VII valem para ela: spec primeiro, camadas, `ProblemDetails`,
+  integridade dos valores, contratos versionados, observabilidade e qualidade verificável.
+- O Princípio II vale por namespace dentro de um projeto (`Endpoints → Application →
+  Domain`, com a `Infrastructure` implementando as abstrações), verificado por testes de
+  arquitetura com ArchUnitNET.
+- O Princípio VIII (módulos) não se aplica: a bandeira é um único contexto de negócio.
 
 ### Arquitetura do Backend: Monólito Modular
 
@@ -222,6 +243,15 @@ request com o CI verde, e terminou com a remoção do núcleo antigo (`Bank.Doma
 `Bank.Application` e `Bank.Infrastructure`). Todo código de negócio fica num módulo; o
 código técnico comum fica no Shared Kernel. A lista de exceções conhecidas (Princípio VII)
 terminou vazia e continua só podendo diminuir.
+
+Integração com serviços fora do processo (por exemplo, a bandeira): o Bank fala com eles
+apenas pelo contrato HTTP versionado, e a integração MUST ter:
+
+- resiliência explícita, definida no plano da spec: tempo limite em toda chamada, nova
+  tentativa só em operação idempotente e circuit breaker;
+- TLS com validação de certificado e autenticação entre serviços;
+- outbox para efeitos que podem acontecer depois, sem chamada remota dentro da transação
+  que movimenta saldo do Bank.
 
 Stack:
 
@@ -263,6 +293,9 @@ Stack:
   - A regra MUST ser verificada por teste de arquitetura.
 - Documentação de API: OpenAPI nativo do .NET + Scalar.
 - Observabilidade: OpenTelemetry (traces, métricas e logs) exportando via OTLP.
+- Serviço de bandeira: a mesma stack do backend (.NET 10, EF Core com Npgsql,
+  OpenTelemetry), sob `src/bandeira/`, com `Directory.Packages.props` próprio; suas
+  dependências seguem a regra de justificativa no `plan.md` da spec que as introduz.
 - Frontend: React com TypeScript, sob `src/frontend/`. Toda tela MUST ter versão desktop e
   mobile (layout responsivo) especificada e validada.
 - Ambiente local: Docker Compose com healthchecks para toda a infraestrutura.
@@ -319,4 +352,4 @@ Violações são corrigidas antes do merge ou justificadas explicitamente na se�
 A constituição é revisada sempre que arquitetura, contratos, segurança ou plataforma
 mudarem materialmente.
 
-**Version**: 1.4.0 | **Ratified**: 2026-11-16 | **Last Amended**: 2026-11-30
+**Version**: 1.5.0 | **Ratified**: 2026-11-16 | **Last Amended**: 2026-11-30
