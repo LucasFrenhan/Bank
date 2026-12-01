@@ -1,5 +1,8 @@
 using Bank.SharedKernel.Aplicacao;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Bank.SharedKernel.Web;
 
@@ -14,6 +17,9 @@ public static class ResultadoHttp
     public const string PrefixoTipo = "urn:bank:problema:";
 
     public const string TituloValidacao = "Dados inválidos";
+
+    /// <summary>Espera sugerida no <c>Retry-After</c> de um 503 (specs/025-bandeira-externa, R9).</summary>
+    public const int SegundosNovaTentativa = 5;
 
     public static string Tipo(string codigo) => PrefixoTipo + codigo;
 
@@ -45,12 +51,14 @@ public static class ResultadoHttp
         }
 
         var erro = erros[0];
-        return TypedResults.Problem(
+        var problema = TypedResults.Problem(
             detail: erro.Mensagem,
             statusCode: Status(erro.Tipo),
             title: titulos.Obter(erro.Codigo) ?? erro.Codigo,
             type: Tipo(erro.Codigo),
             extensions: erro.Detalhes is null ? null : new Dictionary<string, object?>(erro.Detalhes, StringComparer.Ordinal));
+
+        return erro.Tipo == TipoErro.Indisponivel ? new ProblemaComNovaTentativa(problema, SegundosNovaTentativa) : problema;
     }
 
     private static int Status(TipoErro tipo) => tipo switch
@@ -60,6 +68,31 @@ public static class ResultadoHttp
         TipoErro.NaoAutorizado => StatusCodes.Status401Unauthorized,
         TipoErro.NaoEncontrado => StatusCodes.Status404NotFound,
         TipoErro.RegraDeNegocio => StatusCodes.Status422UnprocessableEntity,
+        TipoErro.Indisponivel => StatusCodes.Status503ServiceUnavailable,
         _ => StatusCodes.Status500InternalServerError,
     };
+}
+
+/// <summary>
+/// <c>ProblemDetails</c> de um 503 com o cabeçalho <c>Retry-After</c> (specs/025-bandeira-externa, R9): a falha é da
+/// dependência, e o cliente pode repetir a mesma requisição depois da espera.
+/// </summary>
+public sealed class ProblemaComNovaTentativa(ProblemHttpResult problema, int segundos) : IResult, IStatusCodeHttpResult, IValueHttpResult<ProblemDetails>
+{
+    public const string Cabecalho = "Retry-After";
+
+    public ProblemHttpResult Problema { get; } = problema;
+
+    public int Segundos { get; } = segundos;
+
+    public int? StatusCode => Problema.StatusCode;
+
+    public ProblemDetails? Value => Problema.ProblemDetails;
+
+    public Task ExecuteAsync(HttpContext httpContext)
+    {
+        ArgumentNullException.ThrowIfNull(httpContext);
+        httpContext.Response.Headers[Cabecalho] = Segundos.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return Problema.ExecuteAsync(httpContext);
+    }
 }

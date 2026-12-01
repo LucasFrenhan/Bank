@@ -126,7 +126,7 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
 
                             t.HasCheckConstraint("ck_cobrancas_recusa_coerente", "(ultima_recusa_motivo IS NULL) = (ultima_recusa_em IS NULL)");
 
-                            t.HasCheckConstraint("ck_cobrancas_recusa_motivo", "ultima_recusa_motivo IN ('CartaoNaoAutorizado', 'FaturaVencida', 'LimiteInsuficiente')");
+                            t.HasCheckConstraint("ck_cobrancas_recusa_motivo", "ultima_recusa_motivo IN ('CartaoNaoAutorizado', 'FaturaVencida', 'LimiteInsuficiente', 'CartaoPendenteRegistro', 'ServicoPagamentoIndisponivel', 'CartaoBloqueado', 'RecusadaPelaBandeira')");
 
                             t.HasCheckConstraint("ck_cobrancas_status", "status IN ('Pendente', 'Paga', 'Cancelada')");
 

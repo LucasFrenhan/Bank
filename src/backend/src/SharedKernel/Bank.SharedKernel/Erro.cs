@@ -10,6 +10,12 @@ public enum TipoErro
 
     /// <summary>Regra de negócio violada com dados válidos (422).</summary>
     RegraDeNegocio,
+
+    /// <summary>
+    /// Dependência fora do processo sem resposta válida (503, com <c>Retry-After</c>): o cliente pode repetir com a mesma
+    /// chave (specs/025-bandeira-externa, R9).
+    /// </summary>
+    Indisponivel,
 }
 
 /// <summary>
@@ -29,4 +35,7 @@ public sealed record Erro(
 
     public static Erro Validacao(string campo, string mensagem) =>
         new(CodigoValidacao, mensagem, TipoErro.Validacao, campo);
+
+    /// <summary>Falha de uma dependência externa (503).</summary>
+    public static Erro Indisponivel(string codigo, string mensagem) => new(codigo, mensagem, TipoErro.Indisponivel);
 }

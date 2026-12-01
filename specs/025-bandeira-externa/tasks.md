@@ -256,20 +256,20 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
 
 ### Bank: Shared Kernel
 
-- [ ] T022 [P] Testes de `TipoErro.Indisponivel` junto aos testes existentes de `ResultadoHttp` (em
+- [X] T022 [P] Testes de `TipoErro.Indisponivel` junto aos testes existentes de `ResultadoHttp` (em
   `ut/`): mapeia para `503`, `ProblemDetails` com `type`, `title` e `traceId`, e cabeçalho
   `Retry-After: 5`.
-- [ ] T023 `sk/Erro.cs`: `TipoErro.Indisponivel` e a fábrica correspondente. `skw/ResultadoHttp.cs`
+- [X] T023 `sk/Erro.cs`: `TipoErro.Indisponivel` e a fábrica correspondente. `skw/ResultadoHttp.cs`
   (e `api/ErrorHandling/ResultadoHttpExtensions.cs`, se o mapeamento passar por ele) devolve `503`
   com `Retry-After: 5` (R9). Faz T022 passar.
-- [ ] T024 [P] Testes de intervalos por assinatura (R7):
+- [X] T024 [P] Testes de intervalos por assinatura (R7):
   - `ut/SharedKernel/AssinaturaDeEventosTests.cs`: `IntervalosNovaTentativaMs` opcional; quando
     presente, positivos e crescentes, senão `ArgumentException`;
   - `ut/Mensageria/TopologiaMensageriaTests.cs`: uma fila de espera por intervalo distinto da
     assinatura; sem intervalos próprios, as de hoje;
   - `ut/Mensageria/PoliticaNovaTentativaTests.cs`: usa os intervalos da assinatura e vai para a DLQ
     depois do último.
-- [ ] T025 `sk/Aplicacao/EntradaDeEventos.cs`: `AssinaturaDeEventos` ganha `IntervalosNovaTentativaMs`
+- [X] T025 `sk/Aplicacao/EntradaDeEventos.cs`: `AssinaturaDeEventos` ganha `IntervalosNovaTentativaMs`
   (`IReadOnlyList<int>?`, `init`, validado). `skm/Transporte/TopologiaMensageria.cs`,
   `ConsumidorEventos.cs`, `DespachanteOutbox.cs`, `TopologiaNaInicializacao.cs` e
   `PoliticaNovaTentativa.cs` usam `assinatura.IntervalosNovaTentativaMs ?? MensageriaOptions.IntervalosNovaTentativaMs`.
@@ -277,11 +277,11 @@ bandeira simulada dos testes; Compose e CI. Nenhum fluxo do Bank usa o cliente a
 
 ### Bank: motivos novos
 
-- [ ] T026 [P] `ut/Application/Cartoes/ErrosCartoesTests.cs` (novo): os valores de `MotivoRecusa`
+- [X] T026 [P] `ut/Application/Cartoes/ErrosCartoesTests.cs` (novo): os valores de `MotivoRecusa`
   são 1 a 7 com os nomes do R9; `ErrosCartoes.De(motivo)` devolve o `type` e o `TipoErro` da tabela
   do R9 (`ServicoPagamentoIndisponivel` → `Indisponivel`, os outros → `RegraDeNegocio`); `Titulos`
   cobre os sete.
-- [ ] T027 `mcac/MotivoRecusa.cs` (valores 4 a 7) e `mcac/ErrosCartoes.cs` (`PendenteRegistro`,
+- [X] T027 `mcac/MotivoRecusa.cs` (valores 4 a 7) e `mcac/ErrosCartoes.cs` (`PendenteRegistro`,
   `ServicoPagamentoIndisponivel`, `Bloqueado`, `RecusadaPelaBandeira`, títulos de
   [cartoes-api.md](contracts/cartoes-api.md)). Documentação de `IPagamentosCartoes.AutorizarAsync`
   conforme [contrato-publico-cartoes.md](contracts/contrato-publico-cartoes.md) (1.1.0). Faz T026

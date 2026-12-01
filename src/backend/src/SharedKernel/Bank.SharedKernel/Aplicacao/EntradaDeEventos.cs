@@ -85,6 +85,34 @@ public sealed record AssinaturaDeEventos(string NomeConsumidor, string Fila, str
 
     public string RoutingKey { get; init; } = Obrigatorio(RoutingKey, nameof(RoutingKey));
 
+    /// <summary>
+    /// Intervalos de nova tentativa só desta fila, no lugar do padrão da mensageria (specs/025-bandeira-externa, R7): para
+    /// consumidores que esperam uma dependência fora do processo voltar. Nulo = o padrão. Quando informado, não vazio,
+    /// positivos e crescentes (repetições permitidas: a mesma fila de espera é reaproveitada).
+    /// </summary>
+    public IReadOnlyList<int>? IntervalosNovaTentativaMs
+    {
+        get => _intervalosNovaTentativaMs;
+        init => _intervalosNovaTentativaMs = ValidarIntervalos(value);
+    }
+
+    private readonly IReadOnlyList<int>? _intervalosNovaTentativaMs;
+
+    private static IReadOnlyList<int>? ValidarIntervalos(IReadOnlyList<int>? intervalos)
+    {
+        if (intervalos is null)
+        {
+            return null;
+        }
+
+        if (intervalos.Count == 0 || intervalos[0] <= 0 || intervalos.Zip(intervalos.Skip(1)).Any(par => par.Second < par.First))
+        {
+            throw new ArgumentException("Os intervalos de nova tentativa precisam ser positivos e crescentes.", nameof(intervalos));
+        }
+
+        return [.. intervalos];
+    }
+
     private static string Obrigatorio(string valor, string nome)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(valor, nome);

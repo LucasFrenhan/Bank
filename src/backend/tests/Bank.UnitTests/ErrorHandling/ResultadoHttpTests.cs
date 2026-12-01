@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
 using Bank.SharedKernel.Web;
@@ -60,4 +61,28 @@ public class ResultadoHttpTests
     [Fact]
     public void Sucesso_NaoEhConvertido() =>
         Assert.Throws<InvalidOperationException>(() => Resultado.Ok().ParaProblema(Titulos));
+
+    [Fact]
+    public async Task Indisponivel_503ComRetryAfter5()
+    {
+        var resultado = Resultado.Falha(Erro.Indisponivel("servico-x-indisponivel", "Serviço fora."));
+
+        var http = resultado.ParaProblema(new TitulosProblema(new Dictionary<string, string> { ["servico-x-indisponivel"] = "Serviço X indisponível" }));
+
+        var comNovaTentativa = Assert.IsType<ProblemaComNovaTentativa>(http);
+        Assert.Equal(503, comNovaTentativa.StatusCode);
+        Assert.Equal("urn:bank:problema:servico-x-indisponivel", comNovaTentativa.Value!.Type);
+        Assert.Equal("Serviço X indisponível", comNovaTentativa.Value.Title);
+
+        var contexto = new Microsoft.AspNetCore.Http.DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection().AddLogging().AddProblemDetails().BuildServiceProvider(),
+        };
+        contexto.Response.Body = new MemoryStream();
+        await http.ExecuteAsync(contexto);
+
+        Assert.Equal(503, contexto.Response.StatusCode);
+        Assert.Equal("5", contexto.Response.Headers.RetryAfter.ToString());
+        Assert.StartsWith("application/problem+json", contexto.Response.ContentType, StringComparison.Ordinal);
+    }
 }
