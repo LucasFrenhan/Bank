@@ -372,7 +372,9 @@ com escolha de limite, o cartão pendente e cada motivo de recusa novo.
   local. O banco MUST validar o certificado da bandeira e MUST NOT enviar dados sem TLS ou para
   um certificado em que não confia; nesse caso o resultado é o mesmo de bandeira fora do ar.
 - **FR-032**: A credencial entre banco e bandeira e o material de TLS (chaves privadas) MUST vir
-  de configuração fora do repositório.
+  de configuração fora do repositório. Só valores de desenvolvimento, sem uso fora do ambiente
+  local e do CI, podem ficar como padrão no `docker-compose.yml`, como a chave JWT; as chaves
+  privadas de TLS nunca entram no repositório, nem as de desenvolvimento.
 
 **Entrega**
 
@@ -410,8 +412,8 @@ com escolha de limite, o cartão pendente e cada motivo de recusa novo.
 
 - **SC-001**: 100% das compras aprovadas têm uma aprovação correspondente na bandeira; nenhuma
   compra é aprovada com a bandeira fora do ar (verificado por teste com a bandeira desligada).
-- **SC-002**: Com a bandeira fora do ar ou lenta, o cliente recebe a recusa "bandeira
-  indisponível" em até 5 segundos; com a proteção contra falhas aberta, em menos de 1 segundo.
+- **SC-002**: Com a bandeira fora do ar ou lenta, o cliente recebe a recusa "serviço de
+  pagamento indisponível" em até 5 segundos; com a proteção contra falhas aberta, em menos de 1 segundo.
 - **SC-003**: Com a bandeira fora do ar, transferências, consultas e pagamento de fatura
   continuam com o mesmo resultado de antes (testes dessas funções passam com a bandeira
   desligada).
@@ -430,9 +432,9 @@ com escolha de limite, o cartão pendente e cada motivo de recusa novo.
 ## Assumptions
 
 - O serviço de bandeira é um simulador de bandeira para estudo, no mesmo repositório (por
-  exemplo `src/bandeira`). A estrutura obrigatória do repositório na constituição só prevê
-  `src/backend` e `src/frontend`; o plano avalia se o novo serviço cabe como está ou exige
-  emenda (em PR próprio, como manda a governança).
+  exemplo `src/bandeira`). A emenda 1.5.0 da constituição (issue #88, PR #89) acrescentou
+  `src/bandeira/` à estrutura obrigatória do repositório e definiu quais princípios valem para
+  ela.
 - O banco continua sendo o emissor: deriva número e CVV, confere os dados informados e guarda
   faturas, compras e juros. A bandeira identifica o cartão pelo número registrado (enviado no
   registro e nas autorizações) e nunca recebe o CVV.
