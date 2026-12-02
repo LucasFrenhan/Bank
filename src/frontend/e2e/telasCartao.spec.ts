@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { entrar, semRolagemHorizontal, semViolacoesA11y } from './apoio';
+import { encerrarSessaoDoNavegador, entrar, semRolagemHorizontal, semViolacoesA11y } from './apoio';
 import { comprar, criarPf, criarPfComCartao, criarPj, emitirCobranca, prepararFatura } from './apoioCartao';
 
 // Spec 015 US7 — telas novas de 320 a 1920 px, com axe e só pelo teclado (FR-025, SC-007).
@@ -51,7 +51,7 @@ test.describe('Telas de cartão — larguras e acessibilidade', () => {
     await page.getByRole('button', { name: 'Solicitar cartão Visa' }).click();
     await expect(page.getByText(/Escolha um limite entre/)).toBeVisible();
     await verificar(page);
-    await page.evaluate(() => sessionStorage.clear());
+    await encerrarSessaoDoNavegador(page);
 
     const cartao = await criarPfComCartao(page, 'Maria '.repeat(25).trim());
     await comprar(page, cartao, pj, 4321.09, DESCRICAO_LONGA);
@@ -87,7 +87,7 @@ test.describe('Telas de cartão — larguras e acessibilidade', () => {
     await expect(page.getByText('Cartão bloqueado por fatura vencida')).toBeVisible();
     await verificar(page);
 
-    await page.evaluate(() => sessionStorage.clear());
+    await encerrarSessaoDoNavegador(page);
     const outro = await criarPfComCartao(page, 'João Comprovante');
     const paga = await comprar(page, outro, pj, 4999.99, DESCRICAO_LONGA);
     await entrar(page, outro.pf);
