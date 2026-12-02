@@ -55,6 +55,7 @@ export async function criarPf(page: Page, nome = 'Lucas Cartão'): Promise<Conta
 export async function criarPfComCartao(page: Page, nome?: string, bandeira = '001'): Promise<CartaoPf> {
   const pf = await criarPf(page, nome);
   await chamar(page, 'post', '/cartoes', pf.token, { bandeira });
+  await esperarCartaoAtivo(page, pf);
   return { pf, dados: await chamar(page, 'get', '/cartoes/meu/dados', pf.token) };
 }
 
@@ -132,4 +133,14 @@ export function prepararFatura(email: string, situacao: keyof typeof DATAS): str
   }).trim();
   expect(saida, 'uma fatura preparada').toMatch(/^\d{4}-\d{2}$/);
   return saida;
+}
+
+/**
+ * O cartão nasce pendente e é registrado na bandeira (specs/025-bandeira-externa, R6): na hora, se ela estiver no ar,
+ * ou pela rotina do Worker. Os testes que pagam com ele esperam o estado ativo.
+ */
+export async function esperarCartaoAtivo(page: Page, pf: ContaComToken): Promise<void> {
+  await expect
+    .poll(async () => (await chamar<{ estado: string }>(page, 'get', '/cartoes/meu', pf.token)).estado, { timeout: 60_000, intervals: [500, 1000, 2000] })
+    .toBe('ativo');
 }

@@ -44,6 +44,13 @@ test.describe('Telas de cartão — larguras e acessibilidade', () => {
     await page.getByRole('button', { name: 'Solicitar cartão' }).click();
     await expect(page.getByRole('alert')).toBeVisible();
     await verificar(page);
+
+    // Limite escolhido fora da faixa: erro no campo, nas duas larguras (specs/025-bandeira-externa, R14).
+    await page.getByRole('radio', { name: 'Visa' }).check();
+    await page.getByLabel('Limite do cartão').fill('50,00');
+    await page.getByRole('button', { name: 'Solicitar cartão Visa' }).click();
+    await expect(page.getByText(/Escolha um limite entre/)).toBeVisible();
+    await verificar(page);
     await page.evaluate(() => sessionStorage.clear());
 
     const cartao = await criarPfComCartao(page, 'Maria '.repeat(25).trim());
