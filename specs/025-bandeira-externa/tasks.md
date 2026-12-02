@@ -941,20 +941,20 @@ celular (FR-035, R14).
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T107 [P] `docs/desenvolvimento.md`:
+- [X] T107 [P] `docs/desenvolvimento.md`:
   - gerar os certificados e subir a bandeira;
   - variáveis `Cartoes__Bandeira__*`, `Autenticacao__Emissores__*` e `Bandeira__ChaveImpressao`;
   - user-secrets fora do Compose;
   - rodar `dotnet test --solution src/bandeira/Bandeira.slnx`;
   - o Scalar da bandeira.
-- [ ] T108 [P] `docs/integracao-servicos-externos.md` (novo), com link em `docs/extracao-de-modulo.md`:
+- [X] T108 [P] `docs/integracao-servicos-externos.md` (novo), com link em `docs/extracao-de-modulo.md`:
   - contrato HTTP versionado com exemplos compartilhados;
   - resiliência (tempo limite, nova tentativa só idempotente, circuito);
   - reserva com confirmação pelo outbox e intervalos longos por assinatura;
   - TLS com AC própria e chave de API por emissor;
   - trace ponta a ponta;
   - o que muda ao extrair um módulo para serviço.
-- [ ] T109 [P] Conferir `contracts/` contra a implementação: o que divergiu é corrigido no código, ou
+- [X] T109 [P] Conferir `contracts/` contra a implementação: o que divergiu é corrigido no código, ou
   no contrato com justificativa no commit. `ex/` continua sendo a única fonte comum.
 - [ ] T110 Verificação final:
   - `dotnet test --solution src/backend/Bank.slnx` e `dotnet test --solution src/bandeira/Bandeira.slnx`;

@@ -347,6 +347,58 @@ Definidos em [`specs/006-transferencias`](../specs/006-transferencias/spec.md) �
   (schema `transferencias`), o do outbox em
   `src/backend/src/SharedKernel/Bank.SharedKernel.Mensageria/Persistencia/Sql/` (schema `mensageria`).
 
+### Bandeira externa (spec 025)
+
+Definida em [`specs/025-bandeira-externa`](../specs/025-bandeira-externa/spec.md) —
+[contrato HTTP](../specs/025-bandeira-externa/contracts/bandeira-api.md),
+[eventos](../specs/025-bandeira-externa/contracts/eventos-cartoes-bandeira.md) e
+[roteiro de validação](../specs/025-bandeira-externa/quickstart.md). A bandeira é um serviço separado em
+`src/bandeira/` (solução, banco e contêiner próprios) que decide as compras e é dona do limite; o Bank guarda só uma
+cópia do limite para exibir. Visão geral do padrão: [integração com serviços externos](integracao-servicos-externos.md).
+
+**Certificados** (uma vez, antes do primeiro `docker compose up`): a bandeira só aceita HTTPS, com uma AC de
+desenvolvimento gerada fora do repositório (`docker/certs/bandeira/`, no `.gitignore`). O `openssl` roda num
+contêiner; nada para instalar.
+
+```bash
+./scripts/gerar-certificados-bandeira.sh          # Linux/macOS (--force para gerar de novo)
+./scripts/gerar-certificados-bandeira.ps1         # Windows (-Force para gerar de novo)
+docker compose up -d --wait                       # sobe também bandeira e bandeira-postgres
+curl --cacert docker/certs/bandeira/ac.crt https://localhost:8443/health
+```
+
+A API e o Worker não dependem da bandeira para subir (FR-033): com ela fora do ar, o pagamento com cartão responde
+503 `servico-pagamento-indisponivel` e o resto do banco funciona.
+
+| Variável | Onde | Para quê |
+| --- | --- | --- |
+| `Cartoes__Bandeira__Url` | API e Worker | base da bandeira; só `https` (no Compose, `https://bandeira:8443`) |
+| `Cartoes__Bandeira__ChaveApi` | API e Worker | enviada em `X-Api-Key` |
+| `Cartoes__Bandeira__CertificadoAc` | API e Worker | AC contra a qual o certificado da bandeira é validado (sem ela, o repositório do sistema) |
+| `Cartoes__Bandeira__*` (tempos, circuito, intervalos) | API e Worker | resiliência e nova tentativa dos avisos; padrões em `BandeiraOptions` |
+| `Cartoes__ChaveDerivacao` | API e Worker | o Worker deriva o número para registrar os cartões pendentes |
+| `Autenticacao__Emissores__0__Codigo` e `__Chaves__0` | bandeira | emissores aceitos e as chaves de cada um |
+| `Bandeira__ChaveImpressao` | bandeira | chave do HMAC do número (≥ 32 bytes); o número nunca é gravado |
+| `ConnectionStrings__Bandeira` | bandeira | banco próprio |
+
+Os padrões de desenvolvimento ficam no `docker-compose.yml`, como a chave JWT. Fora do Compose, guarde as do Bank com
+user-secrets (a bandeira pelo SDK usa `appsettings.Development.json` e o certificado de desenvolvimento do .NET):
+
+```bash
+dotnet user-secrets set "Cartoes:Bandeira:Url" "https://localhost:8443" --project src/backend/src/Bank.Api
+dotnet user-secrets set "Cartoes:Bandeira:ChaveApi" "bank-dev-only-bandeira-api-key-change-me" --project src/backend/src/Bank.Api
+dotnet run --project src/bandeira/src/Bandeira.Api   # banco em localhost:5433
+```
+
+- **Testes da bandeira**: `dotnet test --solution src/bandeira/Bandeira.slnx` (Docker para o PostgreSQL do
+  Testcontainers). Os exemplos de contrato em `specs/025-bandeira-externa/contracts/exemplos/` rodam dos dois lados.
+- **Documentação da bandeira** (fora de `Production`): <https://localhost:8443/scalar/v1> e `/openapi/v1.json`; as
+  rotas `/v1` pedem o cabeçalho `X-Api-Key`.
+- **Telemetria**: a bandeira aparece no Aspire Dashboard como `bandeira`; um pagamento com cartão é um só trace do
+  Bank até ela.
+- **Cartões antigos**: a migration `BandeiraExterna` deixa todos os cartões pendentes; a rotina do Worker os registra
+  com o consumo e as faturas em atraso que tinham.
+
 ### Cartão de crédito, cobranças, faturas e recebíveis
 
 Definidos em [`specs/014-cartao-credito-cobrancas`](../specs/014-cartao-credito-cobrancas/spec.md) —

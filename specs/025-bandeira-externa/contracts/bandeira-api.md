@@ -169,7 +169,8 @@ vazio.
 
 ## POST /v1/cartoes/{cartaoId}/pagamentos-fatura
 
-Libera o limite pelo pagamento de uma fatura (FR-008). `Idempotency-Key` = `faturaId`.
+Libera o limite pelo pagamento de uma fatura (FR-008). `Idempotency-Key` = `faturaId`. Se forem diferentes,
+`400` com o erro no campo `Idempotency-Key`.
 
 ```json
 { "faturaId": "0193...", "valor": 800.00, "moeda": "BRL" }
@@ -183,7 +184,7 @@ Libera o limite pelo pagamento de uma fatura (FR-008). `Idempotency-Key` = `fatu
 
 ## POST /v1/cartoes/{cartaoId}/inadimplencias
 
-Marca uma fatura em atraso (FR-009). `Idempotency-Key` = `faturaId`.
+Marca uma fatura em atraso (FR-009). `Idempotency-Key` = `faturaId` (diferentes: `400`).
 
 ```json
 { "faturaId": "0193..." }
