@@ -956,7 +956,7 @@ celular (FR-035, R14).
   - o que muda ao extrair um módulo para serviço.
 - [X] T109 [P] Conferir `contracts/` contra a implementação: o que divergiu é corrigido no código, ou
   no contrato com justificativa no commit. `ex/` continua sendo a única fonte comum.
-- [ ] T110 Verificação final:
+- [X] T110 Verificação final:
   - `dotnet test --solution src/backend/Bank.slnx` e `dotnet test --solution src/bandeira/Bandeira.slnx`;
   - `cd src/frontend; npm run lint; npm run typecheck; npm test; npm run e2e`;
   - `has-pending-model-changes` limpo em Cartões, Cobranças e bandeira;
