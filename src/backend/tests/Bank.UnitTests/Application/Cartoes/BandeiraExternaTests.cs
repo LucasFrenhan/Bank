@@ -118,6 +118,13 @@ public sealed class PagamentoPelaBandeiraTests : IDisposable
     }
 
     [Fact]
+    public void Estabelecimento_CortadoNoTamanhoDoContrato()
+    {
+        Assert.Equal(new string('x', 120), PagamentosCartoes.EstabelecimentoNaBandeira(new string('x', 150)));
+        Assert.Equal("Loja", PagamentosCartoes.EstabelecimentoNaBandeira("Loja"));
+    }
+
+    [Fact]
     public void ChaveNaBandeira_UuidV5Estavel_EDiferenteEntrePagadores()
     {
         var chave = Guid.NewGuid();

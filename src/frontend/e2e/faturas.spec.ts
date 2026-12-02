@@ -40,7 +40,8 @@ test.describe('Faturas', () => {
     await expect(page.getByRole('region', { name: 'Resumo' })).toContainText(/Valor pago\s*R\$\s6,50/);
 
     expect(await saldoDe(page, cartao.pf)).toBe(3.5);
-    expect(await limiteDisponivel(page, cartao.pf)).toBe(5000);
+    // O limite volta pelo aviso cartoes.fatura-paga, entregue pelo Worker (specs/025-bandeira-externa, R7).
+    await expect.poll(() => limiteDisponivel(page, cartao.pf), { timeout: 30_000 }).toBe(5000);
     const saidas = await extratoPelaApi(page, cartao.pf, 'Saida');
     expect(saidas.itens.filter((i) => i.tipo === 'PagamentoFatura')).toHaveLength(1);
     await page.goto('/');
@@ -71,7 +72,8 @@ test.describe('Faturas', () => {
     await confirmacao.getByRole('button', { name: /^Pagar R\$\s10,50$/ }).click();
     await expect(page.getByRole('region', { name: 'Resumo' })).toContainText(/Valor pago\s*R\$\s10,50/);
     expect(await saldoDe(page, cartao.pf)).toBe(9.5);
-    expect(await limiteDisponivel(page, cartao.pf)).toBe(5000);
+    // O limite volta pelo aviso cartoes.fatura-paga, entregue pelo Worker (specs/025-bandeira-externa, R7).
+    await expect.poll(() => limiteDisponivel(page, cartao.pf), { timeout: 30_000 }).toBe(5000);
   });
 
   test('pagamento recusado por fatura vencida leva às faturas', async ({ page }) => {

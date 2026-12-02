@@ -45,5 +45,5 @@ internal sealed class IdentificadorConverter<TId>() : ValueConverter<TId, Guid>(
 internal sealed class BandeiraDbContextFactory : IDesignTimeDbContextFactory<BandeiraDbContext>
 {
     public BandeiraDbContext CreateDbContext(string[] args) =>
-        new(new DbContextOptionsBuilder<BandeiraDbContext>().UseNpgsql("Host=localhost;Database=bandeira").Options);
+        new(new DbContextOptionsBuilder<BandeiraDbContext>().UseNpgsql("Host=localhost;Database=bandeira", npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", BandeiraDbContext.Schema)).Options);
 }

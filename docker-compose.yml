@@ -154,6 +154,10 @@ services:
       Cartoes__ChaveDerivacao: ${CARTOES_CHAVE_DERIVACAO:-bank-dev-only-card-derivation-key-change-me-0123456789}
       Cartoes__LimitePadrao: ${LIMITE_CARTAO_PADRAO:-5000.00}
       Cartoes__JurosAtrasoMensalPercentual: ${JUROS_ATRASO_MENSAL:-15.00}
+      # Bandeira externa (specs/025-bandeira-externa, R5, R10, R11). Sem depends_on: o Bank sobe e funciona sem ela (FR-033).
+      Cartoes__Bandeira__Url: https://bandeira:8443
+      Cartoes__Bandeira__ChaveApi: ${BANDEIRA_CHAVE_API:-bank-dev-only-bandeira-api-key-change-me}
+      Cartoes__Bandeira__CertificadoAc: /certs/bandeira/ac.crt
       # Sessão renovável (specs/016-sessao-refresh-token): token de acesso curto, inatividade, tolerância de
       # reuso e limite absoluto. O e2e usa prazos curtos (.env.e2e.example).
       Jwt__ExpiracaoSegundos: ${JWT_EXPIRACAO_SEGUNDOS:-300}

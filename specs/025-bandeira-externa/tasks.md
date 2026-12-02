@@ -572,7 +572,7 @@ passam.
   - `wrk/Modulos/RegistroModulos.cs` ajustado se for preciso.
 
   Faz T052 passar.
-- [ ] T058 [P] [US1] `it/AvisosBandeiraTests.cs` (novo; Worker + RabbitMQ + simulada):
+- [X] T058 [P] [US1] `it/AvisosBandeiraTests.cs` (novo; Worker + RabbitMQ + simulada):
   - uma compra aprovada leva à confirmação na simulada, com a cópia atualizada;
   - reentregar a mesma mensagem não gera nova confirmação efetiva;
   - a assinatura cria uma fila de espera por intervalo distinto.
@@ -740,7 +740,7 @@ cartões ativos.
 - [X] T078 [US3] `mca/Endpoints/CartoesEndpoints.cs`: `limite` opcional na requisição de
   `POST /api/v1/cartoes` e `GET /api/v1/cartoes/limites` (sessão + policy PF, resposta
   `{ minimo, maximo, padrao, moeda }`), documentados no OpenAPI. Faz T072 e T073 passarem.
-- [ ] T079 [US3] e2e com a bandeira real: `fe/e2e/apoioCartao.ts` solicita o cartão e espera o
+- [X] T079 [US3] e2e com a bandeira real: `fe/e2e/apoioCartao.ts` solicita o cartão e espera o
   estado `ativo` antes de seguir. `cartao.spec.ts`, `pagamento.spec.ts`, `cobrancas.spec.ts`,
   `faturas.spec.ts` e `comprovante.spec.ts` verdes com `docker compose up`.
 
@@ -788,7 +788,7 @@ uma vez por fatura e com a bandeira fora do ar no momento (FR-008, FR-009, FR-02
   - `422` `liberacao-acima-do-utilizado` → exceção, com log de erro e métrica.
 - [X] T085 [P] [US4] Contrato dos eventos `cartoes.fatura-paga` v1 e `cartoes.fatura-vencida` v1 em
   `ut/Mensageria/ContratoEventosTests.cs`.
-- [ ] T086 [P] [US4] `it/AvisosBandeiraTests.cs` (cenários da US4; intervalos curtos no teste):
+- [X] T086 [P] [US4] `it/AvisosBandeiraTests.cs` (cenários da US4; intervalos curtos no teste):
   - (1) pagar a fatura de R$ 800 → limite liberado na simulada e em `GET /api/v1/cartoes/meu`;
   - (2) reentregar a mesma mensagem → limite inalterado;
   - (3) simulada fora do ar no pagamento → pagamento concluído; o aviso chega quando ela volta;
@@ -929,7 +929,7 @@ celular (FR-035, R14).
   pendente; limite da cópia. Faz T100 passar.
 - [X] T105 [US6] `fe/src/paginas/cobrancas/PagarCobranca.tsx` e `ComprovanteCartao.tsx`: mensagens
   dos motivos novos e "Tentar de novo" no `503`, com a mesma chave. Faz T101 passar.
-- [ ] T106 [US6] e2e:
+- [X] T106 [US6] e2e:
   - `fe/e2e/telasCartao.spec.ts` e `fe/e2e/responsividade.spec.ts`: solicitação com escolha de
     limite e erro de validação no campo, em desktop e 390 px;
   - o pendente e o `503` ficam nos testes de componente e na validação manual, porque exigiriam

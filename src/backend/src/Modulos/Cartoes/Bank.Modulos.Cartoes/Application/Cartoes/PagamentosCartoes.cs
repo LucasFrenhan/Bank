@@ -31,6 +31,13 @@ internal sealed partial class PagamentosCartoes(
 {
     public const string CampoTitular = "nomeTitularCartao";
 
+    /// <summary>Tamanho máximo do estabelecimento no contrato da bandeira (contracts/bandeira-api.md).</summary>
+    public const int TamanhoMaximoEstabelecimento = 120;
+
+    /// <summary>O nome do lojista pode ter até 150 caracteres; a bandeira aceita 120 (o restante é cortado).</summary>
+    public static string EstabelecimentoNaBandeira(string estabelecimento) =>
+        estabelecimento.Length <= TamanhoMaximoEstabelecimento ? estabelecimento : estabelecimento[..TamanhoMaximoEstabelecimento].TrimEnd();
+
     /// <summary>Namespace UUIDv5 das chaves de autorização enviadas à bandeira. Fixo: trocá-lo quebra a idempotência.</summary>
     public static readonly Guid NamespaceChaves = new("6c2f9a1e-4b7d-5e3c-9a8f-0d1e2c3b4a59");
 
@@ -107,7 +114,7 @@ internal sealed partial class PagamentosCartoes(
         // 4. A bandeira decide (R4). Nenhuma falha dela vira exceção nem aprovação (FR-019).
         var pedidoBandeira = new PedidoAutorizacaoBandeira(
             ChaveNaBandeira(pedido.PagadorUsuarioId, pedido.ChaveIdempotencia), numero, pedido.Dados.Validade, pedido.Valor,
-            pedido.Estabelecimento, Parcelas: 1);
+            EstabelecimentoNaBandeira(pedido.Estabelecimento), Parcelas: 1);
         switch (await bandeira.AutorizarAsync(pedidoBandeira, cancellationToken))
         {
             case CompraAprovadaNaBandeira aprovada when aprovada.CartaoBandeiraId == cartao.CartaoBandeiraId:

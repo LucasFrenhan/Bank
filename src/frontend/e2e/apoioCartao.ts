@@ -124,15 +124,21 @@ export function prepararFatura(email: string, situacao: keyof typeof DATAS): str
       inicio = ${hoje} - ${inicio}, fechamento = ${hoje} - ${fechamento}, vencimento = ${hoje} + (${vencimento}),
       total = (SELECT sum(valor) FROM cartoes.compras_cartao k WHERE k.fatura_id = cartoes.faturas.id), liberada_em = now()
       WHERE id IN (SELECT id FROM alvo);
-    SELECT to_char(competencia, 'YYYY-MM') FROM cartoes.faturas WHERE id IN (SELECT id FROM alvo);
+    SELECT to_char(f.competencia, 'YYYY-MM') || '|' || c.cartao_bandeira_id || '|' || f.id
+      FROM cartoes.faturas f JOIN cartoes.cartoes c ON c.id = f.cartao_id WHERE f.id IN (SELECT id FROM alvo);
     COMMIT;`;
   const saida = execFileSync('docker', ['compose', 'exec', '-T', 'postgres', 'sh', '-c', 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -Atq'], {
     cwd: '../..',
     input: sql,
     encoding: 'utf8',
   }).trim();
-  expect(saida, 'uma fatura preparada').toMatch(/^\d{4}-\d{2}$/);
-  return saida;
+  expect(saida, 'uma fatura preparada').toMatch(/^\d{4}-\d{2}\|[0-9a-f-]{36}\|[0-9a-f-]{36}$/);
+  const [competencia, cartaoBandeiraId, faturaId] = saida.split('|') as [string, string, string];
+  if (situacao === 'Vencida') {
+    avisarInadimplencia(cartaoBandeiraId, faturaId);
+  }
+
+  return competencia;
 }
 
 /**
@@ -143,4 +149,18 @@ export async function esperarCartaoAtivo(page: Page, pf: ContaComToken): Promise
   await expect
     .poll(async () => (await chamar<{ estado: string }>(page, 'get', '/cartoes/meu', pf.token)).estado, { timeout: 60_000, intervals: [500, 1000, 2000] })
     .toBe('ativo');
+}
+
+/**
+ * A inadimplência é da bandeira (specs/025-bandeira-externa, R7): no ambiente real, a rotina diária grava o aviso e o
+ * Worker o entrega. Aqui, com a fatura preparada por SQL, o mesmo aviso vai direto à bandeira do Compose.
+ */
+function avisarInadimplencia(cartaoBandeiraId: string, faturaId: string): void {
+  const chave = process.env.BANDEIRA_CHAVE_API ?? 'bank-dev-only-bandeira-api-key-change-me';
+  execFileSync('docker', [
+    'compose', 'exec', '-T', 'bandeira', 'curl', '-fsS', '--cacert', '/certs/ac.crt', '-X', 'POST',
+    `https://localhost:8443/v1/cartoes/${cartaoBandeiraId}/inadimplencias`,
+    '-H', `X-Api-Key: ${chave}`, '-H', `Idempotency-Key: ${faturaId}`, '-H', 'Content-Type: application/json',
+    '-d', JSON.stringify({ faturaId }),
+  ], { cwd: '../..', encoding: 'utf8' });
 }

@@ -17,11 +17,15 @@ internal static class RegistroInfraestrutura
 {
     public const string ConnectionString = "Bandeira";
 
+    /// <summary>Histórico no schema da bandeira: lido e gravado no mesmo lugar, inclusive ao reiniciar.</summary>
+    public const string HistoricoMigracoes = "__EFMigrationsHistory";
+
     public static IServiceCollection AddBandeira(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddDbContext<BandeiraDbContext>(opcoes => opcoes.UseNpgsql(
             configuration.GetConnectionString(ConnectionString)
-                ?? throw new InvalidOperationException($"ConnectionStrings:{ConnectionString} não configurada.")));
+                ?? throw new InvalidOperationException($"ConnectionStrings:{ConnectionString} não configurada."),
+            npgsql => npgsql.MigrationsHistoryTable(HistoricoMigracoes, BandeiraDbContext.Schema)));
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<MetricasBandeira>();
