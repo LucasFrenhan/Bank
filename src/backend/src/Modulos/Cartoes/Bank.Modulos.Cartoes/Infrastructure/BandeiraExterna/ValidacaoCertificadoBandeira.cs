@@ -17,7 +17,13 @@ internal static partial class ValidacaoCertificadoBandeira
         ArgumentNullException.ThrowIfNull(opcoes);
         ArgumentNullException.ThrowIfNull(logger);
         var caminho = opcoes.Value.CertificadoAc;
-        var ac = string.IsNullOrWhiteSpace(caminho) ? null : LerCertificado(caminho);
+        // Só os bytes ficam guardados: cada validação monta a própria cópia, que a cadeia pode descartar.
+        byte[]? ac = null;
+        if (!string.IsNullOrWhiteSpace(caminho))
+        {
+            using var lido = LerCertificado(caminho);
+            ac = lido.RawData;
+        }
 
         return (_, certificado, _, erros) =>
         {
@@ -35,7 +41,8 @@ internal static partial class ValidacaoCertificadoBandeira
 
             using var cadeia = new X509Chain();
             cadeia.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-            cadeia.ChainPolicy.CustomTrustStore.Add(ac);
+            using var raiz = X509CertificateLoader.LoadCertificate(ac);
+            cadeia.ChainPolicy.CustomTrustStore.Add(raiz);
             cadeia.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
             using var servidor = X509CertificateLoader.LoadCertificate(certificado.GetRawCertData());
             var valida = cadeia.Build(servidor);

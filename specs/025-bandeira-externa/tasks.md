@@ -857,7 +857,7 @@ FR-032).
 
   Na bandeira, `btst/Integracao/DadosSensiveisTests.cs`: o número completo não aparece em logs e
   spans.
-- [ ] T093 [P] [US5] `it/TlsBandeiraTests.cs` (R13, FR-031a):
+- [X] T093 [P] [US5] `it/TlsBandeiraTests.cs` (R13, FR-031a):
   - gera uma AC e um certificado de servidor com `CertificateRequest` e sobe um Kestrel mínimo do
     teste em HTTPS, que registra se recebeu corpo (o Bank não referencia a bandeira);
   - AC configurada → sucesso;
