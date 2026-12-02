@@ -964,7 +964,7 @@ celular (FR-035, R14).
   - CI verde nos jobs `build-test`, `bandeira`, `frontend` e `frontend-e2e`.
 - [X] T111 Validação manual pelo [quickstart](quickstart.md), roteiros 1 a 8, registrada como na
   spec 024 (commit `docs(spec): validação manual da spec 025`). Executada em 2026-12-02.
-- [ ] T112 Ao abrir o PR (`--assignee @me`), marcar `[x]` na issue #68 só os itens efetivamente
+- [X] T112 Ao abrir o PR (`--assignee @me`), marcar `[x]` na issue #68 só os itens efetivamente
   feitos.
 
 ---
