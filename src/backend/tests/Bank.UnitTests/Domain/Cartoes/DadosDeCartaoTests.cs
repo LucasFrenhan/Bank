@@ -121,14 +121,6 @@ public class DadosDeCartaoTests
         Assert.Equal("01/32", ValidadeCartao.DaEmissao(new DateOnly(2027, 1, 31)).ToString());
     }
 
-    [Fact]
-    public void CodigoAutorizacao_SeisCaracteresAlfanumericos()
-    {
-        var codigos = Enumerable.Range(0, 100).Select(_ => CodigoAutorizacao.Novo()).ToList();
-
-        Assert.All(codigos, c => Assert.Matches("^[A-Z0-9]{6}$", c));
-        Assert.True(codigos.Distinct().Count() > 95);
-    }
 
     [Theory]
     [InlineData("001", "Visa")]

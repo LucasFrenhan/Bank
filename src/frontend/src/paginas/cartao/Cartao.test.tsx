@@ -17,13 +17,54 @@ function comCartao(extra: object = {}) {
 }
 
 describe('Solicitar cartão', () => {
-  it('explica, oferece as bandeiras sem marcar nenhuma e sem prometer limite', async () => {
+  it('explica, oferece as bandeiras sem marcar nenhuma e o limite com a faixa da API (specs/025, R14)', async () => {
     abrir();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Peça o seu cartão de crédito' })).toBeInTheDocument();
     for (const nome of ['Visa', 'Mastercard']) expect(screen.getByRole('radio', { name: nome })).not.toBeChecked();
     expect(screen.getByText('A bandeira não pode ser trocada depois, e cada CPF pode ter só um cartão.')).toBeInTheDocument();
-    expect(screen.queryByText(/R\$/)).not.toBeInTheDocument();
+    expect(await screen.findByLabelText('Limite do cartão')).toHaveValue('5.000,00');
+    expect(screen.getByText(/De R\$\s100,00 a R\$\s5\.000,00\./)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['99,99', /Escolha um limite entre/],
+    ['5.000,01', /Escolha um limite entre/],
+    ['100,001', /2 casas/],
+  ])('limite %s: erro local no campo e nada enviado', async (texto, erro) => {
+    let enviados = 0;
+    servidor.use(http.post('*/api/v1/cartoes', () => { enviados++; return HttpResponse.json(cartaoCredito(), { status: 201 }); }));
+    const { usuario } = abrir();
+    await usuario.click(await screen.findByRole('radio', { name: 'Visa' }));
+    const campo = await screen.findByLabelText('Limite do cartão');
+    await usuario.clear(campo);
+    await usuario.type(campo, texto);
+    await usuario.click(screen.getByRole('button', { name: 'Solicitar cartão Visa' }));
+
+    expect(await screen.findByText(erro)).toBeInTheDocument();
+    expect(enviados).toBe(0);
+  });
+
+  it('erro do servidor no limite aparece no campo, e o limite escolhido vai no corpo', async () => {
+    const corpos: unknown[] = [];
+    servidor.use(
+      http.post('*/api/v1/cartoes', async ({ request }) => {
+        corpos.push(await request.json());
+        return HttpResponse.json(
+          { type: 'urn:bank:problema:validacao', status: 400, errors: { limite: ['Limite recusado pelo servidor.'] } },
+          { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+        );
+      }),
+    );
+    const { usuario } = abrir();
+    await usuario.click(await screen.findByRole('radio', { name: 'Visa' }));
+    const campo = await screen.findByLabelText('Limite do cartão');
+    await usuario.clear(campo);
+    await usuario.type(campo, '2.000,00');
+    await usuario.click(screen.getByRole('button', { name: 'Solicitar cartão Visa' }));
+
+    expect(await screen.findByText('Limite recusado pelo servidor.')).toBeInTheDocument();
+    expect(corpos).toEqual([{ bandeira: '001', limite: 2000 }]);
   });
 
   it('sem bandeira: erro no campo e nada enviado', async () => {
@@ -54,7 +95,7 @@ describe('Solicitar cartão', () => {
     expect(screen.getByText('Mastercard')).toBeInTheDocument();
     const limite = screen.getByRole('region', { name: 'Limite' });
     expect(limite).toHaveTextContent(/Limite disponívelR\$\s5\.000,00/);
-    expect(corpos).toEqual([{ bandeira: '002' }]);
+    expect(corpos).toEqual([{ bandeira: '002', limite: 5000 }]);
   });
 
   it('já existe (outra aba): informa e mostra o cartão', async () => {
@@ -91,6 +132,14 @@ describe('Solicitar cartão', () => {
 });
 
 describe('Ver o cartão', () => {
+  it('pendente de registro: avisa que não pode ser usado; limite negativo aparece formatado (specs/025, R14)', async () => {
+    comCartao({ estado: 'pendente-registro', limiteTotal: 1000, limiteDisponivel: -300 });
+    abrir();
+
+    expect(await screen.findByText('Cartão em registro na bandeira')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Limite' })).toHaveTextContent(/Limite disponível-R\$\s300,00/);
+  });
+
   it('dados ocultos, limites e fatura atual com links', async () => {
     comCartao();
     abrir();

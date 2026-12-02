@@ -1,0 +1,17 @@
+{
+  "descricao": "Id desconhecido (ou de outro emissor).",
+  "requisicao": {
+    "metodo": "GET",
+    "rota": "/v1/cartoes/0193a9f0-0000-7000-8000-000000000001",
+    "cabecalhos": {
+      "X-Api-Key": "$chave"
+    }
+  },
+  "resposta": {
+    "status": 404,
+    "corpo": {
+      "type": "urn:bandeira:problema:cartao-nao-encontrado",
+      "status": 404
+    }
+  }
+}

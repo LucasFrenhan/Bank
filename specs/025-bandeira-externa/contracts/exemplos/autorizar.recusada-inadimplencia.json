@@ -1,0 +1,55 @@
+{
+  "descricao": "Cartão com fatura em atraso: recusada por inadimplência.",
+  "preparacao": [
+    {
+      "metodo": "POST",
+      "rota": "/v1/cartoes",
+      "cabecalhos": {
+        "X-Api-Key": "$chave",
+        "Idempotency-Key": "0b5f4c1e-2d3a-4f5b-8c6d-7e8f9a0b1c2d"
+      },
+      "corpo": {
+        "numero": "4000123412341234",
+        "rede": "visa",
+        "validade": "11/31",
+        "limiteTotal": 2000.00,
+        "limiteUtilizado": 0.00,
+        "moeda": "BRL",
+        "faturasEmAtraso": [
+          "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b"
+        ]
+      }
+    }
+  ],
+  "requisicao": {
+    "metodo": "POST",
+    "rota": "/v1/autorizacoes",
+    "cabecalhos": {
+      "X-Api-Key": "$chave",
+      "Idempotency-Key": "5d1c9a7e-3b2f-4e6a-9c8d-1f2e3a4b5c6d"
+    },
+    "corpo": {
+      "numero": "4000123412341234",
+      "validade": "11/31",
+      "valor": 300.00,
+      "moeda": "BRL",
+      "estabelecimento": "Loja Exemplo",
+      "parcelas": 1
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "autorizacaoId": "$uuid",
+      "resultado": "recusada",
+      "motivo": "inadimplencia",
+      "cartaoId": "$uuid",
+      "limite": {
+        "total": 2000.00,
+        "disponivel": 2000.00,
+        "moeda": "BRL",
+        "versao": 1
+      }
+    }
+  }
+}

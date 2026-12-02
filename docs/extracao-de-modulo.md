@@ -5,6 +5,9 @@ Roteiro para tirar um módulo do monólito e rodá-lo como serviço próprio, co
 ([`specs/024-remover-nucleo-antigo`](../specs/024-remover-nucleo-antigo/spec.md), FR-022). Nenhuma
 extração foi feita: o documento mostra o caminho e o que já está pronto para ele.
 
+Para a parte síncrona (contrato HTTP, resiliência, TLS, reserva com confirmação), o primeiro serviço fora do processo
+é a bandeira de cartão: veja [integração com serviços externos](integracao-servicos-externos.md).
+
 ## 1. Objetivo e o que já está pronto
 
 Notificações é o melhor candidato: não movimenta saldo, só consome eventos e não tem rota HTTP. As

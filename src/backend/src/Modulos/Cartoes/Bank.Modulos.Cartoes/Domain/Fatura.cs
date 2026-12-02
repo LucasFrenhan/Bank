@@ -58,6 +58,12 @@ internal sealed class Fatura
 
     public Guid? ChaveIdempotencia { get; private set; }
 
+    /// <summary>Quando a rotina diária gravou o aviso <c>cartoes.fatura-vencida</c> (specs/025-bandeira-externa, R7).</summary>
+    public DateTimeOffset? InadimplenciaAvisadaEm { get; private set; }
+
+    /// <summary>Marca o aviso de inadimplência; idempotente (a primeira marca fica).</summary>
+    public void MarcarInadimplenciaAvisada(DateTimeOffset agora) => InadimplenciaAvisadaEm ??= agora;
+
     public static Fatura Abrir(CartaoId cartaoId, CompetenciaFatura competencia, DateTimeOffset agora) => new()
     {
         Id = FaturaId.Novo(agora),

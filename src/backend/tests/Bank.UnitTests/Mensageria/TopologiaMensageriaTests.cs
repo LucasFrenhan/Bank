@@ -65,4 +65,19 @@ public class TopologiaMensageriaTests
             assinaturas.Select(a => a.NomeConsumidor));
         Assert.Equal(("banco.eventos.topic", "banco.eventos.dlx"), (TopologiaMensageria.ExchangeEventos, TopologiaMensageria.ExchangeDlx));
     }
+
+    [Fact]
+    public void IntervalosDaAssinatura_SubstituemOPadrao_ESemElesValeOPadrao()
+    {
+        int[] padrao = [1000, 2000, 4000];
+        var propria = Teste with { IntervalosNovaTentativaMs = [5000, 30000, 3600000, 3600000] };
+
+        Assert.Equal(padrao, TopologiaMensageria.Intervalos(Teste, padrao));
+        Assert.Equal([5000, 30000, 3600000, 3600000], TopologiaMensageria.Intervalos(propria, padrao));
+
+        // Uma fila de espera por intervalo distinto (specs/025-bandeira-externa, R7).
+        Assert.Equal(
+            ["dominio.teste.espera.5000", "dominio.teste.espera.30000", "dominio.teste.espera.3600000"],
+            TopologiaMensageria.Intervalos(propria, padrao).Distinct().Select(i => TopologiaMensageria.FilaEspera(propria.Fila, i)));
+    }
 }

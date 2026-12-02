@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="OpenTelemetry.Exporter.InMemory" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="TngTech.ArchUnitNET" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Só a bandeira: nenhuma referência a src/backend (RN-01). -->
+    <ProjectReference Include="..\..\src\Bandeira.Api\Bandeira.Api.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Exemplos de contrato compartilhados com o Bank, sem cópia (specs/025-bandeira-externa, R13) -->
+    <None Include="../../../../specs/025-bandeira-externa/contracts/exemplos/*.json" LinkBase="Exemplos" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

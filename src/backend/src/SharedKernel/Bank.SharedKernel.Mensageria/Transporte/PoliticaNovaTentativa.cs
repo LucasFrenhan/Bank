@@ -58,6 +58,7 @@ internal static class PoliticaNovaTentativa
         return ((CabecalhosMensagem.LerInteiro(headers, Tentativas) ?? 0) + 1, reprocessamentos);
     }
 
+    /// <param name="intervalosMs">Padrão da mensageria; os da assinatura, se houver, têm prioridade (specs/025-bandeira-externa, R7).</param>
     /// <param name="erro">Exceção do processamento; nulo quando a mensagem é inválida.</param>
     /// <param name="erroLeitura">Motivo da invalidez, quando <paramref name="erro"/> é nulo.</param>
     public static DestinoFalha Decidir(
@@ -71,6 +72,7 @@ internal static class PoliticaNovaTentativa
         ArgumentNullException.ThrowIfNull(fila);
         ArgumentNullException.ThrowIfNull(intervalosMs);
 
+        intervalosMs = TopologiaMensageria.Intervalos(fila, intervalosMs);
         var (execucao, reprocessamentos) = Contar(headersOriginais);
         var headers = CopiarSemControle(headersOriginais);
         headers[Tentativas] = execucao;

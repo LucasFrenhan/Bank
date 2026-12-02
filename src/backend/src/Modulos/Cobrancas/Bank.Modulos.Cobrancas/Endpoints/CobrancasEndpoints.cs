@@ -81,7 +81,7 @@ internal static class CobrancasEndpoints
             .RequireAuthorization(politicasPagador)
             .WithName("PagarCobranca")
             .WithSummary("Paga uma cobrança com o cartão One Bank do próprio pagador (PF), com idempotência.")
-            .WithDescription("A bandeira simulada recusa com 422: cartao-nao-autorizado, cartao-bloqueado-fatura-vencida ou limite-cartao-insuficiente. A recusa mantém a cobrança pendente e não consome a chave.")
+            .WithDescription("A bandeira externa decide (specs/025-bandeira-externa). Recusas com 422: cartao-nao-autorizado, cartao-bloqueado-fatura-vencida, limite-cartao-insuficiente, cartao-pendente-registro, cartao-bloqueado ou recusada-pela-bandeira. Sem resposta da bandeira, 503 servico-pagamento-indisponivel com Retry-After: 5; repetir com a mesma chave consulta de novo. A recusa mantém a cobrança pendente e não consome a chave.")
             .ComChaveIdempotencia("UUID gerado pelo cliente; reenvios com a mesma chave devolvem o pagamento original.")
             .Produces<PagamentoResposta>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
@@ -89,7 +89,8 @@ internal static class CobrancasEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         return app;
     }

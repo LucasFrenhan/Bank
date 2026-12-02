@@ -9,6 +9,7 @@ using Bank.Modulos.Transferencias.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bank.IntegrationTests;
@@ -29,6 +30,12 @@ public class BankApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>Chave de derivação dos cartões desta fábrica (specs/014-cartao-credito-cobrancas, R1).</summary>
     public string ChaveCartoes { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
 
+    /// <summary>Bandeira simulada desta fábrica (specs/025-bandeira-externa, T037), compartilhada com o Worker do ambiente.</summary>
+    public Simulacao.BandeiraSimulada Bandeira { get; } = new();
+
+    public const string UrlBandeira = "https://bandeira.teste";
+    public const string ChaveApiBandeira = "chave-de-teste-da-bandeira-0123456789";
+
     public string ConnectionString => _connectionString
         ?? throw new InvalidOperationException("A fábrica ainda não foi inicializada.");
 
@@ -45,7 +52,15 @@ public class BankApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Bank", ConnectionString);
         builder.UseSetting("Jwt:ChaveAssinatura", ChaveJwt);
         builder.UseSetting("Cartoes:ChaveDerivacao", ChaveCartoes);
+        builder.UseSetting("Cartoes:Bandeira:Url", UrlBandeira);
+        builder.UseSetting("Cartoes:Bandeira:ChaveApi", ChaveApiBandeira);
+        builder.ConfigureTestServices(servicos => UsarBandeiraSimulada(servicos, Bandeira));
     }
+
+    /// <summary>Troca o handler primário do cliente da bandeira pela simulada (T037).</summary>
+    internal static void UsarBandeiraSimulada(IServiceCollection servicos, Simulacao.BandeiraSimulada bandeira) =>
+        servicos.AddHttpClient(Bank.Modulos.Cartoes.Infrastructure.BandeiraExterna.ClienteBandeira.NomeCliente)
+            .ConfigurePrimaryHttpMessageHandler(() => bandeira);
 
     /// <summary>Abre um contexto direto no banco desta fábrica (asserções sobre a base).</summary>
     internal MensageriaDbContext CriarContexto()

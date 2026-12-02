@@ -302,6 +302,10 @@ public class PagamentoCobrancaTests(CartoesApiFactory factory) : IClassFixture<C
         factory.Relogio.Agora = Brasilia(2028, 3, 10, 23, 59, 59);
         await ComprarAsync(client, cartao, pj, 1m);
 
+        // A inadimplência é da bandeira (specs/025-bandeira-externa, R7): o aviso da rotina diária chega pelo Worker; aqui,
+        // o efeito dele na simulada.
+        var naBandeira = factory.Bandeira.CartaoPorNumero(cartao.Numero)!;
+        naBandeira.FaturasEmAtraso.Add(Guid.NewGuid());
         factory.Relogio.Agora = Brasilia(2028, 3, 11, 0, 0, 0);
         var cobranca = await EmitirAsync(client, pj, 10m);
         using (var bloqueada = await PagarAsync(client, cartao, cobranca))
@@ -323,6 +327,8 @@ public class PagamentoCobrancaTests(CartoesApiFactory factory) : IClassFixture<C
         {
             Assert.Equal(HttpStatusCode.OK, pagamento.StatusCode);
         }
+
+        naBandeira.FaturasEmAtraso.Clear(); // efeito do aviso cartoes.fatura-paga
 
         using var aprovada = await PagarAsync(client, cartao, cobranca);
         Assert.Equal(HttpStatusCode.OK, aprovada.StatusCode);

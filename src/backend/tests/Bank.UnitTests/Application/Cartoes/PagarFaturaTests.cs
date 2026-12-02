@@ -33,6 +33,14 @@ public sealed class PagarFaturaTests : IDisposable
     private Task<Bank.SharedKernel.Resultado<DetalheFatura>> PagarAsync(UsuarioComCarteira pf, string competencia = "2026-12", Guid? chave = null) =>
         _banco.PagarFatura().ExecutarAsync(new PagarFaturaComando(pf.Id, competencia, (chave ?? Guid.NewGuid()).ToString()), Ct);
 
+    /// <summary>Valor liberado no evento cartoes.fatura-paga gravado no pagamento (specs/025-bandeira-externa, R7).</summary>
+    private decimal LiberadoNaBandeira()
+    {
+        var evento = Assert.Single(_banco.Saida.Eventos);
+        Assert.Equal("cartoes.fatura-paga", evento.Tipo);
+        return System.Text.Json.JsonDocument.Parse(evento.Payload).RootElement.GetProperty("valorLiberado").GetDecimal();
+    }
+
     [Fact]
     public async Task EmDia_DebitaLancaELiberaOLimite()
     {
@@ -41,7 +49,9 @@ public sealed class PagarFaturaTests : IDisposable
         var fatura = (await PagarAsync(pf)).Valor;
 
         Assert.Equal((SituacaoFatura.Paga, 1000m, 0, 0m, 1000m), (fatura.Situacao, fatura.Total, fatura.DiasAtraso, fatura.Juros, fatura.ValorPago));
-        Assert.Equal((4000m, 5000m), (pf.Carteira.Saldo, cartao.LimiteDisponivel));
+        Assert.Equal(4000m, pf.Carteira.Saldo);
+        Assert.Equal(1000m, LiberadoNaBandeira());
+        Assert.Equal(5000m, cartao.LimiteDisponivelInformado); // a cópia só muda com a resposta do aviso (spec 025, R8)
         Assert.Equal((TipoLancamento.PagamentoFatura, 1000m), (_banco.Lancamentos.Single().Tipo, _banco.Lancamentos.Single().Valor));
         Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.faturas.pagamentos" && m.Tags["vencida"] == "False");
     }
@@ -55,7 +65,8 @@ public sealed class PagarFaturaTests : IDisposable
         var fatura = (await PagarAsync(pf)).Valor;
 
         Assert.Equal((10, 50m, 1050m), (fatura.DiasAtraso, fatura.Juros, fatura.ValorPago));
-        Assert.Equal((3950m, 5000m), (pf.Carteira.Saldo, cartao.LimiteDisponivel));
+        Assert.Equal(3950m, pf.Carteira.Saldo);
+        Assert.Equal(1000m, LiberadoNaBandeira()); // sem os juros
         Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.faturas.pagamentos" && m.Tags["vencida"] == "True");
     }
 
@@ -65,7 +76,8 @@ public sealed class PagarFaturaTests : IDisposable
         var (pf, cartao) = ComFaturaDisponivel(saldo: 999.99m);
 
         Assert.Equal(ErrosFatura.SaldoInsuficiente, Assert.Single((await PagarAsync(pf)).Erros));
-        Assert.Equal((999.99m, 4000m), (pf.Carteira.Saldo, cartao.LimiteDisponivel));
+        Assert.Equal(999.99m, pf.Carteira.Saldo);
+        Assert.Empty(_banco.Saida.Eventos);
         Assert.Empty(_banco.Lancamentos);
         Assert.Equal(1, _banco.Desfeitas);
     }

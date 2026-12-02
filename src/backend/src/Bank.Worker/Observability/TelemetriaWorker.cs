@@ -34,11 +34,15 @@ public static class TelemetriaWorker
             .WithTracing(tracing => tracing
                 .AddSource(TelemetriaMensageria.Nome)
                 .AddSource(Bank.Modulos.Cartoes.ModuloCartoes.NomeFonteProcessamento) // rotina de cartões (specs/021-modulo-cartoes, R9)
+                .AddHttpClientInstrumentation() // chamadas à bandeira continuam o trace do outbox (specs/025-bandeira-externa, R12)
                 .AddSource(Bank.Modulos.Cobrancas.ModuloCobrancas.NomeFonteProcessamento)) // rotina de recebíveis; mesmo nome, repetido é ignorado (specs/022-modulo-cobrancas, R10)
             .WithMetrics(metricas => metricas
                 .AddMeter("System.Runtime")
                 .AddMeter(TelemetriaMensageria.Nome)
                 .AddMeter(MeterNotificacoes)
+                .AddMeter(Bank.Modulos.Cartoes.ModuloCartoes.NomeMedidor) // chamadas à bandeira (specs/025-bandeira-externa, R12)
+                .AddMeter("Polly") // circuit breaker do cliente da bandeira
+                .AddHttpClientInstrumentation()
                 .AddMeter(Bank.Modulos.Cartoes.ModuloCartoes.NomeMedidorProcessamento)
                 .AddMeter(Bank.Modulos.Cobrancas.ModuloCobrancas.NomeMedidorProcessamento)
                 .AddMeter(Bank.Modulos.Identidade.Contratos.TelemetriaIdentidade.NomeMeter)) // limpeza das sessões (spec 016)

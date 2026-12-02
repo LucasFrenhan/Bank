@@ -7,7 +7,8 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Configuracoes;
 
 /// <summary>
 /// Tabela <c>cartoes</c> (specs/014-cartao-credito-cobrancas, data-model): um por usuário, sem número nem
-/// CVV (FR-003, FR-008); o limite utilizado nunca passa do total (FR-020).
+/// CVV (FR-003, FR-008). O consumo do limite é da bandeira externa; aqui ficam o estado do registro e a cópia versionada
+/// do disponível (specs/025-bandeira-externa, R6, R8; data-model §1).
 /// </summary>
 internal sealed class CartaoConfiguracao : IEntityTypeConfiguration<Cartao>
 {
@@ -18,7 +19,11 @@ internal sealed class CartaoConfiguracao : IEntityTypeConfiguration<Cartao>
     {
         builder.ToTable("cartoes", tabela =>
         {
-            tabela.HasCheckConstraint("ck_cartoes_limite", "limite_total > 0 AND limite_utilizado BETWEEN 0 AND limite_total");
+            tabela.HasCheckConstraint("ck_cartoes_limite", "limite_total > 0");
+            tabela.HasCheckConstraint("ck_cartoes_estado", "estado IN ('PendenteRegistro', 'Ativo')");
+            tabela.HasCheckConstraint("ck_cartoes_versao_limite", "versao_limite >= 0");
+            tabela.HasCheckConstraint("ck_cartoes_registro_coerente",
+                "(estado = 'Ativo') = (registrado_em IS NOT NULL) AND (estado = 'Ativo') = (cartao_bandeira_id IS NOT NULL)");
             tabela.HasCheckConstraint("ck_cartoes_ultimos_digitos", "ultimos_digitos ~ '^[0-9]{4}$'");
             tabela.HasCheckConstraint("ck_cartoes_validade", "validade_mes BETWEEN 1 AND 12");
             tabela.HasCheckConstraint("ck_cartoes_variacao", $"variacao BETWEEN 0 AND {Cartao.MaximoVariacao}");
@@ -36,14 +41,19 @@ internal sealed class CartaoConfiguracao : IEntityTypeConfiguration<Cartao>
         builder.Property(c => c.Variacao).HasColumnName("variacao").IsRequired();
         builder.Property(c => c.ImpressaoDigital).HasColumnName("impressao_digital").HasMaxLength(44).IsRequired();
         builder.Property(c => c.LimiteTotal).HasColumnName("limite_total").HasColumnType("numeric(18,2)").IsRequired();
-        builder.Property(c => c.LimiteUtilizado).HasColumnName("limite_utilizado").HasColumnType("numeric(18,2)").IsRequired();
+        builder.Property(c => c.Estado).HasColumnName("estado").HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(c => c.LimiteDisponivelInformado).HasColumnName("limite_disponivel_informado").HasColumnType("numeric(18,2)").IsRequired();
+        builder.Property(c => c.VersaoLimite).HasColumnName("versao_limite").IsRequired();
+        builder.Property(c => c.RegistradoEm).HasColumnName("registrado_em");
+        builder.Property(c => c.CartaoBandeiraId).HasColumnName("cartao_bandeira_id");
         builder.Property(c => c.CriadoEm).HasColumnName("criado_em").IsRequired();
-        builder.Ignore(c => c.LimiteDisponivel);
         builder.Ignore(c => c.Validade);
 
         builder.HasIndex(c => c.UsuarioId).IsUnique().HasDatabaseName(IndiceUsuario);
         builder.HasIndex(c => c.ImpressaoDigital).IsUnique().HasDatabaseName(IndiceImpressaoDigital);
         builder.HasIndex(c => c.CodigoBandeira).HasDatabaseName("ix_cartoes_codigo_bandeira");
+        builder.HasIndex(c => c.CartaoBandeiraId).IsUnique().HasFilter("cartao_bandeira_id IS NOT NULL").HasDatabaseName("ux_cartoes_cartao_bandeira_id");
+        builder.HasIndex(c => c.CriadoEm).HasFilter("estado = 'PendenteRegistro'").HasDatabaseName("ix_cartoes_pendentes");
 
         builder.HasOne<Bandeira>().WithMany().HasForeignKey(c => c.CodigoBandeira)
             .HasConstraintName("fk_cartoes_bandeiras").OnDelete(DeleteBehavior.Restrict);

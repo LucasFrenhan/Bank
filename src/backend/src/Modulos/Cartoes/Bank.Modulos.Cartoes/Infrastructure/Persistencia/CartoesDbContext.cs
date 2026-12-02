@@ -28,6 +28,8 @@ internal sealed class CartoesDbContext(DbContextOptions<CartoesDbContext> option
 
     public DbSet<LancamentoFatura> LancamentosFatura => Set<LancamentoFatura>();
 
+    public DbSet<RegistroInicialBandeira> RegistrosIniciaisBandeira => Set<RegistroInicialBandeira>();
+
     /// <summary>Identificadores tipados gravados como <c>uuid</c> (issue #43).</summary>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -39,6 +41,8 @@ internal sealed class CartoesDbContext(DbContextOptions<CartoesDbContext> option
         configurationBuilder.Properties<CompraCartaoId>().HaveConversion<IdentificadorConverter<CompraCartaoId>>();
         configurationBuilder.Properties<FaturaId>().HaveConversion<IdentificadorConverter<FaturaId>>();
         configurationBuilder.Properties<LancamentoFaturaId>().HaveConversion<IdentificadorConverter<LancamentoFaturaId>>();
+        configurationBuilder.Properties<CartaoBandeiraId>().HaveConversion<IdentificadorConverter<CartaoBandeiraId>>();
+        configurationBuilder.Properties<AutorizacaoBandeiraId>().HaveConversion<IdentificadorConverter<AutorizacaoBandeiraId>>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

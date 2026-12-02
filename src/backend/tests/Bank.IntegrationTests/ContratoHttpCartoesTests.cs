@@ -28,7 +28,7 @@ public class ContratoHttpCartoesTests(BankApiFactory factory) : IClassFixture<Ba
     ];
 
     [Fact]
-    public async Task DocumentoOpenApi_RecorteDeCartoesEFaturas_IgualAoDaMain()
+    public async Task DocumentoOpenApi_RecorteDeCartoesEFaturas_CompativelComAMain()
     {
         using var client = factory.CreateClient();
         var documento = JsonNode.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative), TestContext.Current.CancellationToken))!;
@@ -41,7 +41,11 @@ public class ContratoHttpCartoesTests(BankApiFactory factory) : IClassFixture<Ba
         var esperado = JsonNode.Parse(await File.ReadAllTextAsync(
             Path.Combine(AppContext.BaseDirectory, "Contratos", "openapi-cartoes.main.json"), TestContext.Current.CancellationToken))!;
 
-        Assert.Equal(Normalizar(esperado), Normalizar(atual));
+        // Mudanças compatíveis (specs/025-bandeira-externa, FR-036): tudo o que a main publicava continua igual; campos,
+        // rotas e respostas novos são permitidos.
+        var diferencas = new List<string>();
+        ContratoCompativel.Conferir(esperado, atual, "$", diferencas);
+        Assert.True(diferencas.Count == 0, Normalizar(atual) + Environment.NewLine + string.Join(Environment.NewLine, diferencas));
     }
 
     /// <summary>Um só esquema de bandeira, compartilhado por Cartões e Cobranças (research R14).</summary>

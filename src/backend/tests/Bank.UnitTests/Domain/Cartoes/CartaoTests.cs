@@ -1,80 +1,103 @@
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cartoes.Domain;
+using Bank.Modulos.Identidade.Contratos;
 using Bank.UnitTests.Application.Cartoes;
 
 namespace Bank.UnitTests.Domain.Cartoes;
 
-/// <summary>Cartão, limite e autorizador (specs/014-cartao-credito-cobrancas, FR-004 a FR-006, FR-016).</summary>
+/// <summary>
+/// Cartão, cópia do limite e autorização decidida pela bandeira externa (specs/014-cartao-credito-cobrancas, FR-004 a
+/// FR-006; specs/025-bandeira-externa, R4, R6, R8, R9; data-model §1).
+/// </summary>
 public class CartaoTests
 {
+    private static readonly DateTimeOffset Agora = CartoesDeTeste.Agora;
+
     [Fact]
-    public void Emitir_NasceComLimiteLivreENomeEmMaiusculas()
+    public void Emitir_NascePendente_ComACopiaIgualAoTotal_EVersao0()
     {
-        var cartao = CartoesDeTeste.Cartao();
+        var cartao = CartoesDeTeste.Cartao(2000m, ativo: false);
 
         Assert.Equal(Bandeira.CodigoVisa, cartao.CodigoBandeira);
         Assert.Equal("LUCAS SILVA", cartao.NomeImpresso);
-        Assert.Equal("11/31", cartao.Validade.ToString());
-        Assert.Equal((5000.00m, 0m, 5000.00m), (cartao.LimiteTotal, cartao.LimiteUtilizado, cartao.LimiteDisponivel));
-        Assert.Equal(CartoesDeTeste.Agora, cartao.CriadoEm);
+        Assert.Equal((EstadoCartao.PendenteRegistro, 2000m, 0L), (cartao.Estado, cartao.LimiteDisponivelInformado, cartao.VersaoLimite));
+        Assert.Null(cartao.RegistradoEm);
+        Assert.Null(cartao.CartaoBandeiraId);
     }
 
     [Fact]
-    public void ConsumirLimite_EhInclusivo()
+    public void Ativar_GravaOIdDaBandeiraACopiaEORegistro_SoAPartirDePendente()
     {
-        var cartao = CartoesDeTeste.Cartao(100m);
+        var cartao = CartoesDeTeste.Cartao(2000m, ativo: false);
+        var id = CartaoBandeiraId.De(Guid.NewGuid());
 
-        Assert.True(cartao.ConsumirLimite(60m).Sucesso);
-        Assert.True(cartao.ConsumirLimite(40m).Sucesso);
-        Assert.Equal(0m, cartao.LimiteDisponivel);
+        cartao.Ativar(id, new LimiteInformado(2000m, 1700m, 1), Agora);
+
+        Assert.Equal((EstadoCartao.Ativo, id, Agora, 1700m, 1L), (cartao.Estado, cartao.CartaoBandeiraId!.Value, cartao.RegistradoEm!.Value, cartao.LimiteDisponivelInformado, cartao.VersaoLimite));
+        Assert.Throws<InvalidOperationException>(() => cartao.Ativar(id, new LimiteInformado(2000m, 2000m, 2), Agora));
     }
 
     [Fact]
-    public void ConsumirLimite_AcimaDoDisponivel_RecusaSemAlterar()
+    public void AtualizarLimite_SoComVersaoMaior_EACopiaPodeFicarNegativa()
     {
-        var cartao = CartoesDeTeste.Cartao(100m);
+        var cartao = CartoesDeTeste.Cartao(1000m);
 
-        var resultado = cartao.ConsumirLimite(100.01m);
+        Assert.False(cartao.AtualizarLimite(new LimiteInformado(1000m, 1m, 1)));
+        Assert.Equal(1000m, cartao.LimiteDisponivelInformado);
 
-        Assert.Equal(ErrosCartao.LimiteInsuficiente, Assert.Single(resultado.Erros));
-        Assert.Equal(100m, cartao.LimiteDisponivel);
+        Assert.True(cartao.AtualizarLimite(new LimiteInformado(1000m, -300m, 5)));
+        Assert.False(cartao.AtualizarLimite(new LimiteInformado(1000m, 900m, 4)));
+        Assert.Equal((-300m, 5L), (cartao.LimiteDisponivelInformado, cartao.VersaoLimite));
     }
 
     [Fact]
-    public void LiberarLimite_DevolveENuncaFicaNegativo()
-    {
-        var cartao = CartoesDeTeste.Cartao(100m);
-        cartao.ConsumirLimite(60m);
-
-        cartao.LiberarLimite(50m);
-
-        Assert.Equal(90m, cartao.LimiteDisponivel);
-        Assert.Throws<InvalidOperationException>(() => cartao.LiberarLimite(10.01m));
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public void ValoresNaoPositivos_SaoErroDeProgramacao(int valor)
+    public void Aprovar_ExigeOCodigoDaBandeira_EGravaOIdDaReservaEAOrigem()
     {
         var cartao = CartoesDeTeste.Cartao();
+        var reserva = AutorizacaoBandeiraId.De(Guid.NewGuid());
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => cartao.ConsumirLimite(valor));
-        Assert.Throws<ArgumentOutOfRangeException>(() => cartao.LiberarLimite(valor));
+        var autorizacao = AutorizacaoCartao.Aprovar(ReferenciaCobranca.De(Guid.NewGuid()), 10m, cartao, Guid.NewGuid(), reserva, "a1b2c3", Agora);
+
+        Assert.Equal(("A1B2C3", reserva, OrigemDecisao.Bandeira), (autorizacao.CodigoAutorizacao, autorizacao.AutorizacaoBandeiraId!.Value, autorizacao.OrigemDecisao));
+        Assert.Throws<ArgumentException>(() =>
+            AutorizacaoCartao.Aprovar(ReferenciaCobranca.De(Guid.NewGuid()), 10m, cartao, Guid.NewGuid(), reserva, "1234567", Agora));
     }
 
-    [Theory]
-    [InlineData(false, true, 0, 10, MotivoRecusa.CartaoNaoAutorizado)]
-    [InlineData(true, true, 0, 10, MotivoRecusa.FaturaVencida)]
-    [InlineData(true, false, 9, 10, MotivoRecusa.LimiteInsuficiente)]
-    [InlineData(true, false, 10, 10, null)]
-    public void Autorizador_DecideNaOrdemDoContrato(bool confere, bool vencida, int limite, int valor, MotivoRecusa? esperado) =>
-        Assert.Equal(esperado, AutorizadorBandeira.Decidir(confere, vencida, limite, valor));
+    [Fact]
+    public void CodigoRecusaBandeira_SoComRecusadaPelaBandeira()
+    {
+        var numero = CartoesDeTeste.Numero;
+        var pagador = UsuarioId.Novo(Agora);
 
-    [Theory]
-    [InlineData(MotivoRecusa.CartaoNaoAutorizado, "cartao-nao-autorizado")]
-    [InlineData(MotivoRecusa.FaturaVencida, "cartao-bloqueado-fatura-vencida")]
-    [InlineData(MotivoRecusa.LimiteInsuficiente, "limite-cartao-insuficiente")]
-    public void Autorizador_ErroDeCadaMotivo(MotivoRecusa motivo, string codigo) =>
-        Assert.Equal(codigo, AutorizadorBandeira.ErroDe(motivo).Codigo);
+        var desconhecida = AutorizacaoCartao.Recusar(
+            ReferenciaCobranca.De(Guid.NewGuid()), 10m, pagador, null, numero, MotivoRecusa.RecusadaPelaBandeira, Guid.NewGuid(), Agora, "codigo-novo");
+
+        Assert.Equal(("codigo-novo", OrigemDecisao.Bandeira), (desconhecida.CodigoRecusaBandeira, desconhecida.OrigemDecisao));
+        Assert.Throws<ArgumentException>(() => AutorizacaoCartao.Recusar(
+            ReferenciaCobranca.De(Guid.NewGuid()), 10m, pagador, null, numero, MotivoRecusa.LimiteInsuficiente, Guid.NewGuid(), Agora, "x"));
+        Assert.Throws<ArgumentException>(() => AutorizacaoCartao.Recusar(
+            ReferenciaCobranca.De(Guid.NewGuid()), 10m, pagador, null, numero, MotivoRecusa.RecusadaPelaBandeira, Guid.NewGuid(), Agora));
+    }
+
+    [Fact]
+    public void RegistroInicial_AbateAteZero_ENuncaFicaNegativo()
+    {
+        var registro = new RegistroInicialBandeira(CartaoId.Novo(Agora), 300m);
+
+        registro.Abater(100m);
+        Assert.Equal(200m, registro.LimiteUtilizado);
+        Assert.Throws<InvalidOperationException>(() => registro.Abater(200.01m));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new RegistroInicialBandeira(CartaoId.Novo(Agora), -0.01m));
+    }
+
+    [Fact]
+    public void Fatura_MarcarInadimplenciaAvisada_EhIdempotente()
+    {
+        var fatura = CartoesDeTeste.Fatura(CartoesDeTeste.Cartao());
+
+        fatura.MarcarInadimplenciaAvisada(Agora);
+        fatura.MarcarInadimplenciaAvisada(Agora.AddDays(1));
+
+        Assert.Equal(Agora, fatura.InadimplenciaAvisadaEm);
+    }
 }

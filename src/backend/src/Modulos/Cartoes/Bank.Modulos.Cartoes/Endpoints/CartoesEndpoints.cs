@@ -6,6 +6,7 @@ using Bank.Modulos.Identidade.Contratos;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Options;
 
 namespace Bank.Modulos.Cartoes.Endpoints;
 
@@ -21,8 +22,8 @@ internal static class CartoesEndpoints
 
         grupo.MapPost("/", SolicitarAsync)
             .WithName("SolicitarCartao")
-            .WithSummary("Solicita o cartão de crédito escolhendo a bandeira (001 Visa, 002 Mastercard).")
-            .WithDescription("Cada CPF tem no máximo um cartão e a bandeira não muda depois.")
+            .WithSummary("Solicita o cartão de crédito escolhendo a bandeira (001 Visa, 002 Mastercard) e, opcionalmente, o limite.")
+            .WithDescription("Cada CPF tem no máximo um cartão e a bandeira não muda depois. O cartão é registrado na bandeira; se ela não confirmar, volta com estado pendente-registro e é registrado depois.")
             .Produces<CartaoResposta>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -36,6 +37,13 @@ internal static class CartoesEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        grupo.MapGet("/limites", ObterLimites)
+            .WithName("ObterLimitesCartao")
+            .WithSummary("Faixa do limite do cartão (mínimo, máximo e padrão), para a tela de solicitação.")
+            .Produces<LimitesCartaoResposta>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
 
         grupo.MapGet("/meu/dados", ExibirDadosAsync)
             .WithName("ExibirDadosDoCartao")
@@ -56,10 +64,16 @@ internal static class CartoesEndpoints
             return TypedResults.Forbid();
         }
 
-        var resultado = await casoDeUso.ExecutarAsync(new SolicitarCartaoComando(usuarioId, requisicao.Bandeira), cancellationToken);
+        var resultado = await casoDeUso.ExecutarAsync(new SolicitarCartaoComando(usuarioId, requisicao.Bandeira, requisicao.Limite), cancellationToken);
         return resultado.Sucesso
             ? TypedResults.Created((string?)null, CartaoResposta.De(resultado.Valor))
             : resultado.ParaProblema();
+    }
+
+    private static Microsoft.AspNetCore.Http.HttpResults.Ok<LimitesCartaoResposta> ObterLimites(IOptionsMonitor<CartoesOptions> opcoes)
+    {
+        var configuracao = opcoes.CurrentValue;
+        return TypedResults.Ok(new LimitesCartaoResposta(configuracao.LimiteMinimo, configuracao.LimiteMaximo, configuracao.LimitePadrao, "BRL"));
     }
 
     private static async Task<IResult> ObterAsync(ClaimsPrincipal usuario, ObterMeuCartao casoDeUso, CancellationToken cancellationToken)
@@ -85,7 +99,11 @@ internal static class CartoesEndpoints
         return resultado.Sucesso ? TypedResults.Ok(DadosCartaoResposta.De(resultado.Valor)) : resultado.ParaProblema();
     }
 
-    public sealed record SolicitarCartaoRequisicao(string? Bandeira);
+    /// <param name="Limite">Opcional; sem ele, vale o limite padrão (specs/025-bandeira-externa, FR-012).</param>
+    public sealed record SolicitarCartaoRequisicao(string? Bandeira, decimal? Limite = null);
+
+    /// <summary>Faixa do limite para a tela de solicitação (specs/025-bandeira-externa, R14).</summary>
+    public sealed record LimitesCartaoResposta(decimal Minimo, decimal Maximo, decimal Padrao, string Moeda);
 
     public sealed record CartaoResposta(
         Guid CartaoId,
@@ -96,7 +114,8 @@ internal static class CartoesEndpoints
         decimal LimiteTotal,
         decimal LimiteDisponivel,
         decimal ComprasALancar,
-        DateTimeOffset CriadoEm)
+        DateTimeOffset CriadoEm,
+        string Estado)
     {
         public static CartaoResposta De(MeuCartao meuCartao)
         {
@@ -110,9 +129,10 @@ internal static class CartoesEndpoints
                 cartao.UltimosDigitos,
                 cartao.Validade.ToString(),
                 cartao.LimiteTotal,
-                cartao.LimiteDisponivel,
+                cartao.LimiteDisponivelInformado,
                 meuCartao.ComprasALancar,
-                cartao.CriadoEm);
+                cartao.CriadoEm,
+                cartao.Estado == EstadoCartao.Ativo ? "ativo" : "pendente-registro");
         }
     }
 

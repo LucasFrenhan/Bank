@@ -120,4 +120,18 @@ public class PoliticaNovaTentativaTests
 
         Assert.Equal(500, ((string)destino.Headers["x-ultimo-erro"]!).Length);
     }
+
+    [Fact]
+    public void IntervalosDaAssinatura_UsadosNaEspera_EDlqDepoisDoUltimo()
+    {
+        var assinatura = AssinaturasNotificacoes.Transferencias with { IntervalosNovaTentativaMs = [5000, 3600000, 3600000] };
+
+        var terceira = PoliticaNovaTentativa.Decidir(assinatura, Intervalos, new Dictionary<string, object?> { ["x-tentativas"] = 2 }, new TimeoutException("fora"), null, Agora);
+        var quarta = PoliticaNovaTentativa.Decidir(assinatura, Intervalos, new Dictionary<string, object?> { ["x-tentativas"] = 3 }, new TimeoutException("fora"), null, Agora);
+
+        Assert.Equal(3600000, terceira.IntervaloMs);
+        Assert.Equal("notificacoes.transferencias.espera.3600000", terceira.RoutingKey);
+        Assert.True(quarta.ParaDlq);
+        Assert.Equal(PoliticaNovaTentativa.MotivoTentativasEsgotadas, quarta.Motivo);
+    }
 }

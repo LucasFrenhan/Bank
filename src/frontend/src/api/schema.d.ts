@@ -232,8 +232,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Solicita o cartão de crédito escolhendo a bandeira (001 Visa, 002 Mastercard).
-         * @description Cada CPF tem no máximo um cartão e a bandeira não muda depois.
+         * Solicita o cartão de crédito escolhendo a bandeira (001 Visa, 002 Mastercard) e, opcionalmente, o limite.
+         * @description Cada CPF tem no máximo um cartão e a bandeira não muda depois. O cartão é registrado na bandeira; se ela não confirmar, volta com estado pendente-registro e é registrado depois.
          */
         post: operations["SolicitarCartao"];
         delete?: never;
@@ -251,6 +251,23 @@ export interface paths {
         };
         /** Cartão do usuário, com limites; sem número completo nem CVV. */
         get: operations["ObterMeuCartao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cartoes/limites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Faixa do limite do cartão (mínimo, máximo e padrão), para a tela de solicitação. */
+        get: operations["ObterLimitesCartao"];
         put?: never;
         post?: never;
         delete?: never;
@@ -438,7 +455,7 @@ export interface paths {
         put?: never;
         /**
          * Paga uma cobrança com o cartão One Bank do próprio pagador (PF), com idempotência.
-         * @description A bandeira simulada recusa com 422: cartao-nao-autorizado, cartao-bloqueado-fatura-vencida ou limite-cartao-insuficiente. A recusa mantém a cobrança pendente e não consome a chave.
+         * @description A bandeira externa decide (specs/025-bandeira-externa). Recusas com 422: cartao-nao-autorizado, cartao-bloqueado-fatura-vencida, limite-cartao-insuficiente, cartao-pendente-registro, cartao-bloqueado ou recusada-pela-bandeira. Sem resposta da bandeira, 503 servico-pagamento-indisponivel com Retry-After: 5; repetir com a mesma chave consulta de novo. A recusa mantém a cobrança pendente e não consome a chave.
          */
         post: operations["PagarCobranca"];
         delete?: never;
@@ -525,6 +542,7 @@ export interface components {
             comprasALancar: number | string;
             /** Format: date-time */
             criadoEm: string;
+            estado: string;
         };
         CobrancaResposta: {
             /** Format: uuid */
@@ -676,6 +694,15 @@ export interface components {
             /** Format: date */
             dataCompra: string;
         };
+        LimitesCartaoResposta: {
+            /** Format: double */
+            minimo: number | string;
+            /** Format: double */
+            maximo: number | string;
+            /** Format: double */
+            padrao: number | string;
+            moeda: string;
+        };
         LimitesResposta: {
             /** Format: double */
             porOperacao: null | number | string;
@@ -823,6 +850,8 @@ export interface components {
         };
         SolicitarCartaoRequisicao: {
             bandeira: null | string;
+            /** Format: double */
+            limite?: null | number | string;
         };
         TitularResposta: {
             /** Format: uuid */
@@ -1534,6 +1563,44 @@ export interface operations {
             };
         };
     };
+    ObterLimitesCartao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitesCartaoResposta"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ExibirDadosDoCartao: {
         parameters: {
             query?: never;
@@ -2127,6 +2194,15 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

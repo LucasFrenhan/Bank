@@ -37,6 +37,26 @@ internal sealed class FaturaRepositorio(CartoesDbContext contexto) : IFaturaRepo
     public Task<bool> ExisteVencidaAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken) =>
         contexto.Faturas.AnyAsync(f => f.CartaoId == cartaoId && f.LiberadaEm != null && f.PagaEm == null && f.Vencimento < hoje, cancellationToken);
 
+    public async Task<IReadOnlyList<Fatura>> ListarVencidasNaoPagasAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken) =>
+        await contexto.Faturas
+            .Where(f => f.CartaoId == cartaoId && f.LiberadaEm != null && f.PagaEm == null && f.Vencimento < hoje)
+            .OrderBy(f => f.Vencimento)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<CartaoId>> ListarCartoesComInadimplenciaAAvisarAsync(DateOnly hoje, CancellationToken cancellationToken) =>
+        await contexto.Faturas.AsNoTracking()
+            .Where(f => f.PagaEm == null && f.InadimplenciaAvisadaEm == null && f.LiberadaEm != null && f.Vencimento < hoje
+                && contexto.Cartoes.Any(c => c.Id == f.CartaoId && c.Estado == EstadoCartao.Ativo))
+            .Select(f => f.CartaoId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Fatura>> ListarInadimplenciasAAvisarAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken) =>
+        await contexto.Faturas
+            .Where(f => f.CartaoId == cartaoId && f.PagaEm == null && f.InadimplenciaAvisadaEm == null && f.LiberadaEm != null && f.Vencimento < hoje)
+            .OrderBy(f => f.Vencimento)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<CartaoId>> ListarCartoesAProcessarAsync(DateOnly hoje, CancellationToken cancellationToken) =>
         await contexto.Faturas.AsNoTracking()
             .Where(f => f.LiberadaEm == null

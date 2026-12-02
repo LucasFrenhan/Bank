@@ -89,9 +89,12 @@ public interface IPagamentosCartoes
         UsuarioId pagador, Guid chaveIdempotencia, DadosCartaoInformados dados, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Confere os dados, bloqueia o cartão (se conferem), decide pela bandeira (dados, fatura vencida, limite) e acrescenta
-    /// à unidade de trabalho de quem chama a autorização aprovada com o consumo do limite e a compra na fatura do ciclo,
-    /// ou a autorização recusada. Emite bank.cobrancas.autorizacoes. Nada é gravado antes da confirmação da unidade de
+    /// Confere os dados, recusa localmente o cartão pendente de registro, bloqueia o cartão e consulta a bandeira externa
+    /// (contrato público 1.1.0, specs/025-bandeira-externa): a chamada pode esperar até o orçamento do cliente HTTP (4,5 s
+    /// por padrão; zero com o circuito aberto) e nunca lança exceção por falha da bandeira, que vira recusa
+    /// <see cref="MotivoRecusa.ServicoPagamentoIndisponivel"/>. O código de autorização vem da bandeira. Acrescenta à
+    /// unidade de trabalho de quem chama a autorização aprovada, a compra na fatura do ciclo e o evento
+    /// <c>cartoes.compra-registrada</c>, ou a autorização recusada. Emite bank.cobrancas.autorizacoes. Nada é gravado antes da confirmação da unidade de
     /// trabalho; um pagamento aprovado repetido aparece na confirmação como duplicidade reconhecida por
     /// <see cref="RestricoesCartoes.EhPagamentoDuplicado"/>. Sem unidade de trabalho iniciada, lança
     /// <see cref="InvalidOperationException"/> (FR-006).

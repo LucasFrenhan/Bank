@@ -11,8 +11,11 @@ export function CampoValor({
   erros,
   dica,
   ref,
+  rotulo = 'Valor',
 }: {
   valor: string;
+  /** Rótulo do campo (padrão "Valor"). */
+  rotulo?: string;
   aoAlterar: (texto: string) => void;
   erros?: string[] | undefined;
   dica?: ReactNode;
@@ -25,7 +28,7 @@ export function CampoValor({
   return (
     <div className={estilos.campo}>
       <label htmlFor={id} className={estilos.rotulo}>
-        Valor
+        {rotulo}
       </label>
       <div className={[estilos.controle, estilos.controleValor].join(' ')}>
         <span className={estilos.prefixoValor} aria-hidden="true">

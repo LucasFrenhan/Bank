@@ -117,7 +117,7 @@ public static class ApiCartoes
     public static Task<HttpResponseMessage> AnteciparAsync(HttpClient client, ContaTeste lojista, Guid recebivelId, Guid? chave = null) =>
         PostAsync(client, lojista.Token, $"{Recebiveis}/{recebivelId}/antecipar", chave: chave ?? Guid.NewGuid());
 
-    private static async Task<T> NoHorarioRealAsync<T>(CartoesApiFactory factory, Func<Task<T>> acao)
+    internal static async Task<T> NoHorarioRealAsync<T>(CartoesApiFactory factory, Func<Task<T>> acao)
     {
         var ajustado = factory.Relogio.Agora;
         factory.Relogio.Agora = null;

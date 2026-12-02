@@ -85,7 +85,8 @@ public class SegurancaCartoesTests(BankApiFactory factory) : IClassFixture<BankA
         Verificar(MinhasCobrancas, "get", "200", "400", "401", "403");
         Verificar(Cobrancas + "/{cobrancaId}", "get", "200", "400", "401", "403", "404");
         Verificar(Cobrancas + "/{cobrancaId}/cancelar", "post", "200", "400", "401", "403", "404", "409");
-        VerificarChave(Verificar(Cobrancas + "/{cobrancaId}/pagar", "post", "200", "400", "401", "403", "404", "409", "422"));
+        VerificarChave(Verificar(Cobrancas + "/{cobrancaId}/pagar", "post", "200", "400", "401", "403", "404", "409", "422", "503"));
+        Verificar(Cartoes + "/limites", "get", "200", "401", "403");
         Verificar(Faturas, "get", "200", "400", "401", "403", "404");
         Verificar(Faturas + "/{competencia}", "get", "200", "400", "401", "403", "404");
         VerificarChave(Verificar(Faturas + "/{competencia}/pagar", "post", "200", "400", "401", "403", "404", "409", "422"));

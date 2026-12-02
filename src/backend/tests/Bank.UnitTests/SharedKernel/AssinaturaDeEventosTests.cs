@@ -41,4 +41,37 @@ public class AssinaturaDeEventosTests
             ("x-consumidor", "dominio.teste.fila", "teste.ocorrido", true),
             (assinatura.NomeConsumidor, assinatura.Fila, assinatura.RoutingKey, assinatura.ComFilasEspera));
     }
+
+    [Fact]
+    public void IntervalosProprios_SaoOpcionais()
+    {
+        Assert.Null(new AssinaturaDeEventos("x-consumidor", "dominio.teste.fila", "teste.ocorrido", ComFilasEspera: true).IntervalosNovaTentativaMs);
+    }
+
+    [Fact]
+    public void IntervalosProprios_PositivosECrescentes_RepeticaoPermitida()
+    {
+        var assinatura = new AssinaturaDeEventos("x-consumidor", "dominio.teste.fila", "teste.ocorrido", ComFilasEspera: true)
+        {
+            IntervalosNovaTentativaMs = [5000, 30000, 3600000, 3600000],
+        };
+
+        Assert.Equal([5000, 30000, 3600000, 3600000], assinatura.IntervalosNovaTentativaMs);
+    }
+
+    private static readonly int[] ComZero = [0, 1000];
+    private static readonly int[] Negativo = [-1];
+    private static readonly int[] Decrescente = [2000, 1000];
+
+    public static TheoryData<int[]> IntervalosInvalidos() => new(Array.Empty<int>(), ComZero, Negativo, Decrescente);
+
+    [Theory]
+    [MemberData(nameof(IntervalosInvalidos))]
+    public void IntervalosProprios_Invalidos_Lancam(int[] intervalos)
+    {
+        Assert.Throws<ArgumentException>(() => new AssinaturaDeEventos("x-consumidor", "dominio.teste.fila", "teste.ocorrido", ComFilasEspera: true)
+        {
+            IntervalosNovaTentativaMs = intervalos,
+        });
+    }
 }

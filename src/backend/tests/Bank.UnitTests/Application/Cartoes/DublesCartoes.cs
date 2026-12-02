@@ -1,6 +1,7 @@
 using Bank.Modulos.Notificacoes.Application.Abstracoes;
 using Bank.Modulos.Notificacoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Application.BandeiraExterna;
 using Bank.Modulos.Cartoes.Application.Cartoes;
 using Bank.Modulos.Cartoes.Application.Faturas;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
@@ -134,14 +135,20 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public UsuarioComCarteira CriarPj() => Criar("Cafeteria Ltda", "12ABC34501DE35", TipoConta.PessoaJuridica, 0m);
 
-    /// <summary>PF com cartão já emitido.</summary>
-    public (UsuarioComCarteira Pf, Cartao Cartao, DadosDerivados Dados) CriarPfComCartao(decimal limite = 5000m, decimal saldo = 5000m)
+    /// <summary>PF com cartão já emitido e, por padrão, registrado na bandeira falsa.</summary>
+    public (UsuarioComCarteira Pf, Cartao Cartao, DadosDerivados Dados) CriarPfComCartao(decimal limite = 5000m, decimal saldo = 5000m, bool ativo = true)
     {
         var pf = CriarPf(saldo);
         var id = CartaoId.Novo(Relogio.Agora);
         var validade = ValidadeCartao.DaEmissao(CartoesDeTeste.Hoje);
         var dados = Dados.Derivar(id, Bandeira.Visa, 0, validade);
         var cartao = Cartao.Emitir(id, pf.Id, Bandeira.Visa, pf.NomeCompleto, validade, 0, dados.Numero.UltimosDigitos, dados.ImpressaoDigital, limite, Relogio.Agora);
+        if (ativo)
+        {
+            var naBandeira = BandeiraExterna.Registrar(dados.Numero.Valor, limite);
+            cartao.Ativar(naBandeira.Id, naBandeira.Limite, Relogio.Agora);
+        }
+
         Cartoes.Add(cartao);
         return (pf, cartao, dados);
     }
@@ -173,7 +180,49 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     }
 
     /// <summary>Implementação do contrato de Cartões sobre este banco (specs/021-modulo-cartoes, research R4 a R6).</summary>
-    public PagamentosCartoes PagamentosCartoes() => new(this, this, Dados, Calendario, Relogio, MetricasCartoes);
+    public PagamentosCartoes PagamentosCartoes() =>
+        new(this, this, Dados, BandeiraExterna, Saida, Calendario, Relogio, MetricasCartoes, new LoggerCapturado<PagamentosCartoes>());
+
+    /// <summary>Bandeira externa falsa (specs/025-bandeira-externa).</summary>
+    public BandeiraFalsa BandeiraExterna { get; } = new();
+
+    /// <summary>Eventos de Cartões gravados pela saída de eventos.</summary>
+    public SaidaDeEventosFalsa Saida { get; } = new();
+
+    public List<RegistroInicialBandeira> RegistrosIniciais { get; } = [];
+
+    public RegistroNaBandeira RegistroNaBandeira() =>
+        new(this, this, Dados, BandeiraExterna, this, Calendario, Relogio, new LoggerCapturado<RegistroNaBandeira>());
+
+    public SolicitarCartao SolicitarCartao() =>
+        new(this, this, Dados, this, RegistroNaBandeira(), new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio, MetricasCartoes, new LoggerCapturado<SolicitarCartao>());
+
+    public RegistrarCartoesPendentes RegistrarCartoesPendentes() => new(this, RegistroNaBandeira());
+
+    public AvisosBandeira AvisosBandeira(LoggerCapturado<AvisosBandeira>? logger = null) =>
+        new(BandeiraExterna, this, logger ?? new LoggerCapturado<AvisosBandeira>());
+
+    public Task<Cartao?> ObterAsync(CartaoId cartaoId, CancellationToken cancellationToken) => Task.FromResult(Cartoes.Find(c => c.Id == cartaoId));
+
+    public Task<RegistroInicialBandeira?> ObterRegistroInicialAsync(CartaoId cartaoId, CancellationToken cancellationToken) =>
+        Task.FromResult(RegistrosIniciais.Find(r => r.CartaoId == cartaoId));
+
+    public void Remover(RegistroInicialBandeira registro) => _pendentes.Add(() => RegistrosIniciais.Remove(registro));
+
+    public Task<IReadOnlyList<CartaoId>> ListarPendentesAsync(int lote, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<CartaoId>>([.. Cartoes.Where(c => c.Estado == EstadoCartao.PendenteRegistro).OrderBy(c => c.CriadoEm).Take(lote).Select(c => c.Id)]);
+
+    public Task<IReadOnlyList<Fatura>> ListarVencidasNaoPagasAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Fatura>>([.. Faturas.Where(f => f.CartaoId == cartaoId && f.LiberadaEm != null && f.PagaEm == null && f.Vencimento < hoje)]);
+
+    public Task<IReadOnlyList<CartaoId>> ListarCartoesComInadimplenciaAAvisarAsync(DateOnly hoje, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<CartaoId>>([.. Faturas
+            .Where(f => f.LiberadaEm != null && f.PagaEm == null && f.InadimplenciaAvisadaEm == null && f.Vencimento < hoje
+                && Cartoes.Exists(c => c.Id == f.CartaoId && c.Estado == EstadoCartao.Ativo))
+            .Select(f => f.CartaoId).Distinct()]);
+
+    public Task<IReadOnlyList<Fatura>> ListarInadimplenciasAAvisarAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Fatura>>([.. Faturas.Where(f => f.CartaoId == cartaoId && f.LiberadaEm != null && f.PagaEm == null && f.InadimplenciaAvisadaEm == null && f.Vencimento < hoje)]);
 
     public ConsultasCartoes Bandeiras { get; } = new();
 
@@ -183,7 +232,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public ObterFatura ObterFatura() => new(this, this, new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio);
 
     public PagarFatura PagarFatura() =>
-        new(this, this, this, Movimentacao, this, ObterFatura(), new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio, MetricasCartoes, new LoggerCapturado<PagarFatura>());
+        new(this, this, this, Movimentacao, this, Saida, ObterFatura(), new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio, MetricasCartoes, new LoggerCapturado<PagarFatura>());
 
     public AnteciparRecebivel AnteciparRecebivel() =>
         new(this, this, Movimentacao, this, Calendario, Relogio, MetricasCobrancas, new LoggerCapturado<AnteciparRecebivel>());
@@ -192,7 +241,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         new(this, Movimentacao, this, Calendario, Relogio, MetricasProcessamentoRecebiveis, logger ?? new LoggerCapturado<ProcessarRecebiveisDoDia>());
 
     public ProcessarCartoesDoDia ProcessarCartoesDoDia(LoggerCapturado<ProcessarCartoesDoDia>? logger = null) =>
-        new(this, this, this, Calendario, Relogio, MetricasProcessamentoCartoes, logger ?? new LoggerCapturado<ProcessarCartoesDoDia>());
+        new(this, this, this, Saida, Calendario, Relogio, MetricasProcessamentoCartoes, logger ?? new LoggerCapturado<ProcessarCartoesDoDia>());
 
     public Task IniciarAsync(CancellationToken cancellationToken)
     {

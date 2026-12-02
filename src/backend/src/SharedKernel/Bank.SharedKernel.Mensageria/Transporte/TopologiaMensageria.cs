@@ -85,12 +85,19 @@ internal static class TopologiaMensageria
                 continue;
             }
 
-            foreach (var intervalo in intervalosMs)
+            foreach (var intervalo in Intervalos(assinatura, intervalosMs).Distinct())
             {
                 await canal.QueueDeclareAsync(FilaEspera(assinatura.Fila, intervalo), durable: true, exclusive: false, autoDelete: false,
                     ArgumentosFilaEspera(assinatura, intervalo), cancellationToken: cancellationToken);
             }
         }
+    }
+
+    /// <summary>Intervalos da assinatura (specs/025-bandeira-externa, R7) ou, sem eles, o padrão da mensageria.</summary>
+    public static IReadOnlyList<int> Intervalos(AssinaturaDeEventos assinatura, IReadOnlyList<int> padrao)
+    {
+        ArgumentNullException.ThrowIfNull(assinatura);
+        return assinatura.IntervalosNovaTentativaMs ?? padrao;
     }
 
     /// <summary>Fila sem o sufixo <c>.fila</c> (uma fila sem ele fica como está).</summary>

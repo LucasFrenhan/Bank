@@ -12,7 +12,7 @@ public class CartoesOptionsTests
     {
         var opcoes = new CartoesOptions();
 
-        Assert.Equal((5000.00m, 15.00m), (opcoes.LimitePadrao, opcoes.JurosAtrasoMensalPercentual));
+        Assert.Equal((100.00m, 5000.00m, 5000.00m, 15.00m), (opcoes.LimiteMinimo, opcoes.LimiteMaximo, opcoes.LimitePadrao, opcoes.JurosAtrasoMensalPercentual));
         Assert.True(new ValidadorCartoesOptions().Validate(null, opcoes).Succeeded);
     }
 
@@ -28,8 +28,26 @@ public class CartoesOptionsTests
     public void Validacao(string limite, string juros, bool valida) =>
         Assert.Equal(valida, new ValidadorCartoesOptions().Validate(null, new CartoesOptions
         {
+            LimiteMinimo = 0.01m,
+            LimiteMaximo = 1_000_000m,
             LimitePadrao = decimal.Parse(limite, CultureInfo.InvariantCulture),
             JurosAtrasoMensalPercentual = decimal.Parse(juros, CultureInfo.InvariantCulture),
+        }).Succeeded);
+
+    [Theory]
+    [InlineData("100", "5000", "5000", true)]
+    [InlineData("100", "5000", "100", true)]
+    [InlineData("100", "5000", "99.99", false)]
+    [InlineData("100", "5000", "5000.01", false)]
+    [InlineData("0", "5000", "100", false)]
+    [InlineData("100.001", "5000", "200", false)]
+    [InlineData("100", "5000.001", "200", false)]
+    public void Faixa_MinimoPadraoMaximo(string minimo, string maximo, string padrao, bool valida) =>
+        Assert.Equal(valida, new ValidadorCartoesOptions().Validate(null, new CartoesOptions
+        {
+            LimiteMinimo = decimal.Parse(minimo, CultureInfo.InvariantCulture),
+            LimiteMaximo = decimal.Parse(maximo, CultureInfo.InvariantCulture),
+            LimitePadrao = decimal.Parse(padrao, CultureInfo.InvariantCulture),
         }).Succeeded);
 
     [Theory]

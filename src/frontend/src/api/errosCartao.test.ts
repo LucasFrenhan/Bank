@@ -12,6 +12,9 @@ const traduzir = (codigo: string, status: number, contexto?: ContextoErro) =>
 
 describe('recusas de cartão, cobrança, fatura e recebível', () => {
   it.each([
+    ['cartao-pendente-registro', 422, 'Cartão ainda em registro', 'Seu cartão está sendo registrado na bandeira e ainda não pode ser usado. Tente de novo em alguns minutos.', { rotulo: 'Ver meu cartão', para: '/cartao' }],
+    ['cartao-bloqueado', 422, 'Cartão bloqueado', 'A bandeira bloqueou o cartão. Fale com a central de atendimento.', { rotulo: 'Ver meu cartão', para: '/cartao' }],
+    ['recusada-pela-bandeira', 422, 'Compra recusada pela bandeira', 'A bandeira não autorizou esta compra. Tente outro meio de pagamento.', { rotulo: 'Ver meu cartão', para: '/cartao' }],
     ['cartao-nao-autorizado', 422, 'Cartão não autorizado', 'Confira os dados do cartão e digite o CVV de novo.', { rotulo: 'Ver os dados do meu cartão', para: '/cartao' }],
     ['cartao-bloqueado-fatura-vencida', 422, 'Cartão bloqueado por fatura vencida', 'Pague a fatura para voltar a usar o cartão.', { rotulo: 'Ver faturas', para: '/cartao/faturas' }],
     ['limite-cartao-insuficiente', 422, 'Limite insuficiente', 'O valor passa do seu limite disponível.', { rotulo: 'Ver limite', para: '/cartao' }],
@@ -27,7 +30,17 @@ describe('recusas de cartão, cobrança, fatura e recebível', () => {
     expect(traduzir(codigo, status)).toMatchObject({ codigo, mensagem, detalhe, proximaAcao, traceId: 'abc' });
   });
 
-  it.each(['pagamento', 'fatura', 'recebivel'] as const)('idempotencia-divergente em %s pede para conferir; na transferência não muda', (contexto) => {
+  it('servico-pagamento-indisponivel oferece tentar de novo (specs/025, R14)', () => {
+    expect(traduzir('servico-pagamento-indisponivel', 503, 'pagamento')).toMatchObject({
+      mensagem: 'Serviço de pagamento indisponível',
+      detalhe: 'Não conseguimos falar com a bandeira agora. Nada foi cobrado; tente de novo em instantes.',
+      acao: 'tentar-de-novo',
+      status: 503,
+    });
+    expect(traduzir('servico-pagamento-indisponivel', 503, 'pagamento').proximaAcao).toBeUndefined();
+  });
+
+    it.each(['pagamento', 'fatura', 'recebivel'] as const)('idempotencia-divergente em %s pede para conferir; na transferência não muda', (contexto) => {
     expect(traduzir('idempotencia-divergente', 409, contexto)).toMatchObject({
       mensagem: 'Confira antes de tentar de novo',
       detalhe: 'Os dados não batem com o envio anterior.',

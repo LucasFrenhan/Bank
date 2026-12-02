@@ -15,6 +15,7 @@ internal sealed class MetricasCartoes
     private readonly Counter<long> _emitidos;
     private readonly Counter<long> _autorizacoes;
     private readonly Counter<long> _faturasPagas;
+    private readonly Histogram<double> _duracaoBandeira;
 
     public MetricasCartoes(IMeterFactory meterFactory)
     {
@@ -24,6 +25,8 @@ internal sealed class MetricasCartoes
         _emitidos = meter.CreateCounter<long>("bank.cartoes.emitidos", "{cartao}", "Cartões emitidos, por bandeira.");
         _autorizacoes = meter.CreateCounter<long>("bank.cobrancas.autorizacoes", "{autorizacao}", "Decisões da bandeira, por resultado e bandeira.");
         _faturasPagas = meter.CreateCounter<long>("bank.faturas.pagamentos", "{fatura}", "Faturas pagas, em dia ou vencidas.");
+        _duracaoBandeira = meter.CreateHistogram<double>(
+            "bank.cartoes.bandeira.duracao", "s", "Duração das chamadas à bandeira externa, por operação e resultado (specs/025-bandeira-externa, R12).");
     }
 
     public void RegistrarEmitido(string codigoBandeira) => _emitidos.Add(1, Tag("bandeira", codigoBandeira));
@@ -32,9 +35,14 @@ internal sealed class MetricasCartoes
     {
         ArgumentNullException.ThrowIfNull(autorizacao);
 
-        var resultado = autorizacao.Motivo is { } motivo ? AutorizadorBandeira.ErroDe(motivo).Codigo : "aprovada";
+        var resultado = autorizacao.Motivo is { } motivo ? Contratos.ErrosCartoes.De(motivo).Codigo : "aprovada";
         _autorizacoes.Add(1, Tag("resultado", resultado), Tag("bandeira", autorizacao.CodigoBandeira ?? "nenhuma"));
     }
+
+    /// <param name="operacao"><c>registrar</c>, <c>autorizar</c>, <c>confirmar</c>, <c>pagamento_fatura</c> ou <c>inadimplencia</c>.</param>
+    /// <param name="resultado"><c>sucesso</c>, <c>recusa</c> ou <c>indisponivel</c>.</param>
+    public void RegistrarChamadaBandeira(string operacao, string resultado, TimeSpan duracao) =>
+        _duracaoBandeira.Record(duracao.TotalSeconds, Tag("operacao", operacao), Tag("resultado", resultado));
 
     public void RegistrarFaturaPaga(bool vencida) => _faturasPagas.Add(1, Tag("vencida", vencida));
 

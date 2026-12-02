@@ -30,6 +30,7 @@ export type Limites = Esquemas['LimitesResposta'];
 export type DirecaoExtrato = 'Entrada' | 'Saida';
 // Cartão, cobranças, faturas e recebíveis (specs/014 e specs/015-frontend-cartao-credito; contrato 1.1.0).
 export type CartaoCredito = Esquemas['CartaoResposta'];
+export type LimitesCartao = Esquemas['LimitesCartaoResposta'];
 export type DadosCartao = Esquemas['DadosCartaoResposta'];
 export type Cobranca = Esquemas['CobrancaResposta'];
 export type PaginaCobrancas = Esquemas['PaginaCobrancasResposta'];
@@ -256,11 +257,15 @@ export const api = {
 
   /* ---------- Cartão (PF) ---------- */
 
-  solicitarCartao: (bandeira: string) =>
-    chamar<CartaoCredito>(() => cliente.POST('/api/v1/cartoes', { body: { bandeira } }), {
+  /** Limite opcional: sem ele, vale o padrão da API (specs/025-bandeira-externa, FR-012). */
+  solicitarCartao: (bandeira: string, limite?: number) =>
+    chamar<CartaoCredito>(() => cliente.POST('/api/v1/cartoes', { body: limite === undefined ? { bandeira } : { bandeira, limite } }), {
       contexto: 'cartao',
       esperados: ['cartao-ja-existente'],
     }),
+
+  /** Faixa do limite para a solicitação (specs/025-bandeira-externa, R14). */
+  obterLimitesCartao: () => chamar<LimitesCartao>(() => cliente.GET('/api/v1/cartoes/limites'), { contexto: 'cartao' }),
 
   /** PF sem cartão: 404 `cartao-nao-encontrado`, que faz parte do fluxo. */
   obterMeuCartao: () =>

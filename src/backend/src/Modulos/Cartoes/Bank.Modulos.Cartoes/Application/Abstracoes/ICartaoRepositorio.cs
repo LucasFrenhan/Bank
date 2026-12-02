@@ -23,6 +23,9 @@ internal interface ICartaoRepositorio
     /// <summary>Cartão do usuário, só para leitura.</summary>
     Task<Cartao?> ObterDoUsuarioAsync(UsuarioId usuarioId, CancellationToken cancellationToken);
 
+    /// <summary>Cartão pelo id, só para leitura.</summary>
+    Task<Cartao?> ObterAsync(CartaoId cartaoId, CancellationToken cancellationToken);
+
     /// <summary>Bloqueia o cartão; exige transação.</summary>
     Task<Cartao?> BloquearAsync(CartaoId cartaoId, CancellationToken cancellationToken);
 
@@ -39,4 +42,12 @@ internal interface ICartaoRepositorio
 
     /// <summary>Total das compras autorizadas ainda não lançadas em fatura (FR-007).</summary>
     Task<decimal> SomarComprasALancarAsync(CartaoId cartaoId, CancellationToken cancellationToken);
+
+    /// <summary>Consumo guardado para o primeiro registro de um cartão antigo, rastreado (specs/025-bandeira-externa, FR-015).</summary>
+    Task<RegistroInicialBandeira?> ObterRegistroInicialAsync(CartaoId cartaoId, CancellationToken cancellationToken);
+
+    void Remover(RegistroInicialBandeira registro);
+
+    /// <summary>Cartões pendentes de registro na bandeira, os mais antigos primeiro (R6).</summary>
+    Task<IReadOnlyList<CartaoId>> ListarPendentesAsync(int lote, CancellationToken cancellationToken);
 }
