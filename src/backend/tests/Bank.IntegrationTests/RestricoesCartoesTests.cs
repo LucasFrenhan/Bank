@@ -61,11 +61,14 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
     {
         await PrepararAsync();
         await using var contexto = factory.CriarContexto();
+        // Desfeito no fim: o banco é da classe, e a recusa gravada mudaria os outros casos (ck_cobrancas_recusa_coerente).
+        await using var transacao = await contexto.Database.BeginTransactionAsync(Ct);
 
         var linhas = await contexto.Database.ExecuteSqlRawAsync(
             "UPDATE cobrancas.cobrancas SET ultima_recusa_motivo = {0}, ultima_recusa_em = now()", [motivo], Ct);
 
         Assert.True(linhas > 0);
+        await transacao.RollbackAsync(Ct);
     }
 
     [Theory]

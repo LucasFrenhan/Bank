@@ -11,6 +11,8 @@ on:
       - docker/**
       - src/backend/**
       - src/frontend/**
+      - src/bandeira/**
+      - scripts/gerar-certificados-bandeira.sh
       - global.json
       - .github/workflows/infra-local.yml
   push:
@@ -21,6 +23,8 @@ on:
       - docker/**
       - src/backend/**
       - src/frontend/**
+      - src/bandeira/**
+      - scripts/gerar-certificados-bandeira.sh
       - global.json
       - .github/workflows/infra-local.yml
 
@@ -42,6 +46,9 @@ jobs:
 
       - name: Validar docker-compose.yml
         run: docker compose config -q
+
+      - name: Certificados da bandeira (AC de desenvolvimento, specs/025-bandeira-externa, R10)
+        run: ./scripts/gerar-certificados-bandeira.sh
 
       - name: Subir ambiente e aguardar healthchecks
         run: docker compose up -d --wait --wait-timeout 120
