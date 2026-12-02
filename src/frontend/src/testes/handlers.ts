@@ -168,6 +168,7 @@ export function cartaoCredito(extra: object = {}) {
     limiteDisponivel: 4700.1,
     comprasALancar: 299.9,
     criadoEm: '2026-11-24T12:00:00Z',
+    estado: 'ativo',
     ...extra,
   };
 }
@@ -295,6 +296,8 @@ export const handlersPadrao = [
   extratoDe([ITEM_ABERTURA]),
   // Sem cartão por padrão: o início e as telas da PF ficam como antes da specs/015.
   http.get('*/api/v1/cartoes/meu', () => problema('cartao-nao-encontrado', 404)),
+  // Faixa do limite da solicitação (specs/025-bandeira-externa, R14).
+  http.get('*/api/v1/cartoes/limites', () => HttpResponse.json({ minimo: 100, maximo: 5000, padrao: 5000, moeda: 'BRL' })),
   http.get('*/api/v1/faturas', () => problema('cartao-nao-encontrado', 404)),
   // Depois do extrato: a rota literal /extrato tem precedência, como na API (spec 008).
   consultaDe({ [ID_TRANSFERENCIA]: comprovante() }),

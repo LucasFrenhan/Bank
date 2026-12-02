@@ -41,7 +41,16 @@ export function PagarCobranca({ consulta }: { consulta: CobrancaPronta }) {
   );
 }
 
-const RECUSAS = new Set(['cartao-nao-autorizado', 'cartao-bloqueado-fatura-vencida', 'limite-cartao-insuficiente']);
+// Recusas da bandeira: o CVV é digitado de novo (specs/025-bandeira-externa acrescenta os três últimos). O 503 não entra: a
+// nova tentativa reenvia os mesmos dados com a mesma chave.
+const RECUSAS = new Set([
+  'cartao-nao-autorizado',
+  'cartao-bloqueado-fatura-vencida',
+  'limite-cartao-insuficiente',
+  'cartao-pendente-registro',
+  'cartao-bloqueado',
+  'recusada-pela-bandeira',
+]);
 
 const MASCARAS: Partial<Record<CampoCartao, (texto: string) => string>> = {
   numero: mascararNumero,

@@ -908,15 +908,15 @@ celular (FR-035, R14).
   - `cartao-bloqueado` (422);
   - `recusada-pela-bandeira` (422);
   - `servico-pagamento-indisponivel` (503), com a ação "Tentar de novo".
-- [ ] T099 [P] [US6] `fe/src/paginas/cartao/SolicitarCartao.test.tsx` (novo):
+- [X] T099 [P] [US6] `fe/src/paginas/cartao/SolicitarCartao.test.tsx` (novo):
   - a faixa vem de `GET /api/v1/cartoes/limites` e o padrão vem preenchido;
   - validação local de mínimo, máximo e centavos;
   - o erro do servidor aparece no campo `limite`;
   - o `limite` vai no corpo.
-- [ ] T100 [P] [US6] `fe/src/paginas/cartao/Cartao.test.tsx`: `estado = "pendente-registro"` mostra o
+- [X] T100 [P] [US6] `fe/src/paginas/cartao/Cartao.test.tsx`: `estado = "pendente-registro"` mostra o
   aviso de que o cartão está sendo registrado e não pode ser usado; o limite disponível negativo
   aparece formatado.
-- [ ] T101 [P] [US6] `fe/src/paginas/cobrancas/PagarCobranca.test.tsx`: cada motivo novo mostra a
+- [X] T101 [P] [US6] `fe/src/paginas/cobrancas/PagarCobranca.test.tsx`: cada motivo novo mostra a
   sua mensagem; no `503`, "Tentar de novo" reenvia com a mesma `Idempotency-Key`.
 
 ### Implementação da US6
@@ -927,7 +927,7 @@ celular (FR-035, R14).
   e a validação local; o servidor continua sendo a fonte da regra. Faz T099 passar.
 - [X] T104 [US6] `fe/src/paginas/cartao/Cartao.tsx` (e `Cartao.module.css`): aviso de cartão
   pendente; limite da cópia. Faz T100 passar.
-- [ ] T105 [US6] `fe/src/paginas/cobrancas/PagarCobranca.tsx` e `ComprovanteCartao.tsx`: mensagens
+- [X] T105 [US6] `fe/src/paginas/cobrancas/PagarCobranca.tsx` e `ComprovanteCartao.tsx`: mensagens
   dos motivos novos e "Tentar de novo" no `503`, com a mesma chave. Faz T101 passar.
 - [ ] T106 [US6] e2e:
   - `fe/e2e/telasCartao.spec.ts` e `fe/e2e/responsividade.spec.ts`: solicitação com escolha de

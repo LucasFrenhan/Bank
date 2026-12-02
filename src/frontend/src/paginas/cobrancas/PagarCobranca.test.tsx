@@ -210,6 +210,35 @@ describe('Pagar cobrança', () => {
     expect(estado.envios.map((e) => e.chave)).toEqual([estado.envios[0]!.chave, estado.envios[0]!.chave]);
   });
 
+  it('503 da bandeira: mantém o CVV, só "Tentar de novo", que reenvia com a mesma chave (specs/025, R14)', async () => {
+    const estado = api([() => problema('servico-pagamento-indisponivel', 503)]);
+    const { usuario } = abrir();
+    await preencher(usuario);
+    await usuario.click(botaoPagar());
+    const alerta = await screen.findByRole('alert');
+    expect(alerta).toHaveTextContent('Serviço de pagamento indisponível');
+    expect(screen.getByLabelText('CVV')).toHaveValue('123');
+    expect(within(alerta).getAllByRole('button')).toHaveLength(1);
+    await usuario.click(within(alerta).getByRole('button', { name: 'Tentar de novo' }));
+
+    await screen.findByRole('heading', { name: 'Pagamento aprovado' });
+    expect(estado.envios.map((e) => e.chave)).toEqual([estado.envios[0]!.chave, estado.envios[0]!.chave]);
+  });
+
+  it.each([
+    ['cartao-pendente-registro', 'Cartão ainda em registro'],
+    ['cartao-bloqueado', 'Cartão bloqueado'],
+    ['recusada-pela-bandeira', 'Compra recusada pela bandeira'],
+  ])('recusa %s: mensagem própria e o CVV de novo (specs/025, R9)', async (codigo, mensagem) => {
+    api([() => problema(codigo, 422)]);
+    const { usuario } = abrir();
+    await preencher(usuario);
+    await usuario.click(botaoPagar());
+
+    expect(await screen.findByText(mensagem)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('CVV')).toHaveValue(''));
+  });
+
   it('recarregar mantém a chave e descarta os dados do cartão', async () => {
     const estado = api([() => HttpResponse.error()]);
     const primeira = abrir();
