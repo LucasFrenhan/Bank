@@ -38,6 +38,11 @@ Esperado: `bandeira` e `bandeira-postgres` saudáveis, além dos serviços de an
 responde em HTTPS. O Scalar da bandeira abre em `https://localhost:8443/scalar/v1` (aceitar o aviso
 do navegador, que não confia na AC de desenvolvimento).
 
+Se a `api` ficar unhealthy com "o banco precisa estar vazio ou na main imediatamente anterior à
+spec 024", o volume `bank_postgres-data` é de uma versão mais antiga que isso (ex.: anterior à
+extração de Notificações). A conversão só aceita um passo; recrie o banco local:
+`docker compose down; docker volume rm bank_postgres-data` (resultado da T111).
+
 ## 3. Registro com limite escolhido (US3)
 
 1. Criar uma conta PF e solicitar cartão Visa com limite de R$ 2.000,00 pela tela.
