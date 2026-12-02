@@ -838,18 +838,18 @@ FR-032).
 
 ### Testes da US5
 
-- [ ] T090 [P] [US5] `it/RastreamentoBandeiraTests.cs`: a requisição recebida pela simulada num
+- [X] T090 [P] [US5] `it/RastreamentoBandeiraTests.cs`: a requisição recebida pela simulada num
   pagamento com cartão tem `traceparent` com o trace id da requisição do pagamento. Num aviso, a
   chamada do Worker continua o trace que veio pelo outbox. Na bandeira, `btst/Integracao/RastreamentoTests.cs`:
   o span do servidor é filho do `traceparent` recebido.
-- [ ] T091 [P] [US5] `it/MetricasBandeiraTests.cs` (como `it/MetricasCobrancasTests.cs`):
+- [X] T091 [P] [US5] `it/MetricasBandeiraTests.cs` (como `it/MetricasCobrancasTests.cs`):
   - `bank.cartoes.bandeira.duracao` com `operacao` e `resultado`;
   - `bank.cobrancas.autorizacoes` com o código `servico-pagamento-indisponivel`;
   - eventos do circuit breaker no medidor `Polly`.
 
   Na bandeira, `btst/Integracao/MetricasTests.cs`: `bandeira.autorizacoes`,
   `bandeira.reservas.expiradas`, `bandeira.confirmacoes.tardias` e `bandeira.avisos`.
-- [ ] T092 [P] [US5] `it/DadosSensiveisBandeiraTests.cs` (como `it/DadosSensiveisTelemetriaTests.cs`,
+- [X] T092 [P] [US5] `it/DadosSensiveisBandeiraTests.cs` (como `it/DadosSensiveisTelemetriaTests.cs`,
   SC-008):
   - fluxo de solicitar, pagar aprovado, recusado e indisponível, mais um aviso;
   - captura logs, spans e métricas da API e do Worker;

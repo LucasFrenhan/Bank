@@ -25,6 +25,7 @@ public sealed class TlsBandeiraTests : IAsyncLifetime
     private readonly string _pasta = Path.Combine(Path.GetTempPath(), $"tls-bandeira-{Guid.NewGuid():N}");
     private readonly List<WebApplication> _servidores = [];
     private int _corposRecebidos;
+    private string? _traceparent;
 
     public ValueTask InitializeAsync()
     {
@@ -79,6 +80,7 @@ public sealed class TlsBandeiraTests : IAsyncLifetime
         var app = builder.Build();
         app.MapPost("/v1/autorizacoes", async (HttpRequest requisicao) =>
         {
+            _traceparent = requisicao.Headers["traceparent"].ToString();
             using var leitor = new StreamReader(requisicao.Body);
             if ((await leitor.ReadToEndAsync()).Length > 0)
             {
@@ -130,6 +132,22 @@ public sealed class TlsBandeiraTests : IAsyncLifetime
         // O servidor de teste responde 500: a conexão TLS passou e o corpo chegou.
         Assert.Equal("http-500", Assert.IsType<BandeiraIndisponivel>(resposta).Causa);
         Assert.Equal(1, _corposRecebidos);
+    }
+
+    /// <summary>O cliente real continua o trace de quem chama (specs/025-bandeira-externa, FR-029, SC-007; T090).</summary>
+    [Fact]
+    public async Task Chamada_LevaOTraceparentDeQuemChama()
+    {
+        using var ac = CriarAc("AC do teste");
+        var certificado = CriarServidor(ac, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
+        var url = await SubirAsync(certificado);
+        var (bandeira, _, provedor) = Cliente(url, SalvarAc(ac));
+        await using var _ = provedor;
+        using var atividade = new System.Diagnostics.Activity("pagamento de cobrança").SetIdFormat(System.Diagnostics.ActivityIdFormat.W3C).Start();
+
+        await bandeira.AutorizarAsync(Pedido(), Ct);
+
+        Assert.Contains(atividade.TraceId.ToString(), _traceparent, StringComparison.Ordinal);
     }
 
     [Fact]
