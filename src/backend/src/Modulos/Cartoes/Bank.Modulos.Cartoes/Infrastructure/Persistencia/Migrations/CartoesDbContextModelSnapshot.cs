@@ -80,11 +80,21 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("pagador_usuario_id");
 
+                    b.Property<short>("Parcelas")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("parcelas");
+
                     b.Property<string>("Resultado")
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)")
                         .HasColumnName("resultado");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
 
                     b.Property<string>("UltimosDigitos")
                         .IsRequired()
@@ -319,6 +329,22 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("fatura_id");
 
+                    b.Property<decimal>("JurosPercentual")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("juros_percentual");
+
+                    b.Property<short>("Parcelas")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("parcelas");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total");
+
                     b.Property<decimal>("Valor")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("valor");
@@ -342,6 +368,8 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
 
                     b.ToTable("compras_cartao", "cartoes", t =>
                         {
+                            t.HasCheckConstraint("ck_compras_cartao_parcelas", "parcelas BETWEEN 1 AND 24 AND total >= valor AND juros_percentual >= 0");
+
                             t.HasCheckConstraint("ck_compras_cartao_valor_positivo", "valor > 0");
                         });
                 });
@@ -392,6 +420,12 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paga_em");
 
+                    b.Property<short>("Sequencia")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("sequencia");
+
                     b.Property<decimal?>("TaxaJurosMensal")
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("taxa_juros_mensal");
@@ -413,7 +447,7 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
 
                     b.HasIndex("Fechamento")
                         .HasDatabaseName("ix_faturas_nao_liberadas")
-                        .HasFilter("liberada_em IS NULL");
+                        .HasFilter("liberada_em IS NULL AND paga_em IS NULL");
 
                     b.HasIndex("Vencimento")
                         .HasDatabaseName("ix_faturas_inadimplencia_a_avisar")
@@ -426,17 +460,24 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
 
                     b.HasIndex("CartaoId", "Competencia")
                         .IsUnique()
-                        .HasDatabaseName("ux_faturas_cartao_competencia");
+                        .HasDatabaseName("ux_faturas_nao_paga_por_competencia")
+                        .HasFilter("paga_em IS NULL");
 
                     b.HasIndex("CartaoId", "Vencimento")
                         .HasDatabaseName("ix_faturas_em_aberto")
                         .HasFilter("liberada_em IS NOT NULL AND paga_em IS NULL");
 
+                    b.HasIndex("CartaoId", "Competencia", "Sequencia")
+                        .IsUnique()
+                        .HasDatabaseName("ux_faturas_cartao_competencia_sequencia");
+
                     b.ToTable("faturas", "cartoes", t =>
                         {
                             t.HasCheckConstraint("ck_faturas_datas", "inicio < fechamento AND fechamento < vencimento AND EXTRACT(DAY FROM competencia) = 1");
 
-                            t.HasCheckConstraint("ck_faturas_pagamento_coerente", "num_nonnulls(paga_em, taxa_juros_mensal, dias_atraso, juros, valor_pago, chave_idempotencia) IN (0, 6) AND (paga_em IS NULL OR (liberada_em IS NOT NULL AND dias_atraso >= 0 AND juros >= 0 AND valor_pago = total + juros))");
+                            t.HasCheckConstraint("ck_faturas_pagamento_coerente", "num_nonnulls(paga_em, taxa_juros_mensal, dias_atraso, juros, valor_pago, chave_idempotencia) IN (0, 6) AND (paga_em IS NULL OR ((liberada_em IS NOT NULL OR (dias_atraso = 0 AND juros = 0)) AND dias_atraso >= 0 AND juros >= 0 AND valor_pago = total + juros))");
+
+                            t.HasCheckConstraint("ck_faturas_sequencia", "sequencia >= 1");
 
                             t.HasCheckConstraint("ck_faturas_total", "total >= 0");
                         });
@@ -476,6 +517,18 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("lancado_em");
 
+                    b.Property<short>("NumeroParcela")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("numero_parcela");
+
+                    b.Property<short>("QuantidadeParcelas")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("quantidade_parcelas");
+
                     b.Property<decimal>("Valor")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("valor");
@@ -483,15 +536,17 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                     b.HasKey("Id")
                         .HasName("pk_lancamentos_fatura");
 
-                    b.HasIndex("CompraId")
-                        .IsUnique()
-                        .HasDatabaseName("ux_lancamentos_fatura_compra_id");
-
                     b.HasIndex("FaturaId")
                         .HasDatabaseName("ix_lancamentos_fatura_fatura_id");
 
+                    b.HasIndex("CompraId", "NumeroParcela")
+                        .IsUnique()
+                        .HasDatabaseName("ux_lancamentos_fatura_compra_parcela");
+
                     b.ToTable("lancamentos_fatura", "cartoes", t =>
                         {
+                            t.HasCheckConstraint("ck_lancamentos_fatura_parcela", "numero_parcela BETWEEN 1 AND quantidade_parcelas AND quantidade_parcelas <= 24");
+
                             t.HasCheckConstraint("ck_lancamentos_fatura_valor_positivo", "valor > 0");
                         });
                 });

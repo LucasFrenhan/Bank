@@ -4,7 +4,7 @@ import { comprar, criarPfComCartao, criarPj, emitirCobranca, faturasDe, limiteDi
 
 // Spec 015 US4 e US5 — consultar e pagar faturas. Datas preparadas por SQL (research R13).
 test.describe('Faturas', () => {
-  test('aberta do ciclo, sem a compra de hoje e sem aviso no início', async ({ page }) => {
+  test('aberta do ciclo, já com a compra de hoje e sem aviso no início', async ({ page }) => {
     const pj = await criarPj(page);
     const cartao = await criarPfComCartao(page);
     await comprar(page, cartao, pj);
@@ -13,8 +13,10 @@ test.describe('Faturas', () => {
 
     await page.goto('/cartao/faturas');
     await page.getByRole('region', { name: 'Lista de faturas' }).getByRole('link').first().click();
-    await expect(page.getByText('Nenhum lançamento ainda.')).toBeVisible();
+    // Lançada na aprovação (specs/026-parcelamento-compras, R1); a aberta com valor pode ser adiantada.
+    await expect(page.getByRole('region', { name: 'Lançamentos' })).toContainText('Cafeteria Grão Ltda');
     await expect(page.getByRole('button', { name: 'Pagar fatura' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Adiantar pagamento' })).toBeEnabled();
     await page.goto('/cartao/faturas/2020-01');
     await expect(page.getByText('Fatura não encontrada')).toBeVisible();
   });

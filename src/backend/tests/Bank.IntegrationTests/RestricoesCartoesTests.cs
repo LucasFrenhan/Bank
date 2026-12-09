@@ -108,11 +108,13 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
     public static TheoryData<string, string> Duplicados() => new()
     {
         { "INSERT INTO cartoes.cartoes (id, usuario_id, codigo_bandeira, nome_impresso, ultimos_digitos, validade_ano, validade_mes, variacao, impressao_digital, limite_total, criado_em, estado, limite_disponivel_informado, versao_limite) SELECT gen_random_uuid(), usuario_id, codigo_bandeira, nome_impresso, ultimos_digitos, validade_ano, validade_mes, variacao, 'outra', limite_total, criado_em, 'PendenteRegistro', limite_total, 0 FROM cartoes.cartoes LIMIT 1", "ux_cartoes_usuario_id" },
-        { "INSERT INTO cartoes.lancamentos_fatura SELECT gen_random_uuid(), fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em FROM cartoes.lancamentos_fatura LIMIT 1", "ux_lancamentos_fatura_compra_id" },
-        { "INSERT INTO cartoes.faturas (id, cartao_id, competencia, inicio, fechamento, vencimento, total) SELECT gen_random_uuid(), cartao_id, competencia, inicio, fechamento, vencimento, 0 FROM cartoes.faturas LIMIT 1", "ux_faturas_cartao_competencia" },
+        { "INSERT INTO cartoes.lancamentos_fatura SELECT gen_random_uuid(), fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em FROM cartoes.lancamentos_fatura LIMIT 1", "ux_lancamentos_fatura_compra_parcela" },
+        { "INSERT INTO cartoes.faturas (id, cartao_id, competencia, inicio, fechamento, vencimento, total) SELECT gen_random_uuid(), cartao_id, competencia, inicio, fechamento, vencimento, 0 FROM cartoes.faturas LIMIT 1", "ux_faturas_cartao_competencia_sequencia" },
+        // Spec 026 (R4, FR-019): uma segunda fatura não paga na competência, mesmo com outra sequência.
+        { "INSERT INTO cartoes.faturas (id, cartao_id, competencia, sequencia, inicio, fechamento, vencimento, total) SELECT gen_random_uuid(), cartao_id, competencia, 2, inicio, fechamento, vencimento, 0 FROM cartoes.faturas LIMIT 1", "ux_faturas_nao_paga_por_competencia" },
         { "INSERT INTO cobrancas.cobrancas (id, lojista_usuario_id, carteira_destino_id, valor, descricao, status, criado_em, codigo) SELECT gen_random_uuid(), lojista_usuario_id, carteira_destino_id, 1, 'x', 'Pendente', now(), codigo FROM cobrancas.cobrancas LIMIT 1", "ux_cobrancas_codigo" },
         { "INSERT INTO cobrancas.recebiveis SELECT gen_random_uuid(), cobranca_id, lojista_usuario_id, carteira_id, valor_bruto, taxa, valor_liquido, data_prevista, situacao, criado_em, recebido_em, chave_idempotencia FROM cobrancas.recebiveis LIMIT 1", "ux_recebiveis_cobranca_id" },
-        { "INSERT INTO cartoes.autorizacoes_cartao (id, cobranca_id, pagador_usuario_id, cartao_id, codigo_bandeira, ultimos_digitos, valor, resultado, motivo, codigo_autorizacao, chave_idempotencia, criado_em, autorizacao_bandeira_id, origem_decisao) SELECT gen_random_uuid(), cobranca_id, pagador_usuario_id, cartao_id, codigo_bandeira, ultimos_digitos, valor, resultado, motivo, codigo_autorizacao, gen_random_uuid(), criado_em, autorizacao_bandeira_id, origem_decisao FROM cartoes.autorizacoes_cartao LIMIT 1", "ux_autorizacoes_cartao_cobranca_aprovada" },
+        { "INSERT INTO cartoes.autorizacoes_cartao (id, cobranca_id, pagador_usuario_id, cartao_id, codigo_bandeira, ultimos_digitos, valor, total, resultado, motivo, codigo_autorizacao, chave_idempotencia, criado_em, autorizacao_bandeira_id, origem_decisao) SELECT gen_random_uuid(), cobranca_id, pagador_usuario_id, cartao_id, codigo_bandeira, ultimos_digitos, valor, total, resultado, motivo, codigo_autorizacao, gen_random_uuid(), criado_em, autorizacao_bandeira_id, origem_decisao FROM cartoes.autorizacoes_cartao LIMIT 1", "ux_autorizacoes_cartao_cobranca_aprovada" },
         { "INSERT INTO contas.lancamentos (id, carteira_id, tipo, direcao, valor, tipo_origem, origem_id, criado_em) SELECT gen_random_uuid(), carteira_id, 'LiquidacaoRecebivel', 'Entrada', 1, 'Recebivel', id, now() FROM cobrancas.recebiveis CROSS JOIN generate_series(1, 2)", "ux_lancamentos_origem" },
         { "INSERT INTO contas.lancamentos (id, carteira_id, tipo, direcao, valor, criado_em) SELECT gen_random_uuid(), carteira_id, 'LiquidacaoRecebivel', 'Entrada', 1, now() FROM cobrancas.recebiveis LIMIT 1", "ck_lancamentos_origem" },
         { "INSERT INTO contas.lancamentos (id, carteira_id, tipo, direcao, valor, tipo_origem, origem_id, criado_em) SELECT gen_random_uuid(), carteira_id, 'PagamentoFatura', 'Saida', 1, 'Recebivel', id, now() FROM cobrancas.recebiveis LIMIT 1", "ck_lancamentos_origem" },
@@ -128,6 +130,27 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
         var erro = await Assert.ThrowsAsync<PostgresException>(() => contexto.Database.ExecuteSqlRawAsync(comando, Ct));
 
         Assert.Equal(restricao, erro.ConstraintName);
+    }
+
+    /// <summary>Com a fatura paga (adiantada), a competência aceita a sequência seguinte (specs/026-parcelamento-compras, R4).</summary>
+    [Fact]
+    public async Task FaturaPaga_PermiteOutraNaoPagaNaCompetencia()
+    {
+        await PrepararAsync();
+        await using var contexto = factory.CriarContexto();
+        await using var transacao = await contexto.Database.BeginTransactionAsync(Ct); // desfeita no fim: o estado é compartilhado
+
+        await contexto.Database.ExecuteSqlRawAsync(
+            """
+            UPDATE cartoes.faturas SET paga_em = now(), taxa_juros_mensal = 15, dias_atraso = 0, juros = 0, valor_pago = total, chave_idempotencia = gen_random_uuid()
+            WHERE id = (SELECT id FROM cartoes.faturas LIMIT 1);
+            INSERT INTO cartoes.faturas (id, cartao_id, competencia, sequencia, inicio, fechamento, vencimento, total)
+            SELECT gen_random_uuid(), cartao_id, competencia, 2, inicio, fechamento, vencimento, 0 FROM cartoes.faturas WHERE paga_em IS NOT NULL LIMIT 1;
+            """, Ct);
+
+        var erro = await Assert.ThrowsAsync<PostgresException>(() => contexto.Database.ExecuteSqlRawAsync(
+            "INSERT INTO cartoes.faturas (id, cartao_id, competencia, sequencia, inicio, fechamento, vencimento, total) SELECT gen_random_uuid(), cartao_id, competencia, 3, inicio, fechamento, vencimento, 0 FROM cartoes.faturas LIMIT 1", Ct));
+        Assert.Equal("ux_faturas_nao_paga_por_competencia", erro.ConstraintName);
     }
 
     [Fact]
@@ -160,16 +183,16 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
         var cartao = Cartao.Emitir(CartaoId.Novo(agora), Bank.Modulos.Identidade.Contratos.UsuarioId.De(pf.UsuarioId), Bandeira.Visa, "Lucas Silva", ValidadeCartao.DaEmissao(hoje), 0, "7899", "impressao", 5000m, agora);
         cartoes.RegistrosIniciaisBandeira.Add(new RegistroInicialBandeira(cartao.Id, 0m));
         var cobranca = Cobranca.Emitir(Bank.Modulos.Identidade.Contratos.UsuarioId.De(pj.UsuarioId), Bank.Modulos.Contas.Contratos.CarteiraId.De(pj.CarteiraId), ValorMonetario.Criar(100m).Valor, "Café", CodigoCobranca.Novo(), agora);
-        var fatura = Fatura.Abrir(cartao.Id, CompetenciaFatura.De(hoje), agora);
+        var fatura = Fatura.Abrir(cartao.Id, CompetenciaFatura.De(hoje), 1, agora);
         // Parte de Cartões e parte de Cobranças do pagamento aprovado (specs/021-modulo-cartoes, research R7).
         var referencia = ReferenciaCobranca.De(cobranca.Id.Valor);
-        var autorizacao = AutorizacaoCartao.Aprovar(referencia, cobranca.Valor, cartao, Guid.NewGuid(), AutorizacaoBandeiraId.De(Guid.NewGuid()), "A1B2C3", agora);
-        var compra = CompraCartao.De(autorizacao, referencia, cobranca.Descricao, cobranca.Valor, fatura, "Loja", hoje, agora);
-        var decisao = new DecisaoBandeira(ResultadoDecisao.Aprovada, null, autorizacao.CodigoBandeira, autorizacao.UltimosDigitos, autorizacao.CodigoAutorizacao, cartao.Id.Valor, hoje, agora);
+        var autorizacao = AutorizacaoCartao.Aprovar(referencia, PlanoParcelamento.AVista(cobranca.Valor), cartao, Guid.NewGuid(), AutorizacaoBandeiraId.De(Guid.NewGuid()), "A1B2C3", agora);
+        var compra = CompraCartao.De(autorizacao, referencia, cobranca.Descricao, PlanoParcelamento.AVista(cobranca.Valor), fatura, "Loja", hoje, agora);
+        var decisao = new DecisaoBandeira(ResultadoDecisao.Aprovada, null, autorizacao.CodigoBandeira, autorizacao.UltimosDigitos, autorizacao.CodigoAutorizacao, cartao.Id.Valor, hoje, agora, 1, cobranca.Valor);
         var execucao = PagamentoCobranca.Executar(cobranca, cartao.UsuarioId, decisao, "Loja").Valor;
         contexto.AddRange(cobranca, execucao.Recebivel);
         await contexto.SaveChangesAsync(Ct);
-        cartoes.AddRange(cartao, fatura, autorizacao, compra, fatura.Lancar(compra, agora));
+        cartoes.AddRange(cartao, fatura, autorizacao, compra, fatura.Lancar(compra, 1, compra.Valor, agora));
         await cartoes.SaveChangesAsync(Ct);
         Assert.Equal(SituacaoRecebivel.Pendente, execucao.Recebivel.Situacao);
     }

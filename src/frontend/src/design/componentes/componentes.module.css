@@ -133,6 +133,17 @@
   resize: vertical;
 }
 
+.selecao {
+  padding-right: var(--espaco-3);
+  text-overflow: ellipsis;
+}
+
+.selecao:disabled {
+  color: var(--cor-texto);
+  background: var(--cor-fundo);
+  opacity: 1;
+}
+
 .entradaComAcao {
   padding-right: 56px;
 }

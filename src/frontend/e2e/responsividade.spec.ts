@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { criarContaPelaApi, encerrarSessaoDoNavegador, entrar, semRolagemHorizontal, semViolacoesA11y } from './apoio';
+import { comprar, criarPfComCartao, criarPj, emitirCobranca } from './apoioCartao';
 
 // US5 — larguras de 320 a 1920 px sem rolagem horizontal e alvos ≥ 44 px (SC-002, SC-006).
 const LARGURAS = [320, 390, 768, 1440, 1920];
@@ -141,4 +142,42 @@ async function alvosDeToqueAdequados(page: import('@playwright/test').Page) {
       .map(({ el, r }) => `${el.tagName} "${(el.textContent ?? '').trim().slice(0, 30)}" ${Math.round(r.width)}x${Math.round(r.height)}`),
   );
   expect(pequenos).toEqual([]);
+}
+
+// Spec 026 US5 — pagamento com parcelas e fatura com parcelas e adiantamento, de 320 a 1920 px (FR-023, SC-007).
+test.describe('Responsividade e acessibilidade — parcelamento', () => {
+  test.skip(({ isMobile }) => isMobile, 'executado só no projeto desktop');
+  test.setTimeout(120_000);
+
+  test('pagamento com parcelas, comprovante, faturas por período e fatura com parcela', async ({ page }) => {
+    const pj = await criarPj(page, 'Cafeteria '.repeat(15).trim().slice(0, 150));
+    const cartao = await criarPfComCartao(page);
+    await comprar(page, cartao, pj, 1000, 'Notebook', 14);
+    const { codigo } = await emitirCobranca(page, pj, 300, 'Cadeira');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await entrar(page, cartao.pf);
+
+    await page.goto(`/c/${codigo}`);
+    await expect(page.getByLabel('Parcelas').locator('option')).toHaveCount(10);
+    await page.getByLabel('Parcelas').selectOption('3');
+    await todasAsLarguras(page);
+
+    await page.goto('/cartao/faturas');
+    await expect(page.getByRole('region', { name: 'Próximas faturas' })).toBeVisible();
+    await todasAsLarguras(page);
+
+    await page.getByRole('region', { name: 'Fatura atual' }).getByRole('link').click();
+    await expect(page.getByRole('button', { name: 'Adiantar pagamento' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Lançamentos' })).toContainText('Parcela 1 de 14');
+    await todasAsLarguras(page);
+  });
+});
+
+async function todasAsLarguras(page: Page): Promise<void> {
+  for (const largura of LARGURAS) {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await semRolagemHorizontal(page);
+    await semViolacoesA11y(page);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
 }

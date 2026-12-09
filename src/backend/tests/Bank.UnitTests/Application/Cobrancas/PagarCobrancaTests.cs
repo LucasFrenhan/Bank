@@ -29,11 +29,11 @@ public sealed class PagarCobrancaTests : IDisposable
 
     public void Dispose() => _banco.Dispose();
 
-    private static PagarCobrancaComando Comando(UsuarioId pagador, Cobranca cobranca, Guid? chave = null, string cvv = "123") =>
-        new(pagador, cobranca.Id.ToString(), (chave ?? Guid.NewGuid()).ToString(), "LUCAS", Numero, "11/31", cvv);
+    private static PagarCobrancaComando Comando(UsuarioId pagador, Cobranca cobranca, Guid? chave = null, string cvv = "123", int? parcelas = null) =>
+        new(pagador, cobranca.Id.ToString(), (chave ?? Guid.NewGuid()).ToString(), "LUCAS", Numero, "11/31", cvv, parcelas);
 
     private Task<Resultado<CobrancaPagaComCartao>> PagarAsync(PagarCobrancaComando comando) =>
-        new PagarCobranca(_banco, _cartoes, _banco, _banco, _logger).ExecutarAsync(comando, Ct);
+        new PagarCobranca(_banco, _banco, _cartoes, _banco, _banco, _logger).ExecutarAsync(comando, Ct);
 
     [Fact]
     public async Task Aprovado_GravaRecebivelEEvento_ENaoMexeEmSaldo()
@@ -53,6 +53,61 @@ public sealed class PagarCobrancaTests : IDisposable
 
         var pedido = Assert.Single(_cartoes.Pedidos);
         Assert.Equal((cobranca.Id.Valor, 299.90m, "Café", "Cafeteria Ltda"), (pedido.Cobranca.Valor, pedido.Valor, pedido.Descricao, pedido.Estabelecimento));
+    }
+
+    /// <summary>US1 (specs/026-parcelamento-compras): a quantidade vai no pedido e volta com o total.</summary>
+    [Fact]
+    public async Task Parcelado_RepassaAsParcelasEDevolveOTotal()
+    {
+        var pj = _banco.CriarPj();
+        var cobranca = _banco.CriarCobranca(pj, 1000.00m);
+
+        var resultado = (await PagarAsync(Comando(_banco.CriarPf().Id, cobranca, parcelas: 14))).Valor;
+
+        Assert.Equal(14, Assert.Single(_cartoes.Pedidos).Parcelas);
+        Assert.Equal((1000.00m, 14, 1040.00m), (resultado.Pagamento.Valor, resultado.Pagamento.Parcelas, resultado.Pagamento.Total));
+        Assert.Equal(1000.00m, Assert.Single(_banco.Recebiveis).ValorBruto); // o lojista recebe o valor da cobrança
+    }
+
+    [Fact]
+    public async Task SemParcelas_AVista()
+    {
+        var cobranca = _banco.CriarCobranca(_banco.CriarPj());
+
+        var resultado = (await PagarAsync(Comando(_banco.CriarPf().Id, cobranca))).Valor;
+
+        Assert.Equal((1, 299.90m), (Assert.Single(_cartoes.Pedidos).Parcelas, resultado.Pagamento.Total));
+    }
+
+    /// <summary>FR-005: o erro de parcelas vem junto com os do cartão, sem chamar a bandeira.</summary>
+    [Fact]
+    public async Task ParcelasInvalidas_AcumulaComOsDadosDoCartao_SemAutorizar()
+    {
+        var cobranca = _banco.CriarCobranca(_banco.CriarPj(), 50m);
+        _cartoes.ErrosDeValidacao.Add(Erro.Validacao("cvv", "CVV inválido."));
+
+        var resultado = await PagarAsync(Comando(_banco.CriarPf().Id, cobranca, parcelas: 2));
+
+        Assert.Equal(["cvv", "parcelas"], resultado.Erros.Select(e => e.Campo));
+        Assert.Empty(_cartoes.Pedidos);
+        Assert.Equal(StatusCobranca.Pendente, cobranca.Status);
+    }
+
+    [Fact]
+    public async Task Repeticao_ComOutraQuantidade_Divergente()
+    {
+        var cobranca = _banco.CriarCobranca(_banco.CriarPj(), 300.00m);
+        var pf = _banco.CriarPf();
+        var chave = Guid.NewGuid();
+        await PagarAsync(Comando(pf.Id, cobranca, chave, parcelas: 3));
+
+        var mesma = await PagarAsync(Comando(pf.Id, cobranca, chave, parcelas: 3));
+        var outra = await PagarAsync(Comando(pf.Id, cobranca, chave, parcelas: 2));
+
+        Assert.True(mesma.Valor.Replay);
+        Assert.Equal((3, 300.00m), (mesma.Valor.Pagamento.Parcelas, mesma.Valor.Pagamento.Total));
+        Assert.Equal(ErrosIdempotencia.Divergente, Assert.Single(outra.Erros));
+        Assert.Single(_cartoes.Pedidos);
     }
 
     [Fact]
@@ -199,15 +254,22 @@ internal sealed class PagamentosCartoesFalsos : IPagamentosCartoes
     public bool Falhar { get; set; }
 
     public static DecisaoBandeira Recusa(MotivoRecusa motivo, DateTimeOffset em) =>
-        new(ResultadoDecisao.Recusada, motivo, "001", "7899", null, null, CartoesDeTeste.Hoje, em);
+        new(ResultadoDecisao.Recusada, motivo, "001", "7899", null, null, CartoesDeTeste.Hoje, em, 1, 299.90m);
 
     public static PagamentoAprovadoCartao Aprovado(Cobranca cobranca, Guid chave) =>
-        new(ReferenciaCobranca.De(cobranca.Id.Valor), cobranca.Valor, "001", "7899", "ABC" + chave.ToString("N")[..3].ToUpperInvariant(), "Cafeteria Ltda", CartoesDeTeste.Agora, true);
+        new(ReferenciaCobranca.De(cobranca.Id.Valor), cobranca.Valor, "001", "7899", "ABC" + chave.ToString("N")[..3].ToUpperInvariant(), "Cafeteria Ltda", CartoesDeTeste.Agora, true, 1, cobranca.Valor);
 
     public Resultado<DadosCartaoInformados> ValidarDados(string? nomeTitular, string? numero, string? validade, string? cvv) =>
         ErrosDeValidacao.Count > 0
             ? Resultado.Falha<DadosCartaoInformados>(ErrosDeValidacao)
             : Resultado.Ok(new DadosCartaoInformados(numero ?? string.Empty, validade ?? string.Empty, cvv ?? string.Empty));
+
+    /// <summary>A regra real do Domain de Cartões (specs/026-parcelamento-compras, R3).</summary>
+    public Resultado<int> ValidarParcelas(decimal valor, int? parcelas)
+    {
+        var plano = Bank.Modulos.Cartoes.Domain.PlanoParcelamento.Criar(valor, parcelas ?? 1);
+        return plano.Sucesso ? Resultado.Ok(plano.Valor.Parcelas) : Resultado.Falha<int>(plano.Erros);
+    }
 
     public Task<PagamentoAprovadoCartao?> ObterAprovadoPorChaveAsync(UsuarioId pagador, Guid chaveIdempotencia, DadosCartaoInformados dados, CancellationToken cancellationToken) =>
         Task.FromResult(Aprovados.TryGetValue(chaveIdempotencia, out var aprovado) ? aprovado with { DadosConferem = dados.Cvv != "999" } : null);
@@ -221,13 +283,14 @@ internal sealed class PagamentosCartoesFalsos : IPagamentosCartoes
         }
 
         Pedidos.Add(pedido);
+        var plano = Bank.Modulos.Cartoes.Domain.PlanoParcelamento.Criar(pedido.Valor, pedido.Parcelas).Valor;
         var decisao = Proxima ?? new DecisaoBandeira(
-            ResultadoDecisao.Aprovada, null, "001", "7899", "ABC123", Guid.NewGuid(), CartoesDeTeste.Hoje, CartoesDeTeste.Agora);
+            ResultadoDecisao.Aprovada, null, "001", "7899", "ABC123", Guid.NewGuid(), CartoesDeTeste.Hoje, CartoesDeTeste.Agora, plano.Parcelas, plano.Total);
         Proxima = null;
         if (decisao.Resultado == ResultadoDecisao.Aprovada && RegistrarAprovados)
         {
             Aprovados[pedido.ChaveIdempotencia] = new PagamentoAprovadoCartao(
-                pedido.Cobranca, pedido.Valor, decisao.CodigoBandeira!, decisao.UltimosDigitos, decisao.CodigoAutorizacao!, pedido.Estabelecimento, decisao.Em, true);
+                pedido.Cobranca, pedido.Valor, decisao.CodigoBandeira!, decisao.UltimosDigitos, decisao.CodigoAutorizacao!, pedido.Estabelecimento, decisao.Em, true, plano.Parcelas, plano.Total);
         }
 
         return Task.FromResult(decisao);

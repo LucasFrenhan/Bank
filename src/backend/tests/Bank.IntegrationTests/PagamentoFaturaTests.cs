@@ -110,7 +110,7 @@ public class PagamentoFaturaTests(CartoesApiFactory factory) : IClassFixture<Car
     }
 
     [Fact]
-    public async Task AbertaFechadaOuPaga_409_EInexistente_404()
+    public async Task FechadaSemValorOuPaga_409_EInexistente_404()
     {
         using var client = factory.CreateClient();
         var pj = await CriarLojistaAsync(factory, client);
@@ -118,7 +118,7 @@ public class PagamentoFaturaTests(CartoesApiFactory factory) : IClassFixture<Car
         factory.Relogio.Agora = Brasilia(2030, 3, 5, 10);
         await ComprarAsync(client, cartao, pj, 10m);
 
-        await AssertNaoDisponivelAsync("2030-03"); // aberta
+        // A aberta com valor pode ser adiantada (specs/026-parcelamento-compras): ver AdiantamentoFaturaTests.
         factory.Relogio.Agora = Brasilia(2030, 3, 8, 0, 0, 0);
         await AssertNaoDisponivelAsync("2030-03"); // fechada
         await AssertNaoDisponivelAsync("2030-04"); // ciclo atual sem compras

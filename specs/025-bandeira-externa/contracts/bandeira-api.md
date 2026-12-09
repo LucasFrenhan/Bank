@@ -110,6 +110,11 @@ Requisição:
 }
 ```
 
+> **Nota (specs/026-parcelamento-compras, R8):** o FR-023 desta spec (o Bank sempre envia 1 parcela)
+> foi substituído pela spec 026. O Bank envia `parcelas` de 1 a 24 e, em `valor`, o total com os
+> juros do parcelamento, que é o que a bandeira reserva no limite. O contrato da bandeira não muda:
+> `parcelas >= 1` já era aceito (exemplo `autorizar.aprovada-parcelada.json`).
+
 Resposta `200` (aprovada):
 
 ```json

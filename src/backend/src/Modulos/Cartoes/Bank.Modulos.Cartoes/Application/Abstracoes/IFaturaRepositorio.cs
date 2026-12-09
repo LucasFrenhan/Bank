@@ -2,7 +2,10 @@ using Bank.Modulos.Cartoes.Domain;
 
 namespace Bank.Modulos.Cartoes.Application.Abstracoes;
 
-/// <summary>Fatura ainda não liberada e as compras que faltam lançar nela.</summary>
+/// <summary>Fatura não liberada nem paga e as compras legadas (aprovadas antes da spec 026) que faltam lançar nela.</summary>
+/// <summary>Competência e sequência da fatura paga com uma chave de idempotência (specs/026-parcelamento-compras).</summary>
+internal sealed record FaturaPagaPorChave(CompetenciaFatura Competencia, short Sequencia);
+
 internal sealed record FaturaAProcessar(Fatura Fatura, IReadOnlyList<CompraCartao> ComprasALancar);
 
 /// <summary>
@@ -11,18 +14,21 @@ internal sealed record FaturaAProcessar(Fatura Fatura, IReadOnlyList<CompraCarta
 /// </summary>
 internal interface IFaturaRepositorio
 {
-    /// <summary>Fatura da competência; abre uma nova se ainda não existir.</summary>
-    Task<Fatura> ObterOuAbrirAsync(CartaoId cartaoId, CompetenciaFatura competencia, DateTimeOffset agora, CancellationToken cancellationToken);
+    /// <summary>
+    /// Fatura não paga da competência; se não houver, abre a sequência seguinte à maior existente (specs/026-parcelamento-compras,
+    /// FR-018 a FR-020; research R4).
+    /// </summary>
+    Task<Fatura> ObterOuAbrirNaoPagaAsync(CartaoId cartaoId, CompetenciaFatura competencia, DateTimeOffset agora, CancellationToken cancellationToken);
 
-    Task<Fatura?> ObterAsync(CartaoId cartaoId, CompetenciaFatura competencia, CancellationToken cancellationToken);
+    Task<Fatura?> ObterAsync(CartaoId cartaoId, CompetenciaFatura competencia, short sequencia, CancellationToken cancellationToken);
 
-    /// <summary>Competência da fatura paga com a chave, se houver.</summary>
-    Task<CompetenciaFatura?> ObterCompetenciaPorChaveAsync(CartaoId cartaoId, Guid chaveIdempotencia, CancellationToken cancellationToken);
+    /// <summary>Competência e sequência da fatura paga com a chave, se houver.</summary>
+    Task<FaturaPagaPorChave?> ObterPagaPorChaveAsync(CartaoId cartaoId, Guid chaveIdempotencia, CancellationToken cancellationToken);
 
     /// <summary>Há fatura liberada, não paga e vencida antes de hoje (FR-016).</summary>
     Task<bool> ExisteVencidaAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken);
 
-    /// <summary>Cartões com compra de dia anterior a lançar ou fatura fechada a liberar (FR-022).</summary>
+    /// <summary>Cartões com compra legada de dia anterior a lançar ou fatura fechada não paga a liberar (FR-022).</summary>
     Task<IReadOnlyList<CartaoId>> ListarCartoesAProcessarAsync(DateOnly hoje, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<FaturaAProcessar>> ListarNaoLiberadasAsync(CartaoId cartaoId, CancellationToken cancellationToken);

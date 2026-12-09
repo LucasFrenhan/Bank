@@ -13,7 +13,7 @@ import { MeterProvider, PeriodicExportingMetricReader } from '@opentelemetry/sdk
 import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
 import { WebTracerProvider } from '@opentelemetry/sdk-trace-web';
 import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
-import { apenasCaminho, atributosFalhaApi, NOME_SERVICO, urlBaseOtlp, type AmbienteTelemetria } from './config';
+import { apenasCaminho, atributosFalhaApi, urlSemConsulta, NOME_SERVICO, urlBaseOtlp, type AmbienteTelemetria } from './config';
 import { definirTelemetria } from './ponte';
 
 /**
@@ -42,6 +42,7 @@ export function iniciarTelemetria(ambiente: AmbienteTelemetria): void {
         applyCustomAttributesOnSpan: (span, requisicao) => {
           const url = typeof requisicao === 'object' && 'url' in requisicao ? String(requisicao.url) : '';
           span.setAttribute('url.path', apenasCaminho(url));
+          span.setAttribute('url.full', urlSemConsulta(url));
         },
       }),
     ],

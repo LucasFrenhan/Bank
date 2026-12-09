@@ -207,6 +207,8 @@ export function pagamento(extra: object = {}) {
     codigoAutorizacao: 'AUT84K',
     lojistaNome: 'Cafeteria Grão Especial LTDA',
     pagaEm: '2026-11-24T16:35:00Z',
+    parcelas: 1,
+    total: 299.9,
     ...extra,
   };
 }
@@ -224,8 +226,48 @@ export function fatura(extra: object = {}) {
     valorAPagar: null,
     pagaEm: null,
     valorPago: null,
+    sequencia: 1,
+    periodo: 'atual',
+    adiantada: false,
+    adiantamento: { disponivel: false, motivo: 'sem-valor' },
     ...extra,
   };
+}
+
+/** Lançamento à vista; o parcelado passa `parcela` e `restante` (specs/026-parcelamento-compras). */
+export function lancamento(extra: object = {}) {
+  return { estabelecimento: 'Cafeteria Grão Especial LTDA', descricao: 'Kit 3 Pacotes', valor: 299.9, dataCompra: '2026-11-24', parcela: null, restante: null, ...extra };
+}
+
+/**
+ * Opções como a API calcula (specs/026-parcelamento-compras, research R3): sem juros até 12x, 2% por parcela acima, a
+ * 1ª parcela com os centavos e as demais com pelo menos R$ 30,00.
+ */
+export function opcoesParcelamento(valor: number, limiteDisponivel: number | null = 4700.1) {
+  const centavos = Math.round(valor * 100);
+  const opcoes = [];
+  for (let parcelas = 1; parcelas <= 24; parcelas++) {
+    const jurosPercentual = parcelas <= 12 ? 0 : (parcelas - 12) * 2;
+    const total = centavos + arredondarBancario((centavos * jurosPercentual) / 100);
+    const demais = Math.floor(total / parcelas);
+    if (parcelas > 1 && demais < 3000) break;
+    opcoes.push({
+      parcelas,
+      valorPrimeiraParcela: (total - demais * (parcelas - 1)) / 100,
+      valorDemaisParcelas: demais / 100,
+      jurosPercentual,
+      total: total / 100,
+      acimaDoLimiteDisponivel: limiteDisponivel !== null && total / 100 > limiteDisponivel,
+    });
+  }
+  return { valor, moeda: 'BRL', limiteDisponivel, opcoes };
+}
+
+function arredondarBancario(centavos: number): number {
+  const inteiro = Math.floor(centavos);
+  const resto = centavos - inteiro;
+  if (Math.abs(resto - 0.5) < 1e-9) return inteiro % 2 === 0 ? inteiro : inteiro + 1;
+  return Math.round(centavos);
 }
 
 export function faturaDetalhada(extra: object = {}) {
@@ -299,6 +341,10 @@ export const handlersPadrao = [
   // Faixa do limite da solicitação (specs/025-bandeira-externa, R14).
   http.get('*/api/v1/cartoes/limites', () => HttpResponse.json({ minimo: 100, maximo: 5000, padrao: 5000, moeda: 'BRL' })),
   http.get('*/api/v1/faturas', () => problema('cartao-nao-encontrado', 404)),
+  // Opções de parcelamento pelo valor pedido (specs/026-parcelamento-compras).
+  http.get('*/api/v1/cartoes/meu/opcoes-parcelamento', ({ request }) =>
+    HttpResponse.json(opcoesParcelamento(Number(new URL(request.url).searchParams.get('valor')))),
+  ),
   // Depois do extrato: a rota literal /extrato tem precedência, como na API (spec 008).
   consultaDe({ [ID_TRANSFERENCIA]: comprovante() }),
 ];

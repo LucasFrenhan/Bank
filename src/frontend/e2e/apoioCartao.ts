@@ -68,20 +68,28 @@ export function emitirCobranca(page: Page, pj: ContaComToken, valor = 5, descric
   return chamar(page, 'post', '/cobrancas', pj.token, { valor, descricao });
 }
 
-export async function pagarCobranca(page: Page, { pf, dados }: CartaoPf, cobranca: CobrancaEmitida): Promise<void> {
+/** Sem `parcelas`, à vista (specs/026-parcelamento-compras). */
+export async function pagarCobranca(page: Page, { pf, dados }: CartaoPf, cobranca: CobrancaEmitida, parcelas?: number): Promise<void> {
   await chamar(
     page,
     'post',
     `/cobrancas/${cobranca.cobrancaId}/pagar`,
     pf.token,
-    { nomeTitularCartao: dados.nomeImpresso, numeroCartao: dados.numero, validade: dados.validade, cvv: dados.cvv },
+    { nomeTitularCartao: dados.nomeImpresso, numeroCartao: dados.numero, validade: dados.validade, cvv: dados.cvv, ...(parcelas ? { parcelas } : {}) },
     randomUUID(),
   );
 }
 
-export async function comprar(page: Page, cartao: CartaoPf, pj: ContaComToken, valor = 5, descricao = 'Café especial'): Promise<CobrancaEmitida> {
+export async function comprar(
+  page: Page,
+  cartao: CartaoPf,
+  pj: ContaComToken,
+  valor = 5,
+  descricao = 'Café especial',
+  parcelas?: number,
+): Promise<CobrancaEmitida> {
   const cobranca = await emitirCobranca(page, pj, valor, descricao);
-  await pagarCobranca(page, cartao, cobranca);
+  await pagarCobranca(page, cartao, cobranca, parcelas);
   return cobranca;
 }
 
@@ -105,7 +113,8 @@ const DATAS = {
 } as const;
 
 /**
- * Antedata a fatura aberta da pessoa e a deixa liberada, com as compras lançadas. Tudo numa transação e já com
+ * Antedata a fatura aberta mais antiga da pessoa e a deixa liberada. As compras já estão lançadas desde a aprovação
+ * (specs/026-parcelamento-compras, R1); as parcelas seguintes ficam nas faturas futuras. Tudo numa transação e já com
  * `liberada_em`: o worker do Compose nunca a vê antedatada sem liberação (research R13).
  */
 export function prepararFatura(email: string, situacao: keyof typeof DATAS): string {
@@ -115,14 +124,11 @@ export function prepararFatura(email: string, situacao: keyof typeof DATAS): str
     BEGIN;
     CREATE TEMP TABLE alvo ON COMMIT DROP AS
       SELECT f.id FROM cartoes.faturas f JOIN cartoes.cartoes c ON c.id = f.cartao_id JOIN identidade.usuarios u ON u.id = c.usuario_id
-      WHERE u.email = '${email}' AND f.liberada_em IS NULL;
-    INSERT INTO cartoes.lancamentos_fatura (id, fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em)
-      SELECT uuidv7(), k.fatura_id, k.id, k.estabelecimento, k.descricao, k.valor, k.data_compra, now()
-      FROM cartoes.compras_cartao k WHERE k.fatura_id IN (SELECT id FROM alvo);
+      WHERE u.email = '${email}' AND f.liberada_em IS NULL AND f.paga_em IS NULL
+      ORDER BY f.competencia LIMIT 1;
     UPDATE cartoes.faturas SET
       competencia = (date_trunc('month', ${hoje}) - interval '${mes} months')::date,
-      inicio = ${hoje} - ${inicio}, fechamento = ${hoje} - ${fechamento}, vencimento = ${hoje} + (${vencimento}),
-      total = (SELECT sum(valor) FROM cartoes.compras_cartao k WHERE k.fatura_id = cartoes.faturas.id), liberada_em = now()
+      inicio = ${hoje} - ${inicio}, fechamento = ${hoje} - ${fechamento}, vencimento = ${hoje} + (${vencimento}), liberada_em = now()
       WHERE id IN (SELECT id FROM alvo);
     SELECT to_char(f.competencia, 'YYYY-MM') || '|' || c.cartao_bandeira_id || '|' || f.id
       FROM cartoes.faturas f JOIN cartoes.cartoes c ON c.id = f.cartao_id WHERE f.id IN (SELECT id FROM alvo);

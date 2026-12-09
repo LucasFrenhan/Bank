@@ -58,6 +58,58 @@ public sealed class ProcessarCartoesDoDiaTests : IDisposable
         Assert.Null(_banco.Faturas.Single().LiberadaEm);
     }
 
+    /// <summary>Compra lançada na aprovação (spec 026, research R1): a rotina só libera, sem lançar de novo.</summary>
+    [Fact]
+    public async Task CompraLancadaNaAprovacao_RotinaSoLibera()
+    {
+        var (pf, cartao, dados) = _banco.CriarPfComCartao();
+        var pagamentos = _banco.PagamentosCartoes();
+        var informados = pagamentos.ValidarDados("LUCAS", dados.Numero.Valor, cartao.Validade.ToString(), dados.Cvv.Valor).Valor;
+        await _banco.IniciarAsync(Ct);
+        await pagamentos.AutorizarAsync(
+            new(pf.Id, informados, Bank.Modulos.Cartoes.Contratos.ReferenciaCobranca.Novo(CartoesDeTeste.Agora), 10m, "Café", "Cafeteria Ltda", Guid.NewGuid()), Ct);
+        await _banco.ConfirmarAsync(Ct);
+
+        Assert.Equal(ResumoProcessamentoCartoes.Vazio, await ProcessarAsync(2026, 11, 25));
+        Assert.Equal(new ResumoProcessamentoCartoes(0, 1, 0), await ProcessarAsync(2026, 12, 8));
+        Assert.Equal((10m, 1), (_banco.Faturas.Single().Total, _banco.LancamentosFatura.Count));
+    }
+
+    /// <summary>
+    /// Adiantada e sequência 2 na mesma competência (specs/026-parcelamento-compras, US4 cenário 3; FR-018, FR-019; T058):
+    /// a rotina não libera nem avisa a adiantada; a de sequência 2 fecha, é liberada, vence com juros e é avisada com o próprio id.
+    /// </summary>
+    [Fact]
+    public async Task Adiantada_IgnoradaPelaRotina_ESequencia2SegueOCiclo()
+    {
+        var pj = _banco.CriarPj();
+        var (pf, cartao, _) = _banco.CriarPfComCartao();
+        var adiantada = Lancar(_banco.Comprar(cartao, pj, 500m).Compra);
+        var pagamento = await _banco.PagarFatura().ExecutarAsync(
+            new Bank.Modulos.Cartoes.Application.Faturas.PagarFaturaComando(pf.Id, "2026-12", Guid.NewGuid().ToString()), Ct);
+        Assert.True(pagamento.Valor.Adiantada);
+        var segunda = Lancar(_banco.Comprar(cartao, pj, 80m).Compra);
+        _banco.Saida.Eventos.Clear();
+
+        Assert.Equal(new ResumoProcessamentoCartoes(0, 1, 0), await ProcessarAsync(2026, 12, 8));
+        var vencimento = await ProcessarAsync(2026, 12, 15);
+
+        Assert.Equal((2, 1), (segunda.Sequencia, vencimento.InadimplenciasAvisadas));
+        Assert.Equal((SituacaoFatura.Paga, (DateTimeOffset?)null, (DateTimeOffset?)null), (adiantada.Situacao(new DateOnly(2026, 12, 15)), adiantada.LiberadaEm, adiantada.InadimplenciaAvisadaEm));
+        Assert.Equal(SituacaoFatura.Vencida, segunda.Situacao(new DateOnly(2026, 12, 15)));
+        Assert.True(segunda.CalcularPagamento(new DateOnly(2026, 12, 15), _banco.Opcoes.JurosAtrasoMensalPercentual).Juros > 0);
+        var evento = Assert.Single(_banco.Saida.Eventos);
+        Assert.Equal("cartoes.fatura-vencida", evento.Tipo);
+        Assert.Equal(segunda.Id.Valor, System.Text.Json.JsonDocument.Parse(evento.Payload).RootElement.GetProperty("faturaId").GetGuid());
+
+        Fatura Lancar(CompraCartao compra)
+        {
+            var fatura = _banco.Faturas.Single(f => f.Id == compra.FaturaId);
+            _banco.LancamentosFatura.Add(fatura.LancarAVista(compra, _banco.Relogio.Agora));
+            return fatura;
+        }
+    }
+
     [Fact]
     public async Task FaturaFechada_LancaELibera()
     {

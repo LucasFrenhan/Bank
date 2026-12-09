@@ -9,6 +9,7 @@ namespace Bank.IntegrationTests;
 /// simulada, com intervalos de nova tentativa curtos (fábrica do Worker). O pagamento de fatura até a bandeira é coberto
 /// pelo e2e com o ambiente completo (faturas.spec.ts).
 /// </summary>
+[Collection(nameof(AvisosBandeiraEmSequencia))]
 public class AvisosBandeiraTests(AmbienteMensageria ambiente) : IClassFixture<AmbienteMensageria>, IDisposable
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -69,3 +70,10 @@ public class AvisosBandeiraTests(AmbienteMensageria ambiente) : IClassFixture<Am
             ambiente.Api.Bandeira.Autorizacoes().Any(a => a.CartaoId == naBandeira.Id && a.Confirmada))));
     }
 }
+
+/// <summary>
+/// As classes de avisos com o Worker rodam uma depois da outra: em paralelo, a carga estica a janela de falha forçada de
+/// <see cref="AvisosBandeiraTests"/> e abre o circuito da bandeira (specs/026-parcelamento-compras, T061).
+/// </summary>
+[CollectionDefinition(nameof(AvisosBandeiraEmSequencia))]
+public sealed class AvisosBandeiraEmSequencia;

@@ -56,11 +56,11 @@ public class CartaoTests
         var cartao = CartoesDeTeste.Cartao();
         var reserva = AutorizacaoBandeiraId.De(Guid.NewGuid());
 
-        var autorizacao = AutorizacaoCartao.Aprovar(ReferenciaCobranca.De(Guid.NewGuid()), 10m, cartao, Guid.NewGuid(), reserva, "a1b2c3", Agora);
+        var autorizacao = AutorizacaoCartao.Aprovar(ReferenciaCobranca.De(Guid.NewGuid()), PlanoParcelamento.AVista(10m), cartao, Guid.NewGuid(), reserva, "a1b2c3", Agora);
 
         Assert.Equal(("A1B2C3", reserva, OrigemDecisao.Bandeira), (autorizacao.CodigoAutorizacao, autorizacao.AutorizacaoBandeiraId!.Value, autorizacao.OrigemDecisao));
         Assert.Throws<ArgumentException>(() =>
-            AutorizacaoCartao.Aprovar(ReferenciaCobranca.De(Guid.NewGuid()), 10m, cartao, Guid.NewGuid(), reserva, "1234567", Agora));
+            AutorizacaoCartao.Aprovar(ReferenciaCobranca.De(Guid.NewGuid()), PlanoParcelamento.AVista(10m), cartao, Guid.NewGuid(), reserva, "1234567", Agora));
     }
 
     [Fact]
@@ -70,13 +70,13 @@ public class CartaoTests
         var pagador = UsuarioId.Novo(Agora);
 
         var desconhecida = AutorizacaoCartao.Recusar(
-            ReferenciaCobranca.De(Guid.NewGuid()), 10m, pagador, null, numero, MotivoRecusa.RecusadaPelaBandeira, Guid.NewGuid(), Agora, "codigo-novo");
+            ReferenciaCobranca.De(Guid.NewGuid()), PlanoParcelamento.AVista(10m), pagador, null, numero, MotivoRecusa.RecusadaPelaBandeira, Guid.NewGuid(), Agora, "codigo-novo");
 
         Assert.Equal(("codigo-novo", OrigemDecisao.Bandeira), (desconhecida.CodigoRecusaBandeira, desconhecida.OrigemDecisao));
         Assert.Throws<ArgumentException>(() => AutorizacaoCartao.Recusar(
-            ReferenciaCobranca.De(Guid.NewGuid()), 10m, pagador, null, numero, MotivoRecusa.LimiteInsuficiente, Guid.NewGuid(), Agora, "x"));
+            ReferenciaCobranca.De(Guid.NewGuid()), PlanoParcelamento.AVista(10m), pagador, null, numero, MotivoRecusa.LimiteInsuficiente, Guid.NewGuid(), Agora, "x"));
         Assert.Throws<ArgumentException>(() => AutorizacaoCartao.Recusar(
-            ReferenciaCobranca.De(Guid.NewGuid()), 10m, pagador, null, numero, MotivoRecusa.RecusadaPelaBandeira, Guid.NewGuid(), Agora));
+            ReferenciaCobranca.De(Guid.NewGuid()), PlanoParcelamento.AVista(10m), pagador, null, numero, MotivoRecusa.RecusadaPelaBandeira, Guid.NewGuid(), Agora));
     }
 
     [Fact]

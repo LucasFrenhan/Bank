@@ -37,7 +37,14 @@ internal sealed class AutorizacaoCartao
 
     public string UltimosDigitos { get; private set; } = string.Empty;
 
+    /// <summary>Valor da cobrança, sem juros.</summary>
     public decimal Valor { get; private set; }
+
+    /// <summary>Quantidade pedida, aprovada ou recusada (specs/026-parcelamento-compras, R7).</summary>
+    public int Parcelas { get; private set; }
+
+    /// <summary>Total com juros enviado à bandeira.</summary>
+    public decimal Total { get; private set; }
 
     public ResultadoAutorizacao Resultado { get; private set; }
 
@@ -61,7 +68,7 @@ internal sealed class AutorizacaoCartao
     /// <summary>Aprovada pela bandeira, com o id da reserva e o código que ela gerou.</summary>
     public static AutorizacaoCartao Aprovar(
         ReferenciaCobranca cobranca,
-        decimal valor,
+        PlanoParcelamento plano,
         Cartao cartao,
         Guid chaveIdempotencia,
         AutorizacaoBandeiraId autorizacaoBandeiraId,
@@ -69,6 +76,7 @@ internal sealed class AutorizacaoCartao
         DateTimeOffset agora)
     {
         ArgumentNullException.ThrowIfNull(cartao);
+        ArgumentNullException.ThrowIfNull(plano);
         if (codigoAutorizacao is not { Length: Domain.CodigoAutorizacao.Tamanho } || !codigoAutorizacao.All(char.IsAsciiLetterOrDigit))
         {
             throw new ArgumentException("Código de autorização inválido.", nameof(codigoAutorizacao));
@@ -82,7 +90,9 @@ internal sealed class AutorizacaoCartao
             CartaoId = cartao.Id,
             CodigoBandeira = cartao.CodigoBandeira,
             UltimosDigitos = cartao.UltimosDigitos,
-            Valor = valor,
+            Valor = plano.Valor,
+            Parcelas = plano.Parcelas,
+            Total = plano.Total,
             Resultado = ResultadoAutorizacao.Aprovada,
             CodigoAutorizacao = codigoAutorizacao.ToUpperInvariant(),
             AutorizacaoBandeiraId = autorizacaoBandeiraId,
@@ -94,7 +104,7 @@ internal sealed class AutorizacaoCartao
 
     public static AutorizacaoCartao Recusar(
         ReferenciaCobranca cobranca,
-        decimal valor,
+        PlanoParcelamento plano,
         UsuarioId pagadorUsuarioId,
         CartaoId? cartaoId,
         NumeroCartao numeroInformado,
@@ -104,6 +114,7 @@ internal sealed class AutorizacaoCartao
         string? codigoRecusaBandeira = null)
     {
         ArgumentNullException.ThrowIfNull(numeroInformado);
+        ArgumentNullException.ThrowIfNull(plano);
         if ((motivo == MotivoRecusa.RecusadaPelaBandeira) != (codigoRecusaBandeira is not null))
         {
             throw new ArgumentException("O código da bandeira existe só, e sempre, na recusa pela bandeira com código desconhecido.", nameof(codigoRecusaBandeira));
@@ -117,7 +128,9 @@ internal sealed class AutorizacaoCartao
             CartaoId = cartaoId,
             CodigoBandeira = Bandeira.DoNumero(numeroInformado)?.Codigo,
             UltimosDigitos = numeroInformado.UltimosDigitos,
-            Valor = valor,
+            Valor = plano.Valor,
+            Parcelas = plano.Parcelas,
+            Total = plano.Total,
             Resultado = ResultadoAutorizacao.Recusada,
             Motivo = motivo,
             CodigoRecusaBandeira = codigoRecusaBandeira is null ? null : codigoRecusaBandeira[..Math.Min(codigoRecusaBandeira.Length, TamanhoCodigoRecusa)],

@@ -33,7 +33,11 @@ internal static class CartoesDeTeste
         Bank.Modulos.Cobrancas.Domain.Cobranca.Emitir(lojista ?? UsuarioId.Novo(Agora), CarteiraId.Novo(Agora), ValorMonetario.Criar(valor).Valor, descricao, CodigoCobranca.Novo(), Agora);
 
     public static Fatura Fatura(Cartao cartao, DateOnly? dataCompra = null) =>
-        Bank.Modulos.Cartoes.Domain.Fatura.Abrir(cartao.Id, CompetenciaFatura.De(dataCompra ?? Hoje), Agora);
+        Bank.Modulos.Cartoes.Domain.Fatura.Abrir(cartao.Id, CompetenciaFatura.De(dataCompra ?? Hoje), 1, Agora);
+
+    /// <summary>Lança a compra à vista inteira, como o processamento diário fazia antes da spec 026.</summary>
+    public static LancamentoFatura LancarAVista(this Fatura fatura, CompraCartao compra, DateTimeOffset agora) =>
+        fatura.Lancar(compra, 1, compra.Valor, agora);
 
     public static PagamentoComCartao Pagar(Cobranca cobranca, Cartao cartao, Fatura fatura, DateOnly? dataCompra = null) =>
         PagamentoComCartao.Executar(cobranca, cartao, fatura, "Cafeteria Ltda", dataCompra ?? Hoje, Guid.NewGuid(), Agora).Valor;
@@ -58,11 +62,11 @@ internal sealed record PagamentoComCartao(AutorizacaoCartao Autorizacao, CompraC
         }
 
         var referencia = ReferenciaCobranca.De(cobranca.Id.Valor);
-        var autorizacao = AutorizacaoCartao.Aprovar(referencia, cobranca.Valor, cartao, chaveIdempotencia, AutorizacaoBandeiraId.De(Guid.NewGuid()), "A1B2C3", agora);
-        var compra = CompraCartao.De(autorizacao, referencia, cobranca.Descricao, cobranca.Valor, fatura, lojistaNome, dataCompra, agora);
+        var autorizacao = AutorizacaoCartao.Aprovar(referencia, PlanoParcelamento.AVista(cobranca.Valor), cartao, chaveIdempotencia, AutorizacaoBandeiraId.De(Guid.NewGuid()), "A1B2C3", agora);
+        var compra = CompraCartao.De(autorizacao, referencia, cobranca.Descricao, PlanoParcelamento.AVista(cobranca.Valor), fatura, lojistaNome, dataCompra, agora);
         var decisao = new DecisaoBandeira(
             ResultadoDecisao.Aprovada, null, autorizacao.CodigoBandeira, autorizacao.UltimosDigitos, autorizacao.CodigoAutorizacao,
-            cartao.Id.Valor, dataCompra, agora);
+            cartao.Id.Valor, dataCompra, agora, 1, cobranca.Valor);
         var execucao = PagamentoCobranca.Executar(cobranca, cartao.UsuarioId, decisao, lojistaNome).Valor;
 
         return Resultado.Ok(new PagamentoComCartao(autorizacao, compra, execucao.Recebivel, execucao.Evento));

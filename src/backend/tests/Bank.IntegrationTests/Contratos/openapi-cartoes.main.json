@@ -190,6 +190,82 @@
         ]
       }
     },
+    "/api/v1/cartoes/meu/opcoes-parcelamento": {
+      "get": {
+        "description": "Cada opção traz a 1ª parcela, as demais, os juros e o total. As que passam do limite disponível vêm marcadas, mas continuam válidas no pagamento.",
+        "operationId": "ConsultarOpcoesParcelamento",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "valor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpcoesParcelamentoResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Opções de parcelamento do cartão para um valor: de 1 até 24 parcelas, sem juros até 12x.",
+        "tags": [
+          "Cartões"
+        ]
+      }
+    },
     "/api/v1/faturas": {
       "get": {
         "operationId": "ListarFaturas",
@@ -809,6 +885,99 @@
         "descricao",
         "valor",
         "dataCompra"
+      ],
+      "type": "object"
+    },
+    "OpcaoParcelamentoResposta": {
+      "properties": {
+        "acimaDoLimiteDisponivel": {
+          "type": "boolean"
+        },
+        "jurosPercentual": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "parcelas": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "total": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "valorDemaisParcelas": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "valorPrimeiraParcela": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "parcelas",
+        "valorPrimeiraParcela",
+        "valorDemaisParcelas",
+        "jurosPercentual",
+        "total",
+        "acimaDoLimiteDisponivel"
+      ],
+      "type": "object"
+    },
+    "OpcoesParcelamentoResposta": {
+      "properties": {
+        "limiteDisponivel": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "null",
+            "number",
+            "string"
+          ]
+        },
+        "moeda": {
+          "type": "string"
+        },
+        "opcoes": {
+          "items": {
+            "$ref": "#/components/schemas/OpcaoParcelamentoResposta"
+          },
+          "type": "array"
+        },
+        "valor": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "valor",
+        "moeda",
+        "limiteDisponivel",
+        "opcoes"
       ],
       "type": "object"
     },

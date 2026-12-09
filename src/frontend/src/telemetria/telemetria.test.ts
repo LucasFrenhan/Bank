@@ -1,4 +1,4 @@
-import { apenasCaminho, atributosFalhaApi, NOME_SERVICO, telemetriaHabilitada, urlBaseOtlp } from './config';
+import { apenasCaminho, atributosFalhaApi, NOME_SERVICO, telemetriaHabilitada, urlBaseOtlp, urlSemConsulta } from './config';
 import { definirTelemetria, registrarFalhaApi, registrarNavegacao } from './ponte';
 
 describe('configuração da telemetria (FR-019a–d; research R7)', () => {
@@ -22,6 +22,9 @@ describe('configuração da telemetria (FR-019a–d; research R7)', () => {
 
   it('URL reduzida ao caminho, sem query nem fragmento', () => {
     expect(apenasCaminho('http://localhost:3000/api/v1/carteiras/minha?email=a@b.com#x')).toBe('/api/v1/carteiras/minha');
+    expect(urlSemConsulta('http://localhost:3000/api/v1/cartoes/meu/opcoes-parcelamento?valor=317.43#x')).toBe(
+      'http://localhost:3000/api/v1/cartoes/meu/opcoes-parcelamento',
+    );
   });
 
   it('sem telemetria carregada, a ponte não faz nada; com ela, repassa os eventos', () => {

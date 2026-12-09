@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
-import { carteira, fatura, faturaDetalhada, paginado, problema, TRACE_ID } from '../../testes/handlers';
+import { carteira, fatura, faturaDetalhada, lancamento, paginado, problema, TRACE_ID } from '../../testes/handlers';
 import { renderizarApp } from '../../testes/renderizar';
 import { servidor } from '../../testes/setup';
 
@@ -85,7 +85,7 @@ describe('Detalhe da fatura', () => {
 
   it('aberta sem lançamentos: zero, explicação e sem pagar', async () => {
     detalhe({});
-    expect(await screen.findByText('Nenhum lançamento ainda. As compras aparecem aqui no próximo dia útil.')).toBeInTheDocument();
+    expect(await screen.findByText('Nenhum lançamento ainda.')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Resumo' })).toHaveTextContent(/Total até agoraR\$\s0,00/);
     expect(screen.queryByRole('button', { name: 'Pagar fatura' })).not.toBeInTheDocument();
   });
@@ -231,5 +231,127 @@ describe('Pagar a fatura', () => {
     const confirmacao = await confirmar(usuario);
     expect(await within(confirmacao).findByRole('alert')).toHaveTextContent(TRACE_ID);
     expect(within(confirmacao).getByRole('button', { name: /^Pagar R\$/ })).toBeDisabled();
+  });
+});
+
+/** Parcelas, faturas futuras e adiantamento (specs/026-parcelamento-compras, US5; FR-013, FR-014, FR-016, FR-016a; T069). */
+describe('Parcelamento nas faturas', () => {
+  it('lista em seções futuras, atual e passadas; a 2ª fatura da competência leva a sequência no endereço', async () => {
+    servidor.use(
+      paginado('/api/v1/faturas', [
+        fatura({ competencia: '2027-02', periodo: 'futura', total: 100 }),
+        fatura({ competencia: '2027-01', periodo: 'futura', total: 100 }),
+        fatura({ competencia: '2026-12', periodo: 'atual', sequencia: 2, total: 80 }),
+        fatura({ competencia: '2026-12', periodo: 'atual', situacao: 'Paga', adiantada: true, valorPago: 500, pagaEm: '2026-11-25T12:00:00Z' }),
+        fatura({ competencia: '2026-11', periodo: 'passada', ...PAGA }),
+      ]),
+    );
+    renderizarApp('/cartao/faturas', { sessao: 'PessoaFisica' });
+
+    const futuras = await screen.findByRole('region', { name: 'Próximas faturas' });
+    expect(within(futuras).getAllByRole('link').map((l) => l.textContent)).toEqual([
+      expect.stringMatching(/^Fevereiro de 2027/),
+      expect.stringMatching(/^Janeiro de 2027/),
+    ]);
+    const atual = screen.getByRole('region', { name: 'Fatura atual' });
+    const [segunda, adiantada] = within(atual).getAllByRole('link');
+    expect(segunda).toHaveTextContent(/^Dezembro de 2026 · 2ª fatura/);
+    expect(segunda).toHaveAttribute('href', '/cartao/faturas/2026-12?sequencia=2');
+    expect(adiantada).toHaveTextContent(/^Dezembro de 2026Adiantada em 25 nov 2026/);
+    expect(adiantada).toHaveAttribute('href', '/cartao/faturas/2026-12');
+    expect(within(screen.getByRole('region', { name: 'Faturas anteriores' })).getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('detalhe com a parcela, o quanto falta, a última e as já adiantadas', async () => {
+    detalhe({
+      total: 400,
+      lancamentos: [
+        lancamento({ estabelecimento: 'Loja A', valor: 100, parcela: { numero: 1, quantidade: 3 }, restante: { valor: 200, parcelas: 2, parcelasAdiantadas: 0 } }),
+        lancamento({ estabelecimento: 'Loja B', valor: 100, parcela: { numero: 3, quantidade: 3 }, restante: { valor: 0, parcelas: 0, parcelasAdiantadas: 0 } }),
+        lancamento({ estabelecimento: 'Loja C', valor: 100, parcela: { numero: 1, quantidade: 3 }, restante: { valor: 100, parcelas: 1, parcelasAdiantadas: 1 } }),
+        lancamento({ estabelecimento: 'Loja D', valor: 100 }),
+      ],
+    });
+
+    const itens = within(await screen.findByRole('region', { name: 'Lançamentos' })).getAllByRole('listitem');
+    expect(itens[0]).toHaveTextContent(/Parcela 1 de 3 · faltam R\$\s200,00 \(2 parcelas\)/);
+    expect(itens[1]).toHaveTextContent('Parcela 3 de 3 · última parcela');
+    expect(itens[2]).toHaveTextContent(/Parcela 1 de 3 · faltam R\$\s100,00 \(1 parcela\) · 1 parcela já adiantada/);
+    expect(itens[3]).not.toHaveTextContent('Parcela');
+  });
+
+  it('abre a 2ª fatura pela sequência do endereço', async () => {
+    const pedidas: (string | null)[] = [];
+    servidor.use(
+      http.get('*/api/v1/faturas/:competencia', ({ request }) => {
+        pedidas.push(new URL(request.url).searchParams.get('sequencia'));
+        return HttpResponse.json(faturaDetalhada({ sequencia: 2, total: 80 }));
+      }),
+    );
+    renderizarApp('/cartao/faturas/2026-12?sequencia=2', { sessao: 'PessoaFisica' });
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Fatura de dezembro de 2026 · 2ª fatura' })).toBeInTheDocument();
+    expect(pedidas).toEqual(['2']);
+  });
+
+  it('adianta a fatura aberta: avisa da outra fatura, paga sem juros e mostra adiantada', async () => {
+    const pedidos: (string | null)[] = [];
+    servidor.use(
+      http.get('*/api/v1/carteiras/minha', () => HttpResponse.json({ ...carteira(), saldo: 2000 })),
+      http.post('*/api/v1/faturas/:competencia/pagar', ({ request }) => {
+        pedidos.push(new URL(request.url).searchParams.get('sequencia'));
+        return HttpResponse.json(
+          faturaDetalhada({ situacao: 'Paga', total: 500, valorPago: 500, pagaEm: '2026-11-25T12:00:00Z', adiantada: true, sequencia: 2 }),
+        );
+      }),
+    );
+    servidor.use(
+      http.get('*/api/v1/faturas/:competencia', () =>
+        HttpResponse.json(faturaDetalhada({ total: 500, sequencia: 2, adiantamento: { disponivel: true, motivo: null } })),
+      ),
+    );
+    const { usuario } = renderizarApp('/cartao/faturas/2026-12?sequencia=2', { sessao: 'PessoaFisica' });
+
+    expect(await screen.findByText(/libere R\$\s500,00 de limite/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pagar fatura' })).not.toBeInTheDocument();
+    await usuario.click(screen.getByRole('button', { name: 'Adiantar pagamento' }));
+    const confirmacao = screen.getByRole('region', { name: 'Confira antes de adiantar' });
+    expect(confirmacao).toHaveTextContent('Compras feitas depois do pagamento vão para outra fatura de dezembro');
+    await within(confirmacao).findByText(/R\$\s1\.500,00/);
+    await usuario.click(within(confirmacao).getByRole('button', { name: /^Adiantar R\$\s500,00/ }));
+
+    expect(await screen.findByText('Paga')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Resumo' })).toHaveTextContent(/Adiantada em/);
+    expect(pedidos).toEqual(['2']);
+  });
+
+  it('com fatura vencida: botão desabilitado com o motivo', async () => {
+    detalhe({ total: 500, adiantamento: { disponivel: false, motivo: 'fatura-vencida-pendente' } });
+
+    const botao = await screen.findByRole('button', { name: 'Adiantar pagamento' });
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAccessibleDescription('Pague a fatura vencida antes de adiantar esta.');
+  });
+
+  it('recusa por fatura vencida na hora: avisa e recarrega a fatura', async () => {
+    servidor.use(
+      http.get('*/api/v1/carteiras/minha', () => HttpResponse.json({ ...carteira(), saldo: 2000 })),
+      http.post('*/api/v1/faturas/:competencia/pagar', () => {
+        servidor.use(
+          http.get('*/api/v1/faturas/:competencia', () =>
+            HttpResponse.json(faturaDetalhada({ total: 500, adiantamento: { disponivel: false, motivo: 'fatura-vencida-pendente' } })),
+          ),
+        );
+        return problema('fatura-vencida-pendente', 422);
+      }),
+    );
+    const { usuario } = detalhe({ total: 500, adiantamento: { disponivel: true, motivo: null } });
+    await usuario.click(await screen.findByRole('button', { name: 'Adiantar pagamento' }));
+    const confirmacao = screen.getByRole('region', { name: 'Confira antes de adiantar' });
+    await within(confirmacao).findByText(/R\$\s1\.500,00/);
+    await usuario.click(within(confirmacao).getByRole('button', { name: /^Adiantar R\$/ }));
+
+    expect(await screen.findByText('Fatura vencida pendente')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Adiantar pagamento' })).toBeDisabled());
   });
 });

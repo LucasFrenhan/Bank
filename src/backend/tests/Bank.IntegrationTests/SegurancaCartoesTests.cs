@@ -20,6 +20,7 @@ public class SegurancaCartoesTests(BankApiFactory factory) : IClassFixture<BankA
         { "POST", Cartoes, "PessoaJuridica" },
         { "GET", MeuCartao, "PessoaJuridica" },
         { "GET", MeusDados, "PessoaJuridica" },
+        { "GET", $"{MeuCartao}/opcoes-parcelamento?valor=10.00", "PessoaJuridica" }, // specs/026-parcelamento-compras
         { "POST", Cobrancas, "PessoaFisica" },
         { "GET", MinhasCobrancas, "PessoaFisica" },
         { "GET", $"{Cobrancas}/{Id}", null },

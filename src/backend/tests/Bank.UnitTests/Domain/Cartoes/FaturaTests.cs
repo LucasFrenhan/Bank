@@ -65,8 +65,8 @@ public class FaturaTests
         var compra = CartoesDeTeste.Pagar(CartoesDeTeste.Cobranca(10.50m), cartao, fatura).Compra;
         var outra = CartoesDeTeste.Pagar(CartoesDeTeste.Cobranca(0.01m), cartao, fatura).Compra;
 
-        var lancamento = fatura.Lancar(compra, Agora);
-        fatura.Lancar(outra, Agora);
+        var lancamento = fatura.LancarAVista(compra, Agora);
+        fatura.LancarAVista(outra, Agora);
 
         Assert.Equal(10.51m, fatura.Total);
         Assert.Equal(("Cafeteria Ltda", "Café Especial", 10.50m, CartoesDeTeste.Hoje), (lancamento.Estabelecimento, lancamento.Descricao, lancamento.Valor, lancamento.DataCompra));
@@ -78,11 +78,54 @@ public class FaturaTests
     {
         var (fatura, compra) = FaturaComCompra(10m);
         var outra = CartoesDeTeste.Fatura(CartoesDeTeste.Cartao());
-        Assert.Throws<InvalidOperationException>(() => outra.Lancar(compra, Agora));
+        Assert.Throws<InvalidOperationException>(() => outra.LancarAVista(compra, Agora));
 
         fatura.Liberar(Data("2026-12-08"), Agora);
 
-        Assert.Throws<InvalidOperationException>(() => fatura.Lancar(compra, Agora));
+        Assert.Throws<InvalidOperationException>(() => fatura.LancarAVista(compra, Agora));
+    }
+
+    [Fact]
+    public void Abrir_ComSequencia_APartirDe1()
+    {
+        var cartao = CartoesDeTeste.Cartao();
+        var competencia = CompetenciaFatura.De(CartoesDeTeste.Hoje);
+
+        Assert.Equal((short)2, Fatura.Abrir(cartao.Id, competencia, 2, Agora).Sequencia);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Fatura.Abrir(cartao.Id, competencia, 0, Agora));
+    }
+
+    /// <summary>Uma parcela por fatura, com o número e a quantidade (specs/026-parcelamento-compras, research R2).</summary>
+    [Fact]
+    public void Lancar_Parcela_SomaOValorDelaEGuardaNumeroEQuantidade()
+    {
+        var cartao = CartoesDeTeste.Cartao();
+        var fatura = CartoesDeTeste.Fatura(cartao);
+        var plano = PlanoParcelamento.Criar(300.00m, 3).Valor;
+        var autorizacao = AutorizacaoCartao.Aprovar(
+            Bank.Modulos.Cartoes.Contratos.ReferenciaCobranca.De(Guid.NewGuid()), plano, cartao, Guid.NewGuid(),
+            AutorizacaoBandeiraId.De(Guid.NewGuid()), "A1B2C3", Agora);
+        var compra = CompraCartao.De(autorizacao, autorizacao.CobrancaId, "Pedido", plano, fatura, "Loja", CartoesDeTeste.Hoje, Agora);
+        var seguinte = Fatura.Abrir(cartao.Id, CompetenciaFatura.De(CartoesDeTeste.Hoje).Somar(1), 1, Agora);
+
+        var primeira = fatura.Lancar(compra, 1, 100.00m, Agora);
+        var segunda = seguinte.Lancar(compra, 2, 100.00m, Agora);
+
+        Assert.Equal((100.00m, 100.00m), (fatura.Total, seguinte.Total));
+        Assert.Equal(((short)1, (short)3, fatura.Id), (primeira.NumeroParcela, primeira.QuantidadeParcelas, primeira.FaturaId));
+        Assert.Equal(((short)2, (short)3, seguinte.Id, compra.Id), (segunda.NumeroParcela, segunda.QuantidadeParcelas, segunda.FaturaId, segunda.CompraId));
+        Assert.Throws<ArgumentOutOfRangeException>(() => fatura.Lancar(compra, 4, 100.00m, Agora));
+        Assert.Throws<ArgumentOutOfRangeException>(() => fatura.Lancar(compra, 0, 100.00m, Agora));
+    }
+
+    [Fact]
+    public void Lancar_RecusaFaturaPaga()
+    {
+        var (fatura, compra) = FaturaComCompra(10m);
+        fatura.Liberar(Data("2026-12-08"), Agora);
+        fatura.Pagar(Data("2026-12-09"), 15m, Guid.NewGuid(), Agora);
+
+        Assert.Throws<InvalidOperationException>(() => fatura.LancarAVista(compra, Agora));
     }
 
     [Fact]
@@ -111,10 +154,9 @@ public class FaturaTests
     }
 
     [Fact]
-    public void Pagar_SoDisponivelOuVencida()
+    public void Pagar_FechadaNaoLiberada_NaoDisponivel_DepoisDisponivelOuVencida()
     {
         var (fatura, _) = FaturaComCompra(10m);
-        Assert.Equal(ErrosFatura.NaoDisponivel, Assert.Single(fatura.Pagar(Data("2026-12-01"), 15m, Guid.NewGuid(), Agora).Erros)); // aberta
         Assert.Equal(ErrosFatura.NaoDisponivel, Assert.Single(fatura.Pagar(Data("2026-12-08"), 15m, Guid.NewGuid(), Agora).Erros)); // fechada
         fatura.Liberar(Data("2026-12-08"), Agora);
 
@@ -137,6 +179,74 @@ public class FaturaTests
         Assert.Equal(Agora, fatura.PagaEm);
     }
 
+    /// <summary>Adiantamento (specs/026-parcelamento-compras, US4; FR-016, FR-016a; T056).</summary>
+    [Fact]
+    public void Pagar_AbertaComValor_Adianta_SemJuros()
+    {
+        var (fatura, _) = FaturaComCompra(500m);
+        var chave = Guid.NewGuid();
+
+        var pagamento = fatura.Pagar(Data("2026-12-01"), 15m, chave, Agora).Valor;
+
+        Assert.Equal((500m, 0, 0.00m, 500m), (pagamento.Total, pagamento.DiasAtraso, pagamento.Juros, pagamento.ValorAPagar));
+        Assert.Equal((15m, 0, 0.00m, 500m, chave), (fatura.TaxaJurosMensal, fatura.DiasAtraso, fatura.Juros, fatura.ValorPago, fatura.ChaveIdempotencia));
+        Assert.True(fatura.Adiantada);
+        Assert.Equal(SituacaoFatura.Paga, fatura.Situacao(Data("2026-12-01")));
+    }
+
+    [Fact]
+    public void Pagar_AbertaSemValor_NaoDisponivel()
+    {
+        var fatura = Fatura.Abrir(CartaoId.Novo(Agora), CompetenciaFatura.De(Data("2026-12-01")), 1, Agora);
+
+        Assert.Equal(ErrosFatura.NaoDisponivel, Assert.Single(fatura.Pagar(Data("2026-12-01"), 15m, Guid.NewGuid(), Agora).Erros));
+        Assert.Null(fatura.PagaEm);
+    }
+
+    [Fact]
+    public void Pagar_AbertaComVencidaNoCartao_VencidaPendente()
+    {
+        var (fatura, _) = FaturaComCompra(500m);
+
+        Assert.Equal(ErrosFatura.VencidaPendente, Assert.Single(fatura.Pagar(Data("2026-12-01"), 15m, Guid.NewGuid(), Agora, existeVencida: true).Erros));
+        Assert.Null(fatura.PagaEm);
+    }
+
+    [Fact]
+    public void Pagar_LiberadaComOutraVencida_NaoImporta()
+    {
+        var (fatura, _) = FaturaComCompra(500m);
+        fatura.Liberar(Data("2026-12-08"), Agora);
+
+        Assert.True(fatura.Pagar(Data("2026-12-09"), 15m, Guid.NewGuid(), Agora, existeVencida: true).Sucesso);
+        Assert.False(fatura.Adiantada);
+    }
+
+    [Fact]
+    public void PodeAdiantar_ComOMotivo()
+    {
+        var (fatura, _) = FaturaComCompra(500m);
+        var vazia = Fatura.Abrir(CartaoId.Novo(Agora), CompetenciaFatura.De(Data("2026-12-01")), 1, Agora);
+
+        Assert.Equal(new AdiantamentoFatura(true, null), fatura.PodeAdiantar(Data("2026-12-01"), existeVencida: false));
+        Assert.Equal(new AdiantamentoFatura(false, "fatura-vencida-pendente"), fatura.PodeAdiantar(Data("2026-12-01"), existeVencida: true));
+        Assert.Equal(new AdiantamentoFatura(false, "sem-valor"), vazia.PodeAdiantar(Data("2026-12-01"), existeVencida: false));
+        Assert.Equal(new AdiantamentoFatura(false, "nao-aberta"), fatura.PodeAdiantar(Data("2026-12-08"), existeVencida: false)); // fechada
+        fatura.Liberar(Data("2026-12-08"), Agora);
+        Assert.Equal(new AdiantamentoFatura(false, "nao-aberta"), fatura.PodeAdiantar(Data("2026-12-09"), existeVencida: false)); // disponível
+    }
+
+    [Fact]
+    public void Adiantada_NaoVenceNemELiberada()
+    {
+        var (fatura, _) = FaturaComCompra(500m);
+        Assert.True(fatura.Pagar(Data("2026-12-01"), 15m, Guid.NewGuid(), Agora).Sucesso);
+
+        Assert.Equal(SituacaoFatura.Paga, fatura.Situacao(Data("2027-02-01")));
+        Assert.Throws<InvalidOperationException>(() => fatura.Liberar(Data("2026-12-08"), Agora));
+        Assert.Equal((0, 0.00m), (fatura.DiasAtraso, fatura.Juros));
+    }
+
     [Theory]
     [InlineData("1000.00", "15", 10, "50.00")]
     [InlineData("299.90", "15", 1, "1.50")]
@@ -153,7 +263,7 @@ public class FaturaTests
         var cartao = CartoesDeTeste.Cartao();
         var fatura = CartoesDeTeste.Fatura(cartao);
         var compra = CartoesDeTeste.Pagar(CartoesDeTeste.Cobranca(valor), cartao, fatura).Compra;
-        fatura.Lancar(compra, Agora);
+        fatura.LancarAVista(compra, Agora);
         return (fatura, compra);
     }
 

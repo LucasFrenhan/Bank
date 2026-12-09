@@ -176,7 +176,7 @@ internal static class CobrancasEndpoints
         }
 
         var resultado = await casoDeUso.ExecutarAsync(
-            new PagarCobrancaComando(usuarioId, cobrancaId, chaveIdempotencia, requisicao.NomeTitularCartao, requisicao.NumeroCartao, requisicao.Validade, requisicao.Cvv),
+            new PagarCobrancaComando(usuarioId, cobrancaId, chaveIdempotencia, requisicao.NomeTitularCartao, requisicao.NumeroCartao, requisicao.Validade, requisicao.Cvv, requisicao.Parcelas),
             cancellationToken);
         return resultado.Sucesso ? TypedResults.Ok(PagamentoResposta.De(resultado.Valor.Pagamento, catalogo)) : resultado.ParaProblema();
     }
@@ -184,8 +184,11 @@ internal static class CobrancasEndpoints
     /// <summary>Campos opcionais: ausências e valores inválidos viram erros por campo.</summary>
     public sealed record EmitirCobrancaRequisicao(decimal? Valor, string? Descricao);
 
-    /// <summary>Dados do cartão, nunca gravados; o texto do registro não os mostra (research R2).</summary>
-    public sealed record PagarCobrancaRequisicao(string? NomeTitularCartao, string? NumeroCartao, string? Validade, string? Cvv)
+    /// <summary>
+    /// Dados do cartão, nunca gravados; o texto do registro não os mostra (research R2). <paramref name="Parcelas"/> é
+    /// opcional: ausente, à vista (specs/026-parcelamento-compras, FR-006).
+    /// </summary>
+    public sealed record PagarCobrancaRequisicao(string? NomeTitularCartao, string? NumeroCartao, string? Validade, string? Cvv, int? Parcelas = null)
     {
         public override string ToString() => $"{nameof(PagarCobrancaRequisicao)} {{ *** }}";
     }
@@ -239,7 +242,9 @@ internal static class CobrancasEndpoints
         string UltimosDigitosCartao,
         string CodigoAutorizacao,
         string LojistaNome,
-        DateTimeOffset PagaEm)
+        DateTimeOffset PagaEm,
+        int Parcelas,
+        decimal Total)
     {
         public static PagamentoResposta De(PagamentoAprovado pagamento, IConsultasCartoes catalogo)
         {
@@ -254,7 +259,9 @@ internal static class CobrancasEndpoints
                 pagamento.UltimosDigitos,
                 pagamento.CodigoAutorizacao,
                 pagamento.LojistaNome,
-                pagamento.PagaEm);
+                pagamento.PagaEm,
+                pagamento.Parcelas,
+                pagamento.Total);
         }
     }
 }

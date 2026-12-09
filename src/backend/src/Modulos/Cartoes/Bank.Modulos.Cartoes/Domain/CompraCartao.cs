@@ -3,8 +3,8 @@ using Bank.Modulos.Cartoes.Contratos;
 namespace Bank.Modulos.Cartoes.Domain;
 
 /// <summary>
-/// Compra aprovada, imutável, já ligada à fatura do seu ciclo; vira lançamento da fatura no
-/// processamento diário (specs/014-cartao-credito-cobrancas, FR-018, FR-024; research R5).
+/// Compra aprovada, imutável, ligada à fatura da parcela 1; vira lançamento(s) na aprovação, uma parcela por fatura
+/// de competência (specs/014-cartao-credito-cobrancas, FR-018, FR-024; specs/026-parcelamento-compras, research R1).
 /// </summary>
 internal sealed class CompraCartao
 {
@@ -31,7 +31,16 @@ internal sealed class CompraCartao
 
     public string Descricao { get; private set; } = string.Empty;
 
+    /// <summary>Valor da cobrança, sem juros (o que o cobrador recebe).</summary>
     public decimal Valor { get; private set; }
+
+    /// <summary>1 a 24 (specs/026-parcelamento-compras).</summary>
+    public int Parcelas { get; private set; }
+
+    public decimal JurosPercentual { get; private set; }
+
+    /// <summary>Total no cartão, com juros: o valor reservado na bandeira.</summary>
+    public decimal Total { get; private set; }
 
     /// <summary>Dia civil de Brasília que define o ciclo (pode diferir de <see cref="AutorizadaEm"/>: research R6).</summary>
     public DateOnly DataCompra { get; private set; }
@@ -42,7 +51,7 @@ internal sealed class CompraCartao
         AutorizacaoCartao autorizacao,
         ReferenciaCobranca cobranca,
         string descricao,
-        decimal valor,
+        PlanoParcelamento plano,
         Fatura fatura,
         string estabelecimento,
         DateOnly dataCompra,
@@ -50,6 +59,7 @@ internal sealed class CompraCartao
     {
         ArgumentNullException.ThrowIfNull(autorizacao);
         ArgumentException.ThrowIfNullOrWhiteSpace(descricao);
+        ArgumentNullException.ThrowIfNull(plano);
         ArgumentNullException.ThrowIfNull(fatura);
         ArgumentException.ThrowIfNullOrWhiteSpace(estabelecimento);
         if (autorizacao.CartaoId != fatura.CartaoId)
@@ -66,7 +76,10 @@ internal sealed class CompraCartao
             FaturaId = fatura.Id,
             Estabelecimento = estabelecimento,
             Descricao = descricao,
-            Valor = valor,
+            Valor = plano.Valor,
+            Parcelas = plano.Parcelas,
+            JurosPercentual = plano.JurosPercentual,
+            Total = plano.Total,
             DataCompra = dataCompra,
             AutorizadaEm = agora,
         };

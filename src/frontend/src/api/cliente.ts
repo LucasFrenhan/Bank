@@ -38,6 +38,10 @@ export type PagamentoCobranca = Esquemas['PagamentoResposta'];
 export type Fatura = Esquemas['FaturaResposta'];
 export type FaturaDetalhada = Esquemas['FaturaDetalhadaResposta'];
 export type PaginaFaturas = Esquemas['PaginaFaturasResposta'];
+// Parcelamento e adiantamento (specs/026-parcelamento-compras).
+export type OpcoesParcelamento = Esquemas['OpcoesParcelamentoResposta'];
+export type OpcaoParcelamento = Esquemas['OpcaoParcelamentoResposta'];
+export type LancamentoFatura = Esquemas['LancamentoFaturaResposta'];
 export type Recebivel = Esquemas['RecebivelResposta'];
 export type PaginaRecebiveis = Esquemas['PaginaRecebiveisResposta'];
 
@@ -166,6 +170,10 @@ function paginacao({ pagina, tamanhoPagina }: ConsultaPagina) {
     ...(pagina !== undefined ? { pagina: String(pagina) } : {}),
     ...(tamanhoPagina !== undefined ? { tamanhoPagina: String(tamanhoPagina) } : {}),
   };
+}
+
+function consultaSequencia(sequencia: number): { sequencia?: string } {
+  return sequencia > 1 ? { sequencia: String(sequencia) } : {};
 }
 
 function falhar<T>(erro: MensagemErro, esperados: OpcoesChamada['esperados'] = []): Resultado<T> {
@@ -301,12 +309,26 @@ export const api = {
       contexto: 'cobranca',
     }),
 
-  pagarCobranca: (cobrancaId: string, cartao: CartaoDigitado, chave: string) =>
+  /** Opções de 1 a 24 parcelas para o valor, as mesmas que o pagamento usa (specs/026-parcelamento-compras, FR-007). */
+  consultarOpcoesParcelamento: (valor: number) =>
+    chamar<OpcoesParcelamento>(
+      () => cliente.GET('/api/v1/cartoes/meu/opcoes-parcelamento', { params: { query: { valor: valor.toFixed(2) } } }),
+      { contexto: 'pagamento' },
+    ),
+
+  /** Sem `parcelas`, à vista (specs/026-parcelamento-compras, FR-002). */
+  pagarCobranca: (cobrancaId: string, cartao: CartaoDigitado, chave: string, parcelas?: number) =>
     chamar<PagamentoCobranca>(
       () =>
         cliente.POST('/api/v1/cobrancas/{cobrancaId}/pagar', {
           params: { path: { cobrancaId }, header: { 'Idempotency-Key': chave } },
-          body: { nomeTitularCartao: cartao.nome, numeroCartao: cartao.numero, validade: cartao.validade, cvv: cartao.cvv },
+          body: {
+            nomeTitularCartao: cartao.nome,
+            numeroCartao: cartao.numero,
+            validade: cartao.validade,
+            cvv: cartao.cvv,
+            ...(parcelas === undefined ? {} : { parcelas }),
+          },
         }),
       { contexto: 'pagamento' },
     ),
@@ -319,16 +341,19 @@ export const api = {
       esperados: ['cartao-nao-encontrado'],
     }),
 
-  obterFatura: (competencia: string) =>
-    chamar<FaturaDetalhada>(() => cliente.GET('/api/v1/faturas/{competencia}', { params: { path: { competencia } } }), {
-      contexto: 'fatura',
-    }),
+  /** `sequencia` só acima de 1: a fatura seguinte de uma competência com fatura adiantada (specs/026-parcelamento-compras). */
+  obterFatura: (competencia: string, sequencia = 1) =>
+    chamar<FaturaDetalhada>(
+      () => cliente.GET('/api/v1/faturas/{competencia}', { params: { path: { competencia }, query: consultaSequencia(sequencia) } }),
+      { contexto: 'fatura' },
+    ),
 
-  pagarFatura: (competencia: string, chave: string) =>
+  /** Também o adiantamento, antes do fechamento (specs/026-parcelamento-compras, FR-016). */
+  pagarFatura: (competencia: string, chave: string, sequencia = 1) =>
     chamar<FaturaDetalhada>(
       () =>
         cliente.POST('/api/v1/faturas/{competencia}/pagar', {
-          params: { path: { competencia }, header: { 'Idempotency-Key': chave } },
+          params: { path: { competencia }, header: { 'Idempotency-Key': chave }, query: consultaSequencia(sequencia) },
         }),
       { contexto: 'fatura' },
     ),

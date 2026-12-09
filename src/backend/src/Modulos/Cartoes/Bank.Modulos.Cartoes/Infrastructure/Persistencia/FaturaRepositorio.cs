@@ -7,31 +7,38 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia;
 /// <summary>Faturas, com o cartão bloqueado por quem chama (specs/014-cartao-credito-cobrancas, research R5, R7, R8).</summary>
 internal sealed class FaturaRepositorio(CartoesDbContext contexto) : IFaturaRepositorio
 {
-    public async Task<Fatura> ObterOuAbrirAsync(CartaoId cartaoId, CompetenciaFatura competencia, DateTimeOffset agora, CancellationToken cancellationToken)
+    public async Task<Fatura> ObterOuAbrirNaoPagaAsync(CartaoId cartaoId, CompetenciaFatura competencia, DateTimeOffset agora, CancellationToken cancellationToken)
     {
-        var fatura = await ObterAsync(cartaoId, competencia, cancellationToken);
+        var mes = competencia.PrimeiroDiaDoMes;
+
+        // A aberta nesta unidade de trabalho ainda não está no banco.
+        var fatura = contexto.Faturas.Local.FirstOrDefault(f => f.CartaoId == cartaoId && f.Competencia == mes && f.PagaEm == null)
+            ?? await contexto.Faturas.SingleOrDefaultAsync(f => f.CartaoId == cartaoId && f.Competencia == mes && f.PagaEm == null, cancellationToken);
         if (fatura is null)
         {
-            fatura = Fatura.Abrir(cartaoId, competencia, agora);
+            var ultima = await contexto.Faturas
+                .Where(f => f.CartaoId == cartaoId && f.Competencia == mes)
+                .MaxAsync(f => (short?)f.Sequencia, cancellationToken) ?? 0;
+            fatura = Fatura.Abrir(cartaoId, competencia, (short)(ultima + 1), agora);
             contexto.Faturas.Add(fatura);
         }
 
         return fatura;
     }
 
-    public Task<Fatura?> ObterAsync(CartaoId cartaoId, CompetenciaFatura competencia, CancellationToken cancellationToken)
+    public Task<Fatura?> ObterAsync(CartaoId cartaoId, CompetenciaFatura competencia, short sequencia, CancellationToken cancellationToken)
     {
         var mes = competencia.PrimeiroDiaDoMes;
-        return contexto.Faturas.SingleOrDefaultAsync(f => f.CartaoId == cartaoId && f.Competencia == mes, cancellationToken);
+        return contexto.Faturas.SingleOrDefaultAsync(f => f.CartaoId == cartaoId && f.Competencia == mes && f.Sequencia == sequencia, cancellationToken);
     }
 
-    public async Task<CompetenciaFatura?> ObterCompetenciaPorChaveAsync(CartaoId cartaoId, Guid chaveIdempotencia, CancellationToken cancellationToken)
+    public async Task<FaturaPagaPorChave?> ObterPagaPorChaveAsync(CartaoId cartaoId, Guid chaveIdempotencia, CancellationToken cancellationToken)
     {
-        var mes = await contexto.Faturas.AsNoTracking()
+        var paga = await contexto.Faturas.AsNoTracking()
             .Where(f => f.CartaoId == cartaoId && f.ChaveIdempotencia == chaveIdempotencia)
-            .Select(f => (DateOnly?)f.Competencia)
+            .Select(f => new { f.Competencia, f.Sequencia })
             .SingleOrDefaultAsync(cancellationToken);
-        return mes is { } competencia ? CompetenciaFatura.DoMes(competencia) : null;
+        return paga is null ? null : new FaturaPagaPorChave(CompetenciaFatura.DoMes(paga.Competencia), paga.Sequencia);
     }
 
     public Task<bool> ExisteVencidaAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken) =>
@@ -59,7 +66,7 @@ internal sealed class FaturaRepositorio(CartoesDbContext contexto) : IFaturaRepo
 
     public async Task<IReadOnlyList<CartaoId>> ListarCartoesAProcessarAsync(DateOnly hoje, CancellationToken cancellationToken) =>
         await contexto.Faturas.AsNoTracking()
-            .Where(f => f.LiberadaEm == null
+            .Where(f => f.LiberadaEm == null && f.PagaEm == null
                 && (f.Fechamento < hoje
                     || contexto.ComprasCartao.Any(c => c.FaturaId == f.Id && c.DataCompra < hoje && !contexto.LancamentosFatura.Any(l => l.CompraId == c.Id))))
             .Select(f => f.CartaoId)
@@ -69,7 +76,7 @@ internal sealed class FaturaRepositorio(CartoesDbContext contexto) : IFaturaRepo
     public async Task<IReadOnlyList<FaturaAProcessar>> ListarNaoLiberadasAsync(CartaoId cartaoId, CancellationToken cancellationToken)
     {
         var faturas = await contexto.Faturas
-            .Where(f => f.CartaoId == cartaoId && f.LiberadaEm == null)
+            .Where(f => f.CartaoId == cartaoId && f.LiberadaEm == null && f.PagaEm == null)
             .OrderBy(f => f.Competencia)
             .ToListAsync(cancellationToken);
         var ids = faturas.ConvertAll(f => f.Id);

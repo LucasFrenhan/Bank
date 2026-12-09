@@ -4,6 +4,7 @@ import { Aviso } from '../../design/componentes/Feedback';
 import { formatarDiaCurto, nomeMes } from '../../formatacao/dia';
 import { formatarCentavos, saldoEmCentavos } from '../../formatacao/valor';
 import { useConsulta } from '../useConsulta';
+import { enderecoFatura } from './Faturas';
 
 /** A mais antiga a pagar; vencida ou disponível (specs/015, data-model "Aviso de fatura"). */
 export function faturaAPagar(faturas: Fatura[]): Fatura | null {
@@ -30,7 +31,7 @@ export function AvisoFatura() {
       >
         {vencida ? <p>O cartão está bloqueado.</p> : null}
         <p>
-          <Link to={`/cartao/faturas/${fatura.competencia}`}>Ver fatura</Link>
+          <Link to={enderecoFatura(fatura)}>Ver fatura</Link>
         </p>
       </Aviso>
     </section>

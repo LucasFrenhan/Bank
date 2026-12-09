@@ -10,7 +10,11 @@ internal sealed class CompraCartaoConfiguracao : IEntityTypeConfiguration<Compra
 {
     public void Configure(EntityTypeBuilder<CompraCartao> builder)
     {
-        builder.ToTable("compras_cartao", tabela => tabela.HasCheckConstraint("ck_compras_cartao_valor_positivo", "valor > 0"));
+        builder.ToTable("compras_cartao", tabela =>
+        {
+            tabela.HasCheckConstraint("ck_compras_cartao_valor_positivo", "valor > 0");
+            tabela.HasCheckConstraint("ck_compras_cartao_parcelas", "parcelas BETWEEN 1 AND 24 AND total >= valor AND juros_percentual >= 0");
+        });
 
         builder.HasKey(c => c.Id).HasName("pk_compras_cartao");
 
@@ -22,6 +26,9 @@ internal sealed class CompraCartaoConfiguracao : IEntityTypeConfiguration<Compra
         builder.Property(c => c.Estabelecimento).HasColumnName("estabelecimento").HasMaxLength(TitularIdentidade.TamanhoMaximoNome).IsRequired();
         builder.Property(c => c.Descricao).HasColumnName("descricao").HasMaxLength(CompraCartao.TamanhoMaximoDescricao).IsRequired();
         builder.Property(c => c.Valor).HasColumnName("valor").HasColumnType("numeric(18,2)").IsRequired();
+        builder.Property(c => c.Parcelas).HasColumnName("parcelas").HasConversion<short>().HasDefaultValue(1).HasSentinel(0).IsRequired();
+        builder.Property(c => c.JurosPercentual).HasColumnName("juros_percentual").HasColumnType("numeric(5,2)").HasDefaultValue(0m).HasSentinel(-1m).IsRequired();
+        builder.Property(c => c.Total).HasColumnName("total").HasColumnType("numeric(18,2)").IsRequired();
         builder.Property(c => c.DataCompra).HasColumnName("data_compra").IsRequired();
         builder.Property(c => c.AutorizadaEm).HasColumnName("autorizada_em").IsRequired();
 

@@ -85,6 +85,7 @@ public static class ModuloCartoes
         servicos.AddScoped<RegistroNaBandeira>();
         servicos.AddScoped<SolicitarCartao>();
         servicos.AddScoped<ObterMeuCartao>();
+        servicos.AddScoped<ConsultarOpcoesParcelamento>();
         servicos.AddScoped<ExibirDadosCartao>();
         servicos.AddScoped<ListarFaturas>();
         servicos.AddScoped<ObterFatura>();
