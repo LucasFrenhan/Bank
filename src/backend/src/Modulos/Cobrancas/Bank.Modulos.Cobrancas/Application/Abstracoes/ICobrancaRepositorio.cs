@@ -11,7 +11,9 @@ internal sealed record PagamentoAprovado(
     string UltimosDigitos,
     string CodigoAutorizacao,
     string LojistaNome,
-    DateTimeOffset PagaEm);
+    DateTimeOffset PagaEm,
+    int Parcelas,
+    decimal Total);
 
 /// <summary>Persistência de cobranças e do pagamento (specs/014-cartao-credito-cobrancas, US2 e US3).</summary>
 internal interface ICobrancaRepositorio

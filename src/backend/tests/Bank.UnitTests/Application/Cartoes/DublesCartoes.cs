@@ -227,7 +227,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public ConsultasCartoes Bandeiras { get; } = new();
 
     public PagarCobranca PagarCobranca(LoggerCapturado<PagarCobranca>? logger = null) =>
-        new(this, PagamentosCartoes(), this, this, logger ?? new LoggerCapturado<PagarCobranca>());
+        new(this, this, PagamentosCartoes(), this, this, logger ?? new LoggerCapturado<PagarCobranca>());
 
     public ObterFatura ObterFatura() => new(this, this, new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio);
 
@@ -339,7 +339,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         var compra = a is null ? null : Compras.Find(c => c.AutorizacaoId == a.Id);
         return Task.FromResult(a is null || compra is null
             ? null
-            : new AutorizacaoAprovadaPorChave(a.CobrancaId, a.Valor, a.CodigoBandeira!, a.UltimosDigitos, a.CodigoAutorizacao!, compra.Estabelecimento, a.CriadoEm));
+            : new AutorizacaoAprovadaPorChave(a.CobrancaId, a.Valor, a.CodigoBandeira!, a.UltimosDigitos, a.CodigoAutorizacao!, compra.Estabelecimento, a.CriadoEm, a.Parcelas, a.Total));
     }
 
     public Task<DadosCobranca?> ObterAsync(CobrancaId cobrancaId, CancellationToken cancellationToken) =>

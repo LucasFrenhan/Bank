@@ -15,6 +15,7 @@ internal sealed class MetricasCartoes
     private readonly Counter<long> _emitidos;
     private readonly Counter<long> _autorizacoes;
     private readonly Counter<long> _faturasPagas;
+    private readonly Counter<long> _comprasParceladas;
     private readonly Histogram<double> _duracaoBandeira;
 
     public MetricasCartoes(IMeterFactory meterFactory)
@@ -25,6 +26,8 @@ internal sealed class MetricasCartoes
         _emitidos = meter.CreateCounter<long>("bank.cartoes.emitidos", "{cartao}", "Cartões emitidos, por bandeira.");
         _autorizacoes = meter.CreateCounter<long>("bank.cobrancas.autorizacoes", "{autorizacao}", "Decisões da bandeira, por resultado e bandeira.");
         _faturasPagas = meter.CreateCounter<long>("bank.faturas.pagamentos", "{fatura}", "Faturas pagas, em dia ou vencidas.");
+        _comprasParceladas = meter.CreateCounter<long>(
+            "bank.cartoes.compras_parceladas", "{compra}", "Compras aprovadas, por quantidade de parcelas e com ou sem juros (specs/026-parcelamento-compras, R10).");
         _duracaoBandeira = meter.CreateHistogram<double>(
             "bank.cartoes.bandeira.duracao", "s", "Duração das chamadas à bandeira externa, por operação e resultado (specs/025-bandeira-externa, R12).");
     }
@@ -43,6 +46,12 @@ internal sealed class MetricasCartoes
     /// <param name="resultado"><c>sucesso</c>, <c>recusa</c> ou <c>indisponivel</c>.</param>
     public void RegistrarChamadaBandeira(string operacao, string resultado, TimeSpan duracao) =>
         _duracaoBandeira.Record(duracao.TotalSeconds, Tag("operacao", operacao), Tag("resultado", resultado));
+
+    public void RegistrarCompra(PlanoParcelamento plano)
+    {
+        ArgumentNullException.ThrowIfNull(plano);
+        _comprasParceladas.Add(1, Tag("parcelas", plano.Parcelas), Tag("com_juros", plano.ComJuros));
+    }
 
     public void RegistrarFaturaPaga(bool vencida) => _faturasPagas.Add(1, Tag("vencida", vencida));
 

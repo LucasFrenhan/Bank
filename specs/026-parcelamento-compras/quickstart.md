@@ -46,7 +46,7 @@ compras com adiantamento (SC-006) e a lista de exceções de arquitetura vazia (
 5. `GET /api/v1/cartoes/meu`: `limiteDisponivel` caiu 300,00 depois que a bandeira processa a
    confirmação.
 6. Repetir o pagamento com a mesma chave: mesma resposta, sem novas parcelas. Com a mesma chave e
-   `parcelas = 2`: `422 idempotencia-divergente`.
+   `parcelas = 2`: `409 idempotencia-divergente`.
 7. Cobrança de R$ 50,00 com `parcelas = 2`: `400` no campo `parcelas`, sem autorização na bandeira
    (conferir na tabela `bandeira.autorizacoes`).
 8. Cobrança de R$ 1.000,00 em 14x: a bandeira registra `valor = 1040.00` e `parcelas = 14`.

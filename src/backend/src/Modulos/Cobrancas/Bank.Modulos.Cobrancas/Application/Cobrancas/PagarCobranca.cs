@@ -17,7 +17,8 @@ internal sealed record PagarCobrancaComando(
     string? NomeTitularCartao,
     string? NumeroCartao,
     string? Validade,
-    string? Cvv)
+    string? Cvv,
+    int? Parcelas = null)
 {
     public override string ToString() => $"{nameof(PagarCobrancaComando)} {{ {nameof(CobrancaId)} = {CobrancaId} }}";
 }
@@ -29,10 +30,12 @@ internal sealed record CobrancaPagaComCartao(PagamentoAprovado Pagamento, bool R
 /// Pagamento de cobrança com o cartão One Bank do próprio pagador (specs/014-cartao-credito-cobrancas, US3;
 /// FR-014 a FR-021): validação, idempotência (research R10), bloqueio cobrança → cartão (R8), decisão da
 /// bandeira (R11) e gravação atômica. Nenhum saldo muda. Cartões é usado só pelo contrato público
-/// (specs/021-modulo-cartoes, FR-006, FR-009; research R7).
+/// (specs/021-modulo-cartoes, FR-006, FR-009; research R7), que também valida e lança as parcelas
+/// (specs/026-parcelamento-compras, R7).
 /// </summary>
 internal sealed partial class PagarCobranca(
     ICobrancaRepositorio cobrancas,
+    ICobrancaConsultas consultas,
     IPagamentosCartoes pagamentos,
     IConsultasIdentidade usuarios,
     IUnidadeDeCobrancas unidade,
@@ -42,7 +45,7 @@ internal sealed partial class PagarCobranca(
     {
         ArgumentNullException.ThrowIfNull(comando);
 
-        var validacao = Validar(comando);
+        var validacao = await ValidarAsync(comando, cancellationToken);
         if (!validacao.Sucesso)
         {
             return Resultado.Falha<CobrancaPagaComCartao>(validacao.Erros);
@@ -54,7 +57,7 @@ internal sealed partial class PagarCobranca(
         var existente = await pagamentos.ObterAprovadoPorChaveAsync(pagador, entrada.Chave, entrada.Dados, cancellationToken);
         if (existente is not null)
         {
-            return ResolverExistente(existente, entrada.CobrancaId);
+            return ResolverExistente(existente, entrada);
         }
 
         await unidade.IniciarAsync(cancellationToken);
@@ -73,7 +76,7 @@ internal sealed partial class PagarCobranca(
             if (existente is not null)
             {
                 await unidade.DesfazerAsync(cancellationToken);
-                return ResolverExistente(existente, entrada.CobrancaId);
+                return ResolverExistente(existente, entrada);
             }
 
             if (cobranca.Status != StatusCobranca.Pendente)
@@ -89,7 +92,7 @@ internal sealed partial class PagarCobranca(
             var decisao = await pagamentos.AutorizarAsync(
                 new PedidoAutorizacao(
                     pagador, entrada.Dados, ReferenciaCobranca.De(cobranca.Id.Valor), cobranca.Valor, cobranca.Descricao,
-                    lojista.NomeCompleto, entrada.Chave),
+                    lojista.NomeCompleto, entrada.Chave, entrada.Parcelas),
                 cancellationToken);
 
             if (decisao.Resultado == ResultadoDecisao.Recusada)
@@ -114,15 +117,15 @@ internal sealed partial class PagarCobranca(
                 existente = await pagamentos.ObterAprovadoPorChaveAsync(pagador, entrada.Chave, entrada.Dados, cancellationToken);
                 return existente is null
                     ? throw new InvalidOperationException("Chave de idempotência duplicada sem pagamento correspondente.")
-                    : ResolverExistente(existente, entrada.CobrancaId);
+                    : ResolverExistente(existente, entrada);
             }
 
-            LogAprovada(logger, cobranca.Id.Valor, decisao.CartaoId!.Value, cobranca.Valor);
+            LogAprovada(logger, cobranca.Id.Valor, decisao.CartaoId!.Value, cobranca.Valor, decisao.Parcelas);
 
             return Resultado.Ok(new CobrancaPagaComCartao(
                 new PagamentoAprovado(
                     cobranca.Id, cobranca.Valor, decisao.CodigoBandeira!, decisao.UltimosDigitos,
-                    decisao.CodigoAutorizacao!, lojista.NomeCompleto, decisao.Em),
+                    decisao.CodigoAutorizacao!, lojista.NomeCompleto, decisao.Em, decisao.Parcelas, decisao.Total),
                 Replay: false));
         }
         catch
@@ -132,33 +135,44 @@ internal sealed partial class PagarCobranca(
         }
     }
 
-    private static Resultado<CobrancaPagaComCartao> ResolverExistente(PagamentoAprovadoCartao existente, CobrancaId cobrancaId) =>
-        existente.Cobranca.Valor == cobrancaId.Valor && existente.DadosConferem
+    /// <summary>Mesma chave: o mesmo resultado só para a mesma cobrança, os mesmos dados e a mesma quantidade de parcelas.</summary>
+    private static Resultado<CobrancaPagaComCartao> ResolverExistente(PagamentoAprovadoCartao existente, Entrada entrada) =>
+        existente.Cobranca.Valor == entrada.CobrancaId.Valor && existente.DadosConferem && existente.Parcelas == entrada.Parcelas
             ? Resultado.Ok(new CobrancaPagaComCartao(
                 new PagamentoAprovado(
                     CobrancaId.De(existente.Cobranca.Valor), existente.Valor, existente.CodigoBandeira, existente.UltimosDigitos,
-                    existente.CodigoAutorizacao, existente.Estabelecimento, existente.Em),
+                    existente.CodigoAutorizacao, existente.Estabelecimento, existente.Em, existente.Parcelas, existente.Total),
                 Replay: true))
             : Resultado.Falha<CobrancaPagaComCartao>(ErrosIdempotencia.Divergente);
 
-    /// <summary>Acumula os erros de todos os campos (FR-015): chave e identificador, depois os dados do cartão (Cartões).</summary>
-    private Resultado<Entrada> Validar(PagarCobrancaComando comando)
+    /// <summary>
+    /// Acumula os erros de todos os campos (FR-015): chave e identificador, os dados do cartão e, com a cobrança encontrada,
+    /// as parcelas para o valor dela, sem consultar a bandeira (specs/026-parcelamento-compras, FR-005).
+    /// </summary>
+    private async Task<Resultado<Entrada>> ValidarAsync(PagarCobrancaComando comando, CancellationToken cancellationToken)
     {
         var chave = Entradas.LerChaveIdempotencia(comando.ChaveIdempotencia);
         var id = Entradas.LerIdentificador(comando.CobrancaId, ConsultarCobranca.CampoIdentificador);
         var dados = pagamentos.ValidarDados(comando.NomeTitularCartao, comando.NumeroCartao, comando.Validade, comando.Cvv);
 
         List<Erro> erros = [.. chave.Erros, .. id.Erros, .. dados.Erros];
+        var parcelas = comando.Parcelas ?? 1;
+        if (id.Sucesso && await consultas.ObterAsync(CobrancaId.De(id.Valor), cancellationToken) is { } cobranca)
+        {
+            var validacao = pagamentos.ValidarParcelas(cobranca.Valor, comando.Parcelas);
+            erros.AddRange(validacao.Erros);
+            parcelas = validacao.Sucesso ? validacao.Valor : parcelas;
+        }
 
         return erros.Count > 0
             ? Resultado.Falha<Entrada>(erros)
-            : Resultado.Ok(new Entrada(chave.Valor, CobrancaId.De(id.Valor), dados.Valor));
+            : Resultado.Ok(new Entrada(chave.Valor, CobrancaId.De(id.Valor), dados.Valor, parcelas));
     }
 
-    private sealed record Entrada(Guid Chave, CobrancaId CobrancaId, DadosCartaoInformados Dados);
+    private sealed record Entrada(Guid Chave, CobrancaId CobrancaId, DadosCartaoInformados Dados, int Parcelas);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Cobrança {CobrancaId} paga com o cartão {CartaoId}: valor {Valor}")]
-    private static partial void LogAprovada(ILogger logger, Guid cobrancaId, Guid cartaoId, decimal valor);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Cobrança {CobrancaId} paga com o cartão {CartaoId}: valor {Valor} em {Parcelas} parcela(s)")]
+    private static partial void LogAprovada(ILogger logger, Guid cobrancaId, Guid cartaoId, decimal valor, int parcelas);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Pagamento da cobrança {CobrancaId} recusado pela bandeira: {Motivo}")]
     private static partial void LogRecusada(ILogger logger, Guid cobrancaId, MotivoRecusa motivo);

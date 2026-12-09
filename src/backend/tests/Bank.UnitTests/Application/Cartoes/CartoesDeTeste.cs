@@ -66,7 +66,7 @@ internal sealed record PagamentoComCartao(AutorizacaoCartao Autorizacao, CompraC
         var compra = CompraCartao.De(autorizacao, referencia, cobranca.Descricao, PlanoParcelamento.AVista(cobranca.Valor), fatura, lojistaNome, dataCompra, agora);
         var decisao = new DecisaoBandeira(
             ResultadoDecisao.Aprovada, null, autorizacao.CodigoBandeira, autorizacao.UltimosDigitos, autorizacao.CodigoAutorizacao,
-            cartao.Id.Valor, dataCompra, agora);
+            cartao.Id.Valor, dataCompra, agora, 1, cobranca.Valor);
         var execucao = PagamentoCobranca.Executar(cobranca, cartao.UsuarioId, decisao, lojistaNome).Valor;
 
         return Resultado.Ok(new PagamentoComCartao(autorizacao, compra, execucao.Recebivel, execucao.Evento));

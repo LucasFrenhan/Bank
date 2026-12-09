@@ -46,9 +46,10 @@ decimal Total   // total com juros enviado à bandeira
 
 ## PagamentoAprovadoCartao
 
-Ganha `int Parcelas` e `decimal Total`. `ObterAprovadoPorChaveAsync` recebe a quantidade pedida
-(`int parcelas`) para que Cobranças responda `idempotencia-divergente` quando ela não bater com a
-aprovada.
+Ganha `int Parcelas` e `decimal Total`. A assinatura de `ObterAprovadoPorChaveAsync` não muda: o
+resultado traz a quantidade aprovada, e Cobranças responde `idempotencia-divergente` quando ela não
+bate com a pedida (decisão da implementação: o contrato não precisa receber a quantidade só para
+compará-la).
 
 ## ErrosCartoes
 

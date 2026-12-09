@@ -12,7 +12,9 @@ internal sealed record AutorizacaoAprovadaPorChave(
     string UltimosDigitos,
     string CodigoAutorizacao,
     string Estabelecimento,
-    DateTimeOffset Em);
+    DateTimeOffset Em,
+    int Parcelas,
+    decimal Total);
 
 /// <summary>Persistência de cartões, autorizações e compras (specs/014-cartao-credito-cobrancas, US1 e US3).</summary>
 internal interface ICartaoRepositorio

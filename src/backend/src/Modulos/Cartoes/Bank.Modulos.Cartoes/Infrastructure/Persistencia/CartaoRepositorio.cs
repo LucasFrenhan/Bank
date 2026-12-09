@@ -48,7 +48,9 @@ internal sealed class CartaoRepositorio(CartoesDbContext contexto) : ICartaoRepo
                 autorizacao.UltimosDigitos,
                 autorizacao.CodigoAutorizacao!,
                 compra.Estabelecimento,
-                autorizacao.CriadoEm))
+                autorizacao.CriadoEm,
+                autorizacao.Parcelas,
+                autorizacao.Total))
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<RegistroInicialBandeira?> ObterRegistroInicialAsync(CartaoId cartaoId, CancellationToken cancellationToken) =>

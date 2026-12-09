@@ -188,7 +188,7 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
         var referencia = ReferenciaCobranca.De(cobranca.Id.Valor);
         var autorizacao = AutorizacaoCartao.Aprovar(referencia, PlanoParcelamento.AVista(cobranca.Valor), cartao, Guid.NewGuid(), AutorizacaoBandeiraId.De(Guid.NewGuid()), "A1B2C3", agora);
         var compra = CompraCartao.De(autorizacao, referencia, cobranca.Descricao, PlanoParcelamento.AVista(cobranca.Valor), fatura, "Loja", hoje, agora);
-        var decisao = new DecisaoBandeira(ResultadoDecisao.Aprovada, null, autorizacao.CodigoBandeira, autorizacao.UltimosDigitos, autorizacao.CodigoAutorizacao, cartao.Id.Valor, hoje, agora);
+        var decisao = new DecisaoBandeira(ResultadoDecisao.Aprovada, null, autorizacao.CodigoBandeira, autorizacao.UltimosDigitos, autorizacao.CodigoAutorizacao, cartao.Id.Valor, hoje, agora, 1, cobranca.Valor);
         var execucao = PagamentoCobranca.Executar(cobranca, cartao.UsuarioId, decisao, "Loja").Valor;
         contexto.AddRange(cobranca, execucao.Recebivel);
         await contexto.SaveChangesAsync(Ct);

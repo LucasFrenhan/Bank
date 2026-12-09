@@ -67,6 +67,12 @@ internal sealed partial class PagamentosCartoes(
             : Resultado.Ok(new DadosCartaoInformados(numeroLido.Valor.Valor, validadeLida.Valor.ToString(), cvvLido.Valor.Valor));
     }
 
+    public Resultado<int> ValidarParcelas(decimal valor, int? parcelas)
+    {
+        var plano = PlanoParcelamento.Criar(valor, parcelas ?? 1);
+        return plano.Sucesso ? Resultado.Ok(plano.Valor.Parcelas) : Resultado.Falha<int>(plano.Erros);
+    }
+
     public async Task<PagamentoAprovadoCartao?> ObterAprovadoPorChaveAsync(
         UsuarioId pagador, Guid chaveIdempotencia, DadosCartaoInformados dados, CancellationToken cancellationToken)
     {
@@ -81,7 +87,7 @@ internal sealed partial class PagamentosCartoes(
         var cartao = await cartoes.ObterDoUsuarioAsync(pagador, cancellationToken);
         return new PagamentoAprovadoCartao(
             aprovado.Cobranca, aprovado.Valor, aprovado.CodigoBandeira, aprovado.UltimosDigitos, aprovado.CodigoAutorizacao,
-            aprovado.Estabelecimento, aprovado.Em, Conferem(cartao, dados));
+            aprovado.Estabelecimento, aprovado.Em, Conferem(cartao, dados), aprovado.Parcelas, aprovado.Total);
     }
 
     public async Task<DecisaoBandeira> AutorizarAsync(PedidoAutorizacao pedido, CancellationToken cancellationToken)
@@ -93,7 +99,13 @@ internal sealed partial class PagamentosCartoes(
         }
 
         var numero = NumeroCartao.Criar(pedido.Dados.Numero).Valor;
-        var plano = PlanoParcelamento.AVista(pedido.Valor);
+        var criacao = PlanoParcelamento.Criar(pedido.Valor, pedido.Parcelas);
+        if (!criacao.Sucesso)
+        {
+            throw new ArgumentException("Quantidade de parcelas inválida para o valor: valide antes com ValidarParcelas.", nameof(pedido));
+        }
+
+        var plano = criacao.Valor;
 
         // 1. Os dados do cartão não mudam depois da emissão: a conferência fica antes do bloqueio e não chama a bandeira.
         var cartaoDoPagador = await cartoes.ObterDoUsuarioAsync(pedido.PagadorUsuarioId, cancellationToken);
@@ -169,10 +181,12 @@ internal sealed partial class PagamentosCartoes(
         await LancarParcelasAsync(compra, plano, fatura, agora, cancellationToken);
         saida.Adicionar(CompraRegistradaV1.Criar(cartao, aprovada.AutorizacaoBandeiraId, plano.Total, agora));
         metricas.RegistrarAutorizacao(autorizacao);
+        metricas.RegistrarCompra(plano);
+        LogParcelasLancadas(logger, compra.Id.Valor, plano.Parcelas, plano.Total);
 
         return new DecisaoBandeira(
             ResultadoDecisao.Aprovada, null, autorizacao.CodigoBandeira, autorizacao.UltimosDigitos, autorizacao.CodigoAutorizacao,
-            cartao.Id.Valor, dataCompra, agora);
+            cartao.Id.Valor, dataCompra, agora, plano.Parcelas, plano.Total);
     }
 
     /// <summary>A parcela N vai para a fatura não paga da competência da compra + N − 1 (FR-009, FR-018).</summary>
@@ -197,7 +211,8 @@ internal sealed partial class PagamentosCartoes(
         cartoes.Adicionar(recusa);
         metricas.RegistrarAutorizacao(recusa);
         return new DecisaoBandeira(
-            ResultadoDecisao.Recusada, motivo, recusa.CodigoBandeira, recusa.UltimosDigitos, null, null, calendario.Hoje(agora).Data, agora);
+            ResultadoDecisao.Recusada, motivo, recusa.CodigoBandeira, recusa.UltimosDigitos, null, null, calendario.Hoje(agora).Data, agora,
+            plano.Parcelas, plano.Total);
     }
 
     /// <summary>Os dados informados são do cartão do pagador (comparação em tempo constante no <see cref="IDadosCartao"/>).</summary>
@@ -225,6 +240,9 @@ internal sealed partial class PagamentosCartoes(
             dataCompra = competencia.Fechamento.AddDays(1);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Compra {CompraId} lançada em {Parcelas} parcela(s), total {Total}")]
+    private static partial void LogParcelasLancadas(ILogger logger, Guid compraId, int parcelas, decimal total);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "A bandeira respondeu com outro cartão para o cartão {CartaoId}: tratado como indisponível")]
     private static partial void LogCartaoDivergente(ILogger logger, Guid cartaoId);

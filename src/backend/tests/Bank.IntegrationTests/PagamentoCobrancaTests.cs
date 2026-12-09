@@ -36,7 +36,7 @@ public class PagamentoCobrancaTests(CartoesApiFactory factory) : IClassFixture<C
         Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
         var json = await ApiBank.LerJsonAsync(resposta);
         Assert.Equal(
-            ["cobrancaId", "status", "valor", "bandeira", "ultimosDigitosCartao", "codigoAutorizacao", "lojistaNome", "pagaEm"],
+            ["cobrancaId", "status", "valor", "bandeira", "ultimosDigitosCartao", "codigoAutorizacao", "lojistaNome", "pagaEm", "parcelas", "total"],
             json.EnumerateObject().Select(p => p.Name));
         Assert.Equal((cobranca, "Paga", "299.90", cartao.UltimosDigitos, "Empresa Exemplo Ltda"),
             (json.GetProperty("cobrancaId").GetGuid(), json.GetProperty("status").GetString(), json.GetProperty("valor").GetRawText(),

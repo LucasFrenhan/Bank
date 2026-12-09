@@ -36,7 +36,7 @@ Resposta `200` (pagamento aprovado) ganha:
 | `parcelas` | inteiro | quantidade aprovada (1 à vista) |
 | `total` | número | total no cartão, com juros quando houver; igual ao valor da cobrança até 12x |
 
-Repetição com a mesma `Idempotency-Key` e `parcelas` diferente: `422` `idempotencia-divergente`
+Repetição com a mesma `Idempotency-Key` e `parcelas` diferente: `409` `idempotencia-divergente`
 (como a repetição para outra cobrança). As recusas da bandeira não mudam.
 
 ## GET /api/v1/cartoes/meu/opcoes-parcelamento?valor={valor} (nova)
