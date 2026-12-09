@@ -195,7 +195,7 @@ externo e exigiria uma nova versão do contrato. Descartada.
 - **Faturas futuras** (FR-014): já são linhas em `faturas` (criadas pelas parcelas). A lista ganha
   `periodo` (`passada` | `atual` | `futura`, pela competência em relação ao ciclo de hoje),
   `sequencia`, `adiantada` e `adiantamento` (`{ disponivel, motivo }`, com o motivo
-  `fatura-vencida-pendente` ou `sem-valor`), que a tela usa para desabilitar o botão (FR-016a). A
+  `fatura-vencida-pendente`, `sem-valor` ou `nao-aberta`), que a tela usa para desabilitar o botão (FR-016a). A
   ordem continua por competência decrescente e, dentro da competência, por sequência.
 
 ## R10. Observabilidade
@@ -237,7 +237,8 @@ pode ficar como string no C#, então o comando vai para
 - `PagarCobranca`: carrega as opções ao abrir (com o valor da cobrança) e mostra um `<select>`
   "Parcelas" com "N x R$ valor", "sem juros" / "juros de X% (total R$ …)" e a marca "acima do limite
   disponível" ainda selecionável. Abaixo de R$ 60,00 a lista tem só "à vista", e o campo continua
-  visível e desabilitado (o layout não muda conforme o valor). O valor escolhido vai em `parcelas`.
+  visível e desabilitado (o layout não muda conforme o valor). O valor escolhido vai em `parcelas`. O comprovante do pagamento com cartão
+  (`ComprovanteCartao`) mostra a quantidade de parcelas e o total.
 - `Faturas`: três seções (futuras, atual, passadas) pela `periodo`; a sequência aparece só quando
   for > 1 ("05/2027 · 2ª fatura").
 - `Fatura`: lançamento parcelado com "parcela N de X" e "faltam R$ … (k parcelas)" ou "última

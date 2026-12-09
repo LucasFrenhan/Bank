@@ -357,7 +357,8 @@ parcelado, as faturas com parcelas, as faturas futuras e o adiantamento.
   compatíveis com os consumidores atuais; os novos erros de validação MUST ser documentados
   (constituição, Princípio V).
 - **FR-022**: O contrato com a bandeira já tem a quantidade de parcelas; a bandeira MUST aceitar
-  de 1 a 24 parcelas e continuar decidindo só pelo total (o FR-023 da spec 025 deixa de valer).
+  pelo menos de 1 a 24 parcelas (o teto de 24 é regra do banco, validado antes da autorização) e
+  continuar decidindo só pelo total (o FR-023 da spec 025 deixa de valer).
   O aviso de pagamento de fatura continua o mesmo da spec 025 e passa a valer também para a
   fatura adiantada.
 - **FR-023**: O frontend MUST permitir escolher as parcelas no pagamento com cartão, mostrar as
@@ -369,7 +370,8 @@ parcelado, as faturas com parcelas, as faturas futuras e o adiantamento.
 - **Compra no cartão** (Cartões): ganha a quantidade de parcelas, o valor original da cobrança,
   o percentual de juros e o total com juros. Continua ligada à cobrança por identificador.
 - **Parcela** (Cartões): uma por parcela da compra, com número, quantidade total, valor e a
-  fatura em que foi lançada. Imutável.
+  fatura em que foi lançada. Imutável. Implementada como o próprio lançamento da fatura (plano,
+  research R2), sem registro separado.
 - **Fatura** (Cartões): passa a existir antes do ciclo (futura, criada pelas parcelas) e pode
   haver mais de uma por competência quando há adiantamento; ganha a indicação de que foi paga
   antes do fechamento.
