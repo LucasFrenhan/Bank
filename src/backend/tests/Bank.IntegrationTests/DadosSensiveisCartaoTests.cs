@@ -1,8 +1,11 @@
 using System.Net;
 using Bank.Modulos.Cartoes.Application.Processamento;
 using Bank.Modulos.Cobrancas.Application.Processamento;
+using Bank.Modulos.Contas.Contratos;
+using Bank.SharedKernel.Aplicacao;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using OpenTelemetry.Logs;
 using static Bank.IntegrationTests.ApiCartoes;
@@ -42,6 +45,30 @@ public class DadosSensiveisCartaoTests(TelemetriaCompletaApiFactory factory) : I
         await GuardarErroAsync(PagarAsync(client, cartao, recusada, corpo: new { numeroCartao = cartao.Numero, cvv = int.Parse(cartao.Cvv, System.Globalization.CultureInfo.InvariantCulture) }), HttpStatusCode.BadRequest);
         (await AnteciparAsync(client, pj, (await RecebivelDaCobrancaAsync(client, pj, paga)).GetProperty("recebivelId").GetGuid())).Dispose();
 
+        // Parcelamento e adiantamento (specs/026-parcelamento-compras, T079): opções, compra em 3x e a fatura da
+        // última parcela adiantada.
+        await GetOkAsync(client, cartao.Conta.Token, $"{Cartoes}/meu/opcoes-parcelamento?valor=300.00");
+        var parcelada = await EmitirAsync(client, pj, 300m);
+        using (var resposta = await PagarAsync(client, cartao, parcelada, corpo: new
+        {
+            nomeTitularCartao = "LUCAS SILVA", numeroCartao = cartao.Numero, validade = cartao.Validade, cvv = cartao.Cvv, parcelas = 3,
+        }))
+        {
+            Assert.True(resposta.StatusCode == HttpStatusCode.OK, await resposta.Content.ReadAsStringAsync(Ct));
+        }
+
+        await GuardarErroAsync(PagarAsync(client, cartao, recusada, corpo: new
+        {
+            nomeTitularCartao = "LUCAS SILVA", numeroCartao = cartao.Numero, validade = cartao.Validade, cvv = cartao.Cvv, parcelas = 25,
+        }), HttpStatusCode.BadRequest);
+        var ultima = (await GetOkAsync(client, cartao.Conta.Token, Faturas)).GetProperty("itens").EnumerateArray()
+            .Select(f => f.GetProperty("competencia").GetString()!).Max(StringComparer.Ordinal)!;
+        await CreditarAsync(cartao.Conta, 100m); // nesta fábrica a carteira começa sem saldo
+        using (var adiantamento = await PagarFaturaAsync(client, cartao, ultima))
+        {
+            Assert.True(adiantamento.StatusCode == HttpStatusCode.OK, await adiantamento.Content.ReadAsStringAsync(Ct));
+        }
+
         // Respostas de erro, logs e spans.
         Assert.All(corposDeErro, c => Assert.DoesNotContain(cartao.Numero, c, StringComparison.Ordinal));
         var logs = factory.Logs.Copiar();
@@ -67,6 +94,7 @@ public class DadosSensiveisCartaoTests(TelemetriaCompletaApiFactory factory) : I
         AssertMetrica("bank.cobrancas.autorizacoes", "resultado", "limite-cartao-insuficiente");
         AssertMetrica("bank.cobrancas.autorizacoes", "resultado", "cartao-nao-autorizado");
         AssertMetrica("bank.recebiveis.antecipados");
+        AssertMetrica("bank.faturas.pagamentos", "tipo", "adiantamento");
 
         async Task GuardarErroAsync(Task<HttpResponseMessage> requisicao, HttpStatusCode status)
         {
@@ -74,6 +102,16 @@ public class DadosSensiveisCartaoTests(TelemetriaCompletaApiFactory factory) : I
             Assert.Equal(status, resposta.StatusCode);
             corposDeErro.Add(await resposta.Content.ReadAsStringAsync(Ct));
         }
+    }
+
+    private async Task CreditarAsync(ContaTeste conta, decimal valor)
+    {
+        await using var escopo = factory.CriarEscopo();
+        var unidade = escopo.ServiceProvider.GetRequiredService<IUnidadeDeTrabalho>();
+        await unidade.IniciarAsync(Ct);
+        await escopo.ServiceProvider.GetRequiredService<IMovimentacaoContas>().CreditarAsync(
+            new Movimentacao(CarteiraId.De(conta.CarteiraId), valor, TipoLancamento.Transferencia, OrigemId.De(Guid.CreateVersion7()), "Teste", DateTimeOffset.UtcNow), Ct);
+        Assert.True((await unidade.ConfirmarAsync(Ct)).Sucesso);
     }
 
     /// <summary>Procura o número em todas as colunas de todas as tabelas e o CVV como valor exato de colunas de texto.</summary>

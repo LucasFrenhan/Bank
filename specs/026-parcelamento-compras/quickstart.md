@@ -82,3 +82,25 @@ No navegador, em largura de desktop e de celular:
 - faturas separadas em futuras, atual e passadas;
 - fatura com "parcela N de X" e "faltam …";
 - botão "Adiantar pagamento" com a confirmação, e desabilitado com o motivo quando há fatura vencida.
+
+## Resultado (09/12/2026, `docker compose --env-file .env.e2e.example up -d --build`)
+
+Roteiro executado pela API do Compose com um script descartável do Playwright e pelos e2e:
+
+- **§2:** 59,99 → só 1x; 360,00 → 1 a 12 sem juros, 12x de 30,00; 10.000,00 → 1 a 24, 13x com 2% até
+  24x com 24% (todas acima do limite de 5.000,00); 1.000,00 com 1.100,00 disponíveis → 18x a 24x
+  marcadas acima do limite, 17x (1.100,00) não.
+- **§3:** 3x de 300,00 → `parcelas = 3`, `total = 300`; na hora, a fatura atual e duas futuras de 100,00;
+  parcela `{1, 3}` e restante `{200, 2, 0}`; limite 4.700,00; repetição com a mesma chave devolve o mesmo
+  pagamento, sem novas faturas, e com `parcelas = 2` dá `409 idempotencia-divergente`; 50,00 em 2x dá
+  `400` em `parcelas`, sem autorização nova na bandeira; 1.000,00 em 14x → bandeira com `1040.00|14`.
+- **§4:** adiantar a última futura debita 100,00, `Paga` e `adiantada = true`; o limite sobe para
+  4.800,00; restante na parcela 1 `{100, 1, 1}`; compra nova cai na `sequencia = 2` da mesma
+  competência; fatura sem valor dá `409 fatura-nao-disponivel`; com vencida pendente, a lista mostra
+  `fatura-vencida-pendente` e o pagamento dá `422`; com a bandeira parada, o adiantamento conclui e a
+  liberação chega 39 s depois que ela volta.
+- **§5:** coberto pelos testes de integração da rotina (`ProcessarCartoesDoDiaTests` e
+  `AdiantamentoFaturaTests`, dias 8 a 12), sem mexer no relógio do Compose.
+- **§6:** `e2e/parcelamento.spec.ts` e `e2e/responsividade.spec.ts` em desktop e celular (320 a 1920 px,
+  axe sem violações). O fluxo de escolher 3x e concluir o pagamento leva cerca de 6 s no desktop e 4 s no
+  celular no e2e. É tempo de máquina, não de uma pessoa, mas fica bem abaixo do limite de 1 minuto da SC-007.
