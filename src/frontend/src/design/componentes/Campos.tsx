@@ -1,4 +1,4 @@
-import { useId, useState, type InputHTMLAttributes, type ReactNode, type Ref, type TextareaHTMLAttributes } from 'react';
+import { useId, useState, type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { mascararDocumento } from '../../formatacao/mascaras';
 import type { TipoConta } from '../../sessao/claims';
 import estilos from './componentes.module.css';
@@ -79,6 +79,50 @@ export function CampoTextoLongo({
         aria-invalid={temErro || undefined}
         aria-describedby={descritores}
       />
+      {temErro ? (
+        <div id={`${id}-erro`} className={estilos.erroCampo}>
+          {erros.map((erro) => (
+            <span key={erro}>{erro}</span>
+          ))}
+        </div>
+      ) : null}
+      {dica ? (
+        <div id={`${id}-dica`} className={estilos.dica}>
+          {dica}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Lista de escolha nativa, com o mesmo contrato de rótulo, erros e dica do {@link CampoTexto} (specs/026-parcelamento-compras). */
+export function CampoSelecao({
+  rotulo,
+  erros,
+  dica,
+  children,
+  ref,
+  ...props
+}: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'id'> & Pick<CampoTextoProps, 'rotulo' | 'erros' | 'dica'> & { ref?: Ref<HTMLSelectElement> }) {
+  const id = useId();
+  const temErro = !!erros && erros.length > 0;
+  const descritores = [temErro ? `${id}-erro` : '', dica ? `${id}-dica` : ''].filter(Boolean).join(' ') || undefined;
+
+  return (
+    <div className={estilos.campo}>
+      <label htmlFor={id} className={estilos.rotulo}>
+        {rotulo}
+      </label>
+      <select
+        {...props}
+        ref={ref}
+        id={id}
+        className={[estilos.entrada, estilos.selecao].join(' ')}
+        aria-invalid={temErro || undefined}
+        aria-describedby={descritores}
+      >
+        {children}
+      </select>
       {temErro ? (
         <div id={`${id}-erro`} className={estilos.erroCampo}>
           {erros.map((erro) => (

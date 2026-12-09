@@ -21,6 +21,27 @@
   font-weight: 600;
 }
 
+.secoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-4);
+}
+
+.secao h2 {
+  padding: var(--espaco-4) var(--espaco-6) var(--espaco-2);
+  color: var(--cor-texto-suave);
+  font: var(--texto-rotulo);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.adiantar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-2);
+}
+
 .grade {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

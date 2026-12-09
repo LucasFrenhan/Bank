@@ -176,6 +176,13 @@ const RECUSAS: Record<string, { mensagem: string; detalhe: string; variante: Var
     variante: 'neutro',
     proximaAcao: { rotulo: 'Ver faturas', para: '/cartao/faturas' },
   },
+  // Adiantamento com fatura vencida no cartão (specs/026-parcelamento-compras, FR-016a).
+  'fatura-vencida-pendente': {
+    mensagem: 'Fatura vencida pendente',
+    detalhe: 'Pague a fatura vencida antes de adiantar outra fatura.',
+    variante: 'atencao',
+    proximaAcao: { rotulo: 'Ver faturas', para: '/cartao/faturas' },
+  },
   'recebivel-nao-encontrado': {
     mensagem: 'Recebível não encontrado',
     detalhe: 'Veja a lista atualizada.',

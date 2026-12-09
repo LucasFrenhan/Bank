@@ -9,8 +9,17 @@ import { formatarCentavos, saldoEmCentavos } from '../../formatacao/valor';
 import { useTitulo } from '../comum';
 import estilos from './Cobrancas.module.css';
 
-/** Comprovante do pagador, também ao reabrir o endereço da cobrança (specs/015-frontend-cartao-credito, FR-018). */
-export function ComprovanteCartao({ cobranca }: { cobranca: Cobranca }) {
+/** Parcelas e total no cartão do pagamento recém-feito (specs/026-parcelamento-compras, R12). */
+export interface Parcelamento {
+  parcelas: number;
+  total: number;
+}
+
+/**
+ * Comprovante do pagador, também ao reabrir o endereço da cobrança (specs/015-frontend-cartao-credito, FR-018). As
+ * parcelas e o total aparecem logo depois do pagamento; ao reabrir, a cobrança só tem o valor.
+ */
+export function ComprovanteCartao({ cobranca, parcelamento = null }: { cobranca: Cobranca; parcelamento?: Parcelamento | null }) {
   useTitulo('Pagamento aprovado');
   const titulo = useRef<HTMLHeadingElement>(null);
   const { pagamento, pagaEm, lojista } = cobranca;
@@ -44,9 +53,17 @@ export function ComprovanteCartao({ cobranca }: { cobranca: Cobranca }) {
               <Linha rotulo="Código de autorização" valor={pagamento.codigoAutorizacao} />
             </>
           ) : null}
+          {parcelamento ? (
+            <>
+              <Linha rotulo="Parcelas" valor={parcelamento.parcelas > 1 ? `${parcelamento.parcelas}x` : 'À vista'} />
+              <Linha rotulo="Total no cartão" valor={formatarCentavos(saldoEmCentavos(parcelamento.total))} />
+            </>
+          ) : null}
         </dl>
       </Cartao>
-      <p className={[estilos.apoio, estilos.centro].join(' ')}>A compra aparece na fatura no próximo dia útil.</p>
+      <p className={[estilos.apoio, estilos.centro].join(' ')}>
+        {parcelamento && parcelamento.parcelas > 1 ? 'As parcelas já estão nas faturas dos próximos meses.' : 'A compra já está na fatura.'}
+      </p>
       <div className={estilos.acoes}>
         <BotaoLink para="/cartao/faturas">Ver faturas</BotaoLink>
         <BotaoLink para="/cartao" variante="secundario">

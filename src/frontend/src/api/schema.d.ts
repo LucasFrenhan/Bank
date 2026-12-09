@@ -259,6 +259,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cartoes/meu/opcoes-parcelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Opções de parcelamento do cartão para um valor: de 1 até 24 parcelas, sem juros até 12x.
+         * @description Cada opção traz a 1ª parcela, as demais, os juros e o total. As que passam do limite disponível vêm marcadas, mas continuam válidas no pagamento.
+         */
+        get: operations["ConsultarOpcoesParcelamento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cartoes/limites": {
         parameters: {
             query?: never;
@@ -322,7 +342,7 @@ export interface paths {
         };
         /**
          * Fatura do mês (AAAA-MM), com os lançamentos.
-         * @description valorAPagar traz o total com os juros de hoje em faturas disponíveis ou vencidas.
+         * @description valorAPagar traz o total com os juros de hoje em faturas disponíveis ou vencidas. sequencia é opcional (padrão 1); nos lançamentos parcelados, parcela e restante mostram a parcela N de X e o quanto falta.
          */
         get: operations["ObterFatura"];
         put?: never;
@@ -344,7 +364,7 @@ export interface paths {
         put?: never;
         /**
          * Paga o total da fatura com o saldo da carteira, com idempotência.
-         * @description Fatura vencida inclui juros por dia de atraso. O limite usado pelas compras volta a ficar disponível.
+         * @description Fatura vencida inclui juros por dia de atraso. O limite usado pelas compras volta a ficar disponível. Antes do fechamento, paga o total lançado até o momento, sem juros (adiantamento), se não houver fatura vencida no cartão. sequencia é opcional (padrão 1).
          */
         post: operations["PagarFatura"];
         delete?: never;
@@ -519,6 +539,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdiantamentoResposta: {
+            disponivel: boolean;
+            motivo: null | string;
+        };
         BancoResposta: {
             codigo: string;
             nome: string;
@@ -638,6 +662,11 @@ export interface components {
             /** Format: double */
             valorPago: null | number | string;
             lancamentos: components["schemas"]["LancamentoFaturaResposta"][];
+            /** Format: int32 */
+            sequencia: number | string;
+            periodo: string;
+            adiantada: boolean;
+            adiantamento: components["schemas"]["AdiantamentoResposta"];
         };
         FaturaResposta: {
             competencia: string;
@@ -660,6 +689,11 @@ export interface components {
             pagaEm: null | string;
             /** Format: double */
             valorPago: null | number | string;
+            /** Format: int32 */
+            sequencia: number | string;
+            periodo: string;
+            adiantada: boolean;
+            adiantamento: components["schemas"]["AdiantamentoResposta"];
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -693,6 +727,8 @@ export interface components {
             valor: number | string;
             /** Format: date */
             dataCompra: string;
+            parcela: null | components["schemas"]["ParcelaResposta"];
+            restante: null | components["schemas"]["RestanteResposta"];
         };
         LimitesCartaoResposta: {
             /** Format: double */
@@ -749,6 +785,27 @@ export interface components {
             atualizadoEm: string;
             contaBancaria: components["schemas"]["ContaBancariaResposta"];
         };
+        OpcaoParcelamentoResposta: {
+            /** Format: int32 */
+            parcelas: number | string;
+            /** Format: double */
+            valorPrimeiraParcela: number | string;
+            /** Format: double */
+            valorDemaisParcelas: number | string;
+            /** Format: double */
+            jurosPercentual: number | string;
+            /** Format: double */
+            total: number | string;
+            acimaDoLimiteDisponivel: boolean;
+        };
+        OpcoesParcelamentoResposta: {
+            /** Format: double */
+            valor: number | string;
+            moeda: string;
+            /** Format: double */
+            limiteDisponivel: null | number | string;
+            opcoes: components["schemas"]["OpcaoParcelamentoResposta"][];
+        };
         PagadorResposta: {
             /** Format: uuid */
             usuarioId: string;
@@ -772,12 +829,18 @@ export interface components {
             lojistaNome: string;
             /** Format: date-time */
             pagaEm: string;
+            /** Format: int32 */
+            parcelas: number | string;
+            /** Format: double */
+            total: number | string;
         };
         PagarCobrancaRequisicao: {
             nomeTitularCartao: null | string;
             numeroCartao: null | string;
             validade: null | string;
             cvv: null | string;
+            /** Format: int32 */
+            parcelas?: null | number | string;
         };
         PaginaCobrancasResposta: {
             itens: components["schemas"]["CobrancaResposta"][];
@@ -805,6 +868,12 @@ export interface components {
             tamanhoPagina: number | string;
             /** Format: int32 */
             totalItens: number | string;
+        };
+        ParcelaResposta: {
+            /** Format: int32 */
+            numero: number | string;
+            /** Format: int32 */
+            quantidade: number | string;
         };
         ProblemDetails: {
             type?: null | string;
@@ -847,6 +916,14 @@ export interface components {
             documento: null | string;
             tipoConta: null | string;
             senha: null | string;
+        };
+        RestanteResposta: {
+            /** Format: double */
+            valor: number | string;
+            /** Format: int32 */
+            parcelas: number | string;
+            /** Format: int32 */
+            parcelasAdiantadas: number | string;
         };
         SolicitarCartaoRequisicao: {
             bandeira: null | string;
@@ -1563,6 +1640,64 @@ export interface operations {
             };
         };
     };
+    ConsultarOpcoesParcelamento: {
+        parameters: {
+            query?: {
+                valor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpcoesParcelamentoResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ObterLimitesCartao: {
         parameters: {
             query?: never;
@@ -1709,7 +1844,9 @@ export interface operations {
     };
     ObterFatura: {
         parameters: {
-            query?: never;
+            query?: {
+                sequencia?: string;
+            };
             header?: never;
             path: {
                 competencia: string;
@@ -1767,7 +1904,9 @@ export interface operations {
     };
     PagarFatura: {
         parameters: {
-            query?: never;
+            query?: {
+                sequencia?: string;
+            };
             header: {
                 /** @description UUID gerado pelo cliente; reenvios com a mesma chave não debitam de novo. */
                 "Idempotency-Key": string;

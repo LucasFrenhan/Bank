@@ -11,7 +11,10 @@ import linhas from '../ListaPaginada.module.css';
 import { SomentePerfil } from '../SomentePerfil';
 import estilos from './Faturas.module.css';
 
-/** Faturas da PF por mês, da mais nova para a mais antiga (specs/015-frontend-cartao-credito, US4; FR-019). */
+/**
+ * Faturas da PF por mês, da mais nova para a mais antiga (specs/015-frontend-cartao-credito, US4; FR-019), em seções
+ * futuras, atual e passadas (specs/026-parcelamento-compras, FR-014; research R12).
+ */
 export function Faturas() {
   useTitulo('Faturas');
 
@@ -22,9 +25,28 @@ export function Faturas() {
   );
 }
 
+/** Endereço do detalhe; a sequência só acima de 1 (specs/026-parcelamento-compras). */
+export function enderecoFatura(fatura: Pick<Fatura, 'competencia' | 'sequencia'>): string {
+  const sequencia = Number(fatura.sequencia);
+  return `/cartao/faturas/${fatura.competencia}${sequencia > 1 ? `?sequencia=${sequencia}` : ''}`;
+}
+
+/** "Maio de 2027" ou, numa competência com fatura adiantada, "Maio de 2027 · 2ª fatura". */
+export function tituloFatura(fatura: Pick<Fatura, 'competencia' | 'sequencia'>): string {
+  const sequencia = Number(fatura.sequencia);
+  return sequencia > 1 ? `${tituloCompetencia(fatura.competencia)} · ${sequencia}ª fatura` : tituloCompetencia(fatura.competencia);
+}
+
+const SECOES = [
+  { periodo: 'futura', titulo: 'Próximas faturas' },
+  { periodo: 'atual', titulo: 'Fatura atual' },
+  { periodo: 'passada', titulo: 'Faturas anteriores' },
+] as const;
+
 function detalhe(fatura: Fatura): string {
   switch (fatura.situacao) {
     case 'Paga':
+      if (fatura.adiantada) return fatura.pagaEm ? `Adiantada em ${formatarData(fatura.pagaEm)}` : 'Adiantada';
       return fatura.pagaEm ? `Paga em ${formatarData(fatura.pagaEm)}` : 'Paga';
     case 'Vencida':
       return `Venceu em ${formatarDiaCurto(fatura.vencimento)} · ${diasDeAtraso(fatura.diasAtraso)}`;
@@ -58,27 +80,37 @@ function Conteudo() {
           rotulo="Lista de faturas"
           chave="faturas"
           buscar={(p, tamanhoPagina) => api.listarFaturas({ pagina: p, tamanhoPagina })}
-          idDe={(f) => f.competencia}
+          idDe={(f) => `${f.competencia}-${f.sequencia}`}
           pagina={pagina}
           irParaPagina={irParaPagina}
           carregando="Carregando faturas…"
           vazio={{ titulo: 'Nenhuma fatura ainda' }}
         >
           {(itens) => (
-            <ul className={linhas.linhas}>
-              {itens.map((f) => (
-                <li key={f.competencia}>
-                  <Link to={`/cartao/faturas/${f.competencia}`} className={linhas.linha}>
-                    <span className={linhas.texto}>
-                      <span className={linhas.nome}>{tituloCompetencia(f.competencia)}</span>
-                      <span className={linhas.detalhe}>{detalhe(f)}</span>
-                    </span>
-                    <SeloSituacao situacao={f.situacao} />
-                    <span className={linhas.valor}>{formatarCentavos(saldoEmCentavos(f.valorPago ?? f.valorAPagar ?? f.total))}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <div className={estilos.secoes}>
+              {SECOES.map(({ periodo, titulo }) => {
+                const daSecao = itens.filter((f) => f.periodo === periodo);
+                return daSecao.length === 0 ? null : (
+                  <section key={periodo} aria-label={titulo} className={estilos.secao}>
+                    <h2>{titulo}</h2>
+                    <ul className={linhas.linhas}>
+                      {daSecao.map((f) => (
+                        <li key={`${f.competencia}-${f.sequencia}`}>
+                          <Link to={enderecoFatura(f)} className={linhas.linha}>
+                            <span className={linhas.texto}>
+                              <span className={linhas.nome}>{tituloFatura(f)}</span>
+                              <span className={linhas.detalhe}>{detalhe(f)}</span>
+                            </span>
+                            <SeloSituacao situacao={f.situacao} />
+                            <span className={linhas.valor}>{formatarCentavos(saldoEmCentavos(f.valorPago ?? f.valorAPagar ?? f.total))}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
           )}
       </ListaPaginada>
     </div>

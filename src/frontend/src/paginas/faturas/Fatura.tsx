@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
-import { api, type FaturaDetalhada } from '../../api/cliente';
+import { Link, useParams, useSearchParams } from 'react-router';
+import { api, type FaturaDetalhada, type LancamentoFatura } from '../../api/cliente';
 import { traduzirErro, type MensagemErro } from '../../api/erros';
 import { Aviso, AvisoErro, Carregando, Cartao } from '../../design/componentes/Feedback';
 import { Botao } from '../../design/componentes/Botao';
@@ -16,10 +16,17 @@ import { diasDeAtraso } from './Faturas';
 import estilos from './Faturas.module.css';
 import { PagarFatura } from './PagarFatura';
 
-/** Fatura de um mês e o seu pagamento (specs/015-frontend-cartao-credito, US4 e US5; FR-019 e FR-020). */
+/**
+ * Fatura de um mês e o seu pagamento (specs/015-frontend-cartao-credito, US4 e US5; FR-019 e FR-020), com as parcelas, o
+ * quanto falta e o adiantamento (specs/026-parcelamento-compras, US5). `?sequencia=` escolhe a fatura seguinte de uma
+ * competência com fatura adiantada.
+ */
 export function Fatura() {
   useTitulo('Fatura');
   const { competencia = '' } = useParams();
+  const [parametros] = useSearchParams();
+  const lida = Number(parametros.get('sequencia') ?? '1');
+  const sequencia = Number.isInteger(lida) && lida >= 1 ? lida : 1;
 
   return (
     <SomentePerfil tipo="PessoaFisica" titulo="Fatura">
@@ -27,7 +34,7 @@ export function Fatura() {
         <Link to="/cartao/faturas" className={estilos.link}>
           Voltar às faturas
         </Link>
-        <Conteudo key={competencia} competencia={competencia} />
+        <Conteudo key={`${competencia}-${sequencia}`} competencia={competencia} sequencia={sequencia} />
       </div>
     </SomentePerfil>
   );
@@ -35,8 +42,8 @@ export function Fatura() {
 
 const NAO_ENCONTRADA = traduzirErro(404, { type: 'urn:bank:problema:fatura-nao-encontrada' });
 
-function Conteudo({ competencia }: { competencia: string }) {
-  const consulta = useConsulta(competencia, () => api.obterFatura(competencia));
+function Conteudo({ competencia, sequencia }: { competencia: string; sequencia: number }) {
+  const consulta = useConsulta(`${competencia}-${sequencia}`, () => api.obterFatura(competencia, sequencia));
 
   if (consulta.estado === 'carregando') {
     return <Carregando texto="Carregando a fatura…" />;
@@ -82,8 +89,12 @@ function Detalhe({
   const [aviso, definirAviso] = useState<MensagemErro | null>(null);
   const [paga, definirPaga] = useState(false);
   const titulo = useRef<HTMLHeadingElement>(null);
-  const pagavel = fatura.situacao === 'Disponivel' || fatura.situacao === 'Vencida';
+  const liberada = fatura.situacao === 'Disponivel' || fatura.situacao === 'Vencida';
+  // Aberta (do ciclo atual ou futura) com valor: pode ser adiantada, salvo com fatura vencida no cartão (FR-016, FR-016a).
+  const adiantavel = fatura.situacao === 'Aberta' && saldoEmCentavos(fatura.total) > 0;
+  const pagavel = liberada || (adiantavel && fatura.adiantamento.disponivel);
   const juros = saldoEmCentavos(fatura.juros);
+  const sequencia = Number(fatura.sequencia);
 
   // Depois de pagar ou de a situação mudar, o foco vai para o título: o botão que o tinha saiu da tela.
   const eraPagavel = useRef(pagavel);
@@ -97,6 +108,7 @@ function Detalhe({
       <div className={estilos.cabecalho}>
         <h1 ref={titulo} tabIndex={-1}>
           Fatura de {formatarCompetencia(fatura.competencia)}
+          {sequencia > 1 ? ` · ${sequencia}ª fatura` : ''}
         </h1>
         <SeloSituacao situacao={fatura.situacao} />
       </div>
@@ -122,12 +134,13 @@ function Detalhe({
             <Linha rotulo="Período" valor={`${formatarDiaCurto(fatura.inicio)} a ${formatarDiaCurto(fatura.fechamento)}`} />
             <Linha rotulo="Fechamento" valor={formatarDia(fatura.fechamento)} />
             <Linha rotulo="Vencimento" valor={formatarDia(fatura.vencimento)} />
-            {fatura.pagaEm ? <Linha rotulo="Paga em" valor={formatarDataHora(fatura.pagaEm)} /> : null}
+            {fatura.pagaEm ? <Linha rotulo={fatura.adiantada ? 'Adiantada em' : 'Paga em'} valor={formatarDataHora(fatura.pagaEm)} /> : null}
             {fatura.situacao === 'Fechada' ? <Linha rotulo="Pagamento" valor="Liberado após o processamento" /> : null}
           </dl>
           {pagavel && aberta ? (
             <PagarFatura
               fatura={fatura}
+              adiantamento={adiantavel}
               aoFechar={fechar}
               aoPagar={(atual) => {
                 definirAviso(null);
@@ -141,17 +154,29 @@ function Detalhe({
               }}
             />
           ) : null}
-          {pagavel && !aberta ? (
+          {liberada && !aberta ? (
             <Botao ref={gatilho} onClick={abrir}>
               Pagar fatura
             </Botao>
+          ) : null}
+          {adiantavel && !aberta ? (
+            <div className={estilos.adiantar}>
+              <Botao ref={gatilho} variante="secundario" disabled={!fatura.adiantamento.disponivel} onClick={abrir} aria-describedby="motivo-adiantamento">
+                Adiantar pagamento
+              </Botao>
+              <p id="motivo-adiantamento" className={estilos.apoio}>
+                {fatura.adiantamento.disponivel
+                  ? `Pague agora o total até aqui, sem juros, e libere ${formatarCentavos(saldoEmCentavos(fatura.total))} de limite.`
+                  : motivoSemAdiantamento(fatura.adiantamento.motivo)}
+              </p>
+            </div>
           ) : null}
         </Cartao>
 
         <Cartao rotulo="Lançamentos" className={estilos.lancamentos}>
           <h2>Lançamentos</h2>
           {fatura.lancamentos.length === 0 ? (
-            <p className={estilos.apoio}>Nenhum lançamento ainda. As compras aparecem aqui no próximo dia útil.</p>
+            <p className={estilos.apoio}>Nenhum lançamento ainda.</p>
           ) : (
             <ul>
               {fatura.lancamentos.map((l, i) => (
@@ -161,6 +186,7 @@ function Detalhe({
                     <span className={estilos.legenda}>
                       {l.descricao} · {formatarDiaCurto(l.dataCompra)}
                     </span>
+                    {l.parcela ? <span className={estilos.legenda}>{textoParcela(l)}</span> : null}
                   </span>
                   <span className={estilos.valor}>{formatarCentavos(saldoEmCentavos(l.valor))}</span>
                 </li>
@@ -171,6 +197,29 @@ function Detalhe({
       </div>
     </>
   );
+}
+
+/** Motivo do botão desabilitado (FR-016a). */
+function motivoSemAdiantamento(motivo: string | null): string {
+  return motivo === 'fatura-vencida-pendente' ? 'Pague a fatura vencida antes de adiantar esta.' : 'Esta fatura não pode ser adiantada agora.';
+}
+
+/** "Parcela 1 de 3 · faltam R$ 200,00 (2 parcelas)", "última parcela" e as já adiantadas (FR-013). */
+export function textoParcela({ parcela, restante }: LancamentoFatura): string {
+  if (!parcela) return '';
+  const numero = Number(parcela.numero);
+  const quantidade = Number(parcela.quantidade);
+  const partes = [`Parcela ${numero} de ${quantidade}`];
+  const faltam = restante ? Number(restante.parcelas) : 0;
+  const adiantadas = restante ? Number(restante.parcelasAdiantadas) : 0;
+  if (restante && faltam > 0) {
+    partes.push(`faltam ${formatarCentavos(saldoEmCentavos(restante.valor))} (${faltam === 1 ? '1 parcela' : `${faltam} parcelas`})`);
+  } else if (numero === quantidade) {
+    partes.push('última parcela');
+  }
+
+  if (adiantadas > 0) partes.push(adiantadas === 1 ? '1 parcela já adiantada' : `${adiantadas} parcelas já adiantadas`);
+  return partes.join(' · ');
 }
 
 function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {

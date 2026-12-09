@@ -239,18 +239,18 @@ futuras, abrir a fatura com "parcela 1 de 3" e adiantar a fatura futura.
 
 ### Testes da US5
 
-- [ ] T068 [P] [US5] Acrescentar em `fe/src/paginas/cobrancas/PagarCobranca.test.tsx`: a lista "Parcelas" carrega as opções com o valor da cobrança; textos "3x de R$ 100,00 sem juros" e "14x de … juros de 4% (total R$ 1.040,00)"; opção acima do limite marcada e selecionável; abaixo de R$ 60,00 só "à vista" com o campo visível e desabilitado; `parcelas` enviado no pagamento; erro 400 no campo `parcelas` exibido no campo
-- [ ] T069 [P] [US5] Acrescentar em `fe/src/paginas/faturas/Faturas.test.tsx`: seções futuras, atual e passadas por `periodo`; "05/2027 · 2ª fatura" só quando `sequencia > 1`; no detalhe, "parcela N de X", "faltam R$ … (k parcelas)", "última parcela" e "k parcela(s) já adiantada(s)"; botão "Adiantar pagamento" em fatura aberta ou futura com valor, com confirmação avisando que compras novas vão para outra fatura; botão desabilitado com o motivo quando `adiantamento.disponivel = false`
-- [ ] T070 [P] [US5] Criar `fe/e2e/parcelamento.spec.ts` (com apoio de `fe/e2e/apoioCartao.ts`): pagamento parcelado em 3x, faturas futuras na lista, detalhe com a parcela e adiantamento da fatura futura; adiantamento desabilitado com fatura vencida
-- [ ] T071 [P] [US5] Acrescentar em `fe/e2e/responsividade.spec.ts` as telas de pagamento com parcelas e de fatura com parcelas e adiantamento nas larguras de desktop e mobile
+- [X] T068 [P] [US5] Acrescentar em `fe/src/paginas/cobrancas/PagarCobranca.test.tsx`: a lista "Parcelas" carrega as opções com o valor da cobrança; textos "3x de R$ 100,00 sem juros" e "14x de … juros de 4% (total R$ 1.040,00)"; opção acima do limite marcada e selecionável; abaixo de R$ 60,00 só "à vista" com o campo visível e desabilitado; `parcelas` enviado no pagamento; erro 400 no campo `parcelas` exibido no campo
+- [X] T069 [P] [US5] Acrescentar em `fe/src/paginas/faturas/Faturas.test.tsx`: seções futuras, atual e passadas por `periodo`; "05/2027 · 2ª fatura" só quando `sequencia > 1`; no detalhe, "parcela N de X", "faltam R$ … (k parcelas)", "última parcela" e "k parcela(s) já adiantada(s)"; botão "Adiantar pagamento" em fatura aberta ou futura com valor, com confirmação avisando que compras novas vão para outra fatura; botão desabilitado com o motivo quando `adiantamento.disponivel = false`
+- [X] T070 [P] [US5] Criar `fe/e2e/parcelamento.spec.ts` (com apoio de `fe/e2e/apoioCartao.ts`): pagamento parcelado em 3x, faturas futuras na lista, detalhe com a parcela e adiantamento da fatura futura; adiantamento desabilitado com fatura vencida
+- [X] T071 [P] [US5] Acrescentar em `fe/e2e/responsividade.spec.ts` as telas de pagamento com parcelas e de fatura com parcelas e adiantamento nas larguras de desktop e mobile
 
 ### Implementação da US5
 
-- [ ] T072 [US5] Acrescentar em `fe/src/paginas/comum.ts` os tipos da API: opções de parcelamento, `parcelas`/`total` no pagamento com cartão, `sequencia`, `periodo`, `adiantada`, `adiantamento`, `parcela` e `restante`
-- [ ] T073 [US5] Alterar `fe/src/paginas/cobrancas/PagarCobranca.tsx`: carregar as opções ao abrir e mostrar o `<select>` "Parcelas" (R12), enviando `parcelas`; mostrar `parcelas`/`total` em `fe/src/paginas/cobrancas/ComprovanteCartao.tsx` (R12), com teste em `fe/src/paginas/cobrancas/PagarCobranca.test.tsx`
-- [ ] T074 [US5] Alterar `fe/src/paginas/faturas/Faturas.tsx` (seções por `periodo`, sequência > 1 no rótulo, link com `?sequencia=`) e `fe/src/paginas/faturas/Fatura.tsx` (parcela, "faltam", adiantadas; leitura de `?sequencia=` na rota `/faturas/:competencia`)
-- [ ] T075 [US5] Alterar `fe/src/paginas/faturas/PagarFatura.tsx` para o adiantamento: botão "Adiantar pagamento", confirmação, desabilitado com o motivo (FR-016a), envio com `?sequencia=` e tratamento de `fatura-vencida-pendente`; estilos em `fe/src/paginas/faturas/Faturas.module.css`
-- [ ] T076 [US5] Rodar `npm test`, `npm run lint` e `npm run e2e` em `fe/`; commitar ("feat(frontend): parcelamento e adiantamento de fatura (spec 026)")
+- [X] T072 [US5] Acrescentar em `fe/src/paginas/comum.ts` os tipos da API: opções de parcelamento, `parcelas`/`total` no pagamento com cartão, `sequencia`, `periodo`, `adiantada`, `adiantamento`, `parcela` e `restante`
+- [X] T073 [US5] Alterar `fe/src/paginas/cobrancas/PagarCobranca.tsx`: carregar as opções ao abrir e mostrar o `<select>` "Parcelas" (R12), enviando `parcelas`; mostrar `parcelas`/`total` em `fe/src/paginas/cobrancas/ComprovanteCartao.tsx` (R12), com teste em `fe/src/paginas/cobrancas/PagarCobranca.test.tsx`
+- [X] T074 [US5] Alterar `fe/src/paginas/faturas/Faturas.tsx` (seções por `periodo`, sequência > 1 no rótulo, link com `?sequencia=`) e `fe/src/paginas/faturas/Fatura.tsx` (parcela, "faltam", adiantadas; leitura de `?sequencia=` na rota `/faturas/:competencia`)
+- [X] T075 [US5] Alterar `fe/src/paginas/faturas/PagarFatura.tsx` para o adiantamento: botão "Adiantar pagamento", confirmação, desabilitado com o motivo (FR-016a), envio com `?sequencia=` e tratamento de `fatura-vencida-pendente`; estilos em `fe/src/paginas/faturas/Faturas.module.css`
+- [X] T076 [US5] Rodar `npm test`, `npm run lint` e `npm run e2e` em `fe/`; commitar ("feat(frontend): parcelamento e adiantamento de fatura (spec 026)")
 
 **Checkpoint**: todas as histórias completas.
 
@@ -258,11 +258,11 @@ futuras, abrir a fatura com "parcela 1 de 3" e adiantar a fatura futura.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T077 [P] Acrescentar em `specs/025-bandeira-externa/contracts/bandeira-api.md` a nota de que o FR-023 da spec 025 (sempre 1 parcela) foi substituído pela spec 026 (R8)
-- [ ] T078 [P] Conferir `arq/` (camadas, SQL embutido, identificadores tipados e regras de módulos) com a lista de exceções vazia (SC-008)
-- [ ] T079 [P] Conferir que nenhum log, métrica ou span novo leva número de cartão (testes de `it/DadosSensiveisTelemetriaTests.cs` verdes com os fluxos de parcelamento e adiantamento)
-- [ ] T080 Executar o roteiro do [quickstart.md](quickstart.md) (§2 a §6) com `docker compose up -d --build` e registrar o resultado, incluindo o tempo para escolher as parcelas e concluir um pagamento parcelado em desktop e celular (SC-007, até 1 minuto)
-- [ ] T081 Rodar `dotnet test --solution src/backend/Bank.slnx`, `dotnet test --solution src/bandeira/Bandeira.slnx`, `npm test` e `npm run e2e`, e `dotnet ef migrations has-pending-model-changes`; tudo verde
+- [X] T077 [P] Acrescentar em `specs/025-bandeira-externa/contracts/bandeira-api.md` a nota de que o FR-023 da spec 025 (sempre 1 parcela) foi substituído pela spec 026 (R8)
+- [X] T078 [P] Conferir `arq/` (camadas, SQL embutido, identificadores tipados e regras de módulos) com a lista de exceções vazia (SC-008)
+- [X] T079 [P] Conferir que nenhum log, métrica ou span novo leva número de cartão (testes de `it/DadosSensiveisTelemetriaTests.cs` verdes com os fluxos de parcelamento e adiantamento)
+- [X] T080 Executar o roteiro do [quickstart.md](quickstart.md) (§2 a §6) com `docker compose up -d --build` e registrar o resultado, incluindo o tempo para escolher as parcelas e concluir um pagamento parcelado em desktop e celular (SC-007, até 1 minuto)
+- [X] T081 Rodar `dotnet test --solution src/backend/Bank.slnx`, `dotnet test --solution src/bandeira/Bandeira.slnx`, `npm test` e `npm run e2e`, e `dotnet ef migrations has-pending-model-changes`; tudo verde
 - [ ] T082 Abrir o PR para `main` com `--assignee @me` e `Closes #69` na descrição, e ao finalizar marcar `[x]` na issue os itens executados
 
 ---

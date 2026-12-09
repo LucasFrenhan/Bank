@@ -39,3 +39,16 @@ export function apenasCaminho(url: string): string {
     return '';
   }
 }
+
+/**
+ * URL sem query nem fragmento. A instrumentação de fetch grava `url.full` com a URL inteira, e a query pode levar
+ * dados da operação (o valor da compra em `opcoes-parcelamento?valor=`; specs/026-parcelamento-compras).
+ */
+export function urlSemConsulta(url: string): string {
+  try {
+    const { origin, pathname } = new URL(url, 'http://localhost');
+    return `${origin}${pathname}`;
+  } catch {
+    return '';
+  }
+}

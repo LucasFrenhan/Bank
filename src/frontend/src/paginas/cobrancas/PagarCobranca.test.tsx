@@ -8,6 +8,7 @@ import {
   cobranca,
   DADOS_CARTAO,
   ID_COBRANCA,
+  opcoesParcelamento,
   pagamento,
   problema,
   TRACE_ID,
@@ -357,6 +358,104 @@ describe('Pagar cobrança', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(TRACE_ID);
     fireEvent.change(screen.getByLabelText('CVV'), { target: { value: '1a2b3' } });
     expect(screen.getByLabelText('CVV')).toHaveValue('123');
+  });
+});
+
+/** Escolha das parcelas (specs/026-parcelamento-compras, US5; FR-007, FR-007a; research R12; T068). */
+describe('Parcelas', () => {
+  /** Cobrança do valor, com as opções da API e o limite disponível informado. */
+  function comValor(valor: number, limiteDisponivel: number | null = 4700.1) {
+    const estado = api();
+    const pedidas: (string | null)[] = [];
+    estado.cobranca = cobranca({ valor });
+    servidor.use(
+      http.get('*/api/v1/cartoes/meu/opcoes-parcelamento', ({ request }) => {
+        pedidas.push(new URL(request.url).searchParams.get('valor'));
+        return HttpResponse.json(opcoesParcelamento(valor, limiteDisponivel));
+      }),
+    );
+    return { estado, pedidas };
+  }
+
+  const campo = () => screen.getByLabelText('Parcelas');
+  const textos = () => Array.from((campo() as HTMLSelectElement).options).map((o) => o.textContent);
+
+  it('carrega as opções com o valor da cobrança, sem juros até 12x e com juros e total acima', async () => {
+    const { pedidas } = comValor(1000, 1100);
+    abrir();
+
+    await waitFor(() => expect(textos()).toHaveLength(24));
+    expect(pedidas).toEqual(['1000.00']);
+    expect(textos()[0]).toMatch(/^À vista, R\$\s1\.000,00$/);
+    expect(textos()[2]).toMatch(/^3x de R\$\s333,33 \(1ª R\$\s333,34\) sem juros$/);
+    expect(textos()[13]).toMatch(/^14x de R\$\s74,28 \(1ª R\$\s74,36\), juros de 4% \(total R\$\s1\.040,00\)$/);
+    expect(textos()[16]).not.toMatch(/acima do limite/); // 17x = 1.100,00
+    expect(textos()[17]).toMatch(/acima do limite disponível$/); // 18x = 1.120,00, ainda selecionável
+    expect(campo()).toBeEnabled();
+  });
+
+  it('parcela exata no texto: 3x de R$ 100,00 sem juros', async () => {
+    comValor(300);
+    abrir();
+    await waitFor(() => expect(textos()[2]).toMatch(/^3x de R\$\s100,00 sem juros$/));
+  });
+
+  it('abaixo de R$ 60,00: só à vista, campo visível e desabilitado', async () => {
+    comValor(50);
+    abrir();
+
+    // Antes das opções chegarem, a lista já tem só "à vista": a dica mostra que elas chegaram.
+    await waitFor(() => expect(campo()).toHaveAccessibleDescription('Parcelas de pelo menos R$ 30,00: este valor é só à vista.'));
+    expect(textos()).toEqual([expect.stringMatching(/^À vista, R\$\s50,00$/)]);
+    expect(campo()).toBeDisabled();
+  });
+
+  it('envia a quantidade escolhida e o comprovante mostra parcelas e total', async () => {
+    const { estado } = comValor(300);
+    estado.cobranca = cobranca({ valor: 300 });
+    servidor.use(
+      http.post('*/api/v1/cobrancas/:id/pagar', async ({ request }) => {
+        estado.envios.push({ chave: request.headers.get('Idempotency-Key'), corpo: await request.json(), id: '' });
+        return HttpResponse.json(pagamento({ valor: 300, parcelas: 3, total: 300 }));
+      }),
+    );
+    const { usuario } = abrir();
+    await waitFor(() => expect(textos()).toHaveLength(10));
+    await usuario.selectOptions(campo(), '3');
+    await preencher(usuario);
+    await usuario.click(botaoPagar());
+
+    const comprovante = await screen.findByRole('region', { name: 'Comprovante' });
+    expect(comprovante).toHaveTextContent('Parcelas3x');
+    expect(comprovante).toHaveTextContent(/Total no cartãoR\$\s300,00/);
+    expect(screen.getByText('As parcelas já estão nas faturas dos próximos meses.')).toBeInTheDocument();
+    expect(estado.envios[0]!.corpo).toMatchObject({ parcelas: 3 });
+  });
+
+  it('à vista por padrão envia 1 parcela', async () => {
+    const { estado } = comValor(300);
+    const { usuario } = abrir();
+    await waitFor(() => expect(textos()).toHaveLength(10));
+    await preencher(usuario);
+    await usuario.click(botaoPagar());
+
+    await screen.findByRole('region', { name: 'Comprovante' });
+    expect(estado.envios[0]!.corpo).toMatchObject({ parcelas: 1 });
+    expect(screen.getByText('A compra já está na fatura.')).toBeInTheDocument();
+  });
+
+  it('erro da API no campo parcelas aparece no campo', async () => {
+    const estado = api([
+      () => problema('validacao', 400, { errors: { parcelas: ['Neste valor, o máximo é 9 parcela(s) de pelo menos R$ 30,00.'] } }),
+    ]);
+    const { usuario } = abrir();
+    await waitFor(() => expect(textos().length).toBeGreaterThan(1));
+    await preencher(usuario);
+    await usuario.click(botaoPagar());
+
+    await waitFor(() => expect(campo()).toHaveAccessibleDescription('Neste valor, o máximo é 9 parcela(s) de pelo menos R$ 30,00.'));
+    expect(screen.queryByText('Confira os campos destacados.')).not.toBeInTheDocument();
+    expect(estado.envios).toHaveLength(1);
   });
 });
 

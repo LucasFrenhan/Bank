@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { api, type Cobranca as DadosCobranca } from '../../api/cliente';
 import { traduzirErro } from '../../api/erros';
@@ -11,7 +11,7 @@ import { useTitulo } from '../comum';
 import { useConsulta, type Consulta } from '../useConsulta';
 import estilos from './Cobrancas.module.css';
 import { CobrancaSemAcao } from './CobrancaSemAcao';
-import { ComprovanteCartao } from './ComprovanteCartao';
+import { ComprovanteCartao, type Parcelamento } from './ComprovanteCartao';
 import { DetalheCobranca } from './DetalheCobranca';
 import { PagarCobranca } from './PagarCobranca';
 
@@ -50,6 +50,8 @@ function Moldura({ children }: { children: ReactNode }) {
 function CobrancaPorCodigo({ codigo }: { codigo: string }) {
   const sessao = useSessaoAtiva();
   const consulta = useConsulta(codigo, () => api.consultarCobranca(codigo));
+  // Parcelas e total do pagamento feito nesta tela (a cobrança não os guarda; specs/026-parcelamento-compras, R12).
+  const [parcelamento, definirParcelamento] = useState<Parcelamento | null>(null);
 
   if (consulta.estado === 'carregando') {
     return (
@@ -72,13 +74,23 @@ function CobrancaPorCodigo({ codigo }: { codigo: string }) {
     );
   }
 
-  return <Moldura>{visao(consulta, sessao.usuarioId, sessao.tipoConta === 'PessoaJuridica')}</Moldura>;
+  return <Moldura>{visao(consulta, sessao.usuarioId, sessao.tipoConta === 'PessoaJuridica', parcelamento, definirParcelamento)}</Moldura>;
 }
 
-function visao(consulta: CobrancaPronta, usuarioId: string, pj: boolean): ReactNode {
+function visao(
+  consulta: CobrancaPronta,
+  usuarioId: string,
+  pj: boolean,
+  parcelamento: Parcelamento | null,
+  aoParcelar: (parcelamento: Parcelamento) => void,
+): ReactNode {
   const cobranca = consulta.dados;
   if (cobranca.lojista.usuarioId === usuarioId) return <DetalheCobranca consulta={consulta} />;
   if (pj) return <CobrancaSemAcao cobranca={cobranca} motivo="pj" />;
-  if (cobranca.status === 'Pendente') return <PagarCobranca consulta={consulta} />;
-  return cobranca.pagamento ? <ComprovanteCartao cobranca={cobranca} /> : <CobrancaSemAcao cobranca={cobranca} motivo="indisponivel" />;
+  if (cobranca.status === 'Pendente') return <PagarCobranca consulta={consulta} aoPagar={aoParcelar} />;
+  return cobranca.pagamento ? (
+    <ComprovanteCartao cobranca={cobranca} parcelamento={parcelamento} />
+  ) : (
+    <CobrancaSemAcao cobranca={cobranca} motivo="indisponivel" />
+  );
 }
