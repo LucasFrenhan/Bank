@@ -154,15 +154,15 @@ limite disponível de R$ 1.100,00 e comparar com a tabela do [quickstart.md](qui
 
 ### Testes da US2
 
-- [ ] T044 [P] [US2] Criar `ut/Application/Cartoes/ConsultarOpcoesParcelamentoTests.cs`: opções iguais a `OpcoesParcelamento.Para`; `acimaDoLimiteDisponivel = Total > limiteDisponivel` (R$ 1.000,00 com 1.100,00 → 1x–17x `false`, 18x–24x `true`); sem cópia do limite → `limiteDisponivel = null` e todas `false`; cartão inexistente → `cartao-nao-encontrado`
-- [ ] T045 [P] [US2] Criar `it/OpcoesParcelamentoTests.cs`: 200 com o formato de [contracts/bank-api.md](contracts/bank-api.md); 400 no campo `valor` (ausente, ≤ 0, mais de 2 casas); 401 sem sessão; 403 sem `UsarCartaoCredito`; 404 `cartao-nao-encontrado`; a opção escolhida paga pela US1 lança exatamente os valores mostrados (SC-003)
-- [ ] T046 [P] [US2] Acrescentar `/api/v1/cartoes/meu/opcoes-parcelamento` em `Caminhos` e os esquemas de resposta das opções em `Esquemas` de `it/ContratoHttpCartoesTests.cs`, e o recorte correspondente em `it/Contratos/openapi-cartoes.main.json`, para que a rota nova fique protegida contra quebra; o resto continua só com acréscimos
+- [X] T044 [P] [US2] Criar `ut/Application/Cartoes/ConsultarOpcoesParcelamentoTests.cs`: opções iguais a `OpcoesParcelamento.Para`; `acimaDoLimiteDisponivel = Total > limiteDisponivel` (R$ 1.000,00 com 1.100,00 → 1x–17x `false`, 18x–24x `true`); sem cópia do limite → `limiteDisponivel = null` e todas `false`; cartão inexistente → `cartao-nao-encontrado`
+- [X] T045 [P] [US2] Criar `it/OpcoesParcelamentoTests.cs`: 200 com o formato de [contracts/bank-api.md](contracts/bank-api.md); 400 no campo `valor` (ausente, ≤ 0, mais de 2 casas); 401 sem sessão; 403 sem `UsarCartaoCredito`; 404 `cartao-nao-encontrado`; a opção escolhida paga pela US1 lança exatamente os valores mostrados (SC-003)
+- [X] T046 [P] [US2] Acrescentar `/api/v1/cartoes/meu/opcoes-parcelamento` em `Caminhos` e os esquemas de resposta das opções em `Esquemas` de `it/ContratoHttpCartoesTests.cs`, e o recorte correspondente em `it/Contratos/openapi-cartoes.main.json`, para que a rota nova fique protegida contra quebra; o resto continua só com acréscimos
 
 ### Implementação da US2
 
-- [ ] T047 [US2] Criar `mca/Application/Cartoes/ConsultarOpcoesParcelamento.cs` (lê o cartão do usuário e a cópia do limite disponível; monta as opções com `OpcoesParcelamento.Para`) e registrá-lo na injeção de dependência do módulo
-- [ ] T048 [US2] Acrescentar em `mca/Endpoints/CartoesEndpoints.cs` a rota `GET /meu/opcoes-parcelamento` com `valor` (validação por campo → `ProblemDetails` 400), exigindo `UsarCartaoCredito`, e os records de resposta (`valor`, `moeda`, `limiteDisponivel`, `opcoes[]` com `parcelas`, `valorPrimeiraParcela`, `valorDemaisParcelas`, `jurosPercentual`, `total`, `acimaDoLimiteDisponivel`)
-- [ ] T049 [US2] Rodar a suíte; commitar ("feat(cartoes): opções de parcelamento (spec 026)")
+- [X] T047 [US2] Criar `mca/Application/Cartoes/ConsultarOpcoesParcelamento.cs` (lê o cartão do usuário e a cópia do limite disponível; monta as opções com `OpcoesParcelamento.Para`) e registrá-lo na injeção de dependência do módulo
+- [X] T048 [US2] Acrescentar em `mca/Endpoints/CartoesEndpoints.cs` a rota `GET /meu/opcoes-parcelamento` com `valor` (validação por campo → `ProblemDetails` 400), exigindo `UsarCartaoCredito`, e os records de resposta (`valor`, `moeda`, `limiteDisponivel`, `opcoes[]` com `parcelas`, `valorPrimeiraParcela`, `valorDemaisParcelas`, `jurosPercentual`, `total`, `acimaDoLimiteDisponivel`)
+- [X] T049 [US2] Rodar a suíte; commitar ("feat(cartoes): opções de parcelamento (spec 026)")
 
 **Checkpoint**: US1 e US2 completas; o MVP da API está pronto.
 

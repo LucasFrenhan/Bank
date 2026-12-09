@@ -38,6 +38,16 @@ internal static class CartoesEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        grupo.MapGet("/meu/opcoes-parcelamento", ConsultarOpcoesAsync)
+            .WithName("ConsultarOpcoesParcelamento")
+            .WithSummary("Opções de parcelamento do cartão para um valor: de 1 até 24 parcelas, sem juros até 12x.")
+            .WithDescription("Cada opção traz a 1ª parcela, as demais, os juros e o total. As que passam do limite disponível vêm marcadas, mas continuam válidas no pagamento.")
+            .Produces<OpcoesParcelamentoResposta>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         grupo.MapGet("/limites", ObterLimites)
             .WithName("ObterLimitesCartao")
             .WithSummary("Faixa do limite do cartão (mínimo, máximo e padrão), para a tela de solicitação.")
@@ -85,6 +95,17 @@ internal static class CartoesEndpoints
 
         var resultado = await casoDeUso.ExecutarAsync(usuarioId, cancellationToken);
         return resultado.Sucesso ? TypedResults.Ok(CartaoResposta.De(resultado.Valor)) : resultado.ParaProblema();
+    }
+
+    private static async Task<IResult> ConsultarOpcoesAsync(string? valor, ClaimsPrincipal usuario, ConsultarOpcoesParcelamento casoDeUso, CancellationToken cancellationToken)
+    {
+        if (!usuario.TentarObterUsuarioId(out var usuarioId))
+        {
+            return TypedResults.Forbid();
+        }
+
+        var resultado = await casoDeUso.ExecutarAsync(usuarioId, valor, cancellationToken);
+        return resultado.Sucesso ? TypedResults.Ok(OpcoesParcelamentoResposta.De(resultado.Valor)) : resultado.ParaProblema();
     }
 
     private static async Task<IResult> ExibirDadosAsync(HttpContext http, ClaimsPrincipal usuario, ExibirDadosCartao casoDeUso, CancellationToken cancellationToken)
@@ -135,6 +156,24 @@ internal static class CartoesEndpoints
                 cartao.Estado == EstadoCartao.Ativo ? "ativo" : "pendente-registro");
         }
     }
+
+    /// <summary>Opções de parcelamento (specs/026-parcelamento-compras, contracts/bank-api.md).</summary>
+    public sealed record OpcoesParcelamentoResposta(decimal Valor, string Moeda, decimal? LimiteDisponivel, IReadOnlyList<OpcaoParcelamentoResposta> Opcoes)
+    {
+        public static OpcoesParcelamentoResposta De(OpcoesDoCartao opcoes)
+        {
+            ArgumentNullException.ThrowIfNull(opcoes);
+            return new OpcoesParcelamentoResposta(
+                opcoes.Valor,
+                "BRL",
+                opcoes.LimiteDisponivel,
+                [.. opcoes.Opcoes.Select(o => new OpcaoParcelamentoResposta(
+                    o.Plano.Parcelas, o.Plano.ValorPrimeiraParcela, o.Plano.ValorDemaisParcelas, o.Plano.JurosPercentual, o.Plano.Total, o.AcimaDoLimiteDisponivel))]);
+        }
+    }
+
+    public sealed record OpcaoParcelamentoResposta(
+        int Parcelas, decimal ValorPrimeiraParcela, decimal ValorDemaisParcelas, decimal JurosPercentual, decimal Total, bool AcimaDoLimiteDisponivel);
 
     /// <summary>Única resposta com os dados completos; o texto do registro sai mascarado (research R2).</summary>
     public sealed record DadosCartaoResposta(string NomeImpresso, string Numero, string Validade, string Cvv, BandeiraResposta Bandeira)

@@ -16,6 +16,7 @@ public class ContratoHttpCartoesTests(BankApiFactory factory) : IClassFixture<Ba
         "/api/v1/cartoes",
         "/api/v1/cartoes/meu",
         "/api/v1/cartoes/meu/dados",
+        "/api/v1/cartoes/meu/opcoes-parcelamento", // specs/026-parcelamento-compras
         "/api/v1/faturas",
         "/api/v1/faturas/{competencia}",
         "/api/v1/faturas/{competencia}/pagar",
@@ -24,7 +25,8 @@ public class ContratoHttpCartoesTests(BankApiFactory factory) : IClassFixture<Ba
     private static readonly string[] Esquemas =
     [
         "BandeiraResposta", "CartaoResposta", "DadosCartaoResposta", "FaturaDetalhadaResposta", "FaturaResposta",
-        "HttpValidationProblemDetails", "LancamentoFaturaResposta", "PaginaFaturasResposta", "ProblemDetails", "SolicitarCartaoRequisicao",
+        "HttpValidationProblemDetails", "LancamentoFaturaResposta", "OpcaoParcelamentoResposta", "OpcoesParcelamentoResposta", "PaginaFaturasResposta",
+        "ProblemDetails", "SolicitarCartaoRequisicao",
     ];
 
     [Fact]
