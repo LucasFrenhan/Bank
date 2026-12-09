@@ -263,7 +263,7 @@ futuras, abrir a fatura com "parcela 1 de 3" e adiantar a fatura futura.
 - [X] T079 [P] Conferir que nenhum log, métrica ou span novo leva número de cartão (testes de `it/DadosSensiveisTelemetriaTests.cs` verdes com os fluxos de parcelamento e adiantamento)
 - [X] T080 Executar o roteiro do [quickstart.md](quickstart.md) (§2 a §6) com `docker compose up -d --build` e registrar o resultado, incluindo o tempo para escolher as parcelas e concluir um pagamento parcelado em desktop e celular (SC-007, até 1 minuto)
 - [X] T081 Rodar `dotnet test --solution src/backend/Bank.slnx`, `dotnet test --solution src/bandeira/Bandeira.slnx`, `npm test` e `npm run e2e`, e `dotnet ef migrations has-pending-model-changes`; tudo verde
-- [ ] T082 Abrir o PR para `main` com `--assignee @me` e `Closes #69` na descrição, e ao finalizar marcar `[x]` na issue os itens executados
+- [X] T082 Abrir o PR para `main` com `--assignee @me` e `Closes #69` na descrição, e ao finalizar marcar `[x]` na issue os itens executados
 
 ---
 
