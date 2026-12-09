@@ -41,7 +41,7 @@ internal static class FaturasEndpoints
         grupo.MapPost("/{competencia}/pagar", PagarAsync)
             .WithName("PagarFatura")
             .WithSummary("Paga o total da fatura com o saldo da carteira, com idempotência.")
-            .WithDescription("Fatura vencida inclui juros por dia de atraso. O limite usado pelas compras volta a ficar disponível.")
+            .WithDescription("Fatura vencida inclui juros por dia de atraso. O limite usado pelas compras volta a ficar disponível. Antes do fechamento, paga o total lançado até o momento, sem juros (adiantamento), se não houver fatura vencida no cartão. sequencia é opcional (padrão 1).")
             .ComChaveIdempotencia("UUID gerado pelo cliente; reenvios com a mesma chave não debitam de novo.")
             .Produces<FaturaDetalhadaResposta>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
@@ -83,6 +83,7 @@ internal static class FaturasEndpoints
 
     private static async Task<IResult> PagarAsync(
         string competencia,
+        [FromQuery] string? sequencia,
         [FromHeader(Name = EndpointsIdempotentes.CabecalhoIdempotencia)] string? chaveIdempotencia,
         ClaimsPrincipal usuario,
         PagarFatura casoDeUso,
@@ -93,7 +94,7 @@ internal static class FaturasEndpoints
             return TypedResults.Forbid();
         }
 
-        var resultado = await casoDeUso.ExecutarAsync(new PagarFaturaComando(usuarioId, competencia, chaveIdempotencia), cancellationToken);
+        var resultado = await casoDeUso.ExecutarAsync(new PagarFaturaComando(usuarioId, competencia, chaveIdempotencia, sequencia), cancellationToken);
         return resultado.Sucesso ? TypedResults.Ok(FaturaDetalhadaResposta.De(resultado.Valor)) : resultado.ParaProblema();
     }
 
@@ -104,6 +105,9 @@ internal static class FaturasEndpoints
         PeriodoFatura.Atual => "atual",
         _ => "futura",
     };
+
+    /// <summary>Se a fatura pode ser adiantada e, se não, o motivo (specs/026-parcelamento-compras, FR-016a).</summary>
+    public sealed record AdiantamentoResposta(bool Disponivel, string? Motivo);
 
     /// <summary>Fatura sem lançamentos, para a lista.</summary>
     public sealed record FaturaResposta(
@@ -119,14 +123,16 @@ internal static class FaturasEndpoints
         DateTimeOffset? PagaEm,
         decimal? ValorPago,
         int Sequencia,
-        string Periodo)
+        string Periodo,
+        bool Adiantada,
+        AdiantamentoResposta Adiantamento)
     {
         public static FaturaResposta De(DetalheFatura f)
         {
             ArgumentNullException.ThrowIfNull(f);
             return new FaturaResposta(
                 f.Competencia.ToString(), f.Inicio, f.Fechamento, f.Vencimento, f.Situacao.ToString(), f.Total, f.DiasAtraso, f.Juros, f.ValorAPagar, f.PagaEm, f.ValorPago,
-                f.Sequencia, Texto(f.Periodo));
+                f.Sequencia, Texto(f.Periodo), f.Adiantada, new AdiantamentoResposta(f.Adiantamento.Disponivel, f.Adiantamento.Motivo));
         }
     }
 
@@ -155,7 +161,9 @@ internal static class FaturasEndpoints
         decimal? ValorPago,
         IReadOnlyList<LancamentoFaturaResposta> Lancamentos,
         int Sequencia,
-        string Periodo)
+        string Periodo,
+        bool Adiantada,
+        AdiantamentoResposta Adiantamento)
     {
         public static FaturaDetalhadaResposta De(DetalheFatura f)
         {
@@ -170,7 +178,9 @@ internal static class FaturasEndpoints
                     l.Parcela is null ? null : new ParcelaResposta(l.Parcela.Numero, l.Parcela.Quantidade),
                     l.Restante is null ? null : new RestanteResposta(l.Restante.Valor, l.Restante.Parcelas, l.Restante.ParcelasAdiantadas)))],
                 f.Sequencia,
-                Texto(f.Periodo));
+                Texto(f.Periodo),
+                f.Adiantada,
+                new AdiantamentoResposta(f.Adiantamento.Disponivel, f.Adiantamento.Motivo));
         }
     }
 }

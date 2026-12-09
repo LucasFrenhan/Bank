@@ -154,10 +154,9 @@ public class FaturaTests
     }
 
     [Fact]
-    public void Pagar_SoDisponivelOuVencida()
+    public void Pagar_FechadaNaoLiberada_NaoDisponivel_DepoisDisponivelOuVencida()
     {
         var (fatura, _) = FaturaComCompra(10m);
-        Assert.Equal(ErrosFatura.NaoDisponivel, Assert.Single(fatura.Pagar(Data("2026-12-01"), 15m, Guid.NewGuid(), Agora).Erros)); // aberta
         Assert.Equal(ErrosFatura.NaoDisponivel, Assert.Single(fatura.Pagar(Data("2026-12-08"), 15m, Guid.NewGuid(), Agora).Erros)); // fechada
         fatura.Liberar(Data("2026-12-08"), Agora);
 
@@ -178,6 +177,74 @@ public class FaturaTests
         Assert.Equal((15m, 10, 50.00m, 1050.00m), (fatura.TaxaJurosMensal, fatura.DiasAtraso, fatura.Juros, fatura.ValorPago));
         Assert.Equal(chave, fatura.ChaveIdempotencia);
         Assert.Equal(Agora, fatura.PagaEm);
+    }
+
+    /// <summary>Adiantamento (specs/026-parcelamento-compras, US4; FR-016, FR-016a; T056).</summary>
+    [Fact]
+    public void Pagar_AbertaComValor_Adianta_SemJuros()
+    {
+        var (fatura, _) = FaturaComCompra(500m);
+        var chave = Guid.NewGuid();
+
+        var pagamento = fatura.Pagar(Data("2026-12-01"), 15m, chave, Agora).Valor;
+
+        Assert.Equal((500m, 0, 0.00m, 500m), (pagamento.Total, pagamento.DiasAtraso, pagamento.Juros, pagamento.ValorAPagar));
+        Assert.Equal((15m, 0, 0.00m, 500m, chave), (fatura.TaxaJurosMensal, fatura.DiasAtraso, fatura.Juros, fatura.ValorPago, fatura.ChaveIdempotencia));
+        Assert.True(fatura.Adiantada);
+        Assert.Equal(SituacaoFatura.Paga, fatura.Situacao(Data("2026-12-01")));
+    }
+
+    [Fact]
+    public void Pagar_AbertaSemValor_NaoDisponivel()
+    {
+        var fatura = Fatura.Abrir(CartaoId.Novo(Agora), CompetenciaFatura.De(Data("2026-12-01")), 1, Agora);
+
+        Assert.Equal(ErrosFatura.NaoDisponivel, Assert.Single(fatura.Pagar(Data("2026-12-01"), 15m, Guid.NewGuid(), Agora).Erros));
+        Assert.Null(fatura.PagaEm);
+    }
+
+    [Fact]
+    public void Pagar_AbertaComVencidaNoCartao_VencidaPendente()
+    {
+        var (fatura, _) = FaturaComCompra(500m);
+
+        Assert.Equal(ErrosFatura.VencidaPendente, Assert.Single(fatura.Pagar(Data("2026-12-01"), 15m, Guid.NewGuid(), Agora, existeVencida: true).Erros));
+        Assert.Null(fatura.PagaEm);
+    }
+
+    [Fact]
+    public void Pagar_LiberadaComOutraVencida_NaoImporta()
+    {
+        var (fatura, _) = FaturaComCompra(500m);
+        fatura.Liberar(Data("2026-12-08"), Agora);
+
+        Assert.True(fatura.Pagar(Data("2026-12-09"), 15m, Guid.NewGuid(), Agora, existeVencida: true).Sucesso);
+        Assert.False(fatura.Adiantada);
+    }
+
+    [Fact]
+    public void PodeAdiantar_ComOMotivo()
+    {
+        var (fatura, _) = FaturaComCompra(500m);
+        var vazia = Fatura.Abrir(CartaoId.Novo(Agora), CompetenciaFatura.De(Data("2026-12-01")), 1, Agora);
+
+        Assert.Equal(new AdiantamentoFatura(true, null), fatura.PodeAdiantar(Data("2026-12-01"), existeVencida: false));
+        Assert.Equal(new AdiantamentoFatura(false, "fatura-vencida-pendente"), fatura.PodeAdiantar(Data("2026-12-01"), existeVencida: true));
+        Assert.Equal(new AdiantamentoFatura(false, "sem-valor"), vazia.PodeAdiantar(Data("2026-12-01"), existeVencida: false));
+        Assert.Equal(new AdiantamentoFatura(false, "nao-aberta"), fatura.PodeAdiantar(Data("2026-12-08"), existeVencida: false)); // fechada
+        fatura.Liberar(Data("2026-12-08"), Agora);
+        Assert.Equal(new AdiantamentoFatura(false, "nao-aberta"), fatura.PodeAdiantar(Data("2026-12-09"), existeVencida: false)); // disponível
+    }
+
+    [Fact]
+    public void Adiantada_NaoVenceNemELiberada()
+    {
+        var (fatura, _) = FaturaComCompra(500m);
+        Assert.True(fatura.Pagar(Data("2026-12-01"), 15m, Guid.NewGuid(), Agora).Sucesso);
+
+        Assert.Equal(SituacaoFatura.Paga, fatura.Situacao(Data("2027-02-01")));
+        Assert.Throws<InvalidOperationException>(() => fatura.Liberar(Data("2026-12-08"), Agora));
+        Assert.Equal((0, 0.00m), (fatura.DiasAtraso, fatura.Juros));
     }
 
     [Theory]

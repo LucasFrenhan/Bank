@@ -3,6 +3,9 @@ using Bank.Modulos.Cartoes.Domain;
 namespace Bank.Modulos.Cartoes.Application.Abstracoes;
 
 /// <summary>Fatura não liberada nem paga e as compras legadas (aprovadas antes da spec 026) que faltam lançar nela.</summary>
+/// <summary>Competência e sequência da fatura paga com uma chave de idempotência (specs/026-parcelamento-compras).</summary>
+internal sealed record FaturaPagaPorChave(CompetenciaFatura Competencia, short Sequencia);
+
 internal sealed record FaturaAProcessar(Fatura Fatura, IReadOnlyList<CompraCartao> ComprasALancar);
 
 /// <summary>
@@ -19,8 +22,8 @@ internal interface IFaturaRepositorio
 
     Task<Fatura?> ObterAsync(CartaoId cartaoId, CompetenciaFatura competencia, short sequencia, CancellationToken cancellationToken);
 
-    /// <summary>Competência da fatura paga com a chave, se houver.</summary>
-    Task<CompetenciaFatura?> ObterCompetenciaPorChaveAsync(CartaoId cartaoId, Guid chaveIdempotencia, CancellationToken cancellationToken);
+    /// <summary>Competência e sequência da fatura paga com a chave, se houver.</summary>
+    Task<FaturaPagaPorChave?> ObterPagaPorChaveAsync(CartaoId cartaoId, Guid chaveIdempotencia, CancellationToken cancellationToken);
 
     /// <summary>Há fatura liberada, não paga e vencida antes de hoje (FR-016).</summary>
     Task<bool> ExisteVencidaAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken);

@@ -26,7 +26,7 @@ public class FaturasTests(CartoesApiFactory factory) : IClassFixture<CartoesApiF
         var fatura = await FaturaAsync(client, cartao, "2027-12");
 
         Assert.Equal(
-            ["competencia", "inicio", "fechamento", "vencimento", "situacao", "total", "diasAtraso", "juros", "valorAPagar", "pagaEm", "valorPago", "lancamentos", "sequencia", "periodo"],
+            ["competencia", "inicio", "fechamento", "vencimento", "situacao", "total", "diasAtraso", "juros", "valorAPagar", "pagaEm", "valorPago", "lancamentos", "sequencia", "periodo", "adiantada", "adiantamento"],
             fatura.EnumerateObject().Select(p => p.Name));
         Assert.Equal(("2027-12", "2027-11-08", "2027-12-07", "2027-12-10", "Aberta", "0.00", 0),
             (fatura.GetProperty("competencia").GetString(), fatura.GetProperty("inicio").GetString(), fatura.GetProperty("fechamento").GetString(),

@@ -20,6 +20,9 @@ internal sealed class FaturaConsultas(CartoesDbContext contexto) : IFaturaConsul
         return contexto.Faturas.AsNoTracking().SingleOrDefaultAsync(f => f.CartaoId == cartaoId && f.Competencia == mes && f.Sequencia == sequencia, cancellationToken);
     }
 
+    public Task<bool> ExisteVencidaAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken) =>
+        contexto.Faturas.AsNoTracking().AnyAsync(f => f.CartaoId == cartaoId && f.LiberadaEm != null && f.PagaEm == null && f.Vencimento < hoje, cancellationToken);
+
     public async Task<IReadOnlyList<ItemFatura>> ListarLancamentosAsync(FaturaId faturaId, CancellationToken cancellationToken)
     {
         var lancamentos = await contexto.LancamentosFatura.AsNoTracking()

@@ -13,11 +13,14 @@ using Microsoft.Extensions.Options;
 
 namespace Bank.Modulos.Cartoes.Application.Faturas;
 
-internal sealed record PagarFaturaComando(UsuarioId UsuarioId, string? Competencia, string? ChaveIdempotencia);
+/// <param name="Sequencia">Opcional; sem ela, a de sequência 1 (specs/026-parcelamento-compras).</param>
+internal sealed record PagarFaturaComando(UsuarioId UsuarioId, string? Competencia, string? ChaveIdempotencia, string? Sequencia = null);
 
 /// <summary>
 /// Pagamento total da fatura com o saldo da carteira (specs/014-cartao-credito-cobrancas, US5; FR-028, FR-028a):
 /// bloqueio cartão → carteira, juros do dia, débito (contrato de Contas), lançamento e o aviso à bandeira (evento <c>cartoes.fatura-paga</c>, specs/025-bandeira-externa) numa transação.
+/// Antes do fechamento, é o adiantamento (specs/026-parcelamento-compras, US4; FR-016 a FR-020): sem juros e recusado com
+/// fatura vencida no cartão. O bloqueio do cartão serializa o pagamento com os lançamentos (FR-020).
 /// </summary>
 internal sealed partial class PagarFatura(
     ICartaoRepositorio cartoes,
@@ -39,9 +42,10 @@ internal sealed partial class PagarFatura(
 
         var chave = Entradas.LerChaveIdempotencia(comando.ChaveIdempotencia);
         var competencia = CompetenciaFatura.Criar(comando.Competencia);
-        if (!chave.Sucesso || !competencia.Sucesso)
+        var sequencia = ObterFatura.LerSequencia(comando.Sequencia);
+        if (!chave.Sucesso || !competencia.Sucesso || !sequencia.Sucesso)
         {
-            return Resultado.Falha<DetalheFatura>([.. chave.Erros, .. competencia.Erros]);
+            return Resultado.Falha<DetalheFatura>([.. chave.Erros, .. competencia.Erros, .. sequencia.Erros]);
         }
 
         var cartaoDoUsuario = await cartoes.ObterDoUsuarioAsync(comando.UsuarioId, cancellationToken);
@@ -56,10 +60,10 @@ internal sealed partial class PagarFatura(
             return Resultado.Falha<DetalheFatura>(ErrosIdentidade.UsuarioNaoEncontrado);
         }
 
-        var existente = await faturas.ObterCompetenciaPorChaveAsync(cartaoDoUsuario.Id, chave.Valor, cancellationToken);
+        var existente = await faturas.ObterPagaPorChaveAsync(cartaoDoUsuario.Id, chave.Valor, cancellationToken);
         if (existente is not null)
         {
-            return await ResolverExistenteAsync(existente.Value);
+            return await ResolverExistenteAsync(existente);
         }
 
         await unidade.IniciarAsync(cancellationToken);
@@ -67,25 +71,33 @@ internal sealed partial class PagarFatura(
         {
             var cartao = await cartoes.BloquearAsync(cartaoDoUsuario.Id, cancellationToken)
                 ?? throw new InvalidOperationException("O cartão não foi encontrado para bloqueio.");
-            existente = await faturas.ObterCompetenciaPorChaveAsync(cartao.Id, chave.Valor, cancellationToken);
+            existente = await faturas.ObterPagaPorChaveAsync(cartao.Id, chave.Valor, cancellationToken);
             if (existente is not null)
             {
                 await unidade.DesfazerAsync(cancellationToken);
-                return await ResolverExistenteAsync(existente.Value);
+                return await ResolverExistenteAsync(existente);
             }
 
             var agora = relogio.AgoraEmMicrossegundos();
             var hoje = calendario.Hoje(agora).Data;
-            var fatura = await faturas.ObterAsync(cartao.Id, competencia.Valor, 1, cancellationToken);
+            var fatura = await faturas.ObterAsync(cartao.Id, competencia.Valor, sequencia.Valor, cancellationToken);
             if (fatura is null)
             {
                 // O ciclo atual sem compras existe (aberto), mas não tem o que pagar.
-                return await FalharAsync(competencia.Valor == CompetenciaFatura.De(hoje) ? ErrosFatura.NaoDisponivel : ErrosFatura.NaoEncontrada);
+                return await FalharAsync(sequencia.Valor == 1 && competencia.Valor == CompetenciaFatura.De(hoje) ? ErrosFatura.NaoDisponivel : ErrosFatura.NaoEncontrada);
             }
 
-            var pagamento = fatura.Pagar(hoje, opcoes.CurrentValue.JurosAtrasoMensalPercentual, chave.Valor, agora);
+            // Só o adiantamento depende de não haver fatura vencida (FR-016a); a consulta fica sob o bloqueio do cartão.
+            var adiantamento = fatura.Situacao(hoje) == SituacaoFatura.Aberta;
+            var existeVencida = adiantamento && await faturas.ExisteVencidaAsync(cartao.Id, hoje, cancellationToken);
+            var pagamento = fatura.Pagar(hoje, opcoes.CurrentValue.JurosAtrasoMensalPercentual, chave.Valor, agora, existeVencida);
             if (!pagamento.Sucesso)
             {
+                if (pagamento.Erros[0] == ErrosFatura.VencidaPendente)
+                {
+                    LogAdiantamentoRecusado(logger, fatura.Id.Valor, cartao.Id.Valor);
+                }
+
                 return await FalharAsync(pagamento.Erros[0]);
             }
 
@@ -111,14 +123,14 @@ internal sealed partial class PagarFatura(
 
             if (await unidade.ConfirmarAsync(cancellationToken) == ResultadoGravacaoCartoes.ChaveDuplicada)
             {
-                existente = await faturas.ObterCompetenciaPorChaveAsync(cartao.Id, chave.Valor, cancellationToken);
+                existente = await faturas.ObterPagaPorChaveAsync(cartao.Id, chave.Valor, cancellationToken);
                 return existente is null
                     ? throw new InvalidOperationException("Chave de idempotência duplicada sem fatura correspondente.")
-                    : await ResolverExistenteAsync(existente.Value);
+                    : await ResolverExistenteAsync(existente);
             }
 
-            metricas.RegistrarFaturaPaga(pagamento.Valor.DiasAtraso > 0);
-            LogPaga(logger, fatura.Id.Valor, cartao.Id.Valor, pagamento.Valor.ValorAPagar, pagamento.Valor.DiasAtraso);
+            metricas.RegistrarFaturaPaga(pagamento.Valor.DiasAtraso > 0, adiantamento);
+            LogPaga(logger, fatura.Id.Valor, cartao.Id.Valor, pagamento.Valor.ValorAPagar, pagamento.Valor.DiasAtraso, adiantamento);
         }
         catch
         {
@@ -126,11 +138,11 @@ internal sealed partial class PagarFatura(
             throw;
         }
 
-        return await obterFatura.DetalharAsync(cartaoDoUsuario.Id, competencia.Valor, cancellationToken);
+        return await obterFatura.DetalharAsync(cartaoDoUsuario.Id, competencia.Valor, cancellationToken, sequencia.Valor);
 
-        async Task<Resultado<DetalheFatura>> ResolverExistenteAsync(CompetenciaFatura paga) =>
-            paga == competencia.Valor
-                ? await obterFatura.DetalharAsync(cartaoDoUsuario.Id, paga, cancellationToken)
+        async Task<Resultado<DetalheFatura>> ResolverExistenteAsync(FaturaPagaPorChave paga) =>
+            paga.Competencia == competencia.Valor && paga.Sequencia == sequencia.Valor
+                ? await obterFatura.DetalharAsync(cartaoDoUsuario.Id, paga.Competencia, cancellationToken, paga.Sequencia)
                 : Resultado.Falha<DetalheFatura>(ErrosIdempotencia.Divergente);
 
         async Task<Resultado<DetalheFatura>> FalharAsync(Erro erro)
@@ -140,6 +152,9 @@ internal sealed partial class PagarFatura(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Fatura {FaturaId} do cartão {CartaoId} paga: valor {Valor}, {DiasAtraso} dia(s) de atraso")]
-    private static partial void LogPaga(ILogger logger, Guid faturaId, Guid cartaoId, decimal valor, int diasAtraso);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Fatura {FaturaId} do cartão {CartaoId} paga: valor {Valor}, {DiasAtraso} dia(s) de atraso, adiantada {Adiantada}")]
+    private static partial void LogPaga(ILogger logger, Guid faturaId, Guid cartaoId, decimal valor, int diasAtraso, bool adiantada);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Adiantamento da fatura {FaturaId} do cartão {CartaoId} recusado: há fatura vencida sem pagamento")]
+    private static partial void LogAdiantamentoRecusado(ILogger logger, Guid faturaId, Guid cartaoId);
 }

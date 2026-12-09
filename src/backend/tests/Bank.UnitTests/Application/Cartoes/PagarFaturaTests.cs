@@ -30,8 +30,18 @@ public sealed class PagarFaturaTests : IDisposable
 
     private void Dia(int dia) => _banco.Relogio.Agora = new DateTimeOffset(2026, 12, dia, 12, 0, 0, TimeSpan.Zero);
 
-    private Task<Bank.SharedKernel.Resultado<DetalheFatura>> PagarAsync(UsuarioComCarteira pf, string competencia = "2026-12", Guid? chave = null) =>
-        _banco.PagarFatura().ExecutarAsync(new PagarFaturaComando(pf.Id, competencia, (chave ?? Guid.NewGuid()).ToString()), Ct);
+    private Task<Bank.SharedKernel.Resultado<DetalheFatura>> PagarAsync(UsuarioComCarteira pf, string competencia = "2026-12", Guid? chave = null, string? sequencia = null) =>
+        _banco.PagarFatura().ExecutarAsync(new PagarFaturaComando(pf.Id, competencia, (chave ?? Guid.NewGuid()).ToString(), sequencia), Ct);
+
+    /// <summary>Compra à vista lançada na fatura não paga do ciclo de hoje (24/11/2026: competência 2026-12, aberta).</summary>
+    private Fatura ComprarELancar(Cartao cartao, decimal valor)
+    {
+        var compra = _banco.Comprar(cartao, _banco.CriarPj(), valor).Compra;
+        var fatura = _banco.Faturas.Single(f => f.Id == compra.FaturaId);
+        _banco.LancamentosFatura.Add(fatura.LancarAVista(compra, _banco.Relogio.Agora));
+        _banco.Saida.Eventos.Clear();
+        return fatura;
+    }
 
     /// <summary>Valor liberado no evento cartoes.fatura-paga gravado no pagamento (specs/025-bandeira-externa, R7).</summary>
     private decimal LiberadoNaBandeira()
@@ -53,7 +63,79 @@ public sealed class PagarFaturaTests : IDisposable
         Assert.Equal(1000m, LiberadoNaBandeira());
         Assert.Equal(5000m, cartao.LimiteDisponivelInformado); // a cópia só muda com a resposta do aviso (spec 025, R8)
         Assert.Equal((TipoLancamento.PagamentoFatura, 1000m), (_banco.Lancamentos.Single().Tipo, _banco.Lancamentos.Single().Valor));
-        Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.faturas.pagamentos" && m.Tags["vencida"] == "False");
+        Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.faturas.pagamentos" && m.Tags["vencida"] == "False" && m.Tags["tipo"] == "total");
+    }
+
+    /// <summary>Adiantamento (specs/026-parcelamento-compras, US4 cenário 1; FR-016, FR-017; T057, T065).</summary>
+    [Fact]
+    public async Task Adiantamento_DebitaOTotalSemJuros_ELiberaNaBandeira()
+    {
+        var (pf, cartao, _) = _banco.CriarPfComCartao(saldo: 5000m);
+        var fatura = ComprarELancar(cartao, 500m);
+
+        var detalhe = (await PagarAsync(pf)).Valor;
+
+        Assert.Equal((SituacaoFatura.Paga, true, 500m, 0.00m, 500m), (detalhe.Situacao, detalhe.Adiantada, detalhe.Total, detalhe.Juros, detalhe.ValorPago));
+        Assert.True(fatura.Adiantada);
+        Assert.Equal(4500m, pf.Carteira.Saldo);
+        Assert.Equal(500m, LiberadoNaBandeira());
+        Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.faturas.pagamentos" && m.Tags["tipo"] == "adiantamento" && m.Tags["vencida"] == "False");
+    }
+
+    /// <summary>US4 cenário 9; FR-016a.</summary>
+    [Fact]
+    public async Task Adiantamento_ComVencidaNoCartao_Recusado_SemDebitoNemEvento()
+    {
+        var (pf, cartao, _) = _banco.CriarPfComCartao(saldo: 5000m);
+        var vencida = Fatura.Abrir(cartao.Id, CompetenciaFatura.Criar("2026-10").Valor, 1, _banco.Relogio.Agora);
+        vencida.Liberar(new DateOnly(2026, 10, 8), _banco.Relogio.Agora);
+        _banco.Faturas.Add(vencida);
+        var fatura = ComprarELancar(cartao, 500m);
+
+        var resultado = await PagarAsync(pf);
+
+        Assert.Equal(ErrosFatura.VencidaPendente, Assert.Single(resultado.Erros));
+        Assert.Null(fatura.PagaEm);
+        Assert.Equal(5000m, pf.Carteira.Saldo);
+        Assert.Empty(_banco.Saida.Eventos);
+        Assert.Equal(1, _banco.Desfeitas);
+    }
+
+    /// <summary>US4 cenário 5: a repetição devolve o resultado original sem novo débito nem nova liberação.</summary>
+    [Fact]
+    public async Task Adiantamento_RepetidoComAMesmaChave_SemNovoDebito()
+    {
+        var (pf, cartao, _) = _banco.CriarPfComCartao(saldo: 5000m);
+        ComprarELancar(cartao, 500m);
+        var chave = Guid.NewGuid();
+
+        var primeira = (await PagarAsync(pf, chave: chave)).Valor;
+        var segunda = (await PagarAsync(pf, chave: chave)).Valor;
+
+        Assert.Equal((primeira.PagaEm, primeira.ValorPago), (segunda.PagaEm, segunda.ValorPago));
+        Assert.Equal(4500m, pf.Carteira.Saldo);
+        Assert.Single(_banco.Saida.Eventos);
+    }
+
+    /// <summary>Depois do adiantamento, a compra vai para a sequência 2, que se paga pelo <c>?sequencia</c> (FR-018, FR-019).</summary>
+    [Fact]
+    public async Task Sequencia_ResolvidaNoPagamento()
+    {
+        var (pf, cartao, _) = _banco.CriarPfComCartao(saldo: 5000m);
+        ComprarELancar(cartao, 500m);
+        var chave = Guid.NewGuid();
+        Assert.True((await PagarAsync(pf, chave: chave)).Sucesso);
+        var segunda = ComprarELancar(cartao, 80m);
+        Assert.Equal(2, segunda.Sequencia);
+
+        Assert.Equal(ErrosFatura.NaoDisponivel, Assert.Single((await PagarAsync(pf)).Erros)); // a 1 já está paga
+        Assert.Equal(ErrosFatura.NaoEncontrada, Assert.Single((await PagarAsync(pf, sequencia: "3")).Erros));
+        Assert.Equal(ErrosIdempotencia.Divergente, Assert.Single((await PagarAsync(pf, chave: chave, sequencia: "2")).Erros));
+        Assert.Equal("sequencia", Assert.Single((await PagarAsync(pf, sequencia: "0")).Erros).Campo);
+        var paga = (await PagarAsync(pf, sequencia: "2")).Valor;
+
+        Assert.Equal(((short)2, (decimal?)80m, true), (paga.Sequencia, paga.ValorPago, paga.Adiantada));
+        Assert.Equal(4420m, pf.Carteira.Saldo);
     }
 
     [Fact]

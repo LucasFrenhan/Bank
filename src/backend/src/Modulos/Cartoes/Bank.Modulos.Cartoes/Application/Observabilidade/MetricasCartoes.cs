@@ -53,7 +53,9 @@ internal sealed class MetricasCartoes
         _comprasParceladas.Add(1, Tag("parcelas", plano.Parcelas), Tag("com_juros", plano.ComJuros));
     }
 
-    public void RegistrarFaturaPaga(bool vencida) => _faturasPagas.Add(1, Tag("vencida", vencida));
+    /// <param name="adiantada">Paga antes do fechamento: tag <c>tipo</c> = <c>adiantamento</c>; senão <c>total</c> (specs/026-parcelamento-compras).</param>
+    public void RegistrarFaturaPaga(bool vencida, bool adiantada = false) =>
+        _faturasPagas.Add(1, Tag("vencida", vencida), Tag("tipo", adiantada ? "adiantamento" : "total"));
 
     private static KeyValuePair<string, object?> Tag(string nome, object valor) => new(nome, valor);
 }

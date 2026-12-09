@@ -370,10 +370,10 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public Task<Fatura?> ObterAsync(CartaoId cartaoId, CompetenciaFatura competencia, short sequencia, CancellationToken cancellationToken) =>
         Task.FromResult(Faturas.Find(f => f.CartaoId == cartaoId && f.Competencia == competencia.PrimeiroDiaDoMes && f.Sequencia == sequencia));
 
-    public Task<CompetenciaFatura?> ObterCompetenciaPorChaveAsync(CartaoId cartaoId, Guid chaveIdempotencia, CancellationToken cancellationToken)
+    public Task<FaturaPagaPorChave?> ObterPagaPorChaveAsync(CartaoId cartaoId, Guid chaveIdempotencia, CancellationToken cancellationToken)
     {
         var fatura = Faturas.Find(f => f.CartaoId == cartaoId && f.ChaveIdempotencia == chaveIdempotencia);
-        return Task.FromResult<CompetenciaFatura?>(fatura is null ? null : CompetenciaFatura.DoMes(fatura.Competencia));
+        return Task.FromResult(fatura is null ? null : new FaturaPagaPorChave(CompetenciaFatura.DoMes(fatura.Competencia), fatura.Sequencia));
     }
 
     public Task<bool> ExisteVencidaAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken) =>

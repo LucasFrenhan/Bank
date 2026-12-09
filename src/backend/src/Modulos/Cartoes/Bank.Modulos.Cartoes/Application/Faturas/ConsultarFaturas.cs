@@ -20,6 +20,8 @@ internal enum PeriodoFatura
 /// <summary>Fatura no dia da consulta (specs/014-cartao-credito-cobrancas, FR-025, FR-027, FR-028a).</summary>
 /// <param name="Sequencia">1 normalmente; maior quando a competência teve fatura adiantada (specs/026-parcelamento-compras, R4).</param>
 /// <param name="ValorAPagar">Total com os juros de hoje; nulo se não estiver disponível nem vencida.</param>
+/// <param name="Adiantada">Paga antes do fechamento (specs/026-parcelamento-compras, FR-016).</param>
+/// <param name="Adiantamento">Se pode ser adiantada agora e, se não, o motivo (FR-016a).</param>
 internal sealed record DetalheFatura(
     CompetenciaFatura Competencia,
     short Sequencia,
@@ -34,9 +36,11 @@ internal sealed record DetalheFatura(
     decimal? ValorAPagar,
     DateTimeOffset? PagaEm,
     decimal? ValorPago,
-    IReadOnlyList<ItemFatura> Lancamentos)
+    IReadOnlyList<ItemFatura> Lancamentos,
+    bool Adiantada,
+    AdiantamentoFatura Adiantamento)
 {
-    public static DetalheFatura De(Fatura fatura, DateOnly hoje, decimal taxaJurosMensal, IReadOnlyList<ItemFatura> lancamentos)
+    public static DetalheFatura De(Fatura fatura, DateOnly hoje, decimal taxaJurosMensal, IReadOnlyList<ItemFatura> lancamentos, bool existeVencida)
     {
         ArgumentNullException.ThrowIfNull(fatura);
 
@@ -60,7 +64,9 @@ internal sealed record DetalheFatura(
             aPagar?.ValorAPagar,
             fatura.PagaEm,
             fatura.ValorPago,
-            lancamentos);
+            lancamentos,
+            fatura.Adiantada,
+            fatura.PodeAdiantar(hoje, existeVencida));
     }
 }
 
@@ -105,8 +111,9 @@ internal sealed class ListarFaturas(
 
         var pagina = paginacao.Valor;
         var taxa = opcoes.CurrentValue.JurosAtrasoMensalPercentual;
+        var existeVencida = todas.Exists(f => f.Situacao(hoje) == SituacaoFatura.Vencida);
         return Resultado.Ok(new PaginaDe<DetalheFatura>(
-            [.. todas.OrderByDescending(f => f.Competencia).ThenByDescending(f => f.Sequencia).Skip(pagina.Deslocamento).Take(pagina.Tamanho).Select(f => DetalheFatura.De(f, hoje, taxa, []))],
+            [.. todas.OrderByDescending(f => f.Competencia).ThenByDescending(f => f.Sequencia).Skip(pagina.Deslocamento).Take(pagina.Tamanho).Select(f => DetalheFatura.De(f, hoje, taxa, [], existeVencida))],
             pagina.Numero,
             pagina.Tamanho,
             todas.Count));
@@ -159,11 +166,14 @@ internal sealed class ObterFatura(
         var fatura = await faturas.ObterAsync(cartaoId, competencia, sequencia, cancellationToken);
         if (fatura is not null)
         {
-            return Resultado.Ok(DetalheFatura.De(fatura, hoje, taxa, await faturas.ListarLancamentosAsync(fatura.Id, cancellationToken)));
+            // A vencida só importa para o adiantamento de fatura aberta com valor (FR-016a).
+            var existeVencida = fatura.Situacao(hoje) == SituacaoFatura.Aberta && fatura.Total > 0
+                && await faturas.ExisteVencidaAsync(cartaoId, hoje, cancellationToken);
+            return Resultado.Ok(DetalheFatura.De(fatura, hoje, taxa, await faturas.ListarLancamentosAsync(fatura.Id, cancellationToken), existeVencida));
         }
 
         return sequencia == 1 && competencia == CompetenciaFatura.De(hoje)
-            ? Resultado.Ok(DetalheFatura.De(Fatura.Abrir(cartaoId, competencia, 1, agora), hoje, taxa, []))
+            ? Resultado.Ok(DetalheFatura.De(Fatura.Abrir(cartaoId, competencia, 1, agora), hoje, taxa, [], existeVencida: false))
             : Resultado.Falha<DetalheFatura>(ErrosFatura.NaoEncontrada);
     }
 }

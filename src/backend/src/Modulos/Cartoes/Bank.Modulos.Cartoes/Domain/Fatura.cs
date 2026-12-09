@@ -12,6 +12,19 @@ internal enum SituacaoFatura
     Paga = 5,
 }
 
+/// <summary>
+/// Se a fatura pode ser adiantada e, se não, o motivo (specs/026-parcelamento-compras, FR-016a):
+/// <c>nao-aberta</c>, <c>sem-valor</c> ou <c>fatura-vencida-pendente</c>.
+/// </summary>
+internal sealed record AdiantamentoFatura(bool Disponivel, string? Motivo)
+{
+    public const string NaoAberta = "nao-aberta";
+    public const string SemValor = "sem-valor";
+    public const string VencidaPendente = "fatura-vencida-pendente";
+
+    public static readonly AdiantamentoFatura Permitido = new(true, null);
+}
+
 /// <summary>Quanto se paga por uma fatura em um dia.</summary>
 internal sealed record PagamentoFatura(decimal Total, int DiasAtraso, decimal Juros)
 {
@@ -63,6 +76,9 @@ internal sealed class Fatura
     public decimal? ValorPago { get; private set; }
 
     public Guid? ChaveIdempotencia { get; private set; }
+
+    /// <summary>Paga antes do fechamento (adiantamento, specs/026-parcelamento-compras, FR-016): nunca é liberada nem vence.</summary>
+    public bool Adiantada => PagaEm is not null && LiberadaEm is null;
 
     /// <summary>Quando a rotina diária gravou o aviso <c>cartoes.fatura-vencida</c> (specs/025-bandeira-externa, R7).</summary>
     public DateTimeOffset? InadimplenciaAvisadaEm { get; private set; }
@@ -166,14 +182,38 @@ internal sealed class Fatura
         return new PagamentoFatura(Total, dias, JurosAtraso.Calcular(Total, taxaJurosMensal, dias));
     }
 
-    public Resultado<PagamentoFatura> Pagar(DateOnly hoje, decimal taxaJurosMensal, Guid chaveIdempotencia, DateTimeOffset agora)
+    /// <summary>
+    /// Se a fatura aberta pode ser paga antes do fechamento (specs/026-parcelamento-compras, FR-016, FR-016a): precisa ter
+    /// valor e o cartão não pode ter fatura vencida sem pagamento.
+    /// </summary>
+    public AdiantamentoFatura PodeAdiantar(DateOnly hoje, bool existeVencida) =>
+        Situacao(hoje) != SituacaoFatura.Aberta ? new(false, AdiantamentoFatura.NaoAberta)
+        : Total <= 0 ? new(false, AdiantamentoFatura.SemValor)
+        : existeVencida ? new(false, AdiantamentoFatura.VencidaPendente)
+        : AdiantamentoFatura.Permitido;
+
+    /// <summary>
+    /// Paga o total: liberada (disponível ou vencida, com juros de atraso) ou, antes do fechamento, aberta com valor e sem
+    /// fatura vencida no cartão (adiantamento, sem juros; specs/026-parcelamento-compras, FR-016, FR-016a).
+    /// </summary>
+    public Resultado<PagamentoFatura> Pagar(DateOnly hoje, decimal taxaJurosMensal, Guid chaveIdempotencia, DateTimeOffset agora, bool existeVencida = false)
     {
-        if (Situacao(hoje) is not (SituacaoFatura.Disponivel or SituacaoFatura.Vencida))
+        var situacao = Situacao(hoje);
+        if (situacao == SituacaoFatura.Aberta)
+        {
+            var adiantamento = PodeAdiantar(hoje, existeVencida);
+            if (!adiantamento.Disponivel)
+            {
+                return Resultado.Falha<PagamentoFatura>(
+                    adiantamento.Motivo == AdiantamentoFatura.VencidaPendente ? ErrosFatura.VencidaPendente : ErrosFatura.NaoDisponivel);
+            }
+        }
+        else if (situacao is not (SituacaoFatura.Disponivel or SituacaoFatura.Vencida))
         {
             return Resultado.Falha<PagamentoFatura>(ErrosFatura.NaoDisponivel);
         }
 
-        var pagamento = CalcularPagamento(hoje, taxaJurosMensal);
+        var pagamento = situacao == SituacaoFatura.Aberta ? new PagamentoFatura(Total, 0, 0.00m) : CalcularPagamento(hoje, taxaJurosMensal);
         PagaEm = agora;
         TaxaJurosMensal = taxaJurosMensal;
         DiasAtraso = pagamento.DiasAtraso;

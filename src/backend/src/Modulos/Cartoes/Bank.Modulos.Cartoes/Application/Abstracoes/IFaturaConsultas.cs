@@ -20,6 +20,9 @@ internal interface IFaturaConsultas
 
     Task<Fatura?> ObterAsync(CartaoId cartaoId, CompetenciaFatura competencia, short sequencia, CancellationToken cancellationToken);
 
+    /// <summary>Há fatura liberada, não paga e vencida antes de hoje (specs/026-parcelamento-compras, FR-016a).</summary>
+    Task<bool> ExisteVencidaAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken);
+
     /// <summary>
     /// Lançamentos por data da compra, do mais novo para o mais antigo; os parcelados com a parcela e o quanto falta
     /// (specs/026-parcelamento-compras, research R9).
