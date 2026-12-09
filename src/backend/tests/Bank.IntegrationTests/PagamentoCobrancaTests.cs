@@ -44,7 +44,7 @@ public class PagamentoCobrancaTests(CartoesApiFactory factory) : IClassFixture<C
         Assert.Matches("^[A-Z0-9]{6}$", json.GetProperty("codigoAutorizacao").GetString());
 
         var meu = await GetOkAsync(client, cartao.Conta.Token, MeuCartao);
-        Assert.Equal((4700.10m, 299.90m), (meu.GetProperty("limiteDisponivel").GetDecimal(), meu.GetProperty("comprasALancar").GetDecimal()));
+        Assert.Equal((4700.10m, 0m), (meu.GetProperty("limiteDisponivel").GetDecimal(), meu.GetProperty("comprasALancar").GetDecimal())); // lançada na aprovação (spec 026)
         Assert.Equal(5000m, await SaldoAsync(client, cartao.Conta));
         Assert.Equal(0m, await SaldoAsync(client, pj));
         var recebivel = await RecebivelDaCobrancaAsync(client, pj, cobranca);

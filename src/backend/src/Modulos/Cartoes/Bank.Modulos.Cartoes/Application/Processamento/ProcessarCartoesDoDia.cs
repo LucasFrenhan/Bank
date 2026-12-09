@@ -17,7 +17,8 @@ internal sealed record ResumoProcessamentoCartoes(int ComprasLancadas, int Fatur
 
 /// <summary>
 /// Rotina diária de Cartões (specs/014-cartao-credito-cobrancas, FR-022, FR-023, research R7; specs/021-modulo-cartoes,
-/// FR-014a, research R9): em dia útil de Brasília, lança as compras de dias anteriores e libera as faturas fechadas.
+/// FR-014a, research R9): em dia útil de Brasília, libera as faturas fechadas e não pagas. Desde a spec 026 (research R1)
+/// a compra é lançada na aprovação; aqui só se lançam as compras legadas, aprovadas antes disso.
 /// Seleciona por estado e data, então repetir, atrasar ou rodar em várias instâncias não duplica. Cada cartão tem a
 /// própria transação, com ele bloqueado. Não chama nem depende da rotina de recebíveis.
 /// </summary>
@@ -146,7 +147,7 @@ internal sealed partial class ProcessarCartoesDoDia(
                 var aLancar = compras.Where(c => c.DataCompra < hoje).ToList();
                 foreach (var compra in aLancar)
                 {
-                    faturas.Adicionar(fatura.Lancar(compra, agora));
+                    faturas.Adicionar(fatura.Lancar(compra, 1, compra.Valor, agora));
                 }
 
                 lancadas += aLancar.Count;

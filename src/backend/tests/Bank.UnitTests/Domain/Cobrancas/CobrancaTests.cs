@@ -63,7 +63,7 @@ public class CobrancaTests
     public void Recusa_MantemPendenteComMotivoEInstante()
     {
         var cobranca = CartoesDeTeste.Cobranca();
-        var recusa = AutorizacaoCartao.Recusar(ReferenciaCobranca.De(cobranca.Id.Valor), cobranca.Valor, UsuarioId.Novo(Agora), null, CartoesDeTeste.Numero, MotivoRecusa.CartaoNaoAutorizado, Guid.NewGuid(), Agora);
+        var recusa = AutorizacaoCartao.Recusar(ReferenciaCobranca.De(cobranca.Id.Valor), PlanoParcelamento.AVista(cobranca.Valor), UsuarioId.Novo(Agora), null, CartoesDeTeste.Numero, MotivoRecusa.CartaoNaoAutorizado, Guid.NewGuid(), Agora);
 
         cobranca.RegistrarRecusa(recusa.Motivo!.Value, recusa.CriadoEm);
 

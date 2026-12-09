@@ -28,27 +28,27 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
         GC.SuppressFinalize(this);
     }
 
+    /// <summary>Desde a spec 026 (research R1) a compra é lançada na aprovação; a rotina não lança de novo.</summary>
     [Fact]
-    public async Task CompraDeHoje_SoELancadaNoProximoDiaUtil()
+    public async Task CompraDeHoje_LancadaNaAprovacao_ERotinaNaoRepete()
     {
         using var client = factory.CreateClient();
         var (pj, cartao) = await ContasAsync(client);
         factory.Relogio.Agora = Brasilia(2027, 11, 24, 10); // quarta-feira
         await ComprarAsync(client, cartao, pj);
-        await factory.ProcessarAsync();
 
-        var antes = await FaturaAsync(client, cartao, "2027-12");
-        Assert.Equal(("Aberta", 0m, 0), (antes.GetProperty("situacao").GetString(), antes.GetProperty("total").GetDecimal(), antes.GetProperty("lancamentos").GetArrayLength()));
+        var hoje = await FaturaAsync(client, cartao, "2027-12");
+        Assert.Equal(("Aberta", 299.90m), (hoje.GetProperty("situacao").GetString(), hoje.GetProperty("total").GetDecimal()));
+        var item = Assert.Single(hoje.GetProperty("lancamentos").EnumerateArray());
+        Assert.Equal(("Empresa Exemplo Ltda", "Café Especial", 299.90m, "2027-11-24"),
+            (item.GetProperty("estabelecimento").GetString(), item.GetProperty("descricao").GetString(), item.GetProperty("valor").GetDecimal(), item.GetProperty("dataCompra").GetString()));
+        Assert.Equal(0m, (await GetOkAsync(client, cartao.Conta.Token, MeuCartao)).GetProperty("comprasALancar").GetDecimal());
         Assert.Equal(4700.10m, await LimiteDisponivelAsync(client, cartao));
 
         await factory.ProcessarEmAsync(Brasilia(2027, 11, 25, 0, 0, 0));
 
         var depois = await FaturaAsync(client, cartao, "2027-12");
-        Assert.Equal(("Aberta", 299.90m), (depois.GetProperty("situacao").GetString(), depois.GetProperty("total").GetDecimal()));
-        var item = Assert.Single(depois.GetProperty("lancamentos").EnumerateArray());
-        Assert.Equal(("Empresa Exemplo Ltda", "Café Especial", 299.90m, "2027-11-24"),
-            (item.GetProperty("estabelecimento").GetString(), item.GetProperty("descricao").GetString(), item.GetProperty("valor").GetDecimal(), item.GetProperty("dataCompra").GetString()));
-        Assert.Equal(0m, (await GetOkAsync(client, cartao.Conta.Token, MeuCartao)).GetProperty("comprasALancar").GetDecimal());
+        Assert.Equal(("Aberta", 299.90m, 1), (depois.GetProperty("situacao").GetString(), depois.GetProperty("total").GetDecimal(), depois.GetProperty("lancamentos").GetArrayLength()));
         Assert.Equal(4700.10m, await LimiteDisponivelAsync(client, cartao));
     }
 
@@ -88,7 +88,7 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
 
         Assert.Equal(ResumoRodada.Vazio, await factory.ProcessarEmAsync(Brasilia(2027, 5, 8, 0, 0, 0)));
         Assert.Equal(ResumoRodada.Vazio, await factory.ProcessarEmAsync(Brasilia(2027, 5, 9, 12)));
-        Assert.Equal(("Fechada", 0m), Resumo(await FaturaAsync(client, cartao, "2027-05")));
+        Assert.Equal(("Fechada", 100m), Resumo(await FaturaAsync(client, cartao, "2027-05"))); // lançada na aprovação (spec 026)
 
         await factory.ProcessarEmAsync(Brasilia(2027, 5, 10, 0, 0, 0));
 
@@ -233,7 +233,7 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
     }
 
     [Fact]
-    public async Task FalhaEmUmCartao_NaoParaOsDemais_EELancadoDepois()
+    public async Task FalhaEmUmCartao_NaoParaOsDemais_ELiberadaDepois()
     {
         using var client = factory.CreateClient();
         var (pj, comFalha) = await ContasAsync(client);
@@ -244,8 +244,8 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
         await using var contexto = factory.CriarContexto();
         await contexto.Database.ExecuteSqlRawAsync(
             """
-            CREATE FUNCTION falhar_lancamento_de_teste() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'falha de teste'; END; $$;
-            CREATE TRIGGER tg_falha_de_teste BEFORE INSERT ON cartoes.lancamentos_fatura FOR EACH ROW WHEN (NEW.descricao = 'FALHAR') EXECUTE FUNCTION falhar_lancamento_de_teste();
+            CREATE FUNCTION falhar_liberacao_de_teste() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'falha de teste'; END; $$;
+            CREATE TRIGGER tg_falha_de_teste BEFORE UPDATE ON cartoes.faturas FOR EACH ROW WHEN (NEW.total = 10 AND NEW.liberada_em IS NOT NULL) EXECUTE FUNCTION falhar_liberacao_de_teste();
             """, Ct);
 
         try
@@ -253,12 +253,12 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
             var resumo = await factory.ProcessarEmAsync(Brasilia(2027, 8, 9, 0, 0, 0));
 
             Assert.True(resumo.Falhas >= 1);
-            Assert.Equal(("Fechada", 0m), Resumo(await FaturaAsync(client, comFalha, "2027-08")));
+            Assert.Equal(("Fechada", 10m), Resumo(await FaturaAsync(client, comFalha, "2027-08")));
             Assert.Equal(("Disponivel", 20m), Resumo(await FaturaAsync(client, semFalha, "2027-08")));
         }
         finally
         {
-            await contexto.Database.ExecuteSqlRawAsync("DROP TRIGGER tg_falha_de_teste ON cartoes.lancamentos_fatura; DROP FUNCTION falhar_lancamento_de_teste();", Ct);
+            await contexto.Database.ExecuteSqlRawAsync("DROP TRIGGER tg_falha_de_teste ON cartoes.faturas; DROP FUNCTION falhar_liberacao_de_teste();", Ct);
         }
 
         Assert.Equal(0, (await factory.ProcessarAsync()).Falhas);
@@ -295,29 +295,30 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
 public class ProcessamentoHospedadoTests(AmbienteProcessamento ambiente) : IClassFixture<AmbienteProcessamento>
 {
     [Fact]
-    public async Task Ligado_LancaNaPartida()
+    public async Task Ligado_LiberaNaPartida()
     {
         using var client = ambiente.Api.CreateClient();
         var pj = await CriarLojistaAsync(ambiente.Api, client);
         var cartao = await CriarPfComCartaoAsync(ambiente.Api, client);
-        ambiente.Api.Relogio.Agora = Brasilia(2027, 11, 24, 10);
+        ambiente.Api.Relogio.Agora = Brasilia(2027, 12, 6, 10); // segunda-feira
         await ComprarAsync(client, cartao, pj, 10m);
 
-        ambiente.Api.Relogio.Agora = Brasilia(2027, 11, 25, 0, 0, 1);
+        ambiente.Api.Relogio.Agora = Brasilia(2027, 12, 8, 0, 0, 1);
         ambiente.IniciarWorker();
 
         Assert.True(await BankWorkerFactory.AguardarAsync(async () =>
-            (await FaturaAsync(client, cartao, "2027-12")).GetProperty("total").GetDecimal() == 10m), "A compra não foi lançada pelo Worker.");
+            (await FaturaAsync(client, cartao, "2027-12")).GetProperty("situacao").GetString() == "Disponivel"), "A fatura não foi liberada pelo Worker.");
 
         // Segunda rodada, pelo intervalo.
         await ComprarAsync(client, cartao, pj, 5m);
-        ambiente.Api.Relogio.Agora = Brasilia(2027, 11, 26, 0, 0, 1);
+        ambiente.Api.Relogio.Agora = Brasilia(2028, 1, 10, 0, 0, 1); // segunda-feira
         Assert.True(await BankWorkerFactory.AguardarAsync(async () =>
-            (await FaturaAsync(client, cartao, "2027-12")).GetProperty("total").GetDecimal() == 15m), "A segunda rodada não lançou a compra.");
+            (await FaturaAsync(client, cartao, "2028-01")).GetProperty("situacao").GetString() == "Disponivel"), "A segunda rodada não liberou a fatura.");
 
         Assert.Contains(ambiente.Worker.Spans.Copiar(), s => s.OperationName == ProcessarRecebiveisDoDia.NomeSpan);
         Assert.True(ambiente.Worker.Somar("bank.processamento.execucoes", "resultado", "concluida") >= 2);
-        Assert.Equal(2, ambiente.Worker.Somar("bank.processamento.compras_lancadas"));
+        Assert.Equal(0, ambiente.Worker.Somar("bank.processamento.compras_lancadas")); // lançadas na aprovação (spec 026)
+        Assert.Equal(2, ambiente.Worker.Somar("bank.processamento.faturas_liberadas"));
         Assert.True(ambiente.Worker.Somar("bank.processamento.duracao") >= 0);
     }
 }

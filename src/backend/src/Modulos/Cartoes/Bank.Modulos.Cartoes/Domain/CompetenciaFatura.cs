@@ -42,6 +42,9 @@ internal readonly record struct CompetenciaFatura
 
     public static CompetenciaFatura DoMes(DateOnly mes) => new(mes.Year, mes.Month);
 
+    /// <summary>Competência <paramref name="meses"/> meses depois: a da parcela N é <c>De(dataCompra).Somar(N − 1)</c> (specs/026-parcelamento-compras, FR-009).</summary>
+    public CompetenciaFatura Somar(int meses) => DoMes(PrimeiroDiaDoMes.AddMonths(meses));
+
     /// <summary>Lê <c>AAAA-MM</c>.</summary>
     public static Resultado<CompetenciaFatura> Criar(string? texto) =>
         DateOnly.TryParseExact(texto + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var mes)

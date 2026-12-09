@@ -35,6 +35,12 @@ internal sealed class Fatura
     /// <summary>Primeiro dia do mês da competência.</summary>
     public DateOnly Competencia { get; private set; }
 
+    /// <summary>
+    /// 1 normalmente; a seguinte quando a competência já tem fatura paga (adiantada), para que nenhuma compra caia em
+    /// fatura paga (specs/026-parcelamento-compras, FR-018, FR-019; research R4).
+    /// </summary>
+    public short Sequencia { get; private set; }
+
     public DateOnly Inicio { get; private set; }
 
     public DateOnly Fechamento { get; private set; }
@@ -64,16 +70,21 @@ internal sealed class Fatura
     /// <summary>Marca o aviso de inadimplência; idempotente (a primeira marca fica).</summary>
     public void MarcarInadimplenciaAvisada(DateTimeOffset agora) => InadimplenciaAvisadaEm ??= agora;
 
-    public static Fatura Abrir(CartaoId cartaoId, CompetenciaFatura competencia, DateTimeOffset agora) => new()
+    public static Fatura Abrir(CartaoId cartaoId, CompetenciaFatura competencia, short sequencia, DateTimeOffset agora)
     {
-        Id = FaturaId.Novo(agora),
-        CartaoId = cartaoId,
-        Competencia = competencia.PrimeiroDiaDoMes,
-        Inicio = competencia.Inicio,
-        Fechamento = competencia.Fechamento,
-        Vencimento = competencia.Vencimento,
-        Total = 0.00m,
-    };
+        ArgumentOutOfRangeException.ThrowIfLessThan(sequencia, (short)1);
+        return new()
+        {
+            Id = FaturaId.Novo(agora),
+            CartaoId = cartaoId,
+            Competencia = competencia.PrimeiroDiaDoMes,
+            Sequencia = sequencia,
+            Inicio = competencia.Inicio,
+            Fechamento = competencia.Fechamento,
+            Vencimento = competencia.Vencimento,
+            Total = 0.00m,
+        };
+    }
 
     /// <summary>Situação no dia (Brasília).</summary>
     public SituacaoFatura Situacao(DateOnly hoje)
@@ -91,13 +102,19 @@ internal sealed class Fatura
         return hoje > Fechamento ? SituacaoFatura.Fechada : SituacaoFatura.Aberta;
     }
 
-    /// <summary>Lança a compra e soma no total; só antes da liberação e de compra desta fatura.</summary>
-    public LancamentoFatura Lancar(CompraCartao compra, DateTimeOffset agora)
+    /// <summary>
+    /// Lança a parcela <paramref name="numeroParcela"/> da compra (1 na compra à vista) e soma o valor dela no total; só
+    /// antes da liberação e do pagamento (specs/026-parcelamento-compras, FR-009, FR-018; research R1, R2).
+    /// </summary>
+    public LancamentoFatura Lancar(CompraCartao compra, int numeroParcela, decimal valor, DateTimeOffset agora)
     {
         ArgumentNullException.ThrowIfNull(compra);
-        if (compra.FaturaId != Id)
+        ArgumentOutOfRangeException.ThrowIfLessThan(numeroParcela, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(numeroParcela, compra.Parcelas);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(valor);
+        if (compra.CartaoId != CartaoId)
         {
-            throw new InvalidOperationException("A compra é de outra fatura.");
+            throw new InvalidOperationException("A compra é de outro cartão.");
         }
 
         if (LiberadaEm is not null)
@@ -105,8 +122,13 @@ internal sealed class Fatura
             throw new InvalidOperationException("Fatura já liberada não recebe lançamentos.");
         }
 
-        Total = Dinheiro.NormalizarEscala(Total + compra.Valor);
-        return LancamentoFatura.De(compra, agora);
+        if (PagaEm is not null)
+        {
+            throw new InvalidOperationException("Fatura paga não recebe lançamentos.");
+        }
+
+        Total = Dinheiro.NormalizarEscala(Total + valor);
+        return LancamentoFatura.De(compra, this, numeroParcela, valor, agora);
     }
 
     /// <summary>
@@ -123,6 +145,11 @@ internal sealed class Fatura
         if (LiberadaEm is not null)
         {
             throw new InvalidOperationException("A fatura já foi liberada.");
+        }
+
+        if (PagaEm is not null)
+        {
+            throw new InvalidOperationException("Fatura paga (adiantada) não é liberada.");
         }
 
         LiberadaEm = agora;

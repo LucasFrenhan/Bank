@@ -18,7 +18,7 @@ public class LancamentoCartaoTests
     {
         var cartao = CartoesDeTeste.Cartao();
         var fatura = CartoesDeTeste.Fatura(cartao);
-        fatura.Lancar(CartoesDeTeste.Pagar(CartoesDeTeste.Cobranca(1000m), cartao, fatura).Compra, Agora);
+        fatura.LancarAVista(CartoesDeTeste.Pagar(CartoesDeTeste.Cobranca(1000m), cartao, fatura).Compra, Agora);
         fatura.Liberar(new DateOnly(2026, 12, 8), Agora);
         var carteira = CarteiraId.Novo(Agora);
         Assert.Throws<InvalidOperationException>(() => fatura.DebitoDoPagamento(carteira, Agora));

@@ -262,7 +262,7 @@ public sealed class RegistrarCartoesPendentesTests : IDisposable
         _banco.RegistrosIniciais.Add(new RegistroInicialBandeira(cartao.Id, 300m));
         var compra = _banco.Comprar(cartao, _banco.CriarPj(), 100m);
         var vencida = _banco.Faturas[^1];
-        vencida.Lancar(compra.Compra, _banco.Relogio.Agora);
+        vencida.LancarAVista(compra.Compra, _banco.Relogio.Agora);
         vencida.Liberar(new DateOnly(2026, 12, 8), _banco.Relogio.Agora);
         _banco.Relogio.Agora = new DateTimeOffset(2026, 12, 15, 15, 0, 0, TimeSpan.Zero);
 
@@ -377,7 +377,7 @@ public sealed class FaturaComBandeiraTests : IDisposable
     {
         var compra = _banco.Comprar(cartao, _banco.CriarPj(), valor);
         var fatura = _banco.Faturas[^1];
-        fatura.Lancar(compra.Compra, _banco.Relogio.Agora);
+        fatura.LancarAVista(compra.Compra, _banco.Relogio.Agora);
         fatura.Liberar(liberacao, _banco.Relogio.Agora);
         return fatura;
     }

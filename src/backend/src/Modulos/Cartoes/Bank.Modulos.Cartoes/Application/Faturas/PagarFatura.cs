@@ -76,7 +76,7 @@ internal sealed partial class PagarFatura(
 
             var agora = relogio.AgoraEmMicrossegundos();
             var hoje = calendario.Hoje(agora).Data;
-            var fatura = await faturas.ObterAsync(cartao.Id, competencia.Valor, cancellationToken);
+            var fatura = await faturas.ObterAsync(cartao.Id, competencia.Valor, 1, cancellationToken);
             if (fatura is null)
             {
                 // O ciclo atual sem compras existe (aberto), mas não tem o que pagar.

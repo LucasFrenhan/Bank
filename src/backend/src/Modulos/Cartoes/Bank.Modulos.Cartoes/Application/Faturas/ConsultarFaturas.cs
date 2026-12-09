@@ -81,7 +81,7 @@ internal sealed class ListarFaturas(
         var todas = (await faturas.ListarAsync(cartao.Id, cancellationToken)).ToList();
         if (!todas.Exists(f => f.Competencia == atual.PrimeiroDiaDoMes))
         {
-            todas.Add(Fatura.Abrir(cartao.Id, atual, agora)); // só para exibição: nada é gravado
+            todas.Add(Fatura.Abrir(cartao.Id, atual, 1, agora)); // só para exibição: nada é gravado
         }
 
         var pagina = paginacao.Valor;
@@ -126,14 +126,14 @@ internal sealed class ObterFatura(
         var hoje = calendario.Hoje(agora).Data;
         var taxa = opcoes.CurrentValue.JurosAtrasoMensalPercentual;
 
-        var fatura = await faturas.ObterAsync(cartaoId, competencia, cancellationToken);
+        var fatura = await faturas.ObterAsync(cartaoId, competencia, 1, cancellationToken);
         if (fatura is not null)
         {
             return Resultado.Ok(DetalheFatura.De(fatura, hoje, taxa, await faturas.ListarLancamentosAsync(fatura.Id, cancellationToken)));
         }
 
         return competencia == CompetenciaFatura.De(hoje)
-            ? Resultado.Ok(DetalheFatura.De(Fatura.Abrir(cartaoId, competencia, agora), hoje, taxa, []))
+            ? Resultado.Ok(DetalheFatura.De(Fatura.Abrir(cartaoId, competencia, 1, agora), hoje, taxa, []))
             : Resultado.Falha<DetalheFatura>(ErrosFatura.NaoEncontrada);
     }
 }

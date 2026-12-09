@@ -58,6 +58,23 @@ public sealed class ProcessarCartoesDoDiaTests : IDisposable
         Assert.Null(_banco.Faturas.Single().LiberadaEm);
     }
 
+    /// <summary>Compra lançada na aprovação (spec 026, research R1): a rotina só libera, sem lançar de novo.</summary>
+    [Fact]
+    public async Task CompraLancadaNaAprovacao_RotinaSoLibera()
+    {
+        var (pf, cartao, dados) = _banco.CriarPfComCartao();
+        var pagamentos = _banco.PagamentosCartoes();
+        var informados = pagamentos.ValidarDados("LUCAS", dados.Numero.Valor, cartao.Validade.ToString(), dados.Cvv.Valor).Valor;
+        await _banco.IniciarAsync(Ct);
+        await pagamentos.AutorizarAsync(
+            new(pf.Id, informados, Bank.Modulos.Cartoes.Contratos.ReferenciaCobranca.Novo(CartoesDeTeste.Agora), 10m, "Café", "Cafeteria Ltda", Guid.NewGuid()), Ct);
+        await _banco.ConfirmarAsync(Ct);
+
+        Assert.Equal(ResumoProcessamentoCartoes.Vazio, await ProcessarAsync(2026, 11, 25));
+        Assert.Equal(new ResumoProcessamentoCartoes(0, 1, 0), await ProcessarAsync(2026, 12, 8));
+        Assert.Equal((10m, 1), (_banco.Faturas.Single().Total, _banco.LancamentosFatura.Count));
+    }
+
     [Fact]
     public async Task FaturaFechada_LancaELibera()
     {

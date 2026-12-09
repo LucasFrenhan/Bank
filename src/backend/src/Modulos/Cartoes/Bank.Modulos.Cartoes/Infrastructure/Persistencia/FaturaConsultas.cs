@@ -13,10 +13,10 @@ internal sealed class FaturaConsultas(CartoesDbContext contexto) : IFaturaConsul
             .OrderByDescending(f => f.Competencia)
             .ToListAsync(cancellationToken);
 
-    public Task<Fatura?> ObterAsync(CartaoId cartaoId, CompetenciaFatura competencia, CancellationToken cancellationToken)
+    public Task<Fatura?> ObterAsync(CartaoId cartaoId, CompetenciaFatura competencia, short sequencia, CancellationToken cancellationToken)
     {
         var mes = competencia.PrimeiroDiaDoMes;
-        return contexto.Faturas.AsNoTracking().SingleOrDefaultAsync(f => f.CartaoId == cartaoId && f.Competencia == mes, cancellationToken);
+        return contexto.Faturas.AsNoTracking().SingleOrDefaultAsync(f => f.CartaoId == cartaoId && f.Competencia == mes && f.Sequencia == sequencia, cancellationToken);
     }
 
     public async Task<IReadOnlyList<ItemFatura>> ListarLancamentosAsync(FaturaId faturaId, CancellationToken cancellationToken) =>

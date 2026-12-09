@@ -22,7 +22,7 @@ public sealed class PagarFaturaTests : IDisposable
     {
         var (pf, cartao, _) = _banco.CriarPfComCartao(saldo: saldo);
         var compra = _banco.Comprar(cartao, _banco.CriarPj(), valor).Compra;
-        _banco.LancamentosFatura.Add(_banco.Faturas[^1].Lancar(compra, _banco.Relogio.Agora));
+        _banco.LancamentosFatura.Add(_banco.Faturas[^1].LancarAVista(compra, _banco.Relogio.Agora));
         _banco.Faturas[^1].Liberar(new DateOnly(2026, 12, 8), _banco.Relogio.Agora);
         Dia(9);
         return (pf, cartao);

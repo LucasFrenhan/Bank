@@ -93,7 +93,7 @@ public sealed class PagamentosCartoesTests : IDisposable
         var pj = _banco.CriarPj();
         var (pf, cartao, dados) = _banco.CriarPfComCartao();
         var anterior = _banco.Comprar(cartao, pj, 1m);
-        _banco.Faturas[0].Lancar(anterior.Compra, _banco.Relogio.Agora);
+        _banco.Faturas[0].LancarAVista(anterior.Compra, _banco.Relogio.Agora);
         _banco.Faturas[0].Liberar(new DateOnly(2026, 12, 8), _banco.Relogio.Agora);
 
         var decisao = await AutorizarAsync(Pedido(pf.Id, Dados(cartao, dados))); // relógio ainda em 24/11
@@ -102,6 +102,49 @@ public sealed class PagamentosCartoesTests : IDisposable
         Assert.Equal((new DateOnly(2026, 12, 8), CartoesDeTeste.Agora), (compra.DataCompra, compra.AutorizadaEm));
         Assert.Equal(new DateOnly(2026, 12, 8), decisao.DataCompra);
         Assert.Equal(new DateOnly(2027, 1, 1), _banco.Faturas[^1].Competencia);
+    }
+
+    /// <summary>Desde a spec 026 (research R1) a compra é lançada na aprovação, na mesma unidade de trabalho.</summary>
+    [Fact]
+    public async Task Aprovacao_AVista_JaLancaNaFaturaEAtualizaOTotal()
+    {
+        var (pf, cartao, dados) = _banco.CriarPfComCartao();
+
+        await _banco.IniciarAsync(Ct);
+        await Pagamentos().AutorizarAsync(Pedido(pf.Id, Dados(cartao, dados)), Ct);
+        Assert.Empty(_banco.LancamentosFatura); // nada gravado antes da confirmação
+        await _banco.ConfirmarAsync(Ct);
+
+        var fatura = Assert.Single(_banco.Faturas);
+        var lancamento = Assert.Single(_banco.LancamentosFatura);
+        Assert.Equal((299.90m, (short)1), (fatura.Total, fatura.Sequencia));
+        Assert.Equal((fatura.Id, _banco.Compras[0].Id, 299.90m, (short)1, (short)1),
+            (lancamento.FaturaId, lancamento.CompraId, lancamento.Valor, lancamento.NumeroParcela, lancamento.QuantidadeParcelas));
+    }
+
+    [Fact]
+    public async Task Recusa_NaoLancaNada()
+    {
+        var (pf, cartao, dados) = _banco.CriarPfComCartao();
+
+        var decisao = await AutorizarAsync(Pedido(pf.Id, Dados(cartao, dados, cvv: "999")));
+
+        Assert.Equal(ResultadoDecisao.Recusada, decisao.Resultado);
+        Assert.Empty(_banco.LancamentosFatura);
+        Assert.Empty(_banco.Faturas);
+    }
+
+    [Fact]
+    public async Task CompraDepoisDoFechamento_LancadaNaCompetenciaSeguinte()
+    {
+        var (pf, cartao, dados) = _banco.CriarPfComCartao();
+        _banco.Relogio.Agora = new DateTimeOffset(2026, 12, 9, 15, 0, 0, TimeSpan.Zero);
+
+        await AutorizarAsync(Pedido(pf.Id, Dados(cartao, dados)));
+
+        var fatura = Assert.Single(_banco.Faturas);
+        Assert.Equal((new DateOnly(2027, 1, 1), 299.90m), (fatura.Competencia, fatura.Total));
+        Assert.Equal(fatura.Id, Assert.Single(_banco.LancamentosFatura).FaturaId);
     }
 
     [Fact]

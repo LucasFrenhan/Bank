@@ -72,6 +72,7 @@ public class SqlEmbutidoTests
         [
             "Consultas/BloquearCartao.sql",
             "Procedures/MigrarCartoesParaBandeira.sql", // specs/025-bandeira-externa, T055
+            "Procedures/PreencherTotaisParcelamento.sql", // specs/026-parcelamento-compras, T020
             "Procedures/ProtegerRegistrosDeCartao.sql",
             "Procedures/RemoverFuncaoDeCartoes.sql",
         ];

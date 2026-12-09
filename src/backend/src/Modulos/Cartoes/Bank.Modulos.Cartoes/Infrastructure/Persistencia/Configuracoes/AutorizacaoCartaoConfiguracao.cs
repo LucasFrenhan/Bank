@@ -44,6 +44,8 @@ internal sealed class AutorizacaoCartaoConfiguracao : IEntityTypeConfiguration<A
         builder.Property(a => a.CodigoBandeira).HasColumnName("codigo_bandeira").HasColumnType("char(3)");
         builder.Property(a => a.UltimosDigitos).HasColumnName("ultimos_digitos").HasColumnType("char(4)").IsRequired();
         builder.Property(a => a.Valor).HasColumnName("valor").HasColumnType("numeric(18,2)").IsRequired();
+        builder.Property(a => a.Parcelas).HasColumnName("parcelas").HasConversion<short>().HasDefaultValue(1).HasSentinel(0).IsRequired();
+        builder.Property(a => a.Total).HasColumnName("total").HasColumnType("numeric(18,2)").IsRequired();
         builder.Property(a => a.Resultado).HasColumnName("resultado").HasConversion<string>().HasMaxLength(10).IsRequired();
         builder.Property(a => a.Motivo).HasColumnName("motivo").HasConversion<string>().HasMaxLength(30);
         builder.Property(a => a.CodigoAutorizacao).HasColumnName("codigo_autorizacao").HasMaxLength(CodigoAutorizacao.Tamanho);

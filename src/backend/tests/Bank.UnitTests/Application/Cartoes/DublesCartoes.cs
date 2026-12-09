@@ -160,11 +160,11 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         return cobranca;
     }
 
-    /// <summary>Compra aprovada no dia do relógio, com a fatura do ciclo.</summary>
+    /// <summary>Compra à vista aprovada no dia do relógio, com a fatura do ciclo e ainda sem lançamento (como as legadas, anteriores à spec 026).</summary>
     public PagamentoComCartao Comprar(Cartao cartao, UsuarioComCarteira lojista, decimal valor)
     {
         var hoje = Calendario.Hoje(Relogio.Agora).Data;
-        var fatura = ObterOuAbrirAsync(cartao.Id, CompetenciaFatura.De(hoje), Relogio.Agora, default).Result;
+        var fatura = ObterOuAbrirNaoPagaAsync(cartao.Id, CompetenciaFatura.De(hoje), Relogio.Agora, default).Result;
         if (!Faturas.Contains(fatura))
         {
             Faturas.Add(fatura);
@@ -354,20 +354,21 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         return Task.FromResult(new Pagina<DadosCobranca>([.. todas.Skip(deslocamento).Take(quantidade)], todas.Count));
     }
 
-    public Task<Fatura> ObterOuAbrirAsync(CartaoId cartaoId, CompetenciaFatura competencia, DateTimeOffset agora, CancellationToken cancellationToken)
+    public Task<Fatura> ObterOuAbrirNaoPagaAsync(CartaoId cartaoId, CompetenciaFatura competencia, DateTimeOffset agora, CancellationToken cancellationToken)
     {
-        var fatura = Faturas.Find(f => f.CartaoId == cartaoId && f.Competencia == competencia.PrimeiroDiaDoMes);
+        var fatura = Faturas.Find(f => f.CartaoId == cartaoId && f.Competencia == competencia.PrimeiroDiaDoMes && f.PagaEm is null);
         if (fatura is null)
         {
-            fatura = Fatura.Abrir(cartaoId, competencia, agora);
+            var ultima = Faturas.Where(f => f.CartaoId == cartaoId && f.Competencia == competencia.PrimeiroDiaDoMes).Select(f => (int)f.Sequencia).DefaultIfEmpty(0).Max();
+            fatura = Fatura.Abrir(cartaoId, competencia, (short)(ultima + 1), agora);
             _pendentes.Add(() => Faturas.Add(fatura));
         }
 
         return Task.FromResult(fatura);
     }
 
-    public Task<Fatura?> ObterAsync(CartaoId cartaoId, CompetenciaFatura competencia, CancellationToken cancellationToken) =>
-        Task.FromResult(Faturas.Find(f => f.CartaoId == cartaoId && f.Competencia == competencia.PrimeiroDiaDoMes));
+    public Task<Fatura?> ObterAsync(CartaoId cartaoId, CompetenciaFatura competencia, short sequencia, CancellationToken cancellationToken) =>
+        Task.FromResult(Faturas.Find(f => f.CartaoId == cartaoId && f.Competencia == competencia.PrimeiroDiaDoMes && f.Sequencia == sequencia));
 
     public Task<CompetenciaFatura?> ObterCompetenciaPorChaveAsync(CartaoId cartaoId, Guid chaveIdempotencia, CancellationToken cancellationToken)
     {
@@ -380,12 +381,12 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public Task<IReadOnlyList<CartaoId>> ListarCartoesAProcessarAsync(DateOnly hoje, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<CartaoId>>([.. Faturas
-            .Where(f => f.LiberadaEm is null && (f.Fechamento < hoje || ALancar().Any(c => c.FaturaId == f.Id && c.DataCompra < hoje)))
+            .Where(f => f.LiberadaEm is null && f.PagaEm is null && (f.Fechamento < hoje || ALancar().Any(c => c.FaturaId == f.Id && c.DataCompra < hoje)))
             .Select(f => f.CartaoId).Distinct()]);
 
     public Task<IReadOnlyList<FaturaAProcessar>> ListarNaoLiberadasAsync(CartaoId cartaoId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<FaturaAProcessar>>([.. Faturas
-            .Where(f => f.CartaoId == cartaoId && f.LiberadaEm is null)
+            .Where(f => f.CartaoId == cartaoId && f.LiberadaEm is null && f.PagaEm is null)
             .Select(f => new FaturaAProcessar(f, [.. ALancar().Where(c => c.FaturaId == f.Id)]))]);
 
     public void Adicionar(LancamentoFatura lancamento) => _pendentes.Add(() => LancamentosFatura.Add(lancamento));

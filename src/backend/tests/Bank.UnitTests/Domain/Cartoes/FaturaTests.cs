@@ -65,8 +65,8 @@ public class FaturaTests
         var compra = CartoesDeTeste.Pagar(CartoesDeTeste.Cobranca(10.50m), cartao, fatura).Compra;
         var outra = CartoesDeTeste.Pagar(CartoesDeTeste.Cobranca(0.01m), cartao, fatura).Compra;
 
-        var lancamento = fatura.Lancar(compra, Agora);
-        fatura.Lancar(outra, Agora);
+        var lancamento = fatura.LancarAVista(compra, Agora);
+        fatura.LancarAVista(outra, Agora);
 
         Assert.Equal(10.51m, fatura.Total);
         Assert.Equal(("Cafeteria Ltda", "Café Especial", 10.50m, CartoesDeTeste.Hoje), (lancamento.Estabelecimento, lancamento.Descricao, lancamento.Valor, lancamento.DataCompra));
@@ -78,11 +78,54 @@ public class FaturaTests
     {
         var (fatura, compra) = FaturaComCompra(10m);
         var outra = CartoesDeTeste.Fatura(CartoesDeTeste.Cartao());
-        Assert.Throws<InvalidOperationException>(() => outra.Lancar(compra, Agora));
+        Assert.Throws<InvalidOperationException>(() => outra.LancarAVista(compra, Agora));
 
         fatura.Liberar(Data("2026-12-08"), Agora);
 
-        Assert.Throws<InvalidOperationException>(() => fatura.Lancar(compra, Agora));
+        Assert.Throws<InvalidOperationException>(() => fatura.LancarAVista(compra, Agora));
+    }
+
+    [Fact]
+    public void Abrir_ComSequencia_APartirDe1()
+    {
+        var cartao = CartoesDeTeste.Cartao();
+        var competencia = CompetenciaFatura.De(CartoesDeTeste.Hoje);
+
+        Assert.Equal((short)2, Fatura.Abrir(cartao.Id, competencia, 2, Agora).Sequencia);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Fatura.Abrir(cartao.Id, competencia, 0, Agora));
+    }
+
+    /// <summary>Uma parcela por fatura, com o número e a quantidade (specs/026-parcelamento-compras, research R2).</summary>
+    [Fact]
+    public void Lancar_Parcela_SomaOValorDelaEGuardaNumeroEQuantidade()
+    {
+        var cartao = CartoesDeTeste.Cartao();
+        var fatura = CartoesDeTeste.Fatura(cartao);
+        var plano = PlanoParcelamento.Criar(300.00m, 3).Valor;
+        var autorizacao = AutorizacaoCartao.Aprovar(
+            Bank.Modulos.Cartoes.Contratos.ReferenciaCobranca.De(Guid.NewGuid()), plano, cartao, Guid.NewGuid(),
+            AutorizacaoBandeiraId.De(Guid.NewGuid()), "A1B2C3", Agora);
+        var compra = CompraCartao.De(autorizacao, autorizacao.CobrancaId, "Pedido", plano, fatura, "Loja", CartoesDeTeste.Hoje, Agora);
+        var seguinte = Fatura.Abrir(cartao.Id, CompetenciaFatura.De(CartoesDeTeste.Hoje).Somar(1), 1, Agora);
+
+        var primeira = fatura.Lancar(compra, 1, 100.00m, Agora);
+        var segunda = seguinte.Lancar(compra, 2, 100.00m, Agora);
+
+        Assert.Equal((100.00m, 100.00m), (fatura.Total, seguinte.Total));
+        Assert.Equal(((short)1, (short)3, fatura.Id), (primeira.NumeroParcela, primeira.QuantidadeParcelas, primeira.FaturaId));
+        Assert.Equal(((short)2, (short)3, seguinte.Id, compra.Id), (segunda.NumeroParcela, segunda.QuantidadeParcelas, segunda.FaturaId, segunda.CompraId));
+        Assert.Throws<ArgumentOutOfRangeException>(() => fatura.Lancar(compra, 4, 100.00m, Agora));
+        Assert.Throws<ArgumentOutOfRangeException>(() => fatura.Lancar(compra, 0, 100.00m, Agora));
+    }
+
+    [Fact]
+    public void Lancar_RecusaFaturaPaga()
+    {
+        var (fatura, compra) = FaturaComCompra(10m);
+        fatura.Liberar(Data("2026-12-08"), Agora);
+        fatura.Pagar(Data("2026-12-09"), 15m, Guid.NewGuid(), Agora);
+
+        Assert.Throws<InvalidOperationException>(() => fatura.LancarAVista(compra, Agora));
     }
 
     [Fact]
@@ -153,7 +196,7 @@ public class FaturaTests
         var cartao = CartoesDeTeste.Cartao();
         var fatura = CartoesDeTeste.Fatura(cartao);
         var compra = CartoesDeTeste.Pagar(CartoesDeTeste.Cobranca(valor), cartao, fatura).Compra;
-        fatura.Lancar(compra, Agora);
+        fatura.LancarAVista(compra, Agora);
         return (fatura, compra);
     }
 
