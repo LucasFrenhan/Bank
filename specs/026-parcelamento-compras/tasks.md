@@ -179,15 +179,15 @@ abrir a da parcela 1 (`parcela = {1, 3}`, `restante = {200.00, 2, 0}`) e a da pa
 
 ### Testes da US3
 
-- [ ] T050 [P] [US3] Criar `ut/Application/Cartoes/ConsultarFaturasTests.cs` com o cálculo de `periodo` (`passada`/`atual`/`futura` pela competência do ciclo de hoje, inclusive depois do fechamento) e a ordenação (competência e sequência decrescentes)
-- [ ] T051 [P] [US3] Acrescentar em `it/FaturasTests.cs`: lista com faturas futuras e `periodo`/`sequencia`; detalhe com `parcela` e `restante` na compra parcelada e `null` na à vista (US3 cenários 1–4); `?sequencia=2` inexistente → 404 `fatura-nao-encontrada`; competência futura sem fatura → 404; sem `sequencia` → a de sequência 1
+- [X] T050 [P] [US3] Criar `ut/Application/Cartoes/ConsultarFaturasTests.cs` com o cálculo de `periodo` (`passada`/`atual`/`futura` pela competência do ciclo de hoje, inclusive depois do fechamento) e a ordenação (competência e sequência decrescentes)
+- [X] T051 [P] [US3] Acrescentar em `it/FaturasTests.cs`: lista com faturas futuras e `periodo`/`sequencia`; detalhe com `parcela` e `restante` na compra parcelada e `null` na à vista (US3 cenários 1–4); `?sequencia=2` inexistente → 404 `fatura-nao-encontrada`; competência futura sem fatura → 404; sem `sequencia` → a de sequência 1
 
 ### Implementação da US3
 
-- [ ] T052 [US3] Alterar `mca/Application/Abstracoes/IFaturaConsultas.cs` e `mca/Infrastructure/Persistencia/FaturaConsultas.cs`: obter por `(competencia, sequencia)`; listar com `sequencia`; para os lançamentos parcelados da fatura, uma consulta LINQ única (`IN` nas compras) que soma as parcelas seguintes de fatura não paga (`restante.valor`/`parcelas`) e conta as de fatura paga (`parcelasAdiantadas`) (R9)
-- [ ] T053 [US3] Alterar `mca/Application/Faturas/ConsultarFaturas.cs`: `periodo`, `sequencia`, `parcela` e `restante` nos modelos de leitura
-- [ ] T054 [US3] Alterar `mca/Endpoints/FaturasEndpoints.cs`: `?sequencia=` opcional (padrão 1) em `GET /{competencia}`; campos novos em `FaturaResposta` e `FaturaDetalhadaResposta` e nos lançamentos (`parcela`, `restante`)
-- [ ] T055 [US3] Rodar a suíte; commitar ("feat(cartoes): parcelas e faturas futuras na consulta (spec 026)")
+- [X] T052 [US3] Alterar `mca/Application/Abstracoes/IFaturaConsultas.cs` e `mca/Infrastructure/Persistencia/FaturaConsultas.cs`: obter por `(competencia, sequencia)`; listar com `sequencia`; para os lançamentos parcelados da fatura, uma consulta LINQ única (`IN` nas compras) que soma as parcelas seguintes de fatura não paga (`restante.valor`/`parcelas`) e conta as de fatura paga (`parcelasAdiantadas`) (R9)
+- [X] T053 [US3] Alterar `mca/Application/Faturas/ConsultarFaturas.cs`: `periodo`, `sequencia`, `parcela` e `restante` nos modelos de leitura
+- [X] T054 [US3] Alterar `mca/Endpoints/FaturasEndpoints.cs`: `?sequencia=` opcional (padrão 1) em `GET /{competencia}`; campos novos em `FaturaResposta` e `FaturaDetalhadaResposta` e nos lançamentos (`parcela`, `restante`)
+- [X] T055 [US3] Rodar a suíte; commitar ("feat(cartoes): parcelas e faturas futuras na consulta (spec 026)")
 
 **Checkpoint**: US3 completa; a fatura mostra as parcelas e o que falta.
 

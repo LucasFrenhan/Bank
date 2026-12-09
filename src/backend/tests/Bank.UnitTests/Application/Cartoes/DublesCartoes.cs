@@ -392,10 +392,26 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public void Adicionar(LancamentoFatura lancamento) => _pendentes.Add(() => LancamentosFatura.Add(lancamento));
 
     public Task<IReadOnlyList<Fatura>> ListarAsync(CartaoId cartaoId, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<Fatura>>([.. Faturas.Where(f => f.CartaoId == cartaoId)]);
+        Task.FromResult<IReadOnlyList<Fatura>>([.. Faturas.Where(f => f.CartaoId == cartaoId).OrderByDescending(f => f.Competencia).ThenByDescending(f => f.Sequencia)]);
 
+    /// <summary>Como o repositório real: os parcelados com a parcela e o quanto falta (specs/026-parcelamento-compras, R9).</summary>
     public Task<IReadOnlyList<ItemFatura>> ListarLancamentosAsync(FaturaId faturaId, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<ItemFatura>>([.. LancamentosFatura.Where(l => l.FaturaId == faturaId).Select(l => new ItemFatura(l.Estabelecimento, l.Descricao, l.Valor, l.DataCompra))]);
+        Task.FromResult<IReadOnlyList<ItemFatura>>([.. LancamentosFatura.Where(l => l.FaturaId == faturaId).Select(ItemDe)]);
+
+    private ItemFatura ItemDe(LancamentoFatura l)
+    {
+        if (l.QuantidadeParcelas <= 1)
+        {
+            return new ItemFatura(l.Estabelecimento, l.Descricao, l.Valor, l.DataCompra);
+        }
+
+        var seguintes = LancamentosFatura.Where(o => o.CompraId == l.CompraId && o.NumeroParcela > l.NumeroParcela).ToList();
+        var naoPagas = seguintes.Where(o => Faturas.Single(f => f.Id == o.FaturaId).PagaEm is null).ToList();
+        return new ItemFatura(
+            l.Estabelecimento, l.Descricao, l.Valor, l.DataCompra,
+            new ParcelaDoItem(l.NumeroParcela, l.QuantidadeParcelas),
+            new RestanteDoItem(naoPagas.Sum(o => o.Valor), naoPagas.Count, seguintes.Count - naoPagas.Count));
+    }
 
     public async Task<RecebivelBloqueado?> BloquearAsync(RecebivelId recebivelId, CancellationToken cancellationToken)
     {

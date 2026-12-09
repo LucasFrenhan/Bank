@@ -11,6 +11,7 @@ internal sealed class FaturaConsultas(CartoesDbContext contexto) : IFaturaConsul
         await contexto.Faturas.AsNoTracking()
             .Where(f => f.CartaoId == cartaoId)
             .OrderByDescending(f => f.Competencia)
+            .ThenByDescending(f => f.Sequencia)
             .ToListAsync(cancellationToken);
 
     public Task<Fatura?> ObterAsync(CartaoId cartaoId, CompetenciaFatura competencia, short sequencia, CancellationToken cancellationToken)
@@ -19,11 +20,44 @@ internal sealed class FaturaConsultas(CartoesDbContext contexto) : IFaturaConsul
         return contexto.Faturas.AsNoTracking().SingleOrDefaultAsync(f => f.CartaoId == cartaoId && f.Competencia == mes && f.Sequencia == sequencia, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<ItemFatura>> ListarLancamentosAsync(FaturaId faturaId, CancellationToken cancellationToken) =>
-        await contexto.LancamentosFatura.AsNoTracking()
+    public async Task<IReadOnlyList<ItemFatura>> ListarLancamentosAsync(FaturaId faturaId, CancellationToken cancellationToken)
+    {
+        var lancamentos = await contexto.LancamentosFatura.AsNoTracking()
             .Where(l => l.FaturaId == faturaId)
             .OrderByDescending(l => l.DataCompra)
             .ThenByDescending(l => l.Id)
-            .Select(l => new ItemFatura(l.Estabelecimento, l.Descricao, l.Valor, l.DataCompra))
             .ToListAsync(cancellationToken);
+
+        // Uma só consulta para as parcelas das compras parceladas desta fatura, com a situação da fatura de cada uma (R9).
+        var compras = lancamentos.Where(l => l.QuantidadeParcelas > 1).Select(l => l.CompraId).Distinct().ToList();
+        var parcelas = compras.Count == 0
+            ? []
+            : await (from l in contexto.LancamentosFatura.AsNoTracking()
+                     join f in contexto.Faturas.AsNoTracking() on l.FaturaId equals f.Id
+                     where compras.Contains(l.CompraId)
+                     select new ParcelaDaCompra(l.CompraId, l.NumeroParcela, l.Valor, f.PagaEm != null))
+                .ToListAsync(cancellationToken);
+
+        return [.. lancamentos.Select(l => ItemDe(l, parcelas))];
+    }
+
+    private static ItemFatura ItemDe(LancamentoFatura lancamento, IReadOnlyList<ParcelaDaCompra> parcelas)
+    {
+        if (lancamento.QuantidadeParcelas <= 1)
+        {
+            return new ItemFatura(lancamento.Estabelecimento, lancamento.Descricao, lancamento.Valor, lancamento.DataCompra);
+        }
+
+        var seguintes = parcelas.Where(p => p.CompraId == lancamento.CompraId && p.Numero > lancamento.NumeroParcela).ToList();
+        var naoPagas = seguintes.Where(p => !p.Paga).ToList();
+        return new ItemFatura(
+            lancamento.Estabelecimento,
+            lancamento.Descricao,
+            lancamento.Valor,
+            lancamento.DataCompra,
+            new ParcelaDoItem(lancamento.NumeroParcela, lancamento.QuantidadeParcelas),
+            new RestanteDoItem(naoPagas.Sum(p => p.Valor), naoPagas.Count, seguintes.Count - naoPagas.Count));
+    }
+
+    private sealed record ParcelaDaCompra(CompraCartaoId CompraId, short Numero, decimal Valor, bool Paga);
 }

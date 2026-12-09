@@ -4,7 +4,10 @@ using static Bank.IntegrationTests.ApiTransferencias;
 
 namespace Bank.IntegrationTests;
 
-/// <summary>Consulta de faturas (specs/014-cartao-credito-cobrancas, US4; FR-025, FR-027).</summary>
+/// <summary>
+/// Consulta de faturas (specs/014-cartao-credito-cobrancas, US4; FR-025, FR-027), com as futuras, a sequência e as
+/// parcelas (specs/026-parcelamento-compras, US3; FR-013, FR-014; T051).
+/// </summary>
 public class FaturasTests(CartoesApiFactory factory) : IClassFixture<CartoesApiFactory>, IDisposable
 {
     public void Dispose()
@@ -23,7 +26,7 @@ public class FaturasTests(CartoesApiFactory factory) : IClassFixture<CartoesApiF
         var fatura = await FaturaAsync(client, cartao, "2027-12");
 
         Assert.Equal(
-            ["competencia", "inicio", "fechamento", "vencimento", "situacao", "total", "diasAtraso", "juros", "valorAPagar", "pagaEm", "valorPago", "lancamentos"],
+            ["competencia", "inicio", "fechamento", "vencimento", "situacao", "total", "diasAtraso", "juros", "valorAPagar", "pagaEm", "valorPago", "lancamentos", "sequencia", "periodo"],
             fatura.EnumerateObject().Select(p => p.Name));
         Assert.Equal(("2027-12", "2027-11-08", "2027-12-07", "2027-12-10", "Aberta", "0.00", 0),
             (fatura.GetProperty("competencia").GetString(), fatura.GetProperty("inicio").GetString(), fatura.GetProperty("fechamento").GetString(),
@@ -137,5 +140,61 @@ public class FaturasTests(CartoesApiFactory factory) : IClassFixture<CartoesApiF
         using var resposta = await GetComTokenAsync(client, outro.Conta.Token, $"{Faturas}/2029-07");
 
         await ApiBank.AssertProblemaAsync(resposta, HttpStatusCode.NotFound, Tipo("fatura-nao-encontrada"));
+    }
+
+    /// <summary>US3, cenários 1 a 4: R$ 300,00 em 3x em 15/05/2027 (ciclo 2027-06) e uma compra à vista.</summary>
+    [Fact]
+    public async Task Parcelado_FuturasNaLista_ParcelaERestanteNoDetalhe()
+    {
+        using var client = factory.CreateClient();
+        var pj = await CriarLojistaAsync(factory, client);
+        var cartao = await ApiBandeiraExterna.CriarPfComCartaoAsync(factory, client, 5000m);
+        factory.Relogio.Agora = Brasilia(2027, 5, 15, 10);
+        var cobranca = await EmitirAsync(client, pj, 300.00m);
+        using (var pagamento = await PagarAsync(client, cartao, cobranca, corpo: new
+        {
+            nomeTitularCartao = "LUCAS SILVA", numeroCartao = cartao.Numero, validade = cartao.Validade, cvv = cartao.Cvv, parcelas = 3,
+        }))
+        {
+            Assert.Equal(HttpStatusCode.OK, pagamento.StatusCode);
+        }
+
+        await ComprarAsync(client, cartao, pj, 40.00m, "Lanche");
+
+        var lista = (await GetOkAsync(client, cartao.Conta.Token, Faturas)).GetProperty("itens").EnumerateArray()
+            .Select(f => (f.GetProperty("competencia").GetString(), f.GetProperty("sequencia").GetInt32(), f.GetProperty("periodo").GetString(), f.GetProperty("total").GetDecimal()));
+        Assert.Equal([("2027-08", 1, "futura", 100.00m), ("2027-07", 1, "futura", 100.00m), ("2027-06", 1, "atual", 140.00m)], lista);
+
+        var primeira = await FaturaAsync(client, cartao, "2027-06");
+        Assert.Equal((1, "atual"), (primeira.GetProperty("sequencia").GetInt32(), primeira.GetProperty("periodo").GetString()));
+        var lancamentos = primeira.GetProperty("lancamentos").EnumerateArray().ToList();
+        Assert.Equal(
+            ["estabelecimento", "descricao", "valor", "dataCompra", "parcela", "restante"],
+            lancamentos[0].EnumerateObject().Select(p => p.Name));
+        var parcelado = Assert.Single(lancamentos, l => l.GetProperty("parcela").ValueKind != System.Text.Json.JsonValueKind.Null);
+        Assert.Equal((1, 3), (parcelado.GetProperty("parcela").GetProperty("numero").GetInt32(), parcelado.GetProperty("parcela").GetProperty("quantidade").GetInt32()));
+        Assert.Equal((200.00m, 2, 0), Restante(parcelado));
+        var aVista = Assert.Single(lancamentos, l => l.GetProperty("parcela").ValueKind == System.Text.Json.JsonValueKind.Null);
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, aVista.GetProperty("restante").ValueKind);
+
+        var ultima = Assert.Single((await FaturaAsync(client, cartao, "2027-08")).GetProperty("lancamentos").EnumerateArray());
+        Assert.Equal(3, ultima.GetProperty("parcela").GetProperty("numero").GetInt32());
+        Assert.Equal((0.00m, 0, 0), Restante(ultima));
+        Assert.Equal("futura", (await FaturaAsync(client, cartao, "2027-08")).GetProperty("periodo").GetString());
+
+        var comSequencia = await GetOkAsync(client, cartao.Conta.Token, $"{Faturas}/2027-07?sequencia=1");
+        Assert.Equal(100.00m, comSequencia.GetProperty("total").GetDecimal());
+        using var inexistente = await GetComTokenAsync(client, cartao.Conta.Token, $"{Faturas}/2027-07?sequencia=2");
+        await ApiBank.AssertProblemaAsync(inexistente, HttpStatusCode.NotFound, Tipo("fatura-nao-encontrada"));
+        using var futuraSemFatura = await GetComTokenAsync(client, cartao.Conta.Token, $"{Faturas}/2027-09");
+        await ApiBank.AssertProblemaAsync(futuraSemFatura, HttpStatusCode.NotFound, Tipo("fatura-nao-encontrada"));
+        using var invalida = await GetComTokenAsync(client, cartao.Conta.Token, $"{Faturas}/2027-07?sequencia=0");
+        await ApiBank.AssertProblemaAsync(invalida, HttpStatusCode.BadRequest, Tipo("validacao"));
+    }
+
+    private static (decimal Valor, int Parcelas, int Adiantadas) Restante(System.Text.Json.JsonElement lancamento)
+    {
+        var restante = lancamento.GetProperty("restante");
+        return (restante.GetProperty("valor").GetDecimal(), restante.GetProperty("parcelas").GetInt32(), restante.GetProperty("parcelasAdiantadas").GetInt32());
     }
 }

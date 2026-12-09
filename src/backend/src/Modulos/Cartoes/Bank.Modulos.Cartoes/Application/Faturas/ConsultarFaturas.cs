@@ -9,10 +9,21 @@ using Microsoft.Extensions.Options;
 
 namespace Bank.Modulos.Cartoes.Application.Faturas;
 
+/// <summary>Competência em relação ao ciclo de hoje (specs/026-parcelamento-compras, FR-014).</summary>
+internal enum PeriodoFatura
+{
+    Passada,
+    Atual,
+    Futura,
+}
+
 /// <summary>Fatura no dia da consulta (specs/014-cartao-credito-cobrancas, FR-025, FR-027, FR-028a).</summary>
+/// <param name="Sequencia">1 normalmente; maior quando a competência teve fatura adiantada (specs/026-parcelamento-compras, R4).</param>
 /// <param name="ValorAPagar">Total com os juros de hoje; nulo se não estiver disponível nem vencida.</param>
 internal sealed record DetalheFatura(
     CompetenciaFatura Competencia,
+    short Sequencia,
+    PeriodoFatura Periodo,
     DateOnly Inicio,
     DateOnly Fechamento,
     DateOnly Vencimento,
@@ -31,9 +42,14 @@ internal sealed record DetalheFatura(
 
         var situacao = fatura.Situacao(hoje);
         var aPagar = situacao is SituacaoFatura.Disponivel or SituacaoFatura.Vencida ? fatura.CalcularPagamento(hoje, taxaJurosMensal) : null;
+        var competencia = CompetenciaFatura.DoMes(fatura.Competencia);
+        var atual = CompetenciaFatura.De(hoje).PrimeiroDiaDoMes;
 
         return new DetalheFatura(
-            CompetenciaFatura.DoMes(fatura.Competencia),
+            competencia,
+            fatura.Sequencia,
+            competencia.PrimeiroDiaDoMes < atual ? PeriodoFatura.Passada
+                : competencia.PrimeiroDiaDoMes == atual ? PeriodoFatura.Atual : PeriodoFatura.Futura,
             fatura.Inicio,
             fatura.Fechamento,
             fatura.Vencimento,
@@ -51,7 +67,10 @@ internal sealed record DetalheFatura(
 /// <summary>Parâmetros como chegam da query string.</summary>
 internal sealed record ListarFaturasConsulta(UsuarioId UsuarioId, string? Pagina, string? TamanhoPagina);
 
-/// <summary>Faturas do cartão, da mais nova para a mais antiga, com a do ciclo atual mesmo sem compras (FR-027).</summary>
+/// <summary>
+/// Faturas do cartão, da mais nova para a mais antiga (competência e sequência decrescentes), com a do ciclo atual mesmo
+/// sem compras (FR-027) e as futuras que já têm parcelas (specs/026-parcelamento-compras, FR-014).
+/// </summary>
 internal sealed class ListarFaturas(
     ICartaoRepositorio cartoes,
     IFaturaConsultas faturas,
@@ -87,16 +106,17 @@ internal sealed class ListarFaturas(
         var pagina = paginacao.Valor;
         var taxa = opcoes.CurrentValue.JurosAtrasoMensalPercentual;
         return Resultado.Ok(new PaginaDe<DetalheFatura>(
-            [.. todas.OrderByDescending(f => f.Competencia).Skip(pagina.Deslocamento).Take(pagina.Tamanho).Select(f => DetalheFatura.De(f, hoje, taxa, []))],
+            [.. todas.OrderByDescending(f => f.Competencia).ThenByDescending(f => f.Sequencia).Skip(pagina.Deslocamento).Take(pagina.Tamanho).Select(f => DetalheFatura.De(f, hoje, taxa, []))],
             pagina.Numero,
             pagina.Tamanho,
             todas.Count));
     }
 }
 
-internal sealed record ObterFaturaConsulta(UsuarioId UsuarioId, string? Competencia);
+/// <param name="Sequencia">Opcional; sem ela, a de sequência 1 (specs/026-parcelamento-compras).</param>
+internal sealed record ObterFaturaConsulta(UsuarioId UsuarioId, string? Competencia, string? Sequencia = null);
 
-/// <summary>Detalhe de uma fatura do próprio cartão (FR-027).</summary>
+/// <summary>Detalhe de uma fatura do próprio cartão (FR-027), por competência e sequência.</summary>
 internal sealed class ObterFatura(
     ICartaoRepositorio cartoes,
     IFaturaConsultas faturas,
@@ -109,30 +129,40 @@ internal sealed class ObterFatura(
         ArgumentNullException.ThrowIfNull(consulta);
 
         var competencia = CompetenciaFatura.Criar(consulta.Competencia);
-        if (!competencia.Sucesso)
+        var sequencia = LerSequencia(consulta.Sequencia);
+        var erros = competencia.Erros.Concat(sequencia.Erros).ToList();
+        if (erros.Count > 0)
         {
-            return Resultado.Falha<DetalheFatura>(competencia.Erros);
+            return Resultado.Falha<DetalheFatura>(erros);
         }
 
         var cartao = await cartoes.ObterDoUsuarioAsync(consulta.UsuarioId, cancellationToken);
         return cartao is null
             ? Resultado.Falha<DetalheFatura>(ErrosCartao.NaoEncontrado)
-            : await DetalharAsync(cartao.Id, competencia.Valor, cancellationToken);
+            : await DetalharAsync(cartao.Id, competencia.Valor, cancellationToken, sequencia.Valor);
     }
 
-    internal async Task<Resultado<DetalheFatura>> DetalharAsync(CartaoId cartaoId, CompetenciaFatura competencia, CancellationToken cancellationToken)
+    /// <summary>Sequência da query string: ausente vale 1; senão inteiro de 1 a 32767.</summary>
+    internal static Resultado<short> LerSequencia(string? texto) =>
+        texto is null ? Resultado.Ok<short>(1)
+        : short.TryParse(texto, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var sequencia) && sequencia >= 1
+            ? Resultado.Ok(sequencia)
+            : Resultado.Falha<short>(Erro.Validacao("sequencia", "Informe a sequência como um número inteiro a partir de 1."));
+
+    internal async Task<Resultado<DetalheFatura>> DetalharAsync(
+        CartaoId cartaoId, CompetenciaFatura competencia, CancellationToken cancellationToken, short sequencia = 1)
     {
         var agora = relogio.AgoraEmMicrossegundos();
         var hoje = calendario.Hoje(agora).Data;
         var taxa = opcoes.CurrentValue.JurosAtrasoMensalPercentual;
 
-        var fatura = await faturas.ObterAsync(cartaoId, competencia, 1, cancellationToken);
+        var fatura = await faturas.ObterAsync(cartaoId, competencia, sequencia, cancellationToken);
         if (fatura is not null)
         {
             return Resultado.Ok(DetalheFatura.De(fatura, hoje, taxa, await faturas.ListarLancamentosAsync(fatura.Id, cancellationToken)));
         }
 
-        return competencia == CompetenciaFatura.De(hoje)
+        return sequencia == 1 && competencia == CompetenciaFatura.De(hoje)
             ? Resultado.Ok(DetalheFatura.De(Fatura.Abrir(cartaoId, competencia, 1, agora), hoje, taxa, []))
             : Resultado.Falha<DetalheFatura>(ErrosFatura.NaoEncontrada);
     }

@@ -2,7 +2,16 @@ using Bank.Modulos.Cartoes.Domain;
 
 namespace Bank.Modulos.Cartoes.Application.Abstracoes;
 
-internal sealed record ItemFatura(string Estabelecimento, string Descricao, decimal Valor, DateOnly DataCompra);
+/// <summary>Parcela N de X de uma compra parcelada (specs/026-parcelamento-compras, FR-013).</summary>
+internal sealed record ParcelaDoItem(int Numero, int Quantidade);
+
+/// <summary>Parcelas seguintes da mesma compra: o valor e a quantidade das não pagas e quantas já foram adiantadas (FR-013).</summary>
+internal sealed record RestanteDoItem(decimal Valor, int Parcelas, int ParcelasAdiantadas);
+
+/// <param name="Parcela">Nula na compra à vista.</param>
+/// <param name="Restante">Nulo na compra à vista.</param>
+internal sealed record ItemFatura(
+    string Estabelecimento, string Descricao, decimal Valor, DateOnly DataCompra, ParcelaDoItem? Parcela = null, RestanteDoItem? Restante = null);
 
 /// <summary>Leitura de faturas (specs/014-cartao-credito-cobrancas, US4).</summary>
 internal interface IFaturaConsultas
@@ -11,6 +20,9 @@ internal interface IFaturaConsultas
 
     Task<Fatura?> ObterAsync(CartaoId cartaoId, CompetenciaFatura competencia, short sequencia, CancellationToken cancellationToken);
 
-    /// <summary>Lançamentos por data da compra, do mais novo para o mais antigo.</summary>
+    /// <summary>
+    /// Lançamentos por data da compra, do mais novo para o mais antigo; os parcelados com a parcela e o quanto falta
+    /// (specs/026-parcelamento-compras, research R9).
+    /// </summary>
     Task<IReadOnlyList<ItemFatura>> ListarLancamentosAsync(FaturaId faturaId, CancellationToken cancellationToken);
 }
