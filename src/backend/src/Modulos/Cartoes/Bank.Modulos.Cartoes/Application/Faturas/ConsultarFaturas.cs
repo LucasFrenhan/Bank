@@ -24,6 +24,7 @@ internal enum PeriodoFatura
 /// <param name="Adiantamento">Se pode ser adiantada agora e, se não, o motivo (FR-016a).</param>
 /// <param name="PagamentoMinimo">Mínimo do pagamento parcial; nulo se não estiver disponível nem vencida (specs/027-pagamento-parcial-estorno, FR-002).</param>
 /// <param name="PagamentoParcial">Paga com menos que o valor a pagar (specs/027-pagamento-parcial-estorno, R1).</param>
+/// <param name="CreditoDisponivel">Crédito de estorno ainda não usado na fatura aberta (specs/027-pagamento-parcial-estorno, R3).</param>
 internal sealed record DetalheFatura(
     CompetenciaFatura Competencia,
     short Sequencia,
@@ -42,7 +43,8 @@ internal sealed record DetalheFatura(
     bool Adiantada,
     AdiantamentoFatura Adiantamento,
     decimal? PagamentoMinimo = null,
-    bool PagamentoParcial = false)
+    bool PagamentoParcial = false,
+    decimal CreditoDisponivel = 0.00m)
 {
     public static DetalheFatura De(
         Fatura fatura, DateOnly hoje, decimal taxaJurosMensal, IReadOnlyList<ItemFatura> lancamentos, bool existeVencida, decimal minimoPercentual = 30.00m)
@@ -74,7 +76,8 @@ internal sealed record DetalheFatura(
             fatura.Adiantada,
             fatura.PodeAdiantar(hoje, existeVencida),
             quitacao?.Minimo,
-            fatura.Parcial);
+            fatura.Parcial,
+            situacao == SituacaoFatura.Aberta ? ApuracaoCreditos.Sobra(fatura) : 0.00m);
     }
 }
 

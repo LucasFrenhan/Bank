@@ -133,7 +133,7 @@ public class MigracaoBancoTests
     private static int MigracoesEsperadas(string schema) => schema switch
     {
         "cartoes" => 4,
-        "cobrancas" => 2,
+        "cobrancas" => 3,
         "contas" => 2, // + DividasCarteira (specs/027-pagamento-parcial-estorno)
         _ => 1,
     };
@@ -151,8 +151,9 @@ public class MigracaoBancoTests
         await MigrarAsync(cs, Ct);
 
         // Cartões, autorizações e faturas ganham as colunas da bandeira externa (specs/025-bandeira-externa, T050); compras e
-        // lançamentos, as do parcelamento (specs/026-parcelamento-compras, T022); o resto fica igual, linha a linha.
-        string[] alteradas = ["cartoes.cartoes", "cartoes.autorizacoes_cartao", "cartoes.faturas", "cartoes.compras_cartao", "cartoes.lancamentos_fatura"];
+        // lançamentos, as do parcelamento (specs/026-parcelamento-compras, T022); recebíveis, a suspensão do estorno
+        // (specs/027-pagamento-parcial-estorno); o resto fica igual, linha a linha.
+        string[] alteradas = ["cartoes.cartoes", "cartoes.autorizacoes_cartao", "cartoes.faturas", "cartoes.compras_cartao", "cartoes.lancamentos_fatura", "cobrancas.recebiveis"];
         var modulosDepois = await FotografarLinhasAsync(cs, tabelasDosModulos, Ct);
         modulosDepois["cartoes.registro_inicial_bandeira"] = (await FotografarLinhasAsync(cs, ["cartoes.registro_inicial_bandeira"], Ct))["cartoes.registro_inicial_bandeira"];
         Assert.Equal(
@@ -161,6 +162,9 @@ public class MigracaoBancoTests
         AssertCartoesConvertidos(modulosAntes, modulosDepois);
         AssertParcelamentoPreenchido(modulosAntes, modulosDepois);
         AssertPagamentoParcialPreenchido(modulosAntes, modulosDepois);
+        var recebiveis = modulosDepois["cobrancas.recebiveis"].Select(l => System.Text.Json.JsonDocument.Parse(l).RootElement).ToList();
+        Assert.Equal(modulosAntes["cobrancas.recebiveis"].Count, recebiveis.Count);
+        Assert.All(recebiveis, r => Assert.Equal(System.Text.Json.JsonValueKind.Null, r.GetProperty("suspenso_em").ValueKind));
         Assert.Equal(
             outboxAntes.Values,
             (await FotografarLinhasAsync(cs, ["mensageria.outbox_eventos", "mensageria.eventos_processados"], Ct)).Values);

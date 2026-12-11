@@ -91,5 +91,25 @@ internal sealed class FaturaRepositorio(CartoesDbContext contexto) : IFaturaRepo
         return [.. faturas.Select(f => new FaturaAProcessar(f, compras.FindAll(c => c.FaturaId == f.Id)))];
     }
 
+    public async Task<IReadOnlyList<ParcelaEstornada>> ListarParcelasAsync(CompraCartaoId compraId, CancellationToken cancellationToken)
+    {
+        var parcelas = await contexto.LancamentosFatura
+            .Where(l => l.CompraId == compraId && l.Tipo == TipoLancamentoFatura.Compra)
+            .OrderBy(l => l.NumeroParcela)
+            .ToListAsync(cancellationToken);
+        var ids = parcelas.ConvertAll(l => l.FaturaId);
+        var faturas = await contexto.Faturas.Where(f => ids.Contains(f.Id)).ToListAsync(cancellationToken);
+        return [.. parcelas.Select(l => new ParcelaEstornada(faturas.Single(f => f.Id == l.FaturaId), l))];
+    }
+
+    public async Task<IReadOnlyList<LancamentoFatura>> ListarCreditosAsync(FaturaId faturaId, CancellationToken cancellationToken)
+    {
+        var gravados = await contexto.LancamentosFatura
+            .Where(l => l.FaturaId == faturaId && l.Tipo == TipoLancamentoFatura.CreditoEstorno)
+            .ToListAsync(cancellationToken);
+        var locais = contexto.LancamentosFatura.Local.Where(l => l.FaturaId == faturaId && l.Tipo == TipoLancamentoFatura.CreditoEstorno);
+        return [.. gravados.Union(locais).OrderBy(l => l.LancadoEm).ThenBy(l => l.Id.Valor)];
+    }
+
     public void Adicionar(LancamentoFatura lancamento) => contexto.LancamentosFatura.Add(lancamento);
 }

@@ -19,6 +19,7 @@ public class ContratoHttpCobrancasTests(BankApiFactory factory) : IClassFixture<
         "/api/v1/cobrancas/{cobrancaId}",
         "/api/v1/cobrancas/{cobrancaId}/cancelar",
         "/api/v1/cobrancas/{cobrancaId}/pagar",
+        "/api/v1/cobrancas/{cobrancaId}/estorno", // specs/027-pagamento-parcial-estorno
         "/api/v1/recebiveis",
         "/api/v1/recebiveis/{recebivelId}",
         "/api/v1/recebiveis/{recebivelId}/antecipar",
@@ -26,7 +27,8 @@ public class ContratoHttpCobrancasTests(BankApiFactory factory) : IClassFixture<
 
     private static readonly string[] Esquemas =
     [
-        "BandeiraResposta", "CobrancaResposta", "EmitirCobrancaRequisicao", "HttpValidationProblemDetails", "LojistaResposta",
+        "BandeiraResposta", "CobrancaResposta", "EmitirCobrancaRequisicao", "EstornoCobrancaResposta", "EstornoDisponivelResposta",
+        "HttpValidationProblemDetails", "LojistaResposta",
         "PagamentoDaCobrancaResposta", "PagamentoResposta", "PagarCobrancaRequisicao", "PaginaCobrancasResposta",
         "PaginaRecebiveisResposta", "ProblemDetails", "RecebivelResposta", "UltimaRecusaResposta",
     ];

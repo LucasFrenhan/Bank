@@ -12,6 +12,7 @@ internal sealed record RestanteDoItem(decimal Valor, int Parcelas, int ParcelasA
 /// <param name="Restante">Nulo na compra à vista.</param>
 /// <param name="Tipo">Tipo do lançamento (specs/027-pagamento-parcial-estorno, research R3).</param>
 /// <param name="TaxaPercentual">Só nos juros do saldo anterior.</param>
+/// <param name="Estorno">Na compra com estorno, o estado do mais recente (specs/027-pagamento-parcial-estorno, contracts/bank-api.md).</param>
 internal sealed record ItemFatura(
     string Estabelecimento,
     string Descricao,
@@ -20,7 +21,8 @@ internal sealed record ItemFatura(
     ParcelaDoItem? Parcela = null,
     RestanteDoItem? Restante = null,
     TipoLancamentoFatura Tipo = TipoLancamentoFatura.Compra,
-    decimal? TaxaPercentual = null);
+    decimal? TaxaPercentual = null,
+    SituacaoEstorno? Estorno = null);
 
 /// <summary>Leitura de faturas (specs/014-cartao-credito-cobrancas, US4).</summary>
 internal interface IFaturaConsultas

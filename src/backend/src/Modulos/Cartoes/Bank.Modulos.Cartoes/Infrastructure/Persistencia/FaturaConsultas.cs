@@ -42,15 +42,24 @@ internal sealed class FaturaConsultas(CartoesDbContext contexto) : IFaturaConsul
                      select new ParcelaDaCompra(l.CompraId!.Value, l.NumeroParcela, l.Valor, f.PagaEm != null))
                 .ToListAsync(cancellationToken);
 
-        return [.. lancamentos.Select(l => ItemDe(l, parcelas))];
+        // O estorno mais recente de cada compra desta fatura (specs/027-pagamento-parcial-estorno): aprovado tira o "quanto falta".
+        var comprasDaFatura = lancamentos.Where(l => l.Tipo == TipoLancamentoFatura.Compra).Select(l => l.CompraId!.Value).Distinct().ToList();
+        var estornos = comprasDaFatura.Count == 0
+            ? []
+            : (await contexto.Estornos.AsNoTracking().Where(e => comprasDaFatura.Contains(e.CompraId)).ToListAsync(cancellationToken))
+                .GroupBy(e => e.CompraId)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(e => e.SolicitadoEm).ThenByDescending(e => e.Id.Valor).First().Estado);
+
+        return [.. lancamentos.Select(l => ItemDe(l, parcelas, l.Tipo == TipoLancamentoFatura.Compra ? estornos.GetValueOrDefault(l.CompraId!.Value) : null))];
     }
 
-    private static ItemFatura ItemDe(LancamentoFatura lancamento, IReadOnlyList<ParcelaDaCompra> parcelas)
+    private static ItemFatura ItemDe(LancamentoFatura lancamento, IReadOnlyList<ParcelaDaCompra> parcelas, SituacaoEstorno? estorno)
     {
         if (lancamento.Tipo != TipoLancamentoFatura.Compra || lancamento.QuantidadeParcelas <= 1)
         {
             return new ItemFatura(
-                lancamento.Estabelecimento, lancamento.Descricao, lancamento.Valor, lancamento.DataCompra, Tipo: lancamento.Tipo, TaxaPercentual: lancamento.TaxaPercentual);
+                lancamento.Estabelecimento, lancamento.Descricao, lancamento.Valor, lancamento.DataCompra, Tipo: lancamento.Tipo, TaxaPercentual: lancamento.TaxaPercentual,
+                Estorno: estorno);
         }
 
         var seguintes = parcelas.Where(p => p.CompraId == lancamento.CompraId && p.Numero > lancamento.NumeroParcela).ToList();
@@ -61,7 +70,8 @@ internal sealed class FaturaConsultas(CartoesDbContext contexto) : IFaturaConsul
             lancamento.Valor,
             lancamento.DataCompra,
             new ParcelaDoItem(lancamento.NumeroParcela, lancamento.QuantidadeParcelas),
-            new RestanteDoItem(naoPagas.Sum(p => p.Valor), naoPagas.Count, seguintes.Count - naoPagas.Count));
+            estorno == SituacaoEstorno.Aprovado ? null : new RestanteDoItem(naoPagas.Sum(p => p.Valor), naoPagas.Count, seguintes.Count - naoPagas.Count),
+            Estorno: estorno);
     }
 
     private sealed record ParcelaDaCompra(CompraCartaoId CompraId, short Numero, decimal Valor, bool Paga);

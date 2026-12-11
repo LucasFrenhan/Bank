@@ -108,12 +108,14 @@ internal static class RecebiveisEndpoints
         decimal ValorLiquido,
         DateOnly DataPrevista,
         DateTimeOffset? RecebidoEm,
-        DateTimeOffset CriadoEm)
+        DateTimeOffset CriadoEm,
+        bool Suspenso)
     {
         public static RecebivelResposta De(DadosRecebivel r)
         {
             ArgumentNullException.ThrowIfNull(r);
-            return new RecebivelResposta(r.RecebivelId.Valor, r.CobrancaId.Valor, r.Descricao, r.Situacao.ToString(), r.ValorBruto, r.Taxa, r.ValorLiquido, r.DataPrevista, r.RecebidoEm, r.CriadoEm);
+            return new RecebivelResposta(
+                r.RecebivelId.Valor, r.CobrancaId.Valor, r.Descricao, r.Situacao.ToString(), r.ValorBruto, r.Taxa, r.ValorLiquido, r.DataPrevista, r.RecebidoEm, r.CriadoEm, r.Suspenso);
         }
     }
 

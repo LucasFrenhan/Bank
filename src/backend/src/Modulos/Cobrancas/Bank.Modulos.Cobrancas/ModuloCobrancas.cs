@@ -1,5 +1,7 @@
 using Bank.Modulos.Cobrancas.Application.Abstracoes;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cobrancas.Application.Cobrancas;
+using Bank.Modulos.Cobrancas.Application.Estornos;
 using Bank.Modulos.Cobrancas.Application.Observabilidade;
 using Bank.Modulos.Cobrancas.Application.Processamento;
 using Bank.Modulos.Cobrancas.Application.Recebiveis;
@@ -55,6 +57,9 @@ public static class ModuloCobrancas
         servicos.AddScoped<IRecebivelConsultas, RecebivelConsultas>();
         servicos.AddScoped<IUnidadeDeCobrancas, UnidadeDeCobrancas>();
 
+        // Efeito do estorno no cobrador, chamado por Cartões na transação da decisão (specs/027-pagamento-parcial-estorno, R5).
+        servicos.AddScoped<IReacaoEstorno, ReacaoEstorno>();
+
         return servicos;
     }
 
@@ -78,6 +83,8 @@ public static class ModuloCobrancas
         servicos.AddScoped<ListarRecebiveis>();
         servicos.AddScoped<ObterRecebivel>();
         servicos.AddScoped<AnteciparRecebivel>();
+        servicos.AddScoped<InformacoesEstorno>();
+        servicos.AddScoped<SolicitarEstorno>();
 
         servicos.AddMigracoesNaInicializacao<CobrancasDbContext>(HistoricoDaMain.Ids);
 

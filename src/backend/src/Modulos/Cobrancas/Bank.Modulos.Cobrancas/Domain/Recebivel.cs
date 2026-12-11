@@ -11,6 +11,9 @@ internal enum SituacaoRecebivel
     Pendente = 1,
     Liquidado = 2,
     Antecipado = 3,
+
+    /// <summary>Estorno aprovado antes do recebimento (specs/027-pagamento-parcial-estorno, research R8): nunca será pago.</summary>
+    Cancelado = 4,
 }
 
 /// <summary>
@@ -50,6 +53,17 @@ internal sealed class Recebivel
 
     public Guid? ChaveIdempotencia { get; private set; }
 
+    /// <summary>
+    /// Estorno pedido com o recebível ainda pendente (specs/027-pagamento-parcial-estorno, FR-010a; research R8): não é
+    /// liquidado nem antecipado até a decisão. Só existe em <see cref="SituacaoRecebivel.Pendente"/>.
+    /// </summary>
+    public DateTimeOffset? SuspensoEm { get; private set; }
+
+    public bool Suspenso => SuspensoEm is not null;
+
+    /// <summary>O que o cobrador já recebeu (líquido): zero enquanto pendente ou cancelado.</summary>
+    public decimal ValorRecebido => Situacao is SituacaoRecebivel.Liquidado or SituacaoRecebivel.Antecipado ? ValorLiquido : 0.00m;
+
     public static Recebivel Criar(Cobranca cobranca, DateOnly dataCompra, DateTimeOffset agora)
     {
         ArgumentNullException.ThrowIfNull(cobranca);
@@ -72,7 +86,7 @@ internal sealed class Recebivel
     /// <summary>Marca como liquidado na data prevista ou depois; falso se não houver o que liquidar.</summary>
     public bool Liquidar(DateOnly hoje, DateTimeOffset agora)
     {
-        if (Situacao != SituacaoRecebivel.Pendente || hoje < DataPrevista)
+        if (Situacao != SituacaoRecebivel.Pendente || Suspenso || hoje < DataPrevista)
         {
             return false;
         }
@@ -85,7 +99,7 @@ internal sealed class Recebivel
     /// <summary>Antecipa antes da data prevista, com a taxa descontada do valor.</summary>
     public Resultado Antecipar(DateOnly hoje, Guid chaveIdempotencia, DateTimeOffset agora)
     {
-        if (Situacao != SituacaoRecebivel.Pendente || hoje >= DataPrevista)
+        if (Situacao != SituacaoRecebivel.Pendente || Suspenso || hoje >= DataPrevista)
         {
             return Resultado.Falha(ErrosRecebivel.NaoAntecipavel);
         }
@@ -96,6 +110,40 @@ internal sealed class Recebivel
         RecebidoEm = agora;
         ChaveIdempotencia = chaveIdempotencia;
         return Resultado.Ok();
+    }
+
+    /// <summary>Suspende o pendente enquanto o estorno aguarda a bandeira (R8).</summary>
+    public void Suspender(DateTimeOffset agora)
+    {
+        if (Situacao != SituacaoRecebivel.Pendente || Suspenso)
+        {
+            throw new InvalidOperationException("Só se suspende o recebível pendente e não suspenso.");
+        }
+
+        SuspensoEm = agora;
+    }
+
+    /// <summary>Volta a valer depois da recusa ou da expiração do estorno; se a data já passou, a próxima rodada liquida.</summary>
+    public void Retomar()
+    {
+        if (!Suspenso)
+        {
+            throw new InvalidOperationException("O recebível não está suspenso.");
+        }
+
+        SuspensoEm = null;
+    }
+
+    /// <summary>Estorno aprovado antes do recebimento: o pendente vira <see cref="SituacaoRecebivel.Cancelado"/>.</summary>
+    public void Cancelar()
+    {
+        if (Situacao != SituacaoRecebivel.Pendente)
+        {
+            throw new InvalidOperationException("Só se cancela o recebível pendente.");
+        }
+
+        Situacao = SituacaoRecebivel.Cancelado;
+        SuspensoEm = null;
     }
 
     /// <summary>

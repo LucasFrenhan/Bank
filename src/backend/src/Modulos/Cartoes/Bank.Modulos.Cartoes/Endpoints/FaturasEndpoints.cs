@@ -167,14 +167,16 @@ internal static class FaturasEndpoints
         bool Adiantada,
         AdiantamentoResposta Adiantamento,
         decimal? PagamentoMinimo,
-        bool PagamentoParcial)
+        bool PagamentoParcial,
+        decimal CreditoDisponivel)
     {
         public static FaturaResposta De(DetalheFatura f)
         {
             ArgumentNullException.ThrowIfNull(f);
             return new FaturaResposta(
                 f.Competencia.ToString(), f.Inicio, f.Fechamento, f.Vencimento, f.Situacao.ToString(), f.Total, f.DiasAtraso, f.Juros, f.ValorAPagar, f.PagaEm, f.ValorPago,
-                f.Sequencia, Texto(f.Periodo), f.Adiantada, new AdiantamentoResposta(f.Adiantamento.Disponivel, f.Adiantamento.Motivo), f.PagamentoMinimo, f.PagamentoParcial);
+                f.Sequencia, Texto(f.Periodo), f.Adiantada, new AdiantamentoResposta(f.Adiantamento.Disponivel, f.Adiantamento.Motivo), f.PagamentoMinimo, f.PagamentoParcial,
+                f.CreditoDisponivel);
         }
     }
 
@@ -188,8 +190,12 @@ internal static class FaturasEndpoints
     /// <param name="Restante">Nulo na compra à vista.</param>
     /// <param name="Tipo">Compra, SaldoAnterior, JurosSaldoAnterior, Estorno, CreditoEstorno ou CreditoTransferido (specs/027-pagamento-parcial-estorno).</param>
     /// <param name="TaxaPercentual">Só em JurosSaldoAnterior.</param>
+    /// <param name="Estorno">Na compra com estorno, o estado do mais recente; senão nulo.</param>
     public sealed record LancamentoFaturaResposta(
-        string Estabelecimento, string Descricao, decimal Valor, DateOnly DataCompra, ParcelaResposta? Parcela, RestanteResposta? Restante, string Tipo, decimal? TaxaPercentual);
+        string Estabelecimento, string Descricao, decimal Valor, DateOnly DataCompra, ParcelaResposta? Parcela, RestanteResposta? Restante, string Tipo, decimal? TaxaPercentual,
+        EstornoLancamentoResposta? Estorno);
+
+    public sealed record EstornoLancamentoResposta(string Estado);
 
     public sealed record FaturaDetalhadaResposta(
         string Competencia,
@@ -209,7 +215,8 @@ internal static class FaturasEndpoints
         bool Adiantada,
         AdiantamentoResposta Adiantamento,
         decimal? PagamentoMinimo,
-        bool PagamentoParcial)
+        bool PagamentoParcial,
+        decimal CreditoDisponivel)
     {
         public static FaturaDetalhadaResposta De(DetalheFatura f)
         {
@@ -224,13 +231,15 @@ internal static class FaturasEndpoints
                     l.Parcela is null ? null : new ParcelaResposta(l.Parcela.Numero, l.Parcela.Quantidade),
                     l.Restante is null ? null : new RestanteResposta(l.Restante.Valor, l.Restante.Parcelas, l.Restante.ParcelasAdiantadas),
                     l.Tipo.ToString(),
-                    l.TaxaPercentual))],
+                    l.TaxaPercentual,
+                    l.Estorno is { } estorno ? new EstornoLancamentoResposta(estorno.ToString()) : null))],
                 f.Sequencia,
                 Texto(f.Periodo),
                 f.Adiantada,
                 new AdiantamentoResposta(f.Adiantamento.Disponivel, f.Adiantamento.Motivo),
                 f.PagamentoMinimo,
-                f.PagamentoParcial);
+                f.PagamentoParcial,
+                f.CreditoDisponivel);
         }
     }
 }

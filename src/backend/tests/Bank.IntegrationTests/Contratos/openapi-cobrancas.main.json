@@ -740,6 +740,112 @@
           }
         ]
       }
+    },
+    "/api/v1/cobrancas/{cobrancaId}/estorno": {
+      "post": {
+        "tags": [
+          "Cobranças"
+        ],
+        "summary": "Pede o estorno de uma cobrança paga com cartão, até 30 dias depois da compra (specs/027-pagamento-parcial-estorno).",
+        "description": "A bandeira decide depois: a resposta 202 traz a cobrança com o estorno AguardandoBandeira. Com o recebível pendente, ele é suspenso; se o cobrador já recebeu, o valor recebido é debitado da carteira (422 saldo-insuficiente sem saldo). 409 cobranca-nao-estornavel ou estorno-ja-existente; 422 prazo-estorno-encerrado.",
+        "operationId": "SolicitarEstornoCobranca",
+        "parameters": [
+          {
+            "name": "cobrancaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID gerado pelo cliente; reenvios com a mesma chave devolvem o estorno original.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CobrancaResposta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
     }
   },
   "schemas": {
@@ -1232,6 +1338,79 @@
         "em": {
           "type": "string",
           "format": "date-time"
+        }
+      }
+    },
+    "EstornoCobrancaResposta": {
+      "required": [
+        "estado",
+        "origem",
+        "motivo",
+        "solicitadoEm",
+        "decididoEm",
+        "valorDebitado"
+      ],
+      "type": "object",
+      "properties": {
+        "estado": {
+          "type": "string"
+        },
+        "origem": {
+          "type": "string"
+        },
+        "motivo": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "solicitadoEm": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "decididoEm": {
+          "type": [
+            "null",
+            "string"
+          ],
+          "format": "date-time"
+        },
+        "valorDebitado": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "null",
+            "number",
+            "string"
+          ],
+          "format": "double"
+        }
+      }
+    },
+    "EstornoDisponivelResposta": {
+      "required": [
+        "disponivel",
+        "motivo",
+        "valorADebitar"
+      ],
+      "type": "object",
+      "properties": {
+        "disponivel": {
+          "type": "boolean"
+        },
+        "motivo": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "valorADebitar": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "null",
+            "number",
+            "string"
+          ],
+          "format": "double"
         }
       }
     }

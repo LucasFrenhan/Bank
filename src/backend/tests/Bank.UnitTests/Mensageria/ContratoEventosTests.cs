@@ -179,3 +179,81 @@ public class ContratoFaturaPagaTests
         Assert.False(leitura.Valida);
     }
 }
+
+/// <summary>
+/// <c>cartoes.estorno-solicitado</c> e <c>cartoes.limite-liberado</c> v1 (specs/027-pagamento-parcial-estorno,
+/// contracts/bandeira-api.md; T063): campos do contrato, leitura pelo consumidor do próprio módulo e valores inválidos.
+/// </summary>
+public class ContratoEventosEstornoTests
+{
+    private static readonly DateTimeOffset Agora = Application.Cartoes.CartoesDeTeste.Agora;
+
+    private static Bank.SharedKernel.Aplicacao.MensagemDeEvento Mensagem(string tipo, string corpo) =>
+        new(tipo, Guid.NewGuid().ToString(), 1, System.Text.Encoding.UTF8.GetBytes(corpo));
+
+    [Fact]
+    public void EstornoSolicitado_CamposDoContrato_SerializaELe()
+    {
+        var cartao = Application.Cartoes.CartoesDeTeste.Cartao();
+        var compra = Application.Cartoes.CartoesDeTeste.Pagar(Application.Cartoes.CartoesDeTeste.Cobranca(100m), cartao, Application.Cartoes.CartoesDeTeste.Fatura(cartao)).Compra;
+        var estorno = Bank.Modulos.Cartoes.Domain.Estorno.PeloCobrador(compra, Guid.NewGuid(), Agora);
+        var autorizacao = Bank.Modulos.Cartoes.Domain.AutorizacaoBandeiraId.De(Guid.NewGuid());
+
+        var evento = Bank.Modulos.Cartoes.Application.BandeiraExterna.Eventos.EstornoSolicitadoV1.Criar(estorno, autorizacao, Agora);
+        var corpo = JsonDocument.Parse(evento.Payload).RootElement;
+        var leitura = new Bank.Modulos.Cartoes.Infrastructure.Mensageria.ManipuladorEstornoSolicitado(null!).Ler(
+            new Bank.SharedKernel.Aplicacao.MensagemDeEvento(evento.Tipo, evento.Id.Valor.ToString(), evento.Versao, System.Text.Encoding.UTF8.GetBytes(evento.Payload)));
+
+        Assert.Equal(("cartoes.estorno-solicitado", 1), (evento.Tipo, evento.Versao));
+        Assert.Equal(["eventoId", "estornoId", "autorizacaoBandeiraId", "ocorridoEm"], corpo.EnumerateObject().Select(p => p.Name));
+        Assert.True(leitura.Valida, leitura.Erro);
+        Assert.Equal(
+            new Bank.Modulos.Cartoes.Application.BandeiraExterna.EstornoSolicitadoNoBank(estorno.Id, autorizacao),
+            leitura.Conteudo);
+    }
+
+    [Fact]
+    public void EstornoSolicitado_SemAutorizacao_Invalido()
+    {
+        var corpo = $$"""{"eventoId":"{{Guid.NewGuid()}}","estornoId":"{{Guid.NewGuid()}}","autorizacaoBandeiraId":"{{Guid.Empty}}","ocorridoEm":"2026-12-11T10:00:00Z"}""";
+
+        Assert.False(new Bank.Modulos.Cartoes.Infrastructure.Mensageria.ManipuladorEstornoSolicitado(null!).Ler(Mensagem("cartoes.estorno-solicitado", corpo)).Valida);
+    }
+
+    [Fact]
+    public void LimiteLiberado_CamposDoContrato_SerializaELe()
+    {
+        var cartao = Application.Cartoes.CartoesDeTeste.Cartao();
+        var liberacao = Guid.NewGuid();
+
+        var evento = Bank.Modulos.Cartoes.Application.BandeiraExterna.Eventos.LimiteLiberadoV1.Criar(cartao, liberacao, 196.00m, Agora);
+        var corpo = JsonDocument.Parse(evento.Payload).RootElement;
+        var leitura = new Bank.Modulos.Cartoes.Infrastructure.Mensageria.ManipuladorLimiteLiberado(null!).Ler(
+            new Bank.SharedKernel.Aplicacao.MensagemDeEvento(evento.Tipo, evento.Id.Valor.ToString(), evento.Versao, System.Text.Encoding.UTF8.GetBytes(evento.Payload)));
+
+        Assert.Equal(("cartoes.limite-liberado", 1), (evento.Tipo, evento.Versao));
+        Assert.Equal(["eventoId", "cartaoId", "cartaoBandeiraId", "liberacaoId", "valor", "moeda", "ocorridoEm"], corpo.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(("196.00", "BRL"), (corpo.GetProperty("valor").GetRawText(), corpo.GetProperty("moeda").GetString()));
+        Assert.True(leitura.Valida, leitura.Erro);
+        Assert.Equal(
+            new Bank.Modulos.Cartoes.Application.BandeiraExterna.LimiteLiberadoNoBank(cartao.Id, cartao.CartaoBandeiraId!.Value, liberacao, 196.00m),
+            leitura.Conteudo);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1.00")]
+    public void LimiteLiberado_ValorNaoPositivo_Invalido(string valor)
+    {
+        var corpo = $$"""{"eventoId":"{{Guid.NewGuid()}}","cartaoId":"{{Guid.NewGuid()}}","cartaoBandeiraId":"{{Guid.NewGuid()}}","liberacaoId":"{{Guid.NewGuid()}}","valor":{{valor}},"moeda":"BRL","ocorridoEm":"2026-12-11T10:00:00Z"}""";
+
+        Assert.False(new Bank.Modulos.Cartoes.Infrastructure.Mensageria.ManipuladorLimiteLiberado(null!).Ler(Mensagem("cartoes.limite-liberado", corpo)).Valida);
+    }
+
+    [Fact]
+    public void LimiteLiberado_ValorZero_NaoCriaOEvento()
+    {
+        Assert.ThrowsAny<ArgumentException>(() =>
+            Bank.Modulos.Cartoes.Application.BandeiraExterna.Eventos.LimiteLiberadoV1.Criar(Application.Cartoes.CartoesDeTeste.Cartao(), Guid.NewGuid(), 0m, Agora));
+    }
+}

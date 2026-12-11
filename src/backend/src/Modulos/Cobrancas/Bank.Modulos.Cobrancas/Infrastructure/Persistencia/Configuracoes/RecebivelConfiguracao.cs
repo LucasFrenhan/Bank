@@ -16,9 +16,10 @@ internal sealed class RecebivelConfiguracao : IEntityTypeConfiguration<Recebivel
         builder.ToTable("recebiveis", tabela =>
         {
             tabela.HasCheckConstraint("ck_recebiveis_valores", "valor_bruto > 0 AND taxa >= 0 AND valor_liquido > 0 AND valor_liquido = valor_bruto - taxa");
-            tabela.HasCheckConstraint("ck_recebiveis_situacao", "situacao IN ('Pendente', 'Liquidado', 'Antecipado')");
+            tabela.HasCheckConstraint("ck_recebiveis_situacao", "situacao IN ('Pendente', 'Liquidado', 'Antecipado', 'Cancelado')");
             tabela.HasCheckConstraint("ck_recebiveis_situacao_coerente",
-                "(situacao = 'Pendente') = (recebido_em IS NULL) AND (situacao = 'Antecipado') = (chave_idempotencia IS NOT NULL) AND (situacao = 'Antecipado' OR taxa = 0)");
+                "(situacao IN ('Pendente', 'Cancelado')) = (recebido_em IS NULL) AND (situacao = 'Antecipado') = (chave_idempotencia IS NOT NULL) AND (situacao = 'Antecipado' OR taxa = 0)");
+            tabela.HasCheckConstraint("ck_recebiveis_suspenso", "suspenso_em IS NULL OR situacao = 'Pendente'");
         });
 
         builder.HasKey(r => r.Id).HasName("pk_recebiveis");
@@ -35,10 +36,11 @@ internal sealed class RecebivelConfiguracao : IEntityTypeConfiguration<Recebivel
         builder.Property(r => r.CriadoEm).HasColumnName("criado_em").IsRequired();
         builder.Property(r => r.RecebidoEm).HasColumnName("recebido_em");
         builder.Property(r => r.ChaveIdempotencia).HasColumnName("chave_idempotencia");
+        builder.Property(r => r.SuspensoEm).HasColumnName("suspenso_em");
 
         builder.HasIndex(r => r.CobrancaId).IsUnique().HasDatabaseName("ux_recebiveis_cobranca_id");
         builder.HasIndex(r => new { r.LojistaUsuarioId, r.ChaveIdempotencia }).IsUnique().HasFilter("chave_idempotencia IS NOT NULL").HasDatabaseName(IndiceChave);
-        builder.HasIndex(r => r.DataPrevista).HasFilter("situacao = 'Pendente'").HasDatabaseName("ix_recebiveis_devidos");
+        builder.HasIndex(r => r.DataPrevista).HasFilter("situacao = 'Pendente' AND suspenso_em IS NULL").HasDatabaseName("ix_recebiveis_devidos");
         builder.HasIndex(r => new { r.LojistaUsuarioId, r.CriadoEm, r.Id })
             .IsDescending(false, true, true)
             .HasDatabaseName("ix_recebiveis_lojista");

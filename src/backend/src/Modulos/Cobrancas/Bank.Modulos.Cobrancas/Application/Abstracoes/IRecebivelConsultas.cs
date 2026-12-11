@@ -14,7 +14,8 @@ internal sealed record DadosRecebivel(
     decimal ValorLiquido,
     DateOnly DataPrevista,
     DateTimeOffset? RecebidoEm,
-    DateTimeOffset CriadoEm);
+    DateTimeOffset CriadoEm,
+    bool Suspenso = false);
 
 /// <summary>Leitura dos recebíveis do lojista (specs/014-cartao-credito-cobrancas, US6).</summary>
 internal interface IRecebivelConsultas

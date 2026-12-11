@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cobrancas.Application.Abstracoes;
 using Bank.Modulos.Cobrancas.Application.Cobrancas;
+using Bank.Modulos.Cobrancas.Application.Estornos;
 using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel.Web;
@@ -76,6 +77,20 @@ internal static class CobrancasEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        grupo.MapPost("/{cobrancaId}/estorno", SolicitarEstornoAsync)
+            .RequireAuthorization(politicasLojista)
+            .WithName("SolicitarEstornoCobranca")
+            .WithSummary("Pede o estorno de uma cobrança paga com cartão, até 30 dias depois da compra (specs/027-pagamento-parcial-estorno).")
+            .WithDescription("A bandeira decide depois: a resposta 202 traz a cobrança com o estorno AguardandoBandeira. Com o recebível pendente, ele é suspenso; se o cobrador já recebeu, o valor recebido é debitado da carteira (422 saldo-insuficiente sem saldo). 409 cobranca-nao-estornavel ou estorno-ja-existente; 422 prazo-estorno-encerrado.")
+            .ComChaveIdempotencia("UUID gerado pelo cliente; reenvios com a mesma chave devolvem o estorno original.")
+            .Produces<CobrancaResposta>(StatusCodes.Status202Accepted)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         grupo.MapPost("/{cobrancaId}/pagar", PagarAsync)
             .RequireAuthorization(politicasPagador)
@@ -161,6 +176,22 @@ internal static class CobrancasEndpoints
         return resultado.Sucesso ? TypedResults.Ok(CobrancaResposta.De(resultado.Valor)) : resultado.ParaProblema();
     }
 
+    private static async Task<IResult> SolicitarEstornoAsync(
+        string cobrancaId,
+        [FromHeader(Name = EndpointsIdempotentes.CabecalhoIdempotencia)] string? chaveIdempotencia,
+        ClaimsPrincipal usuario,
+        SolicitarEstorno casoDeUso,
+        CancellationToken cancellationToken)
+    {
+        if (!usuario.TentarObterUsuarioId(out var usuarioId))
+        {
+            return TypedResults.Forbid();
+        }
+
+        var resultado = await casoDeUso.ExecutarAsync(new SolicitarEstornoComando(usuarioId, cobrancaId, chaveIdempotencia), cancellationToken);
+        return resultado.Sucesso ? TypedResults.Accepted((string?)null, CobrancaResposta.De(resultado.Valor)) : resultado.ParaProblema();
+    }
+
     private static async Task<IResult> PagarAsync(
         string cobrancaId,
         [FromHeader(Name = EndpointsIdempotentes.CabecalhoIdempotencia)] string? chaveIdempotencia,
@@ -199,6 +230,13 @@ internal static class CobrancasEndpoints
 
     public sealed record UltimaRecusaResposta(string Motivo, DateTimeOffset Em);
 
+    /// <summary>Estorno mais recente (specs/027-pagamento-parcial-estorno); <c>valorDebitado</c> só para o emissor.</summary>
+    public sealed record EstornoCobrancaResposta(
+        string Estado, string Origem, string? Motivo, DateTimeOffset SolicitadoEm, DateTimeOffset? DecididoEm, decimal? ValorDebitado);
+
+    /// <summary>Só para o emissor: se o estorno pode ser pedido agora e quanto seria debitado.</summary>
+    public sealed record EstornoDisponivelResposta(bool Disponivel, string? Motivo, decimal? ValorADebitar);
+
     public sealed record CobrancaResposta(
         Guid CobrancaId,
         string Codigo,
@@ -210,7 +248,9 @@ internal static class CobrancasEndpoints
         DateTimeOffset? PagaEm,
         DateTimeOffset? CanceladaEm,
         PagamentoDaCobrancaResposta? Pagamento,
-        UltimaRecusaResposta? UltimaRecusa)
+        UltimaRecusaResposta? UltimaRecusa,
+        EstornoCobrancaResposta? Estorno = null,
+        EstornoDisponivelResposta? EstornoDisponivel = null)
     {
         public static CobrancaResposta De(DetalheCobranca detalhe)
         {
@@ -228,7 +268,11 @@ internal static class CobrancasEndpoints
                 dados.PagaEm,
                 dados.CanceladaEm,
                 detalhe.Pagamento is { } p ? new PagamentoDaCobrancaResposta(p.Bandeira, p.UltimosDigitosCartao, p.CodigoAutorizacao) : null,
-                detalhe.UltimaRecusa is { } r ? new UltimaRecusaResposta(r.Motivo.ToString(), r.Em) : null);
+                detalhe.UltimaRecusa is { } r ? new UltimaRecusaResposta(r.Motivo.ToString(), r.Em) : null,
+                detalhe.Estorno is { } e
+                    ? new EstornoCobrancaResposta(e.Estado.ToString(), e.Origem.ToString(), e.Motivo, e.SolicitadoEm, e.DecididoEm, e.ValorDebitado)
+                    : null,
+                detalhe.EstornoDisponivel is { } d ? new EstornoDisponivelResposta(d.Disponivel, d.Motivo, d.ValorADebitar) : null);
         }
     }
 

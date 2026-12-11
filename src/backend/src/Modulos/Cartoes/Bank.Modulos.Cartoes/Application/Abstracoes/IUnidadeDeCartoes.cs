@@ -13,6 +13,9 @@ internal enum ResultadoGravacaoCartoes
 
     /// <summary>O número derivado já pertence a outro cartão.</summary>
     NumeroDeCartaoDuplicado,
+
+    /// <summary>O aviso de estorno da bandeira foi gravado por outra instância (specs/027-pagamento-parcial-estorno, R6).</summary>
+    AvisoDuplicado,
 }
 
 /// <summary>

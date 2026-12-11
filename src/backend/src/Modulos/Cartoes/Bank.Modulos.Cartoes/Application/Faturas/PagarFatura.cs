@@ -1,6 +1,7 @@
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Application.BandeiraExterna.Eventos;
 using Bank.Modulos.Cartoes.Application.Cartoes;
+using Bank.Modulos.Cartoes.Application.Estornos;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Domain;
 using Bank.Modulos.Contas.Contratos;
@@ -33,6 +34,7 @@ internal sealed partial class PagarFatura(
     IMovimentacaoContas movimentacao,
     IUnidadeDeCartoes unidade,
     ISaidaDeEventos saida,
+    ApuracaoNoFechamento apuracao,
     ObterFatura obterFatura,
     IOptionsMonitor<CartoesOptions> opcoes,
     CalendarioBrasilia calendario,
@@ -121,6 +123,12 @@ internal sealed partial class PagarFatura(
                 {
                     faturas.Adicionar(lancamento);
                 }
+            }
+
+            // No adiantamento a fatura fecha agora: o crédito de estorno usado libera limite (specs/027-pagamento-parcial-estorno, R3, R4).
+            if (adiantamento)
+            {
+                await apuracao.ApurarAsync(cartao, fatura, agora, cancellationToken);
             }
 
             // O limite é da bandeira (specs/025-bandeira-externa, R7): cartão ativo avisa pelo outbox; cartão antigo ainda

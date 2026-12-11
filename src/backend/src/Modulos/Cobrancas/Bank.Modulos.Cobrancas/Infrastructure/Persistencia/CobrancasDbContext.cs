@@ -1,3 +1,4 @@
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Contas.Contratos;
@@ -21,6 +22,8 @@ internal sealed class CobrancasDbContext(DbContextOptions<CobrancasDbContext> op
 
     public DbSet<Recebivel> Recebiveis => Set<Recebivel>();
 
+    public DbSet<EstornoCobranca> EstornosCobranca => Set<EstornoCobranca>();
+
     /// <summary>Identificadores tipados gravados como <c>uuid</c> (issue #43).</summary>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -29,6 +32,7 @@ internal sealed class CobrancasDbContext(DbContextOptions<CobrancasDbContext> op
         configurationBuilder.Properties<CarteiraId>().HaveConversion<IdentificadorConverter<CarteiraId>>();
         configurationBuilder.Properties<CobrancaId>().HaveConversion<IdentificadorConverter<CobrancaId>>();
         configurationBuilder.Properties<RecebivelId>().HaveConversion<IdentificadorConverter<RecebivelId>>();
+        configurationBuilder.Properties<EstornoRef>().HaveConversion<IdentificadorConverter<EstornoRef>>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

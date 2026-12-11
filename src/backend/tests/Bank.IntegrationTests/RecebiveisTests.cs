@@ -25,7 +25,7 @@ public class RecebiveisTests(CartoesApiFactory factory) : IClassFixture<CartoesA
         var (pj, recebivel) = await ComRecebivelAsync(client, Brasilia(2026, 11, 24, 10));
 
         Assert.Equal(
-            ["recebivelId", "cobrancaId", "descricao", "situacao", "valorBruto", "taxa", "valorLiquido", "dataPrevista", "recebidoEm", "criadoEm"],
+            ["recebivelId", "cobrancaId", "descricao", "situacao", "valorBruto", "taxa", "valorLiquido", "dataPrevista", "recebidoEm", "criadoEm", "suspenso"],
             recebivel.EnumerateObject().Select(p => p.Name));
         Assert.Equal(("Pendente", "299.90", "0.00", "299.90", "2027-01-07"),
             (recebivel.GetProperty("situacao").GetString(), recebivel.GetProperty("valorBruto").GetRawText(), recebivel.GetProperty("taxa").GetRawText(),

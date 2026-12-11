@@ -1,5 +1,6 @@
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cobrancas.Application.Abstracoes;
+using Bank.Modulos.Cobrancas.Application.Estornos;
 using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
@@ -13,7 +14,7 @@ internal sealed record ConsultarCobrancaPorCodigoConsulta(UsuarioId UsuarioId, s
 /// Consulta pelo código curto, com a visibilidade da consulta por identificador
 /// (specs/015-frontend-cartao-credito, FR-009b; research R3). Malformado ou inexistente: não encontrada.
 /// </summary>
-internal sealed class ConsultarCobrancaPorCodigo(ICobrancaConsultas consultas, IConsultasCartoes catalogo)
+internal sealed class ConsultarCobrancaPorCodigo(ICobrancaConsultas consultas, IConsultasCartoes catalogo, InformacoesEstorno informacoes)
 {
     public async Task<Resultado<DetalheCobranca>> ExecutarAsync(ConsultarCobrancaPorCodigoConsulta consulta, CancellationToken cancellationToken)
     {
@@ -24,6 +25,6 @@ internal sealed class ConsultarCobrancaPorCodigo(ICobrancaConsultas consultas, I
             : null;
         return dados is null
             ? Resultado.Falha<DetalheCobranca>(ErrosCobranca.NaoEncontrada)
-            : Resultado.Ok(DetalheCobranca.Para(consulta.UsuarioId, dados, catalogo));
+            : Resultado.Ok(await informacoes.CompletarAsync(consulta.UsuarioId, DetalheCobranca.Para(consulta.UsuarioId, dados, catalogo), cancellationToken));
     }
 }

@@ -132,6 +132,9 @@ public class BrokerIndisponivelTests(AmbienteMensageriaExclusivo ambiente) : ICl
         await using (canal)
         {
             await canal.QueueDeleteAsync("notificacoes.transferencias.fila", cancellationToken: Ct);
+            // Sem a espiã dos outros testes da classe: com ela, a publicação feita antes da redeclaração teria rota (só a
+            // espiã) e não voltaria como mandatory, e o evento nunca chegaria à fila recriada.
+            await canal.QueueDeleteAsync(FilaEspia, cancellationToken: Ct);
         }
 
         using (var resposta = await TransferirAsync(client, pf, pj.Documento, 0.10m))

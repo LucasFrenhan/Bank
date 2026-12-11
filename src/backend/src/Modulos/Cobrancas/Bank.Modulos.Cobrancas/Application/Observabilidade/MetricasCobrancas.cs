@@ -14,6 +14,7 @@ internal sealed class MetricasCobrancas
     private readonly Counter<long> _cobrancasEmitidas;
     private readonly Counter<long> _cobrancasCanceladas;
     private readonly Counter<long> _recebiveisAntecipados;
+    private readonly Counter<long> _estornosSolicitados;
 
     public MetricasCobrancas(IMeterFactory meterFactory)
     {
@@ -23,6 +24,8 @@ internal sealed class MetricasCobrancas
         _cobrancasEmitidas = meter.CreateCounter<long>("bank.cobrancas.emitidas", "{cobranca}", "Cobranças emitidas.");
         _cobrancasCanceladas = meter.CreateCounter<long>("bank.cobrancas.canceladas", "{cobranca}", "Cobranças canceladas.");
         _recebiveisAntecipados = meter.CreateCounter<long>("bank.recebiveis.antecipados", "{recebivel}", "Recebíveis antecipados.");
+        _estornosSolicitados = meter.CreateCounter<long>(
+            "bank.cobrancas.estornos_solicitados", "{estorno}", "Estornos pedidos pelo cobrador, por efeito (specs/027-pagamento-parcial-estorno, R10).");
     }
 
     public void RegistrarCobrancaEmitida() => _cobrancasEmitidas.Add(1);
@@ -30,4 +33,8 @@ internal sealed class MetricasCobrancas
     public void RegistrarCobrancaCancelada() => _cobrancasCanceladas.Add(1);
 
     public void RegistrarRecebivelAntecipado() => _recebiveisAntecipados.Add(1);
+
+    /// <param name="suspenso">Recebível pendente suspenso (<c>efeito</c> = <c>suspensao</c>); senão débito na carteira.</param>
+    public void RegistrarEstornoSolicitado(bool suspenso) =>
+        _estornosSolicitados.Add(1, new KeyValuePair<string, object?>("efeito", suspenso ? "suspensao" : "debito"));
 }

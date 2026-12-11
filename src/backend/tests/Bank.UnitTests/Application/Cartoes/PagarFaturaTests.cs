@@ -215,6 +215,27 @@ public sealed class PagarFaturaTests : IDisposable
         Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.faturas.pagamentos" && m.Tags["tipo"] == "adiantamento" && m.Tags["vencida"] == "False");
     }
 
+    /// <summary>
+    /// Adiantamento com crédito de estorno (specs/027-pagamento-parcial-estorno, R3, R4; T057): a fatura fecha agora, então
+    /// o crédito usado libera limite (<c>cartoes.limite-liberado</c>) e o pago, o restante (<c>cartoes.fatura-paga</c>).
+    /// </summary>
+    [Fact]
+    public async Task Adiantamento_ComCredito_ApuraELiberaOCreditoUsado()
+    {
+        var (pf, cartao, _) = _banco.CriarPfComCartao(saldo: 5000m);
+        var fatura = ComprarELancar(cartao, 500m);
+        CenarioEstorno.Creditar(_banco, cartao, fatura, 200m);
+
+        var detalhe = (await PagarAsync(pf, valor: 300m)).Valor;
+
+        Assert.Equal((SituacaoFatura.Paga, true, 300m), (detalhe.Situacao, detalhe.Adiantada, detalhe.ValorPago));
+        Assert.Equal(4700m, pf.Carteira.Saldo);
+        Assert.Equal(["cartoes.limite-liberado", "cartoes.fatura-paga"], _banco.Saida.Eventos.Select(e => e.Tipo));
+        var liberado = System.Text.Json.JsonDocument.Parse(_banco.Saida.Eventos[0].Payload).RootElement;
+        Assert.Equal((fatura.Id.Valor, 200m), (liberado.GetProperty("liberacaoId").GetGuid(), liberado.GetProperty("valor").GetDecimal()));
+        Assert.Equal(300m, System.Text.Json.JsonDocument.Parse(_banco.Saida.Eventos[1].Payload).RootElement.GetProperty("valorLiberado").GetDecimal());
+    }
+
     /// <summary>US4 cenário 9; FR-016a.</summary>
     [Fact]
     public async Task Adiantamento_ComVencidaNoCartao_Recusado_SemDebitoNemEvento()

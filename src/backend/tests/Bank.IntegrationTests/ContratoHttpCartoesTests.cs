@@ -25,7 +25,7 @@ public class ContratoHttpCartoesTests(BankApiFactory factory) : IClassFixture<Ba
 
     private static readonly string[] Esquemas =
     [
-        "BandeiraResposta", "CartaoResposta", "DadosCartaoResposta", "FaturaDetalhadaResposta", "FaturaResposta",
+        "BandeiraResposta", "CartaoResposta", "DadosCartaoResposta", "EstornoLancamentoResposta", "FaturaDetalhadaResposta", "FaturaResposta",
         "HttpValidationProblemDetails", "LancamentoFaturaResposta", "OpcaoParcelamentoResposta", "OpcoesParcelamentoResposta", "PaginaFaturasResposta",
         "PagarFaturaRequisicao", "ProblemDetails", "SimulacaoPagamentoResposta", "SolicitarCartaoRequisicao",
     ];

@@ -9,7 +9,8 @@ namespace Bank.IntegrationTests.Simulacao;
 /// <summary>
 /// Bandeira simulada em processo para os testes do Bank (specs/025-bandeira-externa, R13; T037): um
 /// <see cref="HttpMessageHandler"/> com estado que segue o contrato v1 (registro com idempotência, autorização com reserva
-/// dentro do limite, confirmação, pagamento de fatura e inadimplência). As decisões são serializadas por um bloqueio
+/// dentro do limite, confirmação, pagamento de fatura e inadimplência; estornos, avisos de decisão e liberações de limite da
+/// specs/027-pagamento-parcial-estorno). As decisões são serializadas por um bloqueio
 /// único, como o <c>FOR UPDATE</c> da bandeira real. Modos programáveis simulam as falhas da US2.
 /// </summary>
 public sealed class BandeiraSimulada : HttpMessageHandler
@@ -21,6 +22,10 @@ public sealed class BandeiraSimulada : HttpMessageHandler
     private readonly Dictionary<Guid, Guid> _registros = [];
     private readonly Dictionary<Guid, JsonObject> _autorizacoesPorChave = [];
     private readonly Dictionary<Guid, AutorizacaoSimulada> _autorizacoes = [];
+    private readonly Dictionary<Guid, EstornoSimulado> _estornos = [];
+    private readonly Dictionary<Guid, Guid> _estornosPorChave = [];
+    private readonly List<JsonObject> _avisos = [];
+    private readonly Dictionary<Guid, decimal> _liberacoes = [];
 
     public sealed class CartaoSimulado
     {
@@ -48,6 +53,12 @@ public sealed class BandeiraSimulada : HttpMessageHandler
     public sealed record AutorizacaoSimulada(Guid Id, Guid CartaoId, decimal Valor)
     {
         public bool Confirmada { get; set; }
+    }
+
+    /// <summary>Estorno pedido pelo emissor ou iniciado pela bandeira (situação pendente, aprovado ou recusado).</summary>
+    public sealed record EstornoSimulado(Guid Id, Guid AutorizacaoId, Guid? ChaveEmissor)
+    {
+        public string Situacao { get; set; } = "pendente";
     }
 
     /// <summary>Requisições recebidas, com cabeçalhos e corpo.</summary>
@@ -89,6 +100,67 @@ public sealed class BandeiraSimulada : HttpMessageHandler
         lock (_trava)
         {
             return _cartoes.GetValueOrDefault(id);
+        }
+    }
+
+    /// <summary>Confirma todas as reservas, como faria o Worker (para os testes só com a API).</summary>
+    public void ConfirmarTodas()
+    {
+        lock (_trava)
+        {
+            foreach (var autorizacao in _autorizacoes.Values)
+            {
+                autorizacao.Confirmada = true;
+            }
+        }
+    }
+
+    /// <summary>O estorno pedido com a chave (id do estorno no Bank), se houver.</summary>
+    public EstornoSimulado? EstornoDoEmissor(Guid estornoNoBank)
+    {
+        lock (_trava)
+        {
+            return _estornosPorChave.TryGetValue(estornoNoBank, out var id) ? _estornos[id] : null;
+        }
+    }
+
+    /// <summary>Decisão do operador ou da rotina: muda a situação e gera o aviso para o emissor.</summary>
+    public Guid Decidir(Guid estornoId, bool aprovado, string? motivo = null)
+    {
+        lock (_trava)
+        {
+            var estorno = _estornos[estornoId];
+            estorno.Situacao = aprovado ? "aprovado" : "recusado";
+            return Avisar(estorno, aprovado, aprovado ? null : motivo ?? "Recusado pelo emissor do cartão");
+        }
+    }
+
+    /// <summary>Estorno aberto pelo portador direto na bandeira e já aprovado (sem pedido do emissor).</summary>
+    public Guid EstornarPelaBandeira(Guid autorizacaoId)
+    {
+        lock (_trava)
+        {
+            var estorno = new EstornoSimulado(Guid.CreateVersion7(), autorizacaoId, null) { Situacao = "aprovado" };
+            _estornos[estorno.Id] = estorno;
+            Avisar(estorno, aprovado: true, motivo: null);
+            return estorno.Id;
+        }
+    }
+
+    public IReadOnlyList<EstornoSimulado> Estornos()
+    {
+        lock (_trava)
+        {
+            return [.. _estornos.Values];
+        }
+    }
+
+    /// <summary>Avisos ainda não confirmados pelo emissor.</summary>
+    public int AvisosPendentes()
+    {
+        lock (_trava)
+        {
+            return _avisos.Count;
         }
     }
 
@@ -158,6 +230,10 @@ public sealed class BandeiraSimulada : HttpMessageHandler
                 ("POST", ["v1", "autorizacoes", var id, "confirmacao"]) => Confirmar(Guid.Parse(id)),
                 ("POST", ["v1", "cartoes", var id, "pagamentos-fatura"]) => PagarFatura(Guid.Parse(id), entrada!),
                 ("POST", ["v1", "cartoes", var id, "inadimplencias"]) => Inadimplencia(Guid.Parse(id), entrada!),
+                ("POST", ["v1", "autorizacoes", var id, "estornos"]) => SolicitarEstorno(Guid.Parse(id), chave),
+                ("GET", ["v1", "estornos", "avisos"]) => ListarAvisos(request.RequestUri!.Query),
+                ("POST", ["v1", "estornos", "avisos", var id, "recebimento"]) => ConfirmarAviso(Guid.Parse(id)),
+                ("POST", ["v1", "cartoes", var id, "liberacoes"]) => Liberar(Guid.Parse(id), chave, entrada!),
                 _ => Problema(HttpStatusCode.NotFound, "nao-encontrado"),
             };
         }
@@ -324,6 +400,81 @@ public sealed class BandeiraSimulada : HttpMessageHandler
         {
             ["faturaId"] = fatura, ["efeito"] = efeito, ["inadimplente"] = cartao.FaturasEmAtraso.Count > 0, ["limite"] = LimiteJson(cartao),
         });
+    }
+
+    private HttpResponseMessage SolicitarEstorno(Guid autorizacaoId, Guid chave)
+    {
+        if (!_autorizacoes.TryGetValue(autorizacaoId, out var autorizacao))
+        {
+            return Problema(HttpStatusCode.NotFound, "autorizacao-nao-encontrada");
+        }
+
+        if (!autorizacao.Confirmada)
+        {
+            return Problema(HttpStatusCode.UnprocessableEntity, "autorizacao-nao-confirmada");
+        }
+
+        if (!_estornosPorChave.TryGetValue(chave, out var id))
+        {
+            var novo = new EstornoSimulado(Guid.CreateVersion7(), autorizacaoId, chave);
+            _estornos[novo.Id] = novo;
+            _estornosPorChave[chave] = id = novo.Id;
+        }
+
+        var estorno = _estornos[id];
+        return Resposta(HttpStatusCode.OK, new JsonObject { ["estornoId"] = estorno.Id, ["autorizacaoId"] = autorizacaoId, ["situacao"] = estorno.Situacao });
+    }
+
+    private Guid Avisar(EstornoSimulado estorno, bool aprovado, string? motivo)
+    {
+        var avisoId = Guid.CreateVersion7();
+        _avisos.Add(new JsonObject
+        {
+            ["avisoId"] = avisoId,
+            ["tipo"] = aprovado ? "estorno-aprovado" : "estorno-recusado",
+            ["estornoId"] = estorno.Id,
+            ["autorizacaoId"] = estorno.AutorizacaoId,
+            ["origem"] = estorno.ChaveEmissor is null ? "portador" : "emissor",
+            ["motivo"] = motivo,
+            ["decididoEm"] = DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+        });
+        return avisoId;
+    }
+
+    private HttpResponseMessage ListarAvisos(string query)
+    {
+        var limite = query.StartsWith("?limite=", StringComparison.Ordinal) && int.TryParse(query[8..], out var l) ? l : 50;
+        return Resposta(HttpStatusCode.OK, new JsonObject { ["avisos"] = new JsonArray([.. _avisos.Take(limite).Select(a => (JsonNode)a.DeepClone())]) });
+    }
+
+    private HttpResponseMessage ConfirmarAviso(Guid avisoId)
+    {
+        _avisos.RemoveAll(a => a["avisoId"]!.GetValue<Guid>() == avisoId);
+        return new HttpResponseMessage(HttpStatusCode.NoContent);
+    }
+
+    private HttpResponseMessage Liberar(Guid cartaoId, Guid chave, JsonObject entrada)
+    {
+        if (!_cartoes.TryGetValue(cartaoId, out var cartao))
+        {
+            return Problema(HttpStatusCode.NotFound, "cartao-nao-encontrado");
+        }
+
+        var repetida = _liberacoes.ContainsKey(chave);
+        if (!repetida)
+        {
+            var valor = entrada["valor"]!.GetValue<decimal>();
+            if (valor > cartao.Utilizado)
+            {
+                return Problema(HttpStatusCode.UnprocessableEntity, "liberacao-acima-do-utilizado");
+            }
+
+            cartao.Utilizado -= valor;
+            cartao.Versao++;
+            _liberacoes[chave] = valor;
+        }
+
+        return Resposta(HttpStatusCode.OK, new JsonObject { ["liberacaoId"] = chave, ["repetida"] = repetida, ["limite"] = LimiteJson(cartao) });
     }
 
     private static JsonObject CartaoJson(CartaoSimulado cartao) => new()

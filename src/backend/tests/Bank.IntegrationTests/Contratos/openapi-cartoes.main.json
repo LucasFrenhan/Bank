@@ -1368,6 +1368,17 @@
         "competenciaDestino"
       ],
       "type": "object"
+    },
+    "EstornoLancamentoResposta": {
+      "required": [
+        "estado"
+      ],
+      "type": "object",
+      "properties": {
+        "estado": {
+          "type": "string"
+        }
+      }
     }
   }
 }

@@ -45,5 +45,14 @@ internal interface IFaturaRepositorio
     /// <summary>As faturas vencidas e ainda não avisadas do cartão, rastreadas; chame com o cartão bloqueado.</summary>
     Task<IReadOnlyList<Fatura>> ListarInadimplenciasAAvisarAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// As parcelas (lançamentos <c>Compra</c>) da compra com as faturas delas, rastreadas; chame com o cartão bloqueado
+    /// (specs/027-pagamento-parcial-estorno, R3).
+    /// </summary>
+    Task<IReadOnlyList<ParcelaEstornada>> ListarParcelasAsync(CompraCartaoId compraId, CancellationToken cancellationToken);
+
+    /// <summary>Os créditos de estorno da fatura, inclusive os acrescentados nesta unidade de trabalho (R3).</summary>
+    Task<IReadOnlyList<LancamentoFatura>> ListarCreditosAsync(FaturaId faturaId, CancellationToken cancellationToken);
+
     void Adicionar(LancamentoFatura lancamento);
 }

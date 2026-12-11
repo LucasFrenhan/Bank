@@ -1,5 +1,6 @@
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cobrancas.Application.Abstracoes;
+using Bank.Modulos.Cobrancas.Application.Estornos;
 using Bank.Modulos.Identidade.Contratos;
 
 namespace Bank.Modulos.Cobrancas.Application.Cobrancas;
@@ -14,6 +15,12 @@ internal sealed record RecusaDaCobranca(MotivoRecusa Motivo, DateTimeOffset Em);
 /// </summary>
 internal sealed record DetalheCobranca(DadosCobranca Dados, PagamentoDaCobranca? Pagamento, RecusaDaCobranca? UltimaRecusa)
 {
+    /// <summary>Estorno mais recente, para o emissor e o pagador (specs/027-pagamento-parcial-estorno); preenchido por <see cref="InformacoesEstorno"/>.</summary>
+    public EstornoNaCobranca? Estorno { get; init; }
+
+    /// <summary>Só para o emissor; preenchido por <see cref="InformacoesEstorno"/>.</summary>
+    public DisponibilidadeEstorno? EstornoDisponivel { get; init; }
+
     /// <param name="catalogo">Catálogo de bandeiras do contrato de Cartões (specs/021-modulo-cartoes, research R8).</param>
     public static DetalheCobranca Para(UsuarioId quemConsulta, DadosCobranca dados, IConsultasCartoes catalogo)
     {

@@ -34,6 +34,19 @@ internal sealed class CobrancaConsultas(CobrancasDbContext contexto, IConsultasI
         return new Pagina<DadosCobranca>([.. itens.OrderByDescending(i => i.CriadoEm).ThenByDescending(i => i.CobrancaId.Valor)], total);
     }
 
+    public async Task<IReadOnlyDictionary<CobrancaId, DadosEstornoCobrador>> ObterDadosEstornoAsync(
+        IReadOnlyCollection<CobrancaId> cobrancas, CancellationToken cancellationToken)
+    {
+        var ids = cobrancas.ToList();
+        var recebiveis = await contexto.Recebiveis.AsNoTracking().Where(r => ids.Contains(r.CobrancaId)).ToListAsync(cancellationToken);
+        var estornos = await contexto.EstornosCobranca.AsNoTracking().Where(e => ids.Contains(e.CobrancaId)).ToListAsync(cancellationToken);
+        return recebiveis.ToDictionary(
+            r => r.CobrancaId,
+            r => new DadosEstornoCobrador(
+                r.ValorRecebido,
+                estornos.Where(e => e.CobrancaId == r.CobrancaId).ToDictionary(e => e.EstornoId.Valor, e => e.Valor)));
+    }
+
     private async Task<List<DadosCobranca>> ProjetarAsync(IQueryable<Cobranca> cobrancas, CancellationToken cancellationToken)
     {
         var lidas = await cobrancas.AsNoTracking().ToListAsync(cancellationToken);

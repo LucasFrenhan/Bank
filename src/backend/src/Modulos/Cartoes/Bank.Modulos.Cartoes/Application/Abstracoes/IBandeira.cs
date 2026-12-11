@@ -65,6 +65,36 @@ internal sealed record AvisoAplicadoNaBandeira(LimiteInformado Limite, bool Inad
 /// <summary><c>422 liberacao-acima-do-utilizado</c> no pagamento de fatura: dado divergente, para diagnóstico.</summary>
 internal sealed record LiberacaoRecusadaPelaBandeira(string Codigo) : RespostaBandeira;
 
+/// <summary>A bandeira aceitou o pedido de estorno (pendente) ou devolveu o que já existia (specs/027-pagamento-parcial-estorno, R7).</summary>
+internal sealed record EstornoAceitoNaBandeira(EstornoBandeiraId EstornoBandeiraId, string Situacao) : RespostaBandeira;
+
+/// <summary>Recusa definitiva do pedido de estorno (<c>404 autorizacao-nao-encontrada</c>): para a DLQ, para diagnóstico.</summary>
+internal sealed record EstornoRecusadoPelaBandeira(string Codigo) : RespostaBandeira;
+
+/// <summary>Um aviso de decisão de estorno ainda não recebido (R6).</summary>
+/// <param name="Tipo"><c>estorno-aprovado</c> ou <c>estorno-recusado</c>.</param>
+/// <param name="Motivo">Só na recusa.</param>
+internal sealed record AvisoEstornoDaBandeira(
+    AvisoEstornoBandeiraId AvisoId,
+    string Tipo,
+    EstornoBandeiraId EstornoBandeiraId,
+    AutorizacaoBandeiraId AutorizacaoBandeiraId,
+    string Origem,
+    string? Motivo,
+    DateTimeOffset DecididoEm)
+{
+    public const string Aprovado = "estorno-aprovado";
+    public const string Recusado = "estorno-recusado";
+}
+
+internal sealed record AvisosEstornoNaBandeira(IReadOnlyList<AvisoEstornoDaBandeira> Avisos) : RespostaBandeira;
+
+/// <summary>A bandeira registrou o recebimento do aviso (também na repetição).</summary>
+internal sealed record RecebimentoAvisoConfirmado : RespostaBandeira;
+
+/// <summary>Liberação de limite aplicada ou repetida (R4).</summary>
+internal sealed record LimiteLiberadoNaBandeira(LimiteInformado Limite, bool Repetida) : RespostaBandeira;
+
 /// <summary>
 /// Cliente da bandeira externa (specs/025-bandeira-externa, contracts/bandeira-api.md). Implementado na Infrastructure
 /// por <c>ClienteBandeira</c>, com resiliência, TLS e chave de API (R5, R10, R11).
@@ -85,4 +115,23 @@ internal interface IBandeira
 
     /// <summary><see cref="AvisoAplicadoNaBandeira"/> ou <see cref="BandeiraIndisponivel"/>.</summary>
     Task<RespostaBandeira> InformarInadimplenciaAsync(CartaoBandeiraId cartao, FaturaId fatura, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <see cref="EstornoAceitoNaBandeira"/>, <see cref="EstornoRecusadoPelaBandeira"/> ou <see cref="BandeiraIndisponivel"/>
+    /// (também a reserva ainda não confirmada, <c>422 autorizacao-nao-confirmada</c>, que se tenta de novo). A chave de
+    /// idempotência é o id do estorno no Bank (specs/027-pagamento-parcial-estorno).
+    /// </summary>
+    Task<RespostaBandeira> SolicitarEstornoAsync(AutorizacaoBandeiraId autorizacao, EstornoId estorno, CancellationToken cancellationToken);
+
+    /// <summary><see cref="AvisosEstornoNaBandeira"/> ou <see cref="BandeiraIndisponivel"/>.</summary>
+    Task<RespostaBandeira> ListarAvisosEstornoAsync(int limite, CancellationToken cancellationToken);
+
+    /// <summary><see cref="RecebimentoAvisoConfirmado"/> ou <see cref="BandeiraIndisponivel"/>.</summary>
+    Task<RespostaBandeira> ConfirmarAvisoEstornoAsync(AvisoEstornoBandeiraId aviso, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <see cref="LimiteLiberadoNaBandeira"/>, <see cref="LiberacaoRecusadaPelaBandeira"/> ou <see cref="BandeiraIndisponivel"/>;
+    /// idempotente por <paramref name="liberacaoId"/>.
+    /// </summary>
+    Task<RespostaBandeira> LiberarLimiteAsync(CartaoBandeiraId cartao, Guid liberacaoId, decimal valor, CancellationToken cancellationToken);
 }

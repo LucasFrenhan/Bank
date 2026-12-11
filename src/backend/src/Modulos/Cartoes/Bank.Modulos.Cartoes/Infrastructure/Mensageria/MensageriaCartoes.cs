@@ -13,6 +13,8 @@ internal static class NomesConsumidores
     public const string CompraRegistrada = "cartoes.bandeira.compra-registrada";
     public const string FaturaPaga = "cartoes.bandeira.fatura-paga";
     public const string FaturaVencida = "cartoes.bandeira.fatura-vencida";
+    public const string EstornoSolicitado = "cartoes.bandeira.estorno-solicitado";
+    public const string LimiteLiberado = "cartoes.bandeira.limite-liberado";
 }
 
 /// <summary>
@@ -26,6 +28,8 @@ internal static class AssinaturasCartoes
         CompraRegistrada(intervalosMs),
         FaturaPaga(intervalosMs),
         FaturaVencida(intervalosMs),
+        EstornoSolicitado(intervalosMs),
+        LimiteLiberado(intervalosMs),
     ];
 
     public static AssinaturaDeEventos CompraRegistrada(IReadOnlyList<int> intervalosMs) => new(
@@ -38,6 +42,16 @@ internal static class AssinaturasCartoes
 
     public static AssinaturaDeEventos FaturaVencida(IReadOnlyList<int> intervalosMs) => new(
         NomesConsumidores.FaturaVencida, "cartoes.bandeira.fatura-vencida.fila", FaturaVencidaV1.Tipo, ComFilasEspera: true)
+    { IntervalosNovaTentativaMs = intervalosMs };
+
+    /// <summary>Envio do estorno à bandeira (specs/027-pagamento-parcial-estorno, R7).</summary>
+    public static AssinaturaDeEventos EstornoSolicitado(IReadOnlyList<int> intervalosMs) => new(
+        NomesConsumidores.EstornoSolicitado, "cartoes.bandeira.estorno-solicitado.fila", EstornoSolicitadoV1.Tipo, ComFilasEspera: true)
+    { IntervalosNovaTentativaMs = intervalosMs };
+
+    /// <summary>Liberação de limite por abatimento ou crédito usado (R4).</summary>
+    public static AssinaturaDeEventos LimiteLiberado(IReadOnlyList<int> intervalosMs) => new(
+        NomesConsumidores.LimiteLiberado, "cartoes.bandeira.limite-liberado.fila", LimiteLiberadoV1.Tipo, ComFilasEspera: true)
     { IntervalosNovaTentativaMs = intervalosMs };
 }
 
@@ -94,6 +108,10 @@ internal sealed record FaturaPagaLida(Guid? EventoId, int? Versao, Guid? CartaoI
 
 internal sealed record FaturaVencidaLida(Guid? EventoId, int? Versao, Guid? CartaoId, Guid? CartaoBandeiraId, Guid? FaturaId);
 
+internal sealed record EstornoSolicitadoLido(Guid? EventoId, int? Versao, Guid? EstornoId, Guid? AutorizacaoBandeiraId);
+
+internal sealed record LimiteLiberadoLido(Guid? EventoId, int? Versao, Guid? CartaoId, Guid? CartaoBandeiraId, Guid? LiberacaoId, decimal? Valor);
+
 /// <summary>Consumidor <c>cartoes.bandeira.compra-registrada</c>: confirma a reserva na bandeira (FR-020).</summary>
 internal sealed class ManipuladorCompraRegistrada(AvisosBandeira avisos) : IManipuladorDeEventos
 {
@@ -146,5 +164,42 @@ internal sealed class ManipuladorFaturaVencida(AvisosBandeira avisos) : IManipul
     {
         ArgumentNullException.ThrowIfNull(leitura);
         return avisos.InformarInadimplenciaAsync((FaturaVencidaNoBank)leitura.Conteudo!, cancellationToken);
+    }
+}
+
+/// <summary>Consumidor <c>cartoes.bandeira.estorno-solicitado</c>: envia o estorno à bandeira (specs/027-pagamento-parcial-estorno, R7).</summary>
+internal sealed class ManipuladorEstornoSolicitado(AvisosBandeira avisos) : IManipuladorDeEventos
+{
+    public string TipoEvento => EstornoSolicitadoV1.Tipo;
+
+    public LeituraDeEvento Ler(MensagemDeEvento mensagem) =>
+        LeitorEventosCartoes.Ler<EstornoSolicitadoLido>(mensagem, EstornoSolicitadoV1.Tipo, EstornoSolicitadoV1.VersaoAtual, l => (l.EventoId, l.Versao), l =>
+            LeitorEventosCartoes.Presente(l.EstornoId) && LeitorEventosCartoes.Presente(l.AutorizacaoBandeiraId)
+                ? new EstornoSolicitadoNoBank(EstornoId.De(l.EstornoId!.Value), AutorizacaoBandeiraId.De(l.AutorizacaoBandeiraId!.Value))
+                : null);
+
+    public Task ProcessarAsync(LeituraDeEvento leitura, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(leitura);
+        return avisos.SolicitarEstornoAsync((EstornoSolicitadoNoBank)leitura.Conteudo!, cancellationToken);
+    }
+}
+
+/// <summary>Consumidor <c>cartoes.bandeira.limite-liberado</c>: libera o limite na bandeira (R4).</summary>
+internal sealed class ManipuladorLimiteLiberado(AvisosBandeira avisos) : IManipuladorDeEventos
+{
+    public string TipoEvento => LimiteLiberadoV1.Tipo;
+
+    public LeituraDeEvento Ler(MensagemDeEvento mensagem) =>
+        LeitorEventosCartoes.Ler<LimiteLiberadoLido>(mensagem, LimiteLiberadoV1.Tipo, LimiteLiberadoV1.VersaoAtual, l => (l.EventoId, l.Versao), l =>
+            LeitorEventosCartoes.Presente(l.CartaoId) && LeitorEventosCartoes.Presente(l.CartaoBandeiraId) && LeitorEventosCartoes.Presente(l.LiberacaoId)
+                && l.Valor is > 0
+                ? new LimiteLiberadoNoBank(CartaoId.De(l.CartaoId!.Value), CartaoBandeiraId.De(l.CartaoBandeiraId!.Value), l.LiberacaoId!.Value, l.Valor.Value)
+                : null);
+
+    public Task ProcessarAsync(LeituraDeEvento leitura, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(leitura);
+        return avisos.LiberarLimiteAsync((LimiteLiberadoNoBank)leitura.Conteudo!, cancellationToken);
     }
 }

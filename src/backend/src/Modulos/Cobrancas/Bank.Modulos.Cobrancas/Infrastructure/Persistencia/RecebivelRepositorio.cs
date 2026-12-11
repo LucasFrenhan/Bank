@@ -1,4 +1,6 @@
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cobrancas.Application.Abstracoes;
+using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
@@ -11,10 +13,23 @@ internal sealed class RecebivelRepositorio(CobrancasDbContext contexto) : IReceb
 {
     public const string ArquivoBloqueio = "Consultas/BloquearRecebivel.sql";
 
-    public async Task<RecebivelBloqueado?> BloquearAsync(RecebivelId recebivelId, CancellationToken cancellationToken)
+    public const string ArquivoBloqueioDaCobranca = "Consultas/BloquearRecebivelDaCobranca.sql";
+
+    public Task<RecebivelBloqueado?> BloquearAsync(RecebivelId recebivelId, CancellationToken cancellationToken) =>
+        BloquearAsync(ArquivoBloqueio, new NpgsqlParameter("id", recebivelId.Valor), cancellationToken);
+
+    public Task<RecebivelBloqueado?> BloquearDaCobrancaAsync(CobrancaId cobrancaId, CancellationToken cancellationToken) =>
+        BloquearAsync(ArquivoBloqueioDaCobranca, new NpgsqlParameter("cobranca_id", cobrancaId.Valor), cancellationToken);
+
+    public Task<EstornoCobranca?> ObterEstornoAsync(EstornoRef estornoId, CancellationToken cancellationToken) =>
+        contexto.EstornosCobranca.SingleOrDefaultAsync(e => e.EstornoId == estornoId, cancellationToken);
+
+    public void Adicionar(EstornoCobranca estorno) => contexto.EstornosCobranca.Add(estorno);
+
+    private async Task<RecebivelBloqueado?> BloquearAsync(string arquivo, NpgsqlParameter parametro, CancellationToken cancellationToken)
     {
         var recebiveis = await contexto.Recebiveis
-            .FromSqlRaw(SqlCobrancas.Ler(ArquivoBloqueio), new NpgsqlParameter("id", recebivelId.Valor))
+            .FromSqlRaw(SqlCobrancas.Ler(arquivo), parametro)
             .ToListAsync(cancellationToken);
         if (recebiveis.SingleOrDefault() is not { } recebivel)
         {
@@ -36,7 +51,7 @@ internal sealed class RecebivelRepositorio(CobrancasDbContext contexto) : IReceb
 
     public async Task<IReadOnlyList<RecebivelId>> ListarDevidosAsync(DateOnly hoje, CancellationToken cancellationToken) =>
         await contexto.Recebiveis.AsNoTracking()
-            .Where(r => r.Situacao == SituacaoRecebivel.Pendente && r.DataPrevista <= hoje)
+            .Where(r => r.Situacao == SituacaoRecebivel.Pendente && r.SuspensoEm == null && r.DataPrevista <= hoje)
             .OrderBy(r => r.DataPrevista)
             .Select(r => r.Id)
             .ToListAsync(cancellationToken);

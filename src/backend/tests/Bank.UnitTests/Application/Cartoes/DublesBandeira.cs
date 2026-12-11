@@ -32,6 +32,28 @@ internal sealed class BandeiraFalsa : IBandeira
 
     private readonly Dictionary<AutorizacaoBandeiraId, CartaoNaBandeira> _autorizacoes = [];
 
+    /// <summary>Estornos pedidos: chave do Bank → id na bandeira (specs/027-pagamento-parcial-estorno).</summary>
+    public Dictionary<EstornoId, EstornoBandeiraId> Estornos { get; } = [];
+
+    /// <summary>Avisos de estorno ainda não confirmados.</summary>
+    public List<AvisoEstornoDaBandeira> Avisos { get; } = [];
+
+    public List<AvisoEstornoBandeiraId> AvisosConfirmados { get; } = [];
+
+    /// <summary>Liberações aplicadas, por id (idempotentes).</summary>
+    public Dictionary<Guid, decimal> Liberacoes { get; } = [];
+
+    /// <summary>Resposta forçada no pedido de estorno.</summary>
+    public RespostaBandeira? ForcarEstorno { get; set; }
+
+    /// <summary>Acrescenta um aviso de decisão para a próxima busca.</summary>
+    public AvisoEstornoDaBandeira Avisar(string tipo, AutorizacaoBandeiraId autorizacao, EstornoBandeiraId estorno, DateTimeOffset decididoEm, string? motivo = null)
+    {
+        var aviso = new AvisoEstornoDaBandeira(AvisoEstornoBandeiraId.De(Guid.NewGuid()), tipo, estorno, autorizacao, "emissor", motivo, decididoEm);
+        Avisos.Add(aviso);
+        return aviso;
+    }
+
     public List<CartaoNaBandeira> Cartoes { get; } = [];
 
     /// <summary>Tudo o que a bandeira recebeu, na ordem.</summary>
@@ -153,6 +175,73 @@ internal sealed class BandeiraFalsa : IBandeira
 
         naBandeira.Inadimplente = true;
         return Responder(new AvisoAplicadoNaBandeira(naBandeira.Limite, true));
+    }
+
+    public Task<RespostaBandeira> SolicitarEstornoAsync(AutorizacaoBandeiraId autorizacao, EstornoId estorno, CancellationToken cancellationToken)
+    {
+        Pedidos.Add((autorizacao, estorno));
+        if (Indisponivel)
+        {
+            return Responder(new BandeiraIndisponivel("teste"));
+        }
+
+        if (ForcarEstorno is { } forcada)
+        {
+            return Responder(forcada);
+        }
+
+        if (!Estornos.TryGetValue(estorno, out var id))
+        {
+            id = EstornoBandeiraId.De(Guid.NewGuid());
+            Estornos[estorno] = id;
+        }
+
+        return Responder(new EstornoAceitoNaBandeira(id, "pendente"));
+    }
+
+    public Task<RespostaBandeira> ListarAvisosEstornoAsync(int limite, CancellationToken cancellationToken) =>
+        Responder(Indisponivel ? new BandeiraIndisponivel("teste") : new AvisosEstornoNaBandeira([.. Avisos.Take(limite)]));
+
+    public Task<RespostaBandeira> ConfirmarAvisoEstornoAsync(AvisoEstornoBandeiraId aviso, CancellationToken cancellationToken)
+    {
+        if (Indisponivel)
+        {
+            return Responder(new BandeiraIndisponivel("teste"));
+        }
+
+        Avisos.RemoveAll(a => a.AvisoId == aviso);
+        AvisosConfirmados.Add(aviso);
+        return Responder(new RecebimentoAvisoConfirmado());
+    }
+
+    public Task<RespostaBandeira> LiberarLimiteAsync(CartaoBandeiraId cartao, Guid liberacaoId, decimal valor, CancellationToken cancellationToken)
+    {
+        Pedidos.Add((cartao, liberacaoId, valor));
+        if (Indisponivel)
+        {
+            return Responder(new BandeiraIndisponivel("teste"));
+        }
+
+        var naBandeira = Do(cartao);
+        if (naBandeira is null)
+        {
+            return Responder(new BandeiraIndisponivel("http-404"));
+        }
+
+        if (Liberacoes.ContainsKey(liberacaoId))
+        {
+            return Responder(new LimiteLiberadoNaBandeira(naBandeira.Limite, Repetida: true));
+        }
+
+        if (valor > naBandeira.Utilizado)
+        {
+            return Responder(new LiberacaoRecusadaPelaBandeira("liberacao-acima-do-utilizado"));
+        }
+
+        Liberacoes[liberacaoId] = valor;
+        naBandeira.Utilizado -= valor;
+        naBandeira.Versao++;
+        return Responder(new LimiteLiberadoNaBandeira(naBandeira.Limite, Repetida: false));
     }
 
     private static Task<RespostaBandeira> Responder(RespostaBandeira resposta) => Task.FromResult(resposta);
