@@ -25,8 +25,8 @@ public class VolumeProcessamentoTests(CartoesApiFactory factory) : IClassFixture
             INSERT INTO cartoes.cartoes (id, usuario_id, codigo_bandeira, nome_impresso, ultimos_digitos, validade_ano, validade_mes, variacao, impressao_digital, limite_total, criado_em, estado, limite_disponivel_informado, versao_limite, registrado_em, cartao_bandeira_id)
             SELECT uuidv7(), id, '001', upper(nome_completo), '0000', 2040, 1, 0, documento, 5000, now(), 'Ativo', 4990, 1, now(), gen_random_uuid() FROM identidade.usuarios WHERE email LIKE 'volume%';
 
-            INSERT INTO cartoes.faturas (id, cartao_id, competencia, inicio, fechamento, vencimento, total)
-            SELECT uuidv7(), id, '2027-03-01', '2027-02-08', '2027-03-07', '2027-03-10', 0 FROM cartoes.cartoes;
+            INSERT INTO cartoes.faturas (id, cartao_id, competencia, inicio, fechamento, vencimento, total, debitos)
+            SELECT uuidv7(), id, '2027-03-01', '2027-02-08', '2027-03-07', '2027-03-10', 0, 0 FROM cartoes.cartoes;
 
             INSERT INTO cobrancas.cobrancas (id, codigo, lojista_usuario_id, carteira_destino_id, valor, descricao, status, pagador_usuario_id, codigo_bandeira, ultimos_digitos_cartao, codigo_autorizacao, paga_em, criado_em)
             SELECT uuidv7(), 'VVV' || translate(lpad((row_number() OVER ())::text, 5, '0'), '01', 'AB'), {0}, {1}, 1, 'Volume', 'Paga', c.usuario_id, '001', '0000', 'ABC123', '2027-03-01T12:00:00Z', '2027-03-01T12:00:00Z' FROM cartoes.cartoes c CROSS JOIN generate_series(1, 10);

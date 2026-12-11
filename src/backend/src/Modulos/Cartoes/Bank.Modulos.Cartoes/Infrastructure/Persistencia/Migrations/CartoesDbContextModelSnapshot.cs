@@ -142,6 +142,47 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Bank.Modulos.Cartoes.Domain.AvisoEstorno", b =>
+                {
+                    b.Property<Guid>("AvisoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("aviso_id");
+
+                    b.Property<Guid>("AutorizacaoBandeiraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("autorizacao_bandeira_id");
+
+                    b.Property<Guid>("EstornoBandeiraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("estorno_bandeira_id");
+
+                    b.Property<DateTimeOffset>("RecebidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recebido_em");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("resultado");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo");
+
+                    b.HasKey("AvisoId")
+                        .HasName("pk_avisos_estorno");
+
+                    b.ToTable("avisos_estorno", "cartoes", t =>
+                        {
+                            t.HasCheckConstraint("ck_avisos_estorno_resultado", "resultado IN ('Aplicado', 'Ignorado', 'CompraDesconhecida')");
+
+                            t.HasCheckConstraint("ck_avisos_estorno_tipo", "tipo IN ('estorno-aprovado', 'estorno-recusado')");
+                        });
+                });
+
             modelBuilder.Entity("Bank.Modulos.Cartoes.Domain.Bandeira", b =>
                 {
                     b.Property<string>("Codigo")
@@ -374,6 +415,104 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Bank.Modulos.Cartoes.Domain.Estorno", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CartaoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cartao_id");
+
+                    b.Property<Guid?>("ChaveIdempotencia")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chave_idempotencia");
+
+                    b.Property<Guid>("CobrancaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cobranca_id");
+
+                    b.Property<Guid>("CompraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("compra_id");
+
+                    b.Property<DateTimeOffset?>("DecididoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decidido_em");
+
+                    b.Property<DateTimeOffset?>("EnviadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enviado_em");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<Guid?>("EstornoBandeiraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("estorno_bandeira_id");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("Origem")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("origem");
+
+                    b.Property<DateTimeOffset>("SolicitadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("solicitado_em");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("Id")
+                        .HasName("pk_estornos");
+
+                    b.HasIndex("CartaoId")
+                        .HasDatabaseName("ix_estornos_cartao_id");
+
+                    b.HasIndex("CobrancaId")
+                        .HasDatabaseName("ix_estornos_cobranca_id");
+
+                    b.HasIndex("CompraId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_estornos_ativo_por_compra")
+                        .HasFilter("estado IN ('AguardandoBandeira', 'Aprovado')");
+
+                    b.HasIndex("EnviadoEm")
+                        .HasDatabaseName("ix_estornos_aguardando")
+                        .HasFilter("estado = 'AguardandoBandeira'");
+
+                    b.HasIndex("EstornoBandeiraId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_estornos_estorno_bandeira_id")
+                        .HasFilter("estorno_bandeira_id IS NOT NULL");
+
+                    b.HasIndex("CompraId", "ChaveIdempotencia")
+                        .IsUnique()
+                        .HasDatabaseName("ux_estornos_compra_chave");
+
+                    b.ToTable("estornos", "cartoes", t =>
+                        {
+                            t.HasCheckConstraint("ck_estornos_decisao", "(estado = 'AguardandoBandeira') = (decidido_em IS NULL) AND (motivo IS NULL OR estado = 'Recusado') AND (estado <> 'Recusado' OR motivo IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_estornos_envio", "(estorno_bandeira_id IS NULL) = (enviado_em IS NULL)");
+
+                            t.HasCheckConstraint("ck_estornos_origem", "(origem = 'Cobrador' AND chave_idempotencia IS NOT NULL) OR (origem = 'Bandeira' AND chave_idempotencia IS NULL AND estorno_bandeira_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_estornos_valor", "valor > 0");
+                        });
+                });
+
             modelBuilder.Entity("Bank.Modulos.Cartoes.Domain.Fatura", b =>
                 {
                     b.Property<Guid>("Id")
@@ -392,9 +531,23 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasColumnType("date")
                         .HasColumnName("competencia");
 
+                    b.Property<decimal>("Creditos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("creditos");
+
+                    b.Property<decimal>("Debitos")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("debitos");
+
                     b.Property<int?>("DiasAtraso")
                         .HasColumnType("integer")
                         .HasColumnName("dias_atraso");
+
+                    b.Property<DateTimeOffset?>("EncerradaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("encerrada_em");
 
                     b.Property<DateOnly>("Fechamento")
                         .HasColumnType("date")
@@ -411,6 +564,12 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                     b.Property<decimal?>("Juros")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("juros");
+
+                    b.Property<decimal>("JurosLancados")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("juros_lancados");
 
                     b.Property<DateTimeOffset?>("LiberadaEm")
                         .HasColumnType("timestamp with time zone")
@@ -434,6 +593,10 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("total");
 
+                    b.Property<decimal?>("ValorLiberado")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("valor_liberado");
+
                     b.Property<decimal?>("ValorPago")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("valor_pago");
@@ -447,7 +610,7 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
 
                     b.HasIndex("Fechamento")
                         .HasDatabaseName("ix_faturas_nao_liberadas")
-                        .HasFilter("liberada_em IS NULL AND paga_em IS NULL");
+                        .HasFilter("liberada_em IS NULL AND paga_em IS NULL AND encerrada_em IS NULL");
 
                     b.HasIndex("Vencimento")
                         .HasDatabaseName("ix_faturas_inadimplencia_a_avisar")
@@ -461,7 +624,7 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                     b.HasIndex("CartaoId", "Competencia")
                         .IsUnique()
                         .HasDatabaseName("ux_faturas_nao_paga_por_competencia")
-                        .HasFilter("paga_em IS NULL");
+                        .HasFilter("paga_em IS NULL AND encerrada_em IS NULL");
 
                     b.HasIndex("CartaoId", "Vencimento")
                         .HasDatabaseName("ix_faturas_em_aberto")
@@ -475,7 +638,11 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         {
                             t.HasCheckConstraint("ck_faturas_datas", "inicio < fechamento AND fechamento < vencimento AND EXTRACT(DAY FROM competencia) = 1");
 
-                            t.HasCheckConstraint("ck_faturas_pagamento_coerente", "num_nonnulls(paga_em, taxa_juros_mensal, dias_atraso, juros, valor_pago, chave_idempotencia) IN (0, 6) AND (paga_em IS NULL OR ((liberada_em IS NOT NULL OR (dias_atraso = 0 AND juros = 0)) AND dias_atraso >= 0 AND juros >= 0 AND valor_pago = total + juros))");
+                            t.HasCheckConstraint("ck_faturas_debitos_creditos", "total = GREATEST(0, debitos - creditos) AND creditos >= 0 AND juros_lancados BETWEEN 0 AND debitos");
+
+                            t.HasCheckConstraint("ck_faturas_encerrada", "encerrada_em IS NULL OR (paga_em IS NULL AND liberada_em IS NULL AND total = 0)");
+
+                            t.HasCheckConstraint("ck_faturas_pagamento_coerente", "num_nonnulls(paga_em, taxa_juros_mensal, dias_atraso, juros, valor_pago, chave_idempotencia, valor_liberado) IN (0, 7) AND (paga_em IS NULL OR (dias_atraso >= 0 AND juros >= 0 AND valor_pago > 0 AND valor_pago <= total + juros AND valor_liberado BETWEEN 0 AND valor_pago AND (liberada_em IS NOT NULL OR (dias_atraso = 0 AND juros = 0 AND valor_pago = total))))");
 
                             t.HasCheckConstraint("ck_faturas_sequencia", "sequencia >= 1");
 
@@ -489,7 +656,7 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("CompraId")
+                    b.Property<Guid?>("CompraId")
                         .HasColumnType("uuid")
                         .HasColumnName("compra_id");
 
@@ -509,13 +676,25 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("estabelecimento");
 
+                    b.Property<Guid?>("EstornoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("estorno_id");
+
                     b.Property<Guid>("FaturaId")
                         .HasColumnType("uuid")
                         .HasColumnName("fatura_id");
 
+                    b.Property<Guid?>("FaturaOrigemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fatura_origem_id");
+
                     b.Property<DateTimeOffset>("LancadoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("lancado_em");
+
+                    b.Property<Guid?>("LancamentoOrigemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lancamento_origem_id");
 
                     b.Property<short>("NumeroParcela")
                         .ValueGeneratedOnAdd()
@@ -529,9 +708,27 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasDefaultValue((short)1)
                         .HasColumnName("quantidade_parcelas");
 
+                    b.Property<decimal?>("TaxaPercentual")
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("taxa_percentual");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Compra")
+                        .HasColumnName("tipo");
+
                     b.Property<decimal>("Valor")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("valor");
+
+                    b.Property<decimal>("ValorJuros")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("valor_juros");
 
                     b.HasKey("Id")
                         .HasName("pk_lancamentos_fatura");
@@ -541,13 +738,33 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
 
                     b.HasIndex("CompraId", "NumeroParcela")
                         .IsUnique()
-                        .HasDatabaseName("ux_lancamentos_fatura_compra_parcela");
+                        .HasDatabaseName("ux_lancamentos_fatura_compra_parcela")
+                        .HasFilter("tipo = 'Compra'");
+
+                    b.HasIndex("EstornoId", "NumeroParcela")
+                        .IsUnique()
+                        .HasDatabaseName("ux_lancamentos_fatura_estorno_parcela")
+                        .HasFilter("tipo IN ('Estorno', 'CreditoEstorno') AND lancamento_origem_id IS NULL");
+
+                    b.HasIndex("FaturaOrigemId", "Tipo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_lancamentos_fatura_fatura_origem_tipo");
+
+                    b.HasIndex("LancamentoOrigemId", "Tipo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_lancamentos_fatura_lancamento_origem_tipo");
 
                     b.ToTable("lancamentos_fatura", "cartoes", t =>
                         {
                             t.HasCheckConstraint("ck_lancamentos_fatura_parcela", "numero_parcela BETWEEN 1 AND quantidade_parcelas AND quantidade_parcelas <= 24");
 
-                            t.HasCheckConstraint("ck_lancamentos_fatura_valor_positivo", "valor > 0");
+                            t.HasCheckConstraint("ck_lancamentos_fatura_tipo", "tipo IN ('Compra', 'SaldoAnterior', 'JurosSaldoAnterior', 'Estorno', 'CreditoEstorno', 'CreditoTransferido')");
+
+                            t.HasCheckConstraint("ck_lancamentos_fatura_valor_juros", "valor_juros BETWEEN 0 AND abs(valor)");
+
+                            t.HasCheckConstraint("ck_lancamentos_fatura_valor_por_tipo", "(tipo IN ('Estorno', 'CreditoEstorno') AND valor < 0) OR (tipo NOT IN ('Estorno', 'CreditoEstorno') AND valor > 0)");
+
+                            t.HasCheckConstraint("ck_lancamentos_fatura_vinculos", "(tipo IN ('SaldoAnterior', 'JurosSaldoAnterior')) = (compra_id IS NULL) AND (tipo IN ('SaldoAnterior', 'JurosSaldoAnterior')) = (fatura_origem_id IS NOT NULL) AND (tipo = 'JurosSaldoAnterior') = (taxa_percentual IS NOT NULL) AND (tipo NOT IN ('Estorno', 'CreditoEstorno', 'CreditoTransferido') OR estorno_id IS NOT NULL) AND (tipo <> 'CreditoTransferido' OR lancamento_origem_id IS NOT NULL)");
                         });
                 });
 
@@ -619,6 +836,23 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasConstraintName("fk_compras_cartao_faturas");
                 });
 
+            modelBuilder.Entity("Bank.Modulos.Cartoes.Domain.Estorno", b =>
+                {
+                    b.HasOne("Bank.Modulos.Cartoes.Domain.Cartao", null)
+                        .WithMany()
+                        .HasForeignKey("CartaoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_estornos_cartoes");
+
+                    b.HasOne("Bank.Modulos.Cartoes.Domain.CompraCartao", null)
+                        .WithMany()
+                        .HasForeignKey("CompraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_estornos_compras");
+                });
+
             modelBuilder.Entity("Bank.Modulos.Cartoes.Domain.Fatura", b =>
                 {
                     b.HasOne("Bank.Modulos.Cartoes.Domain.Cartao", null)
@@ -635,8 +869,13 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .WithMany()
                         .HasForeignKey("CompraId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_lancamentos_fatura_compras");
+
+                    b.HasOne("Bank.Modulos.Cartoes.Domain.Estorno", null)
+                        .WithMany()
+                        .HasForeignKey("EstornoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_lancamentos_fatura_estornos");
 
                     b.HasOne("Bank.Modulos.Cartoes.Domain.Fatura", null)
                         .WithMany()
@@ -644,6 +883,18 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_lancamentos_fatura_faturas");
+
+                    b.HasOne("Bank.Modulos.Cartoes.Domain.Fatura", null)
+                        .WithMany()
+                        .HasForeignKey("FaturaOrigemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_lancamentos_fatura_fatura_origem");
+
+                    b.HasOne("Bank.Modulos.Cartoes.Domain.LancamentoFatura", null)
+                        .WithMany()
+                        .HasForeignKey("LancamentoOrigemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_lancamentos_fatura_lancamento_origem");
                 });
 
             modelBuilder.Entity("Bank.Modulos.Cartoes.Domain.RegistroInicialBandeira", b =>

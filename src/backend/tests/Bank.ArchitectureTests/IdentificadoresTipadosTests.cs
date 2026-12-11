@@ -86,7 +86,8 @@ public class IdentificadoresTipadosTests
     /// Ids gerados por um serviço externo e só guardados pelo Bank (specs/025-bandeira-externa, R3, R4): têm só <c>De</c>,
     /// porque o Bank nunca os cria. Continuam sendo readonly record struct e gravados como <c>uuid</c>.
     /// </summary>
-    private static readonly HashSet<string> GeradosForaDoBank = ["CartaoBandeiraId", "AutorizacaoBandeiraId"];
+    private static readonly HashSet<string> GeradosForaDoBank =
+        ["CartaoBandeiraId", "AutorizacaoBandeiraId", "EstornoBandeiraId", "AvisoEstornoBandeiraId"]; // specs/025 e 027: gerados pela bandeira
 
     public static TheoryData<string> Contextos() => ["Bank", "Identidade", "Transferencias", "Cartoes", "Cobrancas", "Notificacoes"];
 

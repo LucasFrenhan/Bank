@@ -10,6 +10,9 @@ internal enum SituacaoFatura
     Disponivel = 3,
     Vencida = 4,
     Paga = 5,
+
+    /// <summary>Fechou sem valor a pagar (specs/027-pagamento-parcial-estorno, research R3): não é liberada nem vence.</summary>
+    Encerrada = 6,
 }
 
 /// <summary>
@@ -61,7 +64,26 @@ internal sealed class Fatura
     /// <summary>Dia 10 ou próximo dia útil; avança para o dia da liberação se ela atrasar.</summary>
     public DateOnly Vencimento { get; private set; }
 
+    /// <summary>
+    /// Compras, saldo anterior, juros e créditos transferidos, menos os abatimentos (specs/027-pagamento-parcial-estorno,
+    /// research R3).
+    /// </summary>
+    public decimal Debitos { get; private set; }
+
+    /// <summary>Créditos de estorno na fatura, em valor absoluto.</summary>
+    public decimal Creditos { get; private set; }
+
+    /// <summary>Parte de <see cref="Debitos"/> que é juros (saldo anterior e juros dele): não consome limite (R2).</summary>
+    public decimal JurosLancados { get; private set; }
+
+    /// <summary><c>max(0, débitos − créditos)</c>; gravado e conferido pelo banco.</summary>
     public decimal Total { get; private set; }
+
+    /// <summary>Principal quitado no pagamento (o que libera limite; R2).</summary>
+    public decimal? ValorLiberado { get; private set; }
+
+    /// <summary>Quando a fatura fechou sem valor a pagar (R3).</summary>
+    public DateTimeOffset? EncerradaEm { get; private set; }
 
     public DateTimeOffset? LiberadaEm { get; private set; }
 
@@ -98,6 +120,9 @@ internal sealed class Fatura
             Inicio = competencia.Inicio,
             Fechamento = competencia.Fechamento,
             Vencimento = competencia.Vencimento,
+            Debitos = 0.00m,
+            Creditos = 0.00m,
+            JurosLancados = 0.00m,
             Total = 0.00m,
         };
     }
@@ -105,6 +130,11 @@ internal sealed class Fatura
     /// <summary>Situação no dia (Brasília).</summary>
     public SituacaoFatura Situacao(DateOnly hoje)
     {
+        if (EncerradaEm is not null)
+        {
+            return SituacaoFatura.Encerrada;
+        }
+
         if (PagaEm is not null)
         {
             return SituacaoFatura.Paga;
@@ -133,6 +163,23 @@ internal sealed class Fatura
             throw new InvalidOperationException("A compra é de outro cartão.");
         }
 
+        return Registrar(LancamentoFatura.De(compra, this, numeroParcela, valor, agora));
+    }
+
+    /// <summary>
+    /// Soma um lançamento já criado nesta fatura (specs/027-pagamento-parcial-estorno, research R3): <c>Compra</c>,
+    /// <c>SaldoAnterior</c>, <c>JurosSaldoAnterior</c> e <c>CreditoTransferido</c> somam nos débitos (e a parte de juros
+    /// em <see cref="JurosLancados"/>); <c>Estorno</c> subtrai dos débitos; <c>CreditoEstorno</c> soma o valor absoluto nos
+    /// créditos. Só antes da liberação, do pagamento e do encerramento.
+    /// </summary>
+    internal LancamentoFatura Registrar(LancamentoFatura lancamento)
+    {
+        ArgumentNullException.ThrowIfNull(lancamento);
+        if (lancamento.FaturaId != Id)
+        {
+            throw new InvalidOperationException("O lançamento é de outra fatura.");
+        }
+
         if (LiberadaEm is not null)
         {
             throw new InvalidOperationException("Fatura já liberada não recebe lançamentos.");
@@ -143,8 +190,32 @@ internal sealed class Fatura
             throw new InvalidOperationException("Fatura paga não recebe lançamentos.");
         }
 
-        Total = Dinheiro.NormalizarEscala(Total + valor);
-        return LancamentoFatura.De(compra, this, numeroParcela, valor, agora);
+        if (EncerradaEm is not null)
+        {
+            throw new InvalidOperationException("Fatura encerrada não recebe lançamentos.");
+        }
+
+        switch (lancamento.Tipo)
+        {
+            case TipoLancamentoFatura.Estorno:
+                if (Debitos + lancamento.Valor < JurosLancados)
+                {
+                    throw new InvalidOperationException("O abatimento passa do principal da fatura.");
+                }
+
+                Debitos = Dinheiro.NormalizarEscala(Debitos + lancamento.Valor);
+                break;
+            case TipoLancamentoFatura.CreditoEstorno:
+                Creditos = Dinheiro.NormalizarEscala(Creditos - lancamento.Valor);
+                break;
+            default:
+                Debitos = Dinheiro.NormalizarEscala(Debitos + lancamento.Valor);
+                JurosLancados = Dinheiro.NormalizarEscala(JurosLancados + lancamento.ValorJuros);
+                break;
+        }
+
+        Total = Math.Max(0.00m, Dinheiro.NormalizarEscala(Debitos - Creditos));
+        return lancamento;
     }
 
     /// <summary>
@@ -168,11 +239,40 @@ internal sealed class Fatura
             throw new InvalidOperationException("Fatura paga (adiantada) não é liberada.");
         }
 
+        if (EncerradaEm is not null || Total <= 0)
+        {
+            throw new InvalidOperationException("Fatura sem valor a pagar é encerrada, não liberada (specs/027-pagamento-parcial-estorno, R3).");
+        }
+
         LiberadaEm = agora;
         if (hoje > Vencimento)
         {
             Vencimento = hoje;
         }
+    }
+
+    /// <summary>
+    /// Encerra a fatura que fechou sem valor a pagar (specs/027-pagamento-parcial-estorno, research R3): não é liberada,
+    /// não vence e sai das consultas da rotina diária.
+    /// </summary>
+    public void Encerrar(DateOnly hoje, DateTimeOffset agora)
+    {
+        if (hoje <= Fechamento)
+        {
+            throw new InvalidOperationException("A fatura só pode ser encerrada depois do fechamento.");
+        }
+
+        if (LiberadaEm is not null || PagaEm is not null || EncerradaEm is not null)
+        {
+            throw new InvalidOperationException("Só se encerra fatura fechada, não liberada e não paga.");
+        }
+
+        if (Total != 0)
+        {
+            throw new InvalidOperationException("Só se encerra fatura sem valor a pagar.");
+        }
+
+        EncerradaEm = agora;
     }
 
     /// <summary>Valor a pagar no dia, com juros se vencida; só para fatura liberada e não paga.</summary>
@@ -219,6 +319,7 @@ internal sealed class Fatura
         DiasAtraso = pagamento.DiasAtraso;
         Juros = pagamento.Juros;
         ValorPago = pagamento.ValorAPagar;
+        ValorLiberado = pagamento.Total;
         ChaveIdempotencia = chaveIdempotencia;
         return Resultado.Ok(pagamento);
     }

@@ -17,3 +17,19 @@ internal readonly record struct AutorizacaoBandeiraId(Guid Valor) : IIdentificad
 
     public override string ToString() => Valor.ToString();
 }
+
+/// <summary>Id do estorno na bandeira externa, gerado por ela (specs/027-pagamento-parcial-estorno, R6, R7): só <see cref="De"/>.</summary>
+internal readonly record struct EstornoBandeiraId(Guid Valor) : IIdentificador<EstornoBandeiraId>
+{
+    public static EstornoBandeiraId De(Guid valor) => new(valor);
+
+    public override string ToString() => Valor.ToString();
+}
+
+/// <summary>Id do aviso de estorno na bandeira externa, gerado por ela (specs/027-pagamento-parcial-estorno, R6): só <see cref="De"/>.</summary>
+internal readonly record struct AvisoEstornoBandeiraId(Guid Valor) : IIdentificador<AvisoEstornoBandeiraId>
+{
+    public static AvisoEstornoBandeiraId De(Guid valor) => new(valor);
+
+    public override string ToString() => Valor.ToString();
+}

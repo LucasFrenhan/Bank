@@ -28,6 +28,10 @@ internal sealed class CartoesDbContext(DbContextOptions<CartoesDbContext> option
 
     public DbSet<LancamentoFatura> LancamentosFatura => Set<LancamentoFatura>();
 
+    public DbSet<Estorno> Estornos => Set<Estorno>();
+
+    public DbSet<AvisoEstorno> AvisosEstorno => Set<AvisoEstorno>();
+
     public DbSet<RegistroInicialBandeira> RegistrosIniciaisBandeira => Set<RegistroInicialBandeira>();
 
     /// <summary>Identificadores tipados gravados como <c>uuid</c> (issue #43).</summary>
@@ -41,6 +45,9 @@ internal sealed class CartoesDbContext(DbContextOptions<CartoesDbContext> option
         configurationBuilder.Properties<CompraCartaoId>().HaveConversion<IdentificadorConverter<CompraCartaoId>>();
         configurationBuilder.Properties<FaturaId>().HaveConversion<IdentificadorConverter<FaturaId>>();
         configurationBuilder.Properties<LancamentoFaturaId>().HaveConversion<IdentificadorConverter<LancamentoFaturaId>>();
+        configurationBuilder.Properties<EstornoId>().HaveConversion<IdentificadorConverter<EstornoId>>();
+        configurationBuilder.Properties<EstornoBandeiraId>().HaveConversion<IdentificadorConverter<EstornoBandeiraId>>();
+        configurationBuilder.Properties<AvisoEstornoBandeiraId>().HaveConversion<IdentificadorConverter<AvisoEstornoBandeiraId>>();
         configurationBuilder.Properties<CartaoBandeiraId>().HaveConversion<IdentificadorConverter<CartaoBandeiraId>>();
         configurationBuilder.Properties<AutorizacaoBandeiraId>().HaveConversion<IdentificadorConverter<AutorizacaoBandeiraId>>();
     }

@@ -12,8 +12,8 @@ internal sealed class FaturaRepositorio(CartoesDbContext contexto) : IFaturaRepo
         var mes = competencia.PrimeiroDiaDoMes;
 
         // A aberta nesta unidade de trabalho ainda não está no banco.
-        var fatura = contexto.Faturas.Local.FirstOrDefault(f => f.CartaoId == cartaoId && f.Competencia == mes && f.PagaEm == null)
-            ?? await contexto.Faturas.SingleOrDefaultAsync(f => f.CartaoId == cartaoId && f.Competencia == mes && f.PagaEm == null, cancellationToken);
+        var fatura = contexto.Faturas.Local.FirstOrDefault(f => f.CartaoId == cartaoId && f.Competencia == mes && f.PagaEm == null && f.EncerradaEm == null)
+            ?? await contexto.Faturas.SingleOrDefaultAsync(f => f.CartaoId == cartaoId && f.Competencia == mes && f.PagaEm == null && f.EncerradaEm == null, cancellationToken);
         if (fatura is null)
         {
             var ultima = await contexto.Faturas
@@ -66,9 +66,10 @@ internal sealed class FaturaRepositorio(CartoesDbContext contexto) : IFaturaRepo
 
     public async Task<IReadOnlyList<CartaoId>> ListarCartoesAProcessarAsync(DateOnly hoje, CancellationToken cancellationToken) =>
         await contexto.Faturas.AsNoTracking()
-            .Where(f => f.LiberadaEm == null && f.PagaEm == null
+            .Where(f => f.LiberadaEm == null && f.PagaEm == null && f.EncerradaEm == null
                 && (f.Fechamento < hoje
-                    || contexto.ComprasCartao.Any(c => c.FaturaId == f.Id && c.DataCompra < hoje && !contexto.LancamentosFatura.Any(l => l.CompraId == c.Id))))
+                    || contexto.ComprasCartao.Any(c => c.FaturaId == f.Id && c.DataCompra < hoje
+                        && !contexto.LancamentosFatura.Any(l => l.CompraId == c.Id && l.Tipo == TipoLancamentoFatura.Compra))))
             .Select(f => f.CartaoId)
             .Distinct()
             .ToListAsync(cancellationToken);
@@ -76,12 +77,12 @@ internal sealed class FaturaRepositorio(CartoesDbContext contexto) : IFaturaRepo
     public async Task<IReadOnlyList<FaturaAProcessar>> ListarNaoLiberadasAsync(CartaoId cartaoId, CancellationToken cancellationToken)
     {
         var faturas = await contexto.Faturas
-            .Where(f => f.CartaoId == cartaoId && f.LiberadaEm == null && f.PagaEm == null)
+            .Where(f => f.CartaoId == cartaoId && f.LiberadaEm == null && f.PagaEm == null && f.EncerradaEm == null)
             .OrderBy(f => f.Competencia)
             .ToListAsync(cancellationToken);
         var ids = faturas.ConvertAll(f => f.Id);
         var compras = await contexto.ComprasCartao.AsNoTracking()
-            .Where(c => ids.Contains(c.FaturaId) && !contexto.LancamentosFatura.Any(l => l.CompraId == c.Id))
+            .Where(c => ids.Contains(c.FaturaId) && !contexto.LancamentosFatura.Any(l => l.CompraId == c.Id && l.Tipo == TipoLancamentoFatura.Compra))
             .OrderBy(c => c.AutorizadaEm)
             .ToListAsync(cancellationToken);
 

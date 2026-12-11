@@ -32,13 +32,14 @@ internal sealed class FaturaConsultas(CartoesDbContext contexto) : IFaturaConsul
             .ToListAsync(cancellationToken);
 
         // Uma só consulta para as parcelas das compras parceladas desta fatura, com a situação da fatura de cada uma (R9).
-        var compras = lancamentos.Where(l => l.QuantidadeParcelas > 1).Select(l => l.CompraId).Distinct().ToList();
+        // Só as parcelas de compra contam no "quanto falta" (specs/027-pagamento-parcial-estorno, data-model §1).
+        var compras = lancamentos.Where(l => l.Tipo == TipoLancamentoFatura.Compra && l.QuantidadeParcelas > 1).Select(l => l.CompraId!.Value).Distinct().ToList();
         var parcelas = compras.Count == 0
             ? []
             : await (from l in contexto.LancamentosFatura.AsNoTracking()
                      join f in contexto.Faturas.AsNoTracking() on l.FaturaId equals f.Id
-                     where compras.Contains(l.CompraId)
-                     select new ParcelaDaCompra(l.CompraId, l.NumeroParcela, l.Valor, f.PagaEm != null))
+                     where l.Tipo == TipoLancamentoFatura.Compra && compras.Contains(l.CompraId!.Value)
+                     select new ParcelaDaCompra(l.CompraId!.Value, l.NumeroParcela, l.Valor, f.PagaEm != null))
                 .ToListAsync(cancellationToken);
 
         return [.. lancamentos.Select(l => ItemDe(l, parcelas))];
@@ -46,7 +47,7 @@ internal sealed class FaturaConsultas(CartoesDbContext contexto) : IFaturaConsul
 
     private static ItemFatura ItemDe(LancamentoFatura lancamento, IReadOnlyList<ParcelaDaCompra> parcelas)
     {
-        if (lancamento.QuantidadeParcelas <= 1)
+        if (lancamento.Tipo != TipoLancamentoFatura.Compra || lancamento.QuantidadeParcelas <= 1)
         {
             return new ItemFatura(lancamento.Estabelecimento, lancamento.Descricao, lancamento.Valor, lancamento.DataCompra);
         }

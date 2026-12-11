@@ -88,6 +88,7 @@ public sealed class PagarFaturaTests : IDisposable
     {
         var (pf, cartao, _) = _banco.CriarPfComCartao(saldo: 5000m);
         var vencida = Fatura.Abrir(cartao.Id, CompetenciaFatura.Criar("2026-10").Valor, 1, _banco.Relogio.Agora);
+        vencida.LancarAVista(CartoesDeTeste.Pagar(CartoesDeTeste.Cobranca(100m), cartao, vencida, new DateOnly(2026, 10, 1)).Compra, _banco.Relogio.Agora);
         vencida.Liberar(new DateOnly(2026, 10, 8), _banco.Relogio.Agora);
         _banco.Faturas.Add(vencida);
         var fatura = ComprarELancar(cartao, 500m);
