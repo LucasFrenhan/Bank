@@ -59,7 +59,11 @@ app.MapHealthChecks("/health");
 app.UseWhen(
     contexto => contexto.Request.Path.StartsWithSegments("/v1", StringComparison.OrdinalIgnoreCase),
     v1 => v1.UseMiddleware<AutenticacaoPorChave>());
+app.UseWhen(
+    contexto => contexto.Request.Path.StartsWithSegments("/operacao", StringComparison.OrdinalIgnoreCase),
+    operacao => operacao.UseMiddleware<AutenticacaoOperador>());
 app.MapRotasV1();
+app.MapRotasOperacao();
 
 await app.AplicarMigracoesAsync();
 await app.RunAsync();

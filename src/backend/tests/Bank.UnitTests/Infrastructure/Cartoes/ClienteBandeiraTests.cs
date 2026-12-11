@@ -173,6 +173,9 @@ public sealed class ExemplosContratoBandeiraTests : IDisposable
 {
     private static readonly string Pasta = Path.Combine(AppContext.BaseDirectory, "ExemplosBandeira");
 
+    /// <summary>Operações da bandeira que o <see cref="ClienteBandeira"/> ainda não chama (specs/027-pagamento-parcial-estorno, T070).</summary>
+    private static readonly string[] OperacoesSemCliente = ["estorno", "avisos-estorno", "liberacao"];
+
     private readonly MetricasCapturadasBase _metricas = new(f => new MetricasCartoes(f));
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -182,6 +185,7 @@ public sealed class ExemplosContratoBandeiraTests : IDisposable
     public static TheoryData<string> Exemplos() => [.. Directory.GetFiles(Pasta, "*.json")
         .Select(arquivo => Path.GetFileNameWithoutExtension(arquivo))
         .Where(n => !n.StartsWith("consultar.", StringComparison.Ordinal) && !n.StartsWith("sem-chave.", StringComparison.Ordinal))
+        .Where(n => !OperacoesSemCliente.Contains(n.Split('.')[0]))
         .Order(StringComparer.Ordinal)];
 
     [Theory]

@@ -115,6 +115,9 @@ services:
       Autenticacao__Emissores__0__Codigo: bank
       Autenticacao__Emissores__0__Chaves__0: ${BANDEIRA_CHAVE_API:-bank-dev-only-bandeira-api-key-change-me}
       Bandeira__ChaveImpressao: ${BANDEIRA_CHAVE_IMPRESSAO:-bandeira-dev-only-card-fingerprint-key-change-me-0123456789}
+      # Operador da bandeira e aprovação automática dos estornos pendentes (specs/027-pagamento-parcial-estorno, R7)
+      Autenticacao__Operador__Chaves__0: ${BANDEIRA_CHAVE_OPERADOR:-operador-dev-only-bandeira-key-change-me}
+      Bandeira__Estorno__AprovacaoAutomaticaApos: ${BANDEIRA_ESTORNO_APROVACAO_AUTOMATICA_APOS:-00:01:00}
     volumes:
       - ${BANDEIRA_CERTS:-./docker/certs/bandeira}:/certs:ro
     ports:

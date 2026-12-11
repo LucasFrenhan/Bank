@@ -43,6 +43,7 @@ public class BandeiraFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public const string ChaveBank = "chave-de-teste-do-bank-0123456789";
     public const string ChaveOutro = "chave-de-teste-do-outro-0123456789";
     public const string ChaveImpressao = "chave-de-impressao-de-teste-0123456789abcdef";
+    public const string ChaveOperador = "chave-de-teste-do-operador-0123456789";
 
     private string _connectionString = string.Empty;
 
@@ -55,6 +56,8 @@ public class BandeiraFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public HttpClient ClienteOutro => Cliente(ChaveOutro);
 
     public HttpClient ClienteSemChave => CreateClient();
+
+    public HttpClient ClienteOperador => Cliente(ChaveOperador);
 
     public async ValueTask InitializeAsync() => _connectionString = await PostgresCompartilhado.CriarConnectionStringAsync();
 
@@ -94,7 +97,9 @@ public class BandeiraFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Autenticacao:Emissores:1:Codigo", "outro");
         builder.UseSetting("Autenticacao:Emissores:1:Chaves:0", ChaveOutro);
         builder.UseSetting("Bandeira:ChaveImpressao", ChaveImpressao);
+        builder.UseSetting("Autenticacao:Operador:Chaves:0", ChaveOperador);
         builder.UseSetting("Bandeira:Expiracao:Habilitada", "false");
+        builder.UseSetting("Bandeira:Estorno:Habilitada", "false");
         builder.ConfigureTestServices(servicos => servicos.AddSingleton<TimeProvider>(Relogio));
     }
 }

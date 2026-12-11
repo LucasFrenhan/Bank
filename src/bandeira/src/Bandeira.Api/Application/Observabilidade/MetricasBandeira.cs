@@ -15,6 +15,7 @@ internal sealed class MetricasBandeira
     private readonly Counter<long> _reservasExpiradas;
     private readonly Counter<long> _confirmacoesTardias;
     private readonly Counter<long> _avisos;
+    private readonly Counter<long> _estornos;
 
     public MetricasBandeira(IMeterFactory fabrica)
     {
@@ -24,6 +25,7 @@ internal sealed class MetricasBandeira
         _reservasExpiradas = medidor.CreateCounter<long>("bandeira.reservas.expiradas", description: "Reservas desfeitas por falta de confirmação");
         _confirmacoesTardias = medidor.CreateCounter<long>("bandeira.confirmacoes.tardias", description: "Confirmações recebidas depois de a reserva ser desfeita");
         _avisos = medidor.CreateCounter<long>("bandeira.avisos", description: "Avisos de pagamento de fatura e inadimplência");
+        _estornos = medidor.CreateCounter<long>("bandeira.estornos", description: "Estornos pedidos e decididos, por origem e resultado");
     }
 
     public void Autorizacao(string resultado, string? motivo) =>
@@ -35,4 +37,8 @@ internal sealed class MetricasBandeira
 
     public void Aviso(string tipo, bool repetido) =>
         _avisos.Add(1, new("tipo", tipo), new("repetido", repetido));
+
+    /// <summary><c>resultado</c>: <c>pendente</c>, <c>aprovado</c> ou <c>recusado</c> (specs/027-pagamento-parcial-estorno, R10).</summary>
+    public void Estorno(string origem, string resultado) =>
+        _estornos.Add(1, new("origem", origem), new("resultado", resultado));
 }

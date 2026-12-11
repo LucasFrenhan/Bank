@@ -19,6 +19,12 @@ internal sealed class BandeiraDbContext(DbContextOptions<BandeiraDbContext> opti
 
     public DbSet<PagamentoFatura> PagamentosFatura => Set<PagamentoFatura>();
 
+    public DbSet<EstornoBandeira> Estornos => Set<EstornoBandeira>();
+
+    public DbSet<AvisoEstorno> AvisosEstorno => Set<AvisoEstorno>();
+
+    public DbSet<LiberacaoLimite> LiberacoesLimite => Set<LiberacaoLimite>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -30,6 +36,9 @@ internal sealed class BandeiraDbContext(DbContextOptions<BandeiraDbContext> opti
         configurationBuilder.Properties<CartaoBandeiraId>().HaveConversion<IdentificadorConverter<CartaoBandeiraId>>();
         configurationBuilder.Properties<AutorizacaoBandeiraId>().HaveConversion<IdentificadorConverter<AutorizacaoBandeiraId>>();
         configurationBuilder.Properties<FaturaEmissorId>().HaveConversion<IdentificadorConverter<FaturaEmissorId>>();
+        configurationBuilder.Properties<EstornoBandeiraId>().HaveConversion<IdentificadorConverter<EstornoBandeiraId>>();
+        configurationBuilder.Properties<AvisoEstornoId>().HaveConversion<IdentificadorConverter<AvisoEstornoId>>();
+        configurationBuilder.Properties<LiberacaoEmissorId>().HaveConversion<IdentificadorConverter<LiberacaoEmissorId>>();
     }
 }
 

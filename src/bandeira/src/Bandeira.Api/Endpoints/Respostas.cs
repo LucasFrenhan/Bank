@@ -1,5 +1,8 @@
 using Bandeira.Api.Application.Autorizacoes;
+using Bandeira.Api.Application.Abstracoes;
 using Bandeira.Api.Application.Avisos;
+using Bandeira.Api.Application.Cartoes;
+using Bandeira.Api.Application.Estornos;
 using Bandeira.Api.Domain;
 
 namespace Bandeira.Api.Endpoints;
@@ -83,3 +86,76 @@ internal sealed record InadimplenciaResposta(Guid FaturaId, string Efeito, bool 
 
 /// <summary>Corpo de <c>POST /v1/cartoes/{cartaoId}/inadimplencias</c>.</summary>
 internal sealed record PedidoInadimplencia(Guid? FaturaId);
+
+/// <summary>Resposta de <c>POST /v1/autorizacoes/{id}/estornos</c> (specs/027-pagamento-parcial-estorno).</summary>
+internal sealed record EstornoResposta(Guid EstornoId, Guid AutorizacaoId, string Situacao)
+{
+    public static EstornoResposta De(EstornoBandeira estorno)
+    {
+        ArgumentNullException.ThrowIfNull(estorno);
+        return new(estorno.Id.Valor, estorno.AutorizacaoId.Valor, CodigosEstorno.Situacao(estorno.Situacao));
+    }
+}
+
+/// <summary>Um aviso de decisão; <c>motivo</c> só na recusa.</summary>
+internal sealed record AvisoEstornoResposta(
+    Guid AvisoId, string Tipo, Guid EstornoId, Guid AutorizacaoId, string Origem, string? Motivo, DateTimeOffset DecididoEm)
+{
+    public static AvisoEstornoResposta De(AvisoEstornoLido lido)
+    {
+        ArgumentNullException.ThrowIfNull(lido);
+        var estorno = lido.Estorno;
+        return new(
+            lido.Aviso.Id.Valor,
+            estorno.Situacao == SituacaoEstornoBandeira.Aprovado ? "estorno-aprovado" : "estorno-recusado",
+            estorno.Id.Valor,
+            estorno.AutorizacaoId.Valor,
+            CodigosEstorno.Origem(estorno.Origem),
+            estorno.Motivo,
+            estorno.DecididoEm!.Value);
+    }
+}
+
+internal sealed record AvisosEstornoResposta(IReadOnlyList<AvisoEstornoResposta> Avisos)
+{
+    public static AvisosEstornoResposta De(AvisosEstornoListados listados)
+    {
+        ArgumentNullException.ThrowIfNull(listados);
+        return new([.. listados.Avisos.Select(AvisoEstornoResposta.De)]);
+    }
+}
+
+/// <summary>Resposta de <c>POST /v1/cartoes/{id}/liberacoes</c>.</summary>
+internal sealed record LiberacaoResposta(Guid LiberacaoId, bool Repetida, LimiteResposta Limite)
+{
+    public static LiberacaoResposta De(LiberacaoRegistrada registrada)
+    {
+        ArgumentNullException.ThrowIfNull(registrada);
+        return new(registrada.LiberacaoId.Valor, registrada.Repetida, LimiteResposta.De(registrada.Cartao));
+    }
+}
+
+/// <summary>Estorno visto pelo operador (<c>/operacao/v1</c>).</summary>
+internal sealed record EstornoOperacaoResposta(
+    Guid EstornoId,
+    Guid AutorizacaoId,
+    Guid CartaoId,
+    string Emissor,
+    string Origem,
+    string Situacao,
+    decimal Valor,
+    string Moeda,
+    string? Motivo,
+    DateTimeOffset CriadoEm,
+    DateTimeOffset? DecididoEm)
+{
+    public static EstornoOperacaoResposta De(EstornoBandeira estorno)
+    {
+        ArgumentNullException.ThrowIfNull(estorno);
+        return new(
+            estorno.Id.Valor, estorno.AutorizacaoId.Valor, estorno.CartaoId.Valor, estorno.Emissor, CodigosEstorno.Origem(estorno.Origem),
+            CodigosEstorno.Situacao(estorno.Situacao), estorno.Valor, CartaoBandeira.Moeda, estorno.Motivo, estorno.CriadoEm, estorno.DecididoEm);
+    }
+}
+
+internal sealed record EstornosOperacaoResposta(IReadOnlyList<EstornoOperacaoResposta> Estornos);

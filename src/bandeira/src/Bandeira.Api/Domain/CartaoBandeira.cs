@@ -182,3 +182,35 @@ internal sealed class CartaoBandeira
         }
     }
 }
+
+/// <summary>
+/// Liberação de limite pedida pelo emissor depois de um estorno ou de uma apuração de créditos (specs/027-pagamento-parcial-estorno,
+/// research R4); (<c>cartao_id</c>, <c>liberacao_id</c>) é a idempotência.
+/// </summary>
+internal sealed class LiberacaoLimite
+{
+    private LiberacaoLimite()
+    {
+    }
+
+    public LiberacaoLimite(CartaoBandeiraId cartaoId, LiberacaoEmissorId liberacaoId, decimal valor, DateTimeOffset recebidaEm)
+    {
+        if (valor <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(valor), "O valor precisa ser positivo.");
+        }
+
+        CartaoId = cartaoId;
+        LiberacaoId = liberacaoId;
+        Valor = valor;
+        RecebidaEm = recebidaEm;
+    }
+
+    public CartaoBandeiraId CartaoId { get; private set; }
+
+    public LiberacaoEmissorId LiberacaoId { get; private set; }
+
+    public decimal Valor { get; private set; }
+
+    public DateTimeOffset RecebidaEm { get; private set; }
+}

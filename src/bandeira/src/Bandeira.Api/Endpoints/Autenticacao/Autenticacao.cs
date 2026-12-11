@@ -12,13 +12,21 @@ internal sealed class EmissorOptions
     public IList<string> Chaves { get; } = [];
 }
 
-/// <summary>Seção <c>Autenticacao</c>: os emissores aceitos (R11). As chaves ficam fora do repositório (FR-032).</summary>
+/// <summary>Chaves do operador da bandeira (specs/027-pagamento-parcial-estorno, research R7), só para <c>/operacao/v1</c>.</summary>
+internal sealed class OperadorOptions
+{
+    public IList<string> Chaves { get; } = [];
+}
+
+/// <summary>Seção <c>Autenticacao</c>: os emissores aceitos (R11) e o operador. As chaves ficam fora do repositório (FR-032).</summary>
 internal sealed class EmissoresOptions
 {
     public const string Secao = "Autenticacao";
     public const int TamanhoMinimoChave = 16;
 
     public IList<EmissorOptions> Emissores { get; } = [];
+
+    public OperadorOptions Operador { get; } = new();
 }
 
 internal sealed class ValidarEmissores : IValidateOptions<EmissoresOptions>
@@ -53,6 +61,17 @@ internal sealed class ValidarEmissores : IValidateOptions<EmissoresOptions>
         if (options.Emissores.SelectMany(e => e.Chaves).GroupBy(c => c, StringComparer.Ordinal).Any(g => g.Count() > 1))
         {
             falhas.Add("A mesma chave não pode pertencer a dois emissores.");
+        }
+
+        // Operador (specs/027-pagamento-parcial-estorno): obrigatório e com chaves só dele.
+        if (options.Operador.Chaves.Count == 0 || options.Operador.Chaves.Any(c => c is null || c.Length < EmissoresOptions.TamanhoMinimoChave))
+        {
+            falhas.Add($"Configure em Autenticacao:Operador:Chaves chaves com pelo menos {EmissoresOptions.TamanhoMinimoChave} caracteres.");
+        }
+
+        if (options.Operador.Chaves.Intersect(options.Emissores.SelectMany(e => e.Chaves), StringComparer.Ordinal).Any())
+        {
+            falhas.Add("A chave do operador não pode ser de um emissor.");
         }
 
         return falhas.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(falhas);
@@ -114,5 +133,38 @@ internal sealed class AutenticacaoPorChave(RequestDelegate proximo, IOptions<Emi
         }
 
         return reconhecido;
+    }
+}
+
+/// <summary>
+/// Autenticação do operador em <c>/operacao/v1</c> (specs/027-pagamento-parcial-estorno, research R7): só as chaves de
+/// <c>Autenticacao:Operador:Chaves</c>; a de um emissor dá <c>401</c>, como a do operador em <c>/v1</c>.
+/// </summary>
+internal sealed class AutenticacaoOperador(RequestDelegate proximo, IOptions<EmissoresOptions> opcoes)
+{
+    private readonly byte[][] _chaves = opcoes.Value.Operador.Chaves.Select(c => Encoding.UTF8.GetBytes(c)).ToArray();
+
+    public async Task InvokeAsync(HttpContext contexto)
+    {
+        ArgumentNullException.ThrowIfNull(contexto);
+        var informada = contexto.Request.Headers[AutenticacaoPorChave.Cabecalho].ToString();
+        var reconhecida = false;
+        if (!string.IsNullOrEmpty(informada))
+        {
+            var bytes = Encoding.UTF8.GetBytes(informada);
+            foreach (var chave in _chaves)
+            {
+                // Sem saída antecipada: o tempo não depende de qual chave bateu.
+                reconhecida |= CryptographicOperations.FixedTimeEquals(bytes, chave);
+            }
+        }
+
+        if (reconhecida)
+        {
+            await proximo(contexto);
+            return;
+        }
+
+        await Problemas.NaoAutenticado().ExecuteAsync(contexto);
     }
 }

@@ -96,4 +96,13 @@ public class CartaoBandeiraTests
         Assert.Equal(0.00m, pagamento.ValorLiberado);
         Assert.Throws<ArgumentOutOfRangeException>(() => new PagamentoFatura(cartao.Id, fatura, -0.01m, Agora));
     }
+
+    /// <summary>Liberação de limite (specs/027-pagamento-parcial-estorno, research R4; T035): só valor positivo.</summary>
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-0.01")]
+    public void LiberacaoLimite_ValorNaoPositivo_Recusado(string valor) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new LiberacaoLimite(
+            CartaoBandeiraId.Novo(DateTimeOffset.UtcNow), LiberacaoEmissorId.De(Guid.NewGuid()),
+            decimal.Parse(valor, System.Globalization.CultureInfo.InvariantCulture), DateTimeOffset.UtcNow));
 }
