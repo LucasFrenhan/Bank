@@ -28,6 +28,10 @@ internal sealed class ContasDbContext(DbContextOptions<ContasDbContext> options)
 
     public DbSet<ContaExterna> ContasExternas => Set<ContaExterna>();
 
+    public DbSet<Divida> Dividas => Set<Divida>();
+
+    public DbSet<PagamentoDivida> PagamentosDivida => Set<PagamentoDivida>();
+
     /// <summary>Identificadores tipados gravados como <c>uuid</c> (issue #43).</summary>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -37,6 +41,8 @@ internal sealed class ContasDbContext(DbContextOptions<ContasDbContext> options)
         configurationBuilder.Properties<LancamentoId>().HaveConversion<IdentificadorConverter<LancamentoId>>();
         configurationBuilder.Properties<OrigemId>().HaveConversion<IdentificadorConverter<OrigemId>>();
         configurationBuilder.Properties<ContaExternaId>().HaveConversion<IdentificadorConverter<ContaExternaId>>();
+        configurationBuilder.Properties<DividaId>().HaveConversion<IdentificadorConverter<DividaId>>();
+        configurationBuilder.Properties<PagamentoDividaId>().HaveConversion<IdentificadorConverter<PagamentoDividaId>>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

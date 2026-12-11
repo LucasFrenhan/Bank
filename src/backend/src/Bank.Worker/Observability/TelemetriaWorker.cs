@@ -45,7 +45,8 @@ public static class TelemetriaWorker
                 .AddHttpClientInstrumentation()
                 .AddMeter(Bank.Modulos.Cartoes.ModuloCartoes.NomeMedidorProcessamento)
                 .AddMeter(Bank.Modulos.Cobrancas.ModuloCobrancas.NomeMedidorProcessamento)
-                .AddMeter(Bank.Modulos.Identidade.Contratos.TelemetriaIdentidade.NomeMeter)) // limpeza das sessões (spec 016)
+                .AddMeter(Bank.Modulos.Identidade.Contratos.TelemetriaIdentidade.NomeMeter) // limpeza das sessões (spec 016)
+                .AddMeter(Bank.Modulos.Contas.ModuloContas.NomeMedidor)) // dívidas da carteira (specs/027-pagamento-parcial-estorno, R10)
             .WithLogging();
 
         if (!builder.Environment.IsEnvironment("Testing"))

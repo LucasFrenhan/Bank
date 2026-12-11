@@ -158,16 +158,16 @@ lançamentos de estorno, recebível cancelado e limite +300 (quickstart §3).
 
 ### Contas: testes primeiro
 
-- [ ] T045 [P] [US2] Criar `ut/Domain/Contas/DividaTests.cs`: `0 ≤ restante ≤ original`; pagamento parcial e total; `quitada_em` preenchida se e só se restante = 0
-- [ ] T046 [P] [US2] Acrescentar em `it/MovimentacaoContasTests.cs`: `DebitarOuEndividarAsync` com saldo suficiente (sem dívida), parcial (debita o saldo, dívida do resto) e saldo zero; `CreditarAsync` quitando dívidas da mais antiga para a mais nova, com um lançamento `QuitacaoDivida` por pagamento e sobra no saldo; crédito sem dívida inalterado; `QuitacaoDivida` recusado em `Movimentacao`; repetição por origem idempotente
-- [ ] T047 [P] [US2] Acrescentar em `it/AtomicidadeMovimentacaoTests.cs`: dois créditos simultâneos com uma dívida aberta → a dívida é quitada uma vez e o saldo final é exato (FR-020a)
+- [X] T045 [P] [US2] Criar `ut/Domain/Contas/DividaTests.cs`: `0 ≤ restante ≤ original`; pagamento parcial e total; `quitada_em` preenchida se e só se restante = 0
+- [X] T046 [P] [US2] Acrescentar em `it/MovimentacaoContasTests.cs`: `DebitarOuEndividarAsync` com saldo suficiente (sem dívida), parcial (debita o saldo, dívida do resto) e saldo zero; `CreditarAsync` quitando dívidas da mais antiga para a mais nova, com um lançamento `QuitacaoDivida` por pagamento e sobra no saldo; crédito sem dívida inalterado; `QuitacaoDivida` recusado em `Movimentacao`; repetição por origem idempotente
+- [X] T047 [P] [US2] Acrescentar em `it/AtomicidadeMovimentacaoTests.cs`: dois créditos simultâneos com uma dívida aberta → a dívida é quitada uma vez e o saldo final é exato (FR-020a)
 
 ### Contas: implementação
 
-- [ ] T048 [US2] Acrescentar em `mctc/TipoLancamento.cs` (`EstornoCompra`, `DevolucaoEstorno`, `QuitacaoDivida`) e `mctc/TipoOrigem.cs` (`Estorno`, `Divida`); `ResultadoDebito` e `DebitarOuEndividarAsync` em `mctc/IMovimentacaoContas.cs` (contracts/contratos-publicos.md)
-- [ ] T049 [US2] Criar `mct/Domain/Carteiras/Divida.cs`, `DividaId`, `PagamentoDivida` e `PagamentoDividaId`; configurações `dividas` ("único `(tipo_origem, origem_id)`", índice "`(carteira_id, criada_em) WHERE quitada_em IS NULL`") e `pagamentos_divida` (imutável) em `mct/Infrastructure/Persistencia/Configuracoes/`; checks de `lancamentos` com os tipos novos em `LancamentoConfiguracao.cs`; migration `DividasCarteira`
-- [ ] T050 [US2] Alterar `mct/Application/Movimentacoes/MovimentacaoContas.cs`: `DebitarOuEndividarAsync` e quitação de dívidas no fim de `CreditarAsync` com a carteira já bloqueada (R9); métrica `bank.contas.dividas` (tag `evento`)
-- [ ] T051 [US2] Rodar a suíte do backend; commitar ("feat(contas): dívida da carteira (spec 027)")
+- [X] T048 [US2] Acrescentar em `mctc/TipoLancamento.cs` (`EstornoCompra`, `DevolucaoEstorno`, `QuitacaoDivida`) e `mctc/TipoOrigem.cs` (`Estorno`, `Divida`); `ResultadoDebito` e `DebitarOuEndividarAsync` em `mctc/IMovimentacaoContas.cs` (contracts/contratos-publicos.md)
+- [X] T049 [US2] Criar `mct/Domain/Carteiras/Divida.cs`, `DividaId`, `PagamentoDivida` e `PagamentoDividaId`; configurações `dividas` ("único `(tipo_origem, origem_id)`", índice "`(carteira_id, criada_em) WHERE quitada_em IS NULL`") e `pagamentos_divida` (imutável) em `mct/Infrastructure/Persistencia/Configuracoes/`; checks de `lancamentos` com os tipos novos em `LancamentoConfiguracao.cs`; migration `DividasCarteira`
+- [X] T050 [US2] Alterar `mct/Application/Movimentacoes/MovimentacaoContas.cs`: `DebitarOuEndividarAsync` e quitação de dívidas no fim de `CreditarAsync` com a carteira já bloqueada (R9); métrica `bank.contas.dividas` (tag `evento`)
+- [X] T051 [US2] Rodar a suíte do backend; commitar ("feat(contas): dívida da carteira (spec 027)")
 
 ### Cartões e Cobranças: testes primeiro
 

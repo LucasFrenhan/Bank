@@ -30,6 +30,21 @@ internal sealed class CarteiraRepositorio(ContasDbContext contexto) : ICarteiraR
 
     public void Adicionar(Lancamento lancamento) => contexto.Lancamentos.Add(lancamento);
 
+    public async Task<IReadOnlyList<Divida>> ListarDividasAbertasAsync(CarteiraId carteiraId, CancellationToken cancellationToken)
+    {
+        // As já rastreadas nesta transação primeiro (uma dívida registrada e ainda não gravada também é quitada).
+        var locais = contexto.Dividas.Local.Where(d => d.CarteiraId == carteiraId && !d.Quitada).ToList();
+        var gravadas = await contexto.Dividas
+            .Where(d => d.CarteiraId == carteiraId && d.QuitadaEm == null)
+            .OrderBy(d => d.CriadaEm).ThenBy(d => d.Id)
+            .ToListAsync(cancellationToken);
+        return [.. gravadas.Union(locais).Where(d => !d.Quitada).OrderBy(d => d.CriadaEm).ThenBy(d => d.Id.Valor)];
+    }
+
+    public void Adicionar(Divida divida) => contexto.Dividas.Add(divida);
+
+    public void Adicionar(PagamentoDivida pagamento) => contexto.PagamentosDivida.Add(pagamento);
+
     public void AdicionarNova(Carteira carteira, Lancamento? abertura)
     {
         contexto.Carteiras.Add(carteira);

@@ -16,6 +16,7 @@ using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Contas.Application.Abstracoes;
 using Bank.Modulos.Contas.Application.Movimentacoes;
+using Bank.Modulos.Contas.Application.Observabilidade;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Contas.Domain.Carteiras;
 using Bank.Modulos.Identidade.Contratos;
@@ -70,6 +71,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     private readonly MetricasCapturadasBase _metricasCobrancas = new(f => new MetricasCobrancas(f));
     private readonly MetricasCapturadasBase _metricasProcessamento = new(f => new MetricasProcessamentoRecebiveis(f));
     private readonly MetricasCapturadasBase _metricasProcessamentoCartoes = new(f => new MetricasProcessamentoCartoes(f));
+    private readonly MetricasCapturadasBase _metricasContas = new(f => new MetricasContas(f));
 
     public RelogioDeTeste Relogio { get; } = new(CartoesDeTeste.Agora);
 
@@ -99,6 +101,14 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public List<Lancamento> Lancamentos { get; } = [];
 
+    /// <summary>Dívidas de carteira (specs/027-pagamento-parcial-estorno, R9).</summary>
+    public List<Divida> Dividas { get; } = [];
+
+    public List<PagamentoDivida> PagamentosDivida { get; } = [];
+
+    /// <summary>Dívidas incluídas na unidade de trabalho e ainda não confirmadas.</summary>
+    private readonly List<Divida> _dividasNovas = [];
+
     /// <summary>Resultado das próximas confirmações, em ordem (simula restrições únicas).</summary>
     public Queue<ResultadoGravacao> Confirmacoes { get; } = new();
 
@@ -122,7 +132,8 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public MetricasProcessamentoCartoes MetricasProcessamentoCartoes => (MetricasProcessamentoCartoes)_metricasProcessamentoCartoes.Instancia;
 
     public IEnumerable<(string Nome, double Valor, Dictionary<string, string?> Tags)> Medicoes =>
-        [.. _metricasCartoes.Medicoes, .. _metricasCobrancas.Medicoes, .. _metricasProcessamento.Medicoes, .. _metricasProcessamentoCartoes.Medicoes];
+        [.. _metricasCartoes.Medicoes, .. _metricasCobrancas.Medicoes, .. _metricasProcessamento.Medicoes, .. _metricasProcessamentoCartoes.Medicoes,
+            .. _metricasContas.Medicoes];
 
     public void Dispose()
     {
@@ -130,6 +141,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         _metricasCobrancas.Dispose();
         _metricasProcessamento.Dispose();
         _metricasProcessamentoCartoes.Dispose();
+        _metricasContas.Dispose();
     }
 
     public UsuarioComCarteira CriarPf(decimal saldo = 5000m) => Criar("Lucas Silva", "52998224725", TipoConta.PessoaFisica, saldo);
@@ -178,6 +190,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         Eventos.Add(execucao.Evento);
         _pendentes.Clear();
         _novas.Clear();
+        _dividasNovas.Clear();
         return execucao;
     }
 
@@ -271,6 +284,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
         _pendentes.Clear();
         _novas.Clear();
+        _dividasNovas.Clear();
         return resultado;
     }
 
@@ -279,6 +293,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         _emTransacao = false;
         _pendentes.Clear();
         _novas.Clear();
+        _dividasNovas.Clear();
         Desfeitas++;
         return Task.CompletedTask;
     }
@@ -469,8 +484,23 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     void ICarteiraRepositorio.AdicionarNova(Carteira carteira, Lancamento? abertura) => throw new NotSupportedException();
 
+    Task<IReadOnlyList<Divida>> ICarteiraRepositorio.ListarDividasAbertasAsync(CarteiraId carteiraId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Divida>>([.. Dividas.Concat(_dividasNovas).Where(d => d.CarteiraId == carteiraId && !d.Quitada).OrderBy(d => d.CriadaEm)]);
+
+    void ICarteiraRepositorio.Adicionar(Divida divida)
+    {
+        _dividasNovas.Add(divida);
+        _pendentes.Add(() =>
+        {
+            Dividas.Add(divida);
+            _dividasNovas.Remove(divida);
+        });
+    }
+
+    void ICarteiraRepositorio.Adicionar(PagamentoDivida pagamento) => _pendentes.Add(() => PagamentosDivida.Add(pagamento));
+
     /// <summary>Movimentação real de Contas sobre as carteiras em memória (specs/019-modulo-contas, research R4).</summary>
-    public IMovimentacaoContas Movimentacao => new MovimentacaoContas(this);
+    public IMovimentacaoContas Movimentacao => new MovimentacaoContas(this, (MetricasContas)_metricasContas.Instancia);
 
     private Task<T?> Bloquear<T>(Guid id, T? entidade)
         where T : class

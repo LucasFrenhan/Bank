@@ -134,6 +134,7 @@ public class MigracaoBancoTests
     {
         "cartoes" => 4,
         "cobrancas" => 2,
+        "contas" => 2, // + DividasCarteira (specs/027-pagamento-parcial-estorno)
         _ => 1,
     };
 

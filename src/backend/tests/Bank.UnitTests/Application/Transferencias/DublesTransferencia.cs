@@ -77,6 +77,9 @@ internal sealed class BancoFalso : IConsultasContas, IMovimentacaoContas, IConsu
         return Task.CompletedTask;
     }
 
+    public Task<ResultadoDebito> DebitarOuEndividarAsync(Movimentacao movimentacao, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("Transferências não endividam a carteira.");
+
     /// <summary>A carteira como o bloqueio de Contas a devolve.</summary>
     public static CarteiraBloqueada Bloqueada(UsuarioComCarteira u) => new(u.Carteira.Id, u.Id, u.Carteira.Saldo);
 
