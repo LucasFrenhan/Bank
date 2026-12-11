@@ -223,20 +223,20 @@ ou debita o cobrador, deixando dívida se faltar saldo (FR-019 a FR-021, SC-007)
 
 ### Testes da US3
 
-- [ ] T083 [P] [US3] Acrescentar em `bt/Integracao/EstornosTests.cs`: `POST /operacao/v1/autorizacoes/{id}/estornos` cria estorno já aprovado (origem `operador`) com aviso; com pendente do emissor, conclui esse; autorização inexistente 404
-- [ ] T084 [P] [US3] Acrescentar em `bt/Aplicacao/CasosDeUsoTests.cs` os testes unitários de `IniciarEstornoOperador` (cria aprovado com aviso; conclui o pendente do emissor)
-- [ ] T085 [P] [US3] Acrescentar em `ut/Application/Cartoes/ReceberAvisosEstornoTests.cs`: aprovado sem estorno no banco cria `Estorno` com origem `Bandeira` (sem chave) e aplica; compra desconhecida → `CompraDesconhecida` guardado, métrica `bank.cartoes.estornos_desconhecidos`, confirmação enviada; compra com estorno já aprovado → `Ignorado`
-- [ ] T086 [P] [US3] Acrescentar em `ut/Application/Cobrancas/EstornoCobrancaTests.cs`: origem `Bandeira` com recebível pendente → `Cancelado` sem débito; recebido → `DebitarOuEndividarAsync`; débito + dívida = valor recebido (SC-007)
-- [ ] T087 [P] [US3] Acrescentar em `ut/Application/ObterMinhaCarteiraTests.cs`: `dividaEmAberto` é a soma dos restantes das dívidas abertas e 0 sem dívida
-- [ ] T088 [P] [US3] Criar `it/EstornoBandeiraTests.cs`: quickstart §4 completo (dívida 146, créditos de 100 e 80 por transferência quitando em ordem, saldo final 34); estorno de compra em fatura paga vira crédito; `GET /carteiras/minha` com `dividaEmAberto`; extrato com `EstornoCompra` e `QuitacaoDivida`; credenciais erradas → 401 (cenário 4)
+- [X] T083 [P] [US3] Acrescentar em `bt/Integracao/EstornosTests.cs`: `POST /operacao/v1/autorizacoes/{id}/estornos` cria estorno já aprovado (origem `operador`) com aviso; com pendente do emissor, conclui esse; autorização inexistente 404
+- [X] T084 [P] [US3] Acrescentar em `bt/Aplicacao/CasosDeUsoTests.cs` os testes unitários de `IniciarEstornoOperador` (cria aprovado com aviso; conclui o pendente do emissor)
+- [X] T085 [P] [US3] Acrescentar em `ut/Application/Cartoes/ReceberAvisosEstornoTests.cs`: aprovado sem estorno no banco cria `Estorno` com origem `Bandeira` (sem chave) e aplica; compra desconhecida → `CompraDesconhecida` guardado, métrica `bank.cartoes.estornos_desconhecidos`, confirmação enviada; compra com estorno já aprovado → `Ignorado`
+- [X] T086 [P] [US3] Acrescentar em `ut/Application/Cobrancas/EstornoCobrancaTests.cs`: origem `Bandeira` com recebível pendente → `Cancelado` sem débito; recebido → `DebitarOuEndividarAsync`; débito + dívida = valor recebido (SC-007)
+- [X] T087 [P] [US3] Acrescentar em `ut/Application/ObterMinhaCarteiraTests.cs`: `dividaEmAberto` é a soma dos restantes das dívidas abertas e 0 sem dívida
+- [X] T088 [P] [US3] Criar `it/EstornoBandeiraTests.cs`: quickstart §4 completo (dívida 146, créditos de 100 e 80 por transferência quitando em ordem, saldo final 34); estorno de compra em fatura paga vira crédito; `GET /carteiras/minha` com `dividaEmAberto`; extrato com `EstornoCompra` e `QuitacaoDivida`; credenciais erradas → 401 (cenário 4)
 
 ### Implementação da US3
 
-- [ ] T089 [US3] Criar `ban/Application/Estornos/IniciarEstornoOperador.cs` e a rota em `ban/Endpoints/RotasOperacao.cs`
-- [ ] T090 [US3] Alterar `mca/Application/Estornos/ReceberAvisosEstorno.cs` para o estorno de origem `Bandeira` e o caso de compra desconhecida (R7, FR-021)
-- [ ] T091 [US3] Alterar `mco/Application/Estornos/ReacaoEstorno.cs` para a origem `Bandeira` (cancelar pendente ou debitar com dívida)
-- [ ] T092 [US3] Alterar `mct/Application/Carteiras/ObterMinhaCarteira.cs` e `mct/Endpoints/CarteirasEndpoints.cs` (`dividaEmAberto`) e o extrato (tipos novos); atualizar `it/Contratos/openapi-contas.main.json` só com acréscimos
-- [ ] T093 [US3] Rodar backend e bandeira; commitar ("feat(cartoes): estorno iniciado pela bandeira e dívida do cobrador (spec 027)")
+- [X] T089 [US3] Criar `ban/Application/Estornos/IniciarEstornoOperador.cs` e a rota em `ban/Endpoints/RotasOperacao.cs`
+- [X] T090 [US3] Alterar `mca/Application/Estornos/ReceberAvisosEstorno.cs` para o estorno de origem `Bandeira` e o caso de compra desconhecida (R7, FR-021)
+- [X] T091 [US3] Alterar `mco/Application/Estornos/ReacaoEstorno.cs` para a origem `Bandeira` (cancelar pendente ou debitar com dívida)
+- [X] T092 [US3] Alterar `mct/Application/Carteiras/ObterMinhaCarteira.cs` e `mct/Endpoints/CarteirasEndpoints.cs` (`dividaEmAberto`) e o extrato (tipos novos); atualizar `it/Contratos/openapi-contas.main.json` só com acréscimos
+- [X] T093 [US3] Rodar backend e bandeira; commitar ("feat(cartoes): estorno iniciado pela bandeira e dívida do cobrador (spec 027)")
 
 **Checkpoint**: todas as regras disponíveis pela API.
 

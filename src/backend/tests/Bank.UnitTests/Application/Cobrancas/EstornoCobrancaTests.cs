@@ -249,6 +249,8 @@ public sealed class EstornoCobrancaTests : IDisposable
         var efeito = Assert.Single(_banco.EstornosCobranca);
         Assert.Equal((FormaEstornoCobranca.DebitoCarteira, 200m, true), (efeito.Forma, efeito.Valor, efeito.Concluido));
         Assert.Equal((0m, 120m), (pj.Carteira.Saldo, Assert.Single(_banco.Dividas).ValorRestante));
+        var debitado = _banco.Lancamentos.Where(l => l.Tipo == TipoLancamento.EstornoCompra).Sum(l => l.Valor);
+        Assert.Equal(200m, debitado + _banco.Dividas.Sum(d => d.ValorOriginal)); // SC-007: débito + dívida = valor recebido
     }
 
     [Fact]

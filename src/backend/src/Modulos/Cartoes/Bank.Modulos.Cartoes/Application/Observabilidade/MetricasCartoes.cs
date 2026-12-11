@@ -18,6 +18,7 @@ internal sealed class MetricasCartoes
     private readonly Counter<long> _comprasParceladas;
     private readonly Histogram<double> _duracaoBandeira;
     private readonly Counter<long> _estornos;
+    private readonly Counter<long> _estornosDesconhecidos;
 
     public MetricasCartoes(IMeterFactory meterFactory)
     {
@@ -33,6 +34,8 @@ internal sealed class MetricasCartoes
             "bank.cartoes.bandeira.duracao", "s", "Duração das chamadas à bandeira externa, por operação e resultado (specs/025-bandeira-externa, R12).");
         _estornos = meter.CreateCounter<long>(
             "bank.cartoes.estornos", "{estorno}", "Estornos de compra, por origem e resultado (specs/027-pagamento-parcial-estorno, R10).");
+        _estornosDesconhecidos = meter.CreateCounter<long>(
+            "bank.cartoes.estornos_desconhecidos", "{aviso}", "Avisos de estorno de autorização sem compra no Bank (specs/027-pagamento-parcial-estorno, R10, FR-021).");
     }
 
     public void RegistrarEmitido(string codigoBandeira) => _emitidos.Add(1, Tag("bandeira", codigoBandeira));
@@ -64,6 +67,8 @@ internal sealed class MetricasCartoes
     /// <param name="origem"><c>cobrador</c> ou <c>bandeira</c>.</param>
     /// <param name="resultado"><c>solicitado</c>, <c>aprovado</c>, <c>aprovado-tardio</c>, <c>recusado</c> ou <c>expirado</c>.</param>
     public void RegistrarEstorno(string origem, string resultado) => _estornos.Add(1, Tag("origem", origem), Tag("resultado", resultado));
+
+    public void RegistrarEstornoDesconhecido() => _estornosDesconhecidos.Add(1);
 
     private static KeyValuePair<string, object?> Tag(string nome, object valor) => new(nome, valor);
 }

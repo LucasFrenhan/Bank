@@ -60,6 +60,7 @@ internal sealed partial class ReceberAvisoEstorno(
             if (estornavel is null)
             {
                 LogCompraDesconhecida(logger, aviso.AvisoId.Valor, aviso.AutorizacaoBandeiraId.Valor);
+                metricas.RegistrarEstornoDesconhecido();
                 resultado = ResultadoAvisoEstorno.CompraDesconhecida;
             }
             else

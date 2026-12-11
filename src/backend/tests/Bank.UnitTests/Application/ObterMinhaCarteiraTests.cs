@@ -27,6 +27,20 @@ public class ObterMinhaCarteiraTests
         Assert.Equal("10.00", resultado.Valor.Saldo.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
+    [Theory]
+    [InlineData(0, "0.00")]
+    [InlineData(146, "146.00")]
+    public async Task Executar_DividaEmAberto_VemDeContas_ComEscala2(decimal divida, string esperado)
+    {
+        var carteira = new CarteiraDoUsuario(CarteiraId.De(Guid.CreateVersion7()), UsuarioId, 0m, "BRL", DateTimeOffset.UtcNow,
+            new DadosContaBancaria("001", "One Bank", "0001", "00000001", "6", TipoContaBancaria.ContaCorrente), divida);
+        var casoDeUso = new ObterMinhaCarteira(new ContasFalsas(carteira), new TitularFalso(UsuarioId));
+
+        var resultado = await casoDeUso.ExecutarAsync(UsuarioId, CancellationToken.None);
+
+        Assert.Equal(esperado, resultado.Valor.DividaEmAberto.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
     [Fact]
     public async Task Executar_UsuarioInexistente_CarteiraNaoEncontrada()
     {

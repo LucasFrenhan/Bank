@@ -22,7 +22,8 @@ internal sealed class ConsultasContas(ContasDbContext contexto) : IConsultasCont
              c.Saldo,
              c.Moeda,
              c.AtualizadoEm,
-             new DadosContaBancaria(c.CodigoBanco, b.Nome, c.Agencia, c.NumeroConta, c.DigitoConta, c.TipoContaBancaria)))
+             new DadosContaBancaria(c.CodigoBanco, b.Nome, c.Agencia, c.NumeroConta, c.DigitoConta, c.TipoContaBancaria),
+             contexto.Dividas.Where(d => d.CarteiraId == c.Id && d.QuitadaEm == null).Sum(d => (decimal?)d.ValorRestante) ?? 0m))
         .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyDictionary<CarteiraId, UsuarioId>> ObterUsuariosDasCarteirasAsync(

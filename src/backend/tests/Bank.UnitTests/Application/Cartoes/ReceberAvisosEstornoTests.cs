@@ -151,6 +151,21 @@ public sealed class ReceberAvisosEstornoTests : IDisposable
         Assert.Equal(OrigemEstorno.Bandeira, Assert.Single(_reacao.Decisoes).Origem);
     }
 
+    [Fact]
+    public async Task OutraAprovacao_CompraJaEstornada_Ignorada_SemNovoEstorno()
+    {
+        var (_, autorizacao) = await CenarioEstorno.CompraPagaAsync(_banco);
+        await ProcessarAsync(Aviso(AvisoEstornoDaBandeira.Aprovado, autorizacao));
+        var lancamentos = _banco.LancamentosFatura.Count;
+
+        Assert.Equal(DesfechoAvisoEstorno.Processado, await ProcessarAsync(Aviso(AvisoEstornoDaBandeira.Aprovado, autorizacao)));
+
+        Assert.Single(_banco.Estornos);
+        Assert.Equal(ResultadoAvisoEstorno.Ignorado, _banco.AvisosEstorno[^1].Resultado);
+        Assert.Equal(lancamentos, _banco.LancamentosFatura.Count);
+        Assert.Single(_reacao.Decisoes);
+    }
+
     [Theory]
     [InlineData("cartao-cancelado", "cartao-cancelado")]
     [InlineData(null, ReceberAvisoEstorno.MotivoPadrao)]
@@ -271,6 +286,7 @@ public sealed class ReceberAvisosEstornoTests : IDisposable
 
         Assert.Equal(ResultadoAvisoEstorno.CompraDesconhecida, Assert.Single(_banco.AvisosEstorno).Resultado);
         Assert.Empty(_chamadas);
+        Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.cartoes.estornos_desconhecidos");
     }
 
     [Fact]
