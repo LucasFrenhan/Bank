@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { criarContaPelaApi, encerrarSessaoDoNavegador, entrar, semRolagemHorizontal, semViolacoesA11y } from './apoio';
-import { comprar, criarPfComCartao, criarPj, emitirCobranca } from './apoioCartao';
+import { comprar, criarPfComCartao, criarPj, emitirCobranca, prepararFatura } from './apoioCartao';
 
 // US5 — larguras de 320 a 1920 px sem rolagem horizontal e alvos ≥ 44 px (SC-002, SC-006).
 const LARGURAS = [320, 390, 768, 1440, 1920];
@@ -169,6 +169,38 @@ test.describe('Responsividade e acessibilidade — parcelamento', () => {
     await page.getByRole('region', { name: 'Fatura atual' }).getByRole('link').click();
     await expect(page.getByRole('button', { name: 'Adiantar pagamento' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Lançamentos' })).toContainText('Parcela 1 de 14');
+    await todasAsLarguras(page);
+  });
+});
+
+// Spec 027 US4 — pagamento parcial com simulação, fatura com saldo anterior e estorno da cobrança, de 320 a 1920 px (FR-025, SC-006).
+test.describe('Responsividade e acessibilidade — pagamento parcial e estorno', () => {
+  test.skip(({ isMobile }) => isMobile, 'executado só no projeto desktop');
+  test.setTimeout(120_000);
+
+  test('confirmação com simulação, fatura paga parcialmente e seção de estorno', async ({ page }) => {
+    const pj = await criarPj(page, 'Cafeteria '.repeat(15).trim().slice(0, 150));
+    const cartao = await criarPfComCartao(page);
+    const { codigo } = await comprar(page, cartao, pj, 10, 'Curso');
+    const competencia = prepararFatura(cartao.pf.email, 'Disponivel');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await entrar(page, cartao.pf);
+
+    await page.goto(`/cartao/faturas/${competencia}`);
+    await page.getByRole('button', { name: 'Pagar fatura' }).click();
+    const confirmacao = page.getByRole('region', { name: 'Confira antes de pagar' });
+    await confirmacao.getByLabel('Quanto você quer pagar').fill('3');
+    await expect(confirmacao).toContainText(/Restante\s*R\$\s7,00/);
+    await todasAsLarguras(page);
+
+    await confirmacao.getByRole('button', { name: /^Pagar R\$\s3,00$/ }).click();
+    await expect(page.getByRole('region', { name: 'Resumo' })).toContainText('Parcial');
+    await todasAsLarguras(page);
+
+    await encerrarSessaoDoNavegador(page);
+    await entrar(page, pj);
+    await page.goto(`/c/${codigo}`);
+    await expect(page.getByRole('region', { name: 'Estorno' })).toBeVisible();
     await todasAsLarguras(page);
   });
 });

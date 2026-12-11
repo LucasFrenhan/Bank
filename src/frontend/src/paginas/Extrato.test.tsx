@@ -79,6 +79,23 @@ describe('Extrato — desktop (US4)', () => {
     }
   });
 
+  it('estorno, devolução e quitação de dívida têm rótulo próprio (specs/027-pagamento-parcial-estorno)', async () => {
+    servidor.use(
+      extratoDe([
+        itemExtrato(1, { tipo: 'EstornoCompra', direcao: 'Saida', transferenciaId: null, contraparte: null, descricao: 'Estorno: Café' }),
+        itemExtrato(2, { tipo: 'DevolucaoEstorno', transferenciaId: null, contraparte: null, descricao: 'Devolução: Café' }),
+        itemExtrato(3, { tipo: 'QuitacaoDivida', direcao: 'Saida', transferenciaId: null, contraparte: null, descricao: 'Quitação: Café' }),
+      ]),
+    );
+    renderizarApp('/extrato', { sessao: 'PessoaJuridica' });
+
+    const linhas = within(await screen.findByRole('table', { name: 'Lançamentos' })).getAllByRole('row').slice(1);
+    expect(linhas[0]).toHaveTextContent('Estorno de venda');
+    expect(linhas[1]).toHaveTextContent('Devolução de estorno');
+    expect(linhas[2]).toHaveTextContent('Quitação de dívida');
+    for (const linha of linhas) expect(within(linha).queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('todo lançamento de transferência leva ao comprovante; o saldo inicial não (spec 007 FR-014, spec 008)', async () => {
     const [item1, item3] = [itemExtrato(1), itemExtrato(3)];
     servidor.use(extratoDe([item1, item3, ITEM_ABERTURA]));

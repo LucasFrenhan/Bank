@@ -252,18 +252,18 @@ seguinte, pedir um estorno e acompanhar cada estado, e ver o aviso de dívida (q
 
 ### Testes da US4
 
-- [ ] T094 [P] [US4] Acrescentar em `fe/src/paginas/faturas/Faturas.test.tsx`: campo de valor preenchido com o total, mínimo exibido, simulação ao digitar (restante, juros e competência de destino vindos da API, sem cálculo local), erro 400 no campo `valor`; fatura com `pagamentoParcial` marcada; lançamentos `SaldoAnterior`, `JurosSaldoAnterior` (com a taxa), `Estorno` e créditos com valor negativo; situação `Encerrada`; estado do estorno no lançamento da compra
-- [ ] T095 [P] [US4] Acrescentar em `fe/src/paginas/cobrancas/DetalheCobranca.test.tsx`: botão "Pedir estorno" só com `estornoDisponivel.disponivel`, desabilitado com o motivo; confirmação mostrando `valorADebitar` (ou, quando 0, que o recebível fica suspenso); estados aguardando, aprovado, recusado (com motivo) e expirado; erro `saldo-insuficiente`
-- [ ] T096 [P] [US4] Acrescentar em `fe/src/paginas/recebiveis/Recebiveis.test.tsx` (`suspenso`, `Cancelado`), `fe/src/paginas/Extrato.test.tsx` (tipos novos) e `fe/src/paginas/Inicio.test.tsx` (aviso de `dividaEmAberto`)
-- [ ] T097 [P] [US4] Criar `fe/e2e/pagamentoParcial.spec.ts` e `fe/e2e/estorno.spec.ts` (com apoio de `fe/e2e/apoioCartao.ts` e a aprovação pelo operador da bandeira); acrescentar as telas em `fe/e2e/responsividade.spec.ts` nas larguras de desktop e celular
+- [X] T094 [P] [US4] Acrescentar em `fe/src/paginas/faturas/Faturas.test.tsx`: campo de valor preenchido com o total, mínimo exibido, simulação ao digitar (restante, juros e competência de destino vindos da API, sem cálculo local), erro 400 no campo `valor`; fatura com `pagamentoParcial` marcada; lançamentos `SaldoAnterior`, `JurosSaldoAnterior` (com a taxa), `Estorno` e créditos com valor negativo; situação `Encerrada`; estado do estorno no lançamento da compra
+- [X] T095 [P] [US4] Acrescentar em `fe/src/paginas/cobrancas/DetalheCobranca.test.tsx`: botão "Pedir estorno" só com `estornoDisponivel.disponivel`, desabilitado com o motivo; confirmação mostrando `valorADebitar` (ou, quando 0, que o recebível fica suspenso); estados aguardando, aprovado, recusado (com motivo) e expirado; erro `saldo-insuficiente`
+- [X] T096 [P] [US4] Acrescentar em `fe/src/paginas/recebiveis/Recebiveis.test.tsx` (`suspenso`, `Cancelado`), `fe/src/paginas/Extrato.test.tsx` (tipos novos) e `fe/src/paginas/Inicio.test.tsx` (aviso de `dividaEmAberto`)
+- [X] T097 [P] [US4] Criar `fe/e2e/pagamentoParcial.spec.ts` e `fe/e2e/estorno.spec.ts` (com apoio de `fe/e2e/apoioCartao.ts` e a aprovação pelo operador da bandeira); acrescentar as telas em `fe/e2e/responsividade.spec.ts` nas larguras de desktop e celular
 
 ### Implementação da US4
 
-- [ ] T098 [US4] Acrescentar em `fe/src/paginas/comum.ts` os tipos da API: `pagamentoMinimo`, `pagamentoParcial`, `creditoDisponivel`, `Encerrada`, tipos de lançamento, `taxaPercentual`, `estorno`, `estornoDisponivel` (com `valorADebitar`), simulação, `suspenso`, `dividaEmAberto`
-- [ ] T099 [US4] Alterar `fe/src/paginas/faturas/PagarFatura.tsx` (campo de valor, mínimo, simulação, envio de `{ valor }`) e `fe/src/paginas/faturas/Fatura.tsx`/`Faturas.tsx` (lançamentos novos, parcial, encerrada, estado do estorno); estilos em `Faturas.module.css`
-- [ ] T100 [US4] Alterar `fe/src/paginas/cobrancas/DetalheCobranca.tsx` e `Cobranca.tsx` (pedido com `Idempotency-Key`, confirmação, estados) e `fe/src/paginas/recebiveis/Recebiveis.tsx`
-- [ ] T101 [US4] Alterar `fe/src/paginas/Inicio.tsx`/`useCarteira.ts` (aviso de dívida) e `fe/src/paginas/lancamentos.ts` (rótulos `EstornoCompra`, `DevolucaoEstorno`, `QuitacaoDivida`)
-- [ ] T102 [US4] Rodar `npm test`, `npm run lint` e `npm run e2e` em `fe/`; commitar ("feat(frontend): pagamento parcial e estorno (spec 027)")
+- [X] T098 [US4] Acrescentar em `fe/src/paginas/comum.ts` os tipos da API: `pagamentoMinimo`, `pagamentoParcial`, `creditoDisponivel`, `Encerrada`, tipos de lançamento, `taxaPercentual`, `estorno`, `estornoDisponivel` (com `valorADebitar`), simulação, `suspenso`, `dividaEmAberto`
+- [X] T099 [US4] Alterar `fe/src/paginas/faturas/PagarFatura.tsx` (campo de valor, mínimo, simulação, envio de `{ valor }`) e `fe/src/paginas/faturas/Fatura.tsx`/`Faturas.tsx` (lançamentos novos, parcial, encerrada, estado do estorno); estilos em `Faturas.module.css`
+- [X] T100 [US4] Alterar `fe/src/paginas/cobrancas/DetalheCobranca.tsx` e `Cobranca.tsx` (pedido com `Idempotency-Key`, confirmação, estados) e `fe/src/paginas/recebiveis/Recebiveis.tsx`
+- [X] T101 [US4] Alterar `fe/src/paginas/Inicio.tsx`/`useCarteira.ts` (aviso de dívida) e `fe/src/paginas/lancamentos.ts` (rótulos `EstornoCompra`, `DevolucaoEstorno`, `QuitacaoDivida`)
+- [X] T102 [US4] Rodar `npm test`, `npm run lint` e `npm run e2e` em `fe/`; commitar ("feat(frontend): pagamento parcial e estorno (spec 027)")
 
 **Checkpoint**: todas as histórias completas.
 

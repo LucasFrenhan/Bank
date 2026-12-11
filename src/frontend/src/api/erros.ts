@@ -183,6 +183,22 @@ const RECUSAS: Record<string, { mensagem: string; detalhe: string; variante: Var
     variante: 'atencao',
     proximaAcao: { rotulo: 'Ver faturas', para: '/cartao/faturas' },
   },
+  // Estorno pelo cobrador (specs/027-pagamento-parcial-estorno, contracts/bank-api.md).
+  'cobranca-nao-estornavel': {
+    mensagem: 'Esta cobrança não pode ser estornada',
+    detalhe: 'Só cobranças pagas com cartão podem ser estornadas.',
+    variante: 'neutro',
+  },
+  'estorno-ja-existente': {
+    mensagem: 'Já existe um estorno para esta cobrança',
+    detalhe: MENSAGENS.situacaoAtualizada,
+    variante: 'neutro',
+  },
+  'prazo-estorno-encerrado': {
+    mensagem: 'Prazo de estorno encerrado',
+    detalhe: 'O estorno pode ser pedido até 30 dias depois da compra.',
+    variante: 'neutro',
+  },
   'recebivel-nao-encontrado': {
     mensagem: 'Recebível não encontrado',
     detalhe: 'Veja a lista atualizada.',
@@ -264,6 +280,15 @@ export function traduzirErro(status: number | null, corpo: unknown, contexto?: C
       detalhe: 'Os dados não batem com o envio anterior.',
       variante: 'atencao',
       proximaAcao: { rotulo: 'Conferir' },
+    };
+  }
+
+  if (tipo === 'saldo-insuficiente' && contexto === 'cobranca') {
+    return {
+      ...base,
+      mensagem: MENSAGENS.saldoInsuficiente,
+      detalhe: 'O valor já recebido desta venda volta ao cliente, e o saldo da carteira não cobre o débito.',
+      variante: 'atencao',
     };
   }
 

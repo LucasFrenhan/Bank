@@ -59,6 +59,7 @@ export function carteira(tipoConta: TipoConta = 'PessoaFisica') {
     moeda: 'BRL',
     atualizadoEm: '2026-11-17T17:32:00Z',
     contaBancaria: contaBancaria(),
+    dividaEmAberto: 0,
   };
 }
 
@@ -187,6 +188,8 @@ export function cobranca(extra: object = {}) {
     canceladaEm: null,
     pagamento: null,
     ultimaRecusa: null,
+    estorno: null,
+    estornoDisponivel: null,
     ...extra,
   };
 }
@@ -230,13 +233,27 @@ export function fatura(extra: object = {}) {
     periodo: 'atual',
     adiantada: false,
     adiantamento: { disponivel: false, motivo: 'sem-valor' },
+    pagamentoMinimo: null,
+    pagamentoParcial: false,
+    creditoDisponivel: 0,
     ...extra,
   };
 }
 
 /** Lançamento à vista; o parcelado passa `parcela` e `restante` (specs/026-parcelamento-compras). */
 export function lancamento(extra: object = {}) {
-  return { estabelecimento: 'Cafeteria Grão Especial LTDA', descricao: 'Kit 3 Pacotes', valor: 299.9, dataCompra: '2026-11-24', parcela: null, restante: null, ...extra };
+  return {
+    estabelecimento: 'Cafeteria Grão Especial LTDA',
+    descricao: 'Kit 3 Pacotes',
+    valor: 299.9,
+    dataCompra: '2026-11-24',
+    parcela: null,
+    restante: null,
+    tipo: 'Compra',
+    taxaPercentual: null,
+    estorno: null,
+    ...extra,
+  };
 }
 
 /**
@@ -286,6 +303,7 @@ export function recebivel(extra: object = {}) {
     dataPrevista: '2099-01-07',
     recebidoEm: null,
     criadoEm: '2026-11-24T16:35:00Z',
+    suspenso: false,
     ...extra,
   };
 }

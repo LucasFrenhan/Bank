@@ -353,6 +353,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/faturas/{competencia}/simulacao-pagamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Simula o pagamento de parte da fatura disponível ou vencida: restante, juros e competência de destino.
+         * @description valor vai do pagamento mínimo ao valor a pagar, com até 2 casas. Com o total, restante e juros são 0 e competenciaDestino é nula. sequencia é opcional (padrão 1).
+         */
+        get: operations["SimularPagamentoFatura"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/faturas/{competencia}/pagar": {
         parameters: {
             query?: never;
@@ -363,8 +383,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Paga o total da fatura com o saldo da carteira, com idempotência.
-         * @description Fatura vencida inclui juros por dia de atraso. O limite usado pelas compras volta a ficar disponível. Antes do fechamento, paga o total lançado até o momento, sem juros (adiantamento), se não houver fatura vencida no cartão. sequencia é opcional (padrão 1).
+         * Paga a fatura com o saldo da carteira, do mínimo ao total, com idempotência.
+         * @description Sem corpo, ou sem valor, paga o total. Com valor, paga do mínimo (30% do valor a pagar) ao total; o restante vai, com juros do mês, para a fatura seguinte, e só o principal volta ao limite. Fatura vencida inclui juros por dia de atraso. Antes do fechamento, paga o total lançado até o momento, sem juros (adiantamento), se não houver fatura vencida no cartão. sequencia é opcional (padrão 1).
          */
         post: operations["PagarFatura"];
         delete?: never;
@@ -458,6 +478,26 @@ export interface paths {
         put?: never;
         /** Cancela uma cobrança pendente do próprio lojista. */
         post: operations["CancelarCobranca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{cobrancaId}/estorno": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pede o estorno de uma cobrança paga com cartão, até 30 dias depois da compra (specs/027-pagamento-parcial-estorno).
+         * @description A bandeira decide depois: a resposta 202 traz a cobrança com o estorno AguardandoBandeira. Com o recebível pendente, ele é suspenso; se o cobrador já recebeu, o valor recebido é debitado da carteira (422 saldo-insuficiente sem saldo). 409 cobranca-nao-estornavel ou estorno-ja-existente; 422 prazo-estorno-encerrado.
+         */
+        post: operations["SolicitarEstornoCobranca"];
         delete?: never;
         options?: never;
         head?: never;
@@ -585,6 +625,8 @@ export interface components {
             canceladaEm: null | string;
             pagamento: null | components["schemas"]["PagamentoDaCobrancaResposta"];
             ultimaRecusa: null | components["schemas"]["UltimaRecusaResposta"];
+            estorno?: null | components["schemas"]["EstornoCobrancaResposta"];
+            estornoDisponivel?: null | components["schemas"]["EstornoDisponivelResposta"];
         };
         ComprovanteResposta: {
             /** Format: uuid */
@@ -631,6 +673,26 @@ export interface components {
             valor: null | number | string;
             descricao: null | string;
         };
+        EstornoCobrancaResposta: {
+            estado: string;
+            origem: string;
+            motivo: null | string;
+            /** Format: date-time */
+            solicitadoEm: string;
+            /** Format: date-time */
+            decididoEm: null | string;
+            /** Format: double */
+            valorDebitado: null | number | string;
+        };
+        EstornoDisponivelResposta: {
+            disponivel: boolean;
+            motivo: null | string;
+            /** Format: double */
+            valorADebitar: null | number | string;
+        };
+        EstornoLancamentoResposta: {
+            estado: string;
+        };
         ExtratoResposta: {
             itens: components["schemas"]["ItemExtratoResposta"][];
             /** Format: int32 */
@@ -667,6 +729,11 @@ export interface components {
             periodo: string;
             adiantada: boolean;
             adiantamento: components["schemas"]["AdiantamentoResposta"];
+            /** Format: double */
+            pagamentoMinimo: null | number | string;
+            pagamentoParcial: boolean;
+            /** Format: double */
+            creditoDisponivel: number | string;
         };
         FaturaResposta: {
             competencia: string;
@@ -694,6 +761,11 @@ export interface components {
             periodo: string;
             adiantada: boolean;
             adiantamento: components["schemas"]["AdiantamentoResposta"];
+            /** Format: double */
+            pagamentoMinimo: null | number | string;
+            pagamentoParcial: boolean;
+            /** Format: double */
+            creditoDisponivel: number | string;
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -729,6 +801,10 @@ export interface components {
             dataCompra: string;
             parcela: null | components["schemas"]["ParcelaResposta"];
             restante: null | components["schemas"]["RestanteResposta"];
+            tipo: string;
+            /** Format: double */
+            taxaPercentual: null | number | string;
+            estorno: null | components["schemas"]["EstornoLancamentoResposta"];
         };
         LimitesCartaoResposta: {
             /** Format: double */
@@ -784,6 +860,8 @@ export interface components {
             /** Format: date-time */
             atualizadoEm: string;
             contaBancaria: components["schemas"]["ContaBancariaResposta"];
+            /** Format: double */
+            dividaEmAberto: number | string;
         };
         OpcaoParcelamentoResposta: {
             /** Format: int32 */
@@ -841,6 +919,10 @@ export interface components {
             cvv: null | string;
             /** Format: int32 */
             parcelas?: null | number | string;
+        };
+        PagarFaturaRequisicao: {
+            /** Format: double */
+            valor: null | number | string;
         };
         PaginaCobrancasResposta: {
             itens: components["schemas"]["CobrancaResposta"][];
@@ -909,6 +991,7 @@ export interface components {
             recebidoEm: null | string;
             /** Format: date-time */
             criadoEm: string;
+            suspenso: boolean;
         };
         RegistrarRequisicao: {
             nomeCompleto: null | string;
@@ -924,6 +1007,19 @@ export interface components {
             parcelas: number | string;
             /** Format: int32 */
             parcelasAdiantadas: number | string;
+        };
+        SimulacaoPagamentoResposta: {
+            /** Format: double */
+            valor: number | string;
+            /** Format: double */
+            valorAPagar: number | string;
+            /** Format: double */
+            restante: number | string;
+            /** Format: double */
+            taxaJurosPercentual: number | string;
+            /** Format: double */
+            juros: number | string;
+            competenciaDestino: null | string;
         };
         SolicitarCartaoRequisicao: {
             bandeira: null | string;
@@ -1902,6 +1998,76 @@ export interface operations {
             };
         };
     };
+    SimularPagamentoFatura: {
+        parameters: {
+            query?: {
+                valor?: string;
+                sequencia?: string;
+            };
+            header?: never;
+            path: {
+                competencia: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulacaoPagamentoResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     PagarFatura: {
         parameters: {
             query?: {
@@ -1916,7 +2082,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["PagarFaturaRequisicao"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -2250,6 +2420,85 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SolicitarEstornoCobranca: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID gerado pelo cliente; reenvios com a mesma chave devolvem o estorno original. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                cobrancaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CobrancaResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

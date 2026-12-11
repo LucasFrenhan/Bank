@@ -18,8 +18,9 @@ import { PagarFatura } from './PagarFatura';
 
 /**
  * Fatura de um mês e o seu pagamento (specs/015-frontend-cartao-credito, US4 e US5; FR-019 e FR-020), com as parcelas, o
- * quanto falta e o adiantamento (specs/026-parcelamento-compras, US5). `?sequencia=` escolhe a fatura seguinte de uma
- * competência com fatura adiantada.
+ * quanto falta e o adiantamento (specs/026-parcelamento-compras, US5), o pagamento parcial, os lançamentos de saldo
+ * anterior, juros, estorno e crédito e o estado do estorno de cada compra (specs/027-pagamento-parcial-estorno, US4).
+ * `?sequencia=` escolhe a fatura seguinte de uma competência com fatura adiantada.
  */
 export function Fatura() {
   useTitulo('Fatura');
@@ -94,6 +95,7 @@ function Detalhe({
   const adiantavel = fatura.situacao === 'Aberta' && saldoEmCentavos(fatura.total) > 0;
   const pagavel = liberada || (adiantavel && fatura.adiantamento.disponivel);
   const juros = saldoEmCentavos(fatura.juros);
+  const credito = saldoEmCentavos(fatura.creditoDisponivel);
   const sequencia = Number(fatura.sequencia);
 
   // Depois de pagar ou de a situação mudar, o foco vai para o título: o botão que o tinha saiu da tela.
@@ -135,6 +137,9 @@ function Detalhe({
             <Linha rotulo="Fechamento" valor={formatarDia(fatura.fechamento)} />
             <Linha rotulo="Vencimento" valor={formatarDia(fatura.vencimento)} />
             {fatura.pagaEm ? <Linha rotulo={fatura.adiantada ? 'Adiantada em' : 'Paga em'} valor={formatarDataHora(fatura.pagaEm)} /> : null}
+            {fatura.pagamentoParcial ? <Linha rotulo="Pagamento" valor="Parcial: o restante foi para a fatura seguinte" /> : null}
+            {credito > 0 ? <Linha rotulo="Crédito de estorno" valor={`${formatarCentavos(credito)} para abater as próximas compras`} /> : null}
+            {fatura.situacao === 'Encerrada' ? <Linha rotulo="Pagamento" valor="Nada a pagar: os créditos cobriram a fatura" /> : null}
             {fatura.situacao === 'Fechada' ? <Linha rotulo="Pagamento" valor="Liberado após o processamento" /> : null}
           </dl>
           {pagavel && aberta ? (
@@ -179,18 +184,31 @@ function Detalhe({
             <p className={estilos.apoio}>Nenhum lançamento ainda.</p>
           ) : (
             <ul>
-              {fatura.lancamentos.map((l, i) => (
-                <li key={i}>
-                  <span className={estilos.textoLancamento}>
-                    <span className={estilos.forte}>{l.estabelecimento}</span>
-                    <span className={estilos.legenda}>
-                      {l.descricao} · {formatarDiaCurto(l.dataCompra)}
+              {fatura.lancamentos.map((l, i) => {
+                const valor = saldoEmCentavos(l.valor);
+                const tipo = TIPOS_LANCAMENTO[l.tipo];
+                return (
+                  <li key={i}>
+                    <span className={estilos.textoLancamento}>
+                      <span className={estilos.forte}>{l.estabelecimento}</span>
+                      <span className={estilos.legenda}>
+                        {tipo ? `${tipo} · ` : ''}
+                        {l.descricao} · {formatarDiaCurto(l.dataCompra)}
+                      </span>
+                      {l.parcela ? <span className={estilos.legenda}>{textoParcela(l)}</span> : null}
+                      {l.tipo === 'JurosSaldoAnterior' && l.taxaPercentual !== null ? (
+                        <span className={estilos.legenda}>Taxa de {String(l.taxaPercentual).replace('.', ',')}% ao mês</span>
+                      ) : null}
+                      {l.estorno ? (
+                        <span className={estilos.estornoLancamento}>
+                          Estorno: <SeloSituacao situacao={l.estorno.estado} />
+                        </span>
+                      ) : null}
                     </span>
-                    {l.parcela ? <span className={estilos.legenda}>{textoParcela(l)}</span> : null}
-                  </span>
-                  <span className={estilos.valor}>{formatarCentavos(saldoEmCentavos(l.valor))}</span>
-                </li>
-              ))}
+                    <span className={[estilos.valor, valor < 0 ? estilos.credito : ''].join(' ')}>{formatarCentavos(valor)}</span>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Cartao>
@@ -198,6 +216,15 @@ function Detalhe({
     </>
   );
 }
+
+/** Legenda dos lançamentos que não são compra (specs/027-pagamento-parcial-estorno, contracts/bank-api.md). */
+const TIPOS_LANCAMENTO: Record<string, string> = {
+  SaldoAnterior: 'Saldo anterior',
+  JurosSaldoAnterior: 'Juros do saldo anterior',
+  Estorno: 'Estorno',
+  CreditoEstorno: 'Crédito de estorno',
+  CreditoTransferido: 'Crédito levado à fatura seguinte',
+};
 
 /** Motivo do botão desabilitado (FR-016a). */
 function motivoSemAdiantamento(motivo: string | null): string {

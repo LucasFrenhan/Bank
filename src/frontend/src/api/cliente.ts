@@ -42,6 +42,10 @@ export type PaginaFaturas = Esquemas['PaginaFaturasResposta'];
 export type OpcoesParcelamento = Esquemas['OpcoesParcelamentoResposta'];
 export type OpcaoParcelamento = Esquemas['OpcaoParcelamentoResposta'];
 export type LancamentoFatura = Esquemas['LancamentoFaturaResposta'];
+// Pagamento parcial e estorno (specs/027-pagamento-parcial-estorno).
+export type SimulacaoPagamento = Esquemas['SimulacaoPagamentoResposta'];
+export type EstornoCobranca = Esquemas['EstornoCobrancaResposta'];
+export type EstornoDisponivel = Esquemas['EstornoDisponivelResposta'];
 export type Recebivel = Esquemas['RecebivelResposta'];
 export type PaginaRecebiveis = Esquemas['PaginaRecebiveisResposta'];
 
@@ -309,6 +313,13 @@ export const api = {
       contexto: 'cobranca',
     }),
 
+  /** Pedido de estorno pelo cobrador (specs/027-pagamento-parcial-estorno, US2): 202 com a cobrança e o estorno aguardando. */
+  pedirEstorno: (cobrancaId: string, chave: string) =>
+    chamar<Cobranca>(
+      () => cliente.POST('/api/v1/cobrancas/{cobrancaId}/estorno', { params: { path: { cobrancaId }, header: { 'Idempotency-Key': chave } } }),
+      { contexto: 'cobranca', esperados: ['saldo-insuficiente', 'estorno-ja-existente', 'prazo-estorno-encerrado', 'cobranca-nao-estornavel'] },
+    ),
+
   /** Opções de 1 a 24 parcelas para o valor, as mesmas que o pagamento usa (specs/026-parcelamento-compras, FR-007). */
   consultarOpcoesParcelamento: (valor: number) =>
     chamar<OpcoesParcelamento>(
@@ -348,14 +359,29 @@ export const api = {
       { contexto: 'fatura' },
     ),
 
-  /** Também o adiantamento, antes do fechamento (specs/026-parcelamento-compras, FR-016). */
-  pagarFatura: (competencia: string, chave: string, sequencia = 1) =>
+  /**
+   * Também o adiantamento, antes do fechamento (specs/026-parcelamento-compras, FR-016). Com `valor`, paga parte da fatura,
+   * do mínimo ao total (specs/027-pagamento-parcial-estorno, US1); sem, o total.
+   */
+  pagarFatura: (competencia: string, chave: string, sequencia = 1, valor?: number) =>
     chamar<FaturaDetalhada>(
       () =>
         cliente.POST('/api/v1/faturas/{competencia}/pagar', {
           params: { path: { competencia }, header: { 'Idempotency-Key': chave }, query: consultaSequencia(sequencia) },
+          ...(valor === undefined ? {} : { body: { valor } }),
         }),
-      { contexto: 'fatura' },
+      { contexto: 'fatura', esperados: ['validacao'] },
+    ),
+
+  /** Restante, juros e competência de destino do pagamento de `valor`, calculados pela API (specs/027, FR-003). */
+  simularPagamentoFatura: (competencia: string, valor: number, sequencia = 1, sinal?: AbortSignal) =>
+    chamar<SimulacaoPagamento>(
+      () =>
+        cliente.GET('/api/v1/faturas/{competencia}/simulacao-pagamento', {
+          params: { path: { competencia }, query: { valor: valor.toFixed(2), ...consultaSequencia(sequencia) } },
+          ...(sinal ? { signal: sinal } : {}),
+        }),
+      { contexto: 'fatura', esperados: ['validacao', 'fatura-nao-disponivel'], ...(sinal ? { sinal } : {}) },
     ),
 
   /* ---------- Recebíveis (PJ) ---------- */

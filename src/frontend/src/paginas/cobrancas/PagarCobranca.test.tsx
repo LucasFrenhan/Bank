@@ -516,3 +516,19 @@ describe('Quem pode pagar', () => {
     expect(await screen.findByText('Cobrança não encontrada')).toBeInTheDocument();
   });
 });
+
+/** O pagador vê o estorno da compra, sem o valor debitado do cobrador (specs/027-pagamento-parcial-estorno, FR-022). */
+describe('Estorno visto pelo pagador', () => {
+  it('cobrança paga com estorno: linha com o estado', async () => {
+    const estado = api();
+    estado.cobranca = cobranca({
+      ...COBRANCA_PAGA,
+      estorno: { estado: 'AguardandoBandeira', origem: 'Cobrador', motivo: null, solicitadoEm: '2026-11-25T10:00:00Z', decididoEm: null, valorDebitado: null },
+    });
+    abrir();
+
+    expect(await screen.findByRole('heading', { name: 'Pagamento aprovado' })).toBeInTheDocument();
+    expect(screen.getByText('Estorno').closest('div')).toHaveTextContent('EstornoAguardando a bandeira');
+    expect(screen.queryByRole('button', { name: 'Pedir estorno' })).not.toBeInTheDocument();
+  });
+});

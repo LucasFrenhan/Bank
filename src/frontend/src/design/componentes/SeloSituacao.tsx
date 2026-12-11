@@ -13,6 +13,14 @@ const SITUACOES: Record<string, { rotulo: string; tom: TomSituacao }> = {
   Vencida: { rotulo: 'Vencida', tom: 'erro' },
   Liquidado: { rotulo: 'Liquidado', tom: 'entrada' },
   Antecipado: { rotulo: 'Antecipado', tom: 'info' },
+  // Pagamento parcial e estorno (specs/027-pagamento-parcial-estorno).
+  Encerrada: { rotulo: 'Encerrada', tom: 'neutro' },
+  Cancelado: { rotulo: 'Cancelado', tom: 'neutro' },
+  Suspenso: { rotulo: 'Suspenso', tom: 'atencao' },
+  AguardandoBandeira: { rotulo: 'Aguardando a bandeira', tom: 'atencao' },
+  Aprovado: { rotulo: 'Estornado', tom: 'info' },
+  Recusado: { rotulo: 'Recusado', tom: 'erro' },
+  Expirado: { rotulo: 'Expirado', tom: 'neutro' },
 };
 
 /** Situação com texto e cor (nunca só a cor). Desconhecida: o próprio texto da API, sem cor. */
