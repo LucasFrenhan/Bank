@@ -30,8 +30,9 @@ public sealed class PagarFaturaTests : IDisposable
 
     private void Dia(int dia) => _banco.Relogio.Agora = new DateTimeOffset(2026, 12, dia, 12, 0, 0, TimeSpan.Zero);
 
-    private Task<Bank.SharedKernel.Resultado<DetalheFatura>> PagarAsync(UsuarioComCarteira pf, string competencia = "2026-12", Guid? chave = null, string? sequencia = null) =>
-        _banco.PagarFatura().ExecutarAsync(new PagarFaturaComando(pf.Id, competencia, (chave ?? Guid.NewGuid()).ToString(), sequencia), Ct);
+    private Task<Bank.SharedKernel.Resultado<DetalheFatura>> PagarAsync(
+        UsuarioComCarteira pf, string competencia = "2026-12", Guid? chave = null, string? sequencia = null, decimal? valor = null) =>
+        _banco.PagarFatura().ExecutarAsync(new PagarFaturaComando(pf.Id, competencia, (chave ?? Guid.NewGuid()).ToString(), sequencia, valor), Ct);
 
     /// <summary>Compra à vista lançada na fatura não paga do ciclo de hoje (24/11/2026: competência 2026-12, aberta).</summary>
     private Fatura ComprarELancar(Cartao cartao, decimal valor)
@@ -64,6 +65,138 @@ public sealed class PagarFaturaTests : IDisposable
         Assert.Equal(5000m, cartao.LimiteDisponivelInformado); // a cópia só muda com a resposta do aviso (spec 025, R8)
         Assert.Equal((TipoLancamento.PagamentoFatura, 1000m), (_banco.Lancamentos.Single().Tipo, _banco.Lancamentos.Single().Valor));
         Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.faturas.pagamentos" && m.Tags["vencida"] == "False" && m.Tags["tipo"] == "total");
+    }
+
+    /// <summary>Pagamento parcial (specs/027-pagamento-parcial-estorno, US1 cenário 2; FR-001 a FR-007; T019, T031).</summary>
+    [Fact]
+    public async Task Parcial_DebitaOValor_LancaSaldoAnteriorEJurosNaSeguinte_ELiberaOPrincipal()
+    {
+        var (pf, _) = ComFaturaDisponivel();
+
+        var detalhe = (await PagarAsync(pf, valor: 300m)).Valor;
+
+        Assert.Equal((SituacaoFatura.Paga, true, (decimal?)300m), (detalhe.Situacao, detalhe.PagamentoParcial, detalhe.ValorPago));
+        Assert.Equal(4700m, pf.Carteira.Saldo);
+        Assert.Equal(300m, LiberadoNaBandeira());
+        var seguinte = _banco.Faturas.Single(f => f.Competencia == new DateOnly(2027, 1, 1));
+        var lancamentos = _banco.LancamentosFatura.Where(l => l.FaturaId == seguinte.Id).OrderBy(l => l.Tipo).ToList();
+        Assert.Equal(
+            [(TipoLancamentoFatura.SaldoAnterior, 700m, 0m, (decimal?)null), (TipoLancamentoFatura.JurosSaldoAnterior, 105m, 105m, (decimal?)15m)],
+            lancamentos.Select(l => (l.Tipo, l.Valor, l.ValorJuros, l.TaxaPercentual)));
+        Assert.Equal((805m, 105m), (seguinte.Total, seguinte.JurosLancados));
+        Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.faturas.pagamentos" && m.Tags["tipo"] == "parcial");
+    }
+
+    [Fact]
+    public async Task Parcial_SemValor_PagaOTotal()
+    {
+        var (pf, _) = ComFaturaDisponivel();
+
+        var detalhe = (await PagarAsync(pf)).Valor;
+
+        Assert.Equal((false, (decimal?)1000m), (detalhe.PagamentoParcial, detalhe.ValorPago));
+        Assert.DoesNotContain(_banco.Faturas, f => f.Competencia == new DateOnly(2027, 1, 1));
+    }
+
+    [Theory]
+    [InlineData("299.99")]
+    [InlineData("1000.01")]
+    [InlineData("300.001")]
+    [InlineData("0")]
+    public async Task Parcial_ValorInvalido_ErroNoCampoValor_SemDebito(string valor)
+    {
+        var (pf, _) = ComFaturaDisponivel();
+
+        var resultado = await PagarAsync(pf, valor: decimal.Parse(valor, System.Globalization.CultureInfo.InvariantCulture));
+
+        Assert.Equal("valor", Assert.Single(resultado.Erros).Campo);
+        Assert.Equal(5000m, pf.Carteira.Saldo);
+        Assert.Empty(_banco.Saida.Eventos);
+        Assert.Null(_banco.Faturas.Single(f => f.Competencia == new DateOnly(2026, 12, 1)).PagaEm);
+    }
+
+    [Fact]
+    public async Task Parcial_MesmaChave_OutroValorDiverge()
+    {
+        var (pf, _) = ComFaturaDisponivel();
+        var chave = Guid.NewGuid();
+        Assert.True((await PagarAsync(pf, chave: chave, valor: 300m)).Sucesso);
+
+        Assert.True((await PagarAsync(pf, chave: chave, valor: 300m)).Sucesso);
+        Assert.Equal(ErrosIdempotencia.Divergente, Assert.Single((await PagarAsync(pf, chave: chave, valor: 400m)).Erros));
+        Assert.Equal(ErrosIdempotencia.Divergente, Assert.Single((await PagarAsync(pf, chave: chave)).Erros));
+        Assert.Equal(4700m, pf.Carteira.Saldo);
+        Assert.Equal(2, _banco.LancamentosFatura.Count(l => l.FaturaOrigemId is not null));
+    }
+
+    /// <summary>US1 cenários 7 e 8: na fatura com saldo anterior, os juros são quitados primeiro.</summary>
+    [Fact]
+    public async Task Parcial_ComJurosLancados_QuitaOsJurosPrimeiro()
+    {
+        var (pf, _) = ComFaturaDisponivel();
+        Assert.True((await PagarAsync(pf, valor: 300m)).Sucesso);
+        LiberarJaneiro();
+
+        var detalhe = (await PagarAsync(pf, "2027-01", valor: 300m)).Valor;
+
+        Assert.Equal(195m, LiberadoNaBandeira()); // 300 − 105 de juros
+        Assert.True(detalhe.PagamentoParcial);
+        var fevereiro = _banco.Faturas.Single(f => f.Competencia == new DateOnly(2027, 2, 1));
+        var saldo = _banco.LancamentosFatura.Single(l => l.FaturaId == fevereiro.Id && l.Tipo == TipoLancamentoFatura.SaldoAnterior);
+        Assert.Equal((505m, 0m, 75.75m), (saldo.Valor, saldo.ValorJuros, fevereiro.JurosLancados));
+    }
+
+    /// <summary>FR-007: com mínimo baixo, o pagamento só cobre juros, libera zero e o evento vai assim mesmo.</summary>
+    [Fact]
+    public async Task Parcial_SoJuros_EventoComZero_JurosNoRestante()
+    {
+        var (pf, _) = ComFaturaDisponivel();
+        Assert.True((await PagarAsync(pf, valor: 300m)).Sucesso);
+        LiberarJaneiro();
+        _banco.Opcoes.PagamentoMinimoPercentual = 10m;
+
+        Assert.True((await PagarAsync(pf, "2027-01", valor: 100m)).Sucesso);
+
+        Assert.Equal(0m, LiberadoNaBandeira());
+        var fevereiro = _banco.Faturas.Single(f => f.Competencia == new DateOnly(2027, 2, 1));
+        var saldo = _banco.LancamentosFatura.Single(l => l.FaturaId == fevereiro.Id && l.Tipo == TipoLancamentoFatura.SaldoAnterior);
+        Assert.Equal((705m, 5m, 110.75m), (saldo.Valor, saldo.ValorJuros, fevereiro.JurosLancados)); // 5 + 705 × 15%
+    }
+
+    private void LiberarJaneiro()
+    {
+        var janeiro = _banco.Faturas.Single(f => f.Competencia == new DateOnly(2027, 1, 1));
+        janeiro.Liberar(new DateOnly(2027, 1, 8), _banco.Relogio.Agora);
+        _banco.Relogio.Agora = new DateTimeOffset(2027, 1, 9, 12, 0, 0, TimeSpan.Zero);
+        _banco.Saida.Eventos.Clear();
+    }
+
+    [Fact]
+    public async Task Parcial_CartaoPendente_AbateSoOPrincipal()
+    {
+        var (pf, cartao, _) = _banco.CriarPfComCartao(ativo: false);
+        _banco.RegistrosIniciais.Add(new RegistroInicialBandeira(cartao.Id, 1500m));
+        var compra = _banco.Comprar(cartao, _banco.CriarPj(), 1000m).Compra;
+        _banco.LancamentosFatura.Add(_banco.Faturas[^1].LancarAVista(compra, _banco.Relogio.Agora));
+        _banco.Faturas[^1].Liberar(new DateOnly(2026, 12, 8), _banco.Relogio.Agora);
+        Dia(9);
+
+        Assert.True((await PagarAsync(pf, valor: 300m)).Sucesso);
+
+        Assert.Equal(1200m, Assert.Single(_banco.RegistrosIniciais).LimiteUtilizado);
+        Assert.Empty(_banco.Saida.Eventos);
+    }
+
+    [Fact]
+    public async Task Adiantamento_ValorDiferenteDoTotal_ErroNoCampoValor()
+    {
+        var (pf, cartao, _) = _banco.CriarPfComCartao(saldo: 5000m);
+        ComprarELancar(cartao, 500m);
+
+        var resultado = await PagarAsync(pf, valor: 200m);
+
+        Assert.Equal("valor", Assert.Single(resultado.Erros).Campo);
+        Assert.True((await PagarAsync(pf, valor: 500m)).Sucesso);
     }
 
     /// <summary>Adiantamento (specs/026-parcelamento-compras, US4 cenário 1; FR-016, FR-017; T057, T065).</summary>

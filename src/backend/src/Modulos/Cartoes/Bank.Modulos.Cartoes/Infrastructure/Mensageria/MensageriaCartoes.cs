@@ -120,7 +120,7 @@ internal sealed class ManipuladorFaturaPaga(AvisosBandeira avisos) : IManipulado
     public LeituraDeEvento Ler(MensagemDeEvento mensagem) =>
         LeitorEventosCartoes.Ler<FaturaPagaLida>(mensagem, FaturaPagaV1.Tipo, FaturaPagaV1.VersaoAtual, l => (l.EventoId, l.Versao), l =>
             LeitorEventosCartoes.Presente(l.CartaoId) && LeitorEventosCartoes.Presente(l.CartaoBandeiraId) && LeitorEventosCartoes.Presente(l.FaturaId)
-                && l.ValorLiberado is > 0
+                && l.ValorLiberado is >= 0 // 0: só quitou juros (specs/027-pagamento-parcial-estorno, FR-007)
                 ? new FaturaPagaNoBank(CartaoId.De(l.CartaoId!.Value), CartaoBandeiraId.De(l.CartaoBandeiraId!.Value), FaturaId.De(l.FaturaId!.Value), l.ValorLiberado.Value)
                 : null);
 

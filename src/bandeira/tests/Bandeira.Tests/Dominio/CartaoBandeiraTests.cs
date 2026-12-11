@@ -83,4 +83,17 @@ public class CartaoBandeiraTests
         cartao.RemoverInadimplencia(fatura);
         Assert.False(cartao.Inadimplente);
     }
+
+    /// <summary>Pagamento que só quitou juros (specs/027-pagamento-parcial-estorno, FR-007; T021).</summary>
+    [Fact]
+    public void PagamentoFatura_ValorZero_Aceito_NegativoNao()
+    {
+        var cartao = Novo(2000.00m, 800.00m);
+        var fatura = FaturaEmissorId.De(Guid.NewGuid());
+
+        var pagamento = new PagamentoFatura(cartao.Id, fatura, 0.00m, Agora);
+
+        Assert.Equal(0.00m, pagamento.ValorLiberado);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new PagamentoFatura(cartao.Id, fatura, -0.01m, Agora));
+    }
 }

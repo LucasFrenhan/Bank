@@ -90,6 +90,7 @@ public static class ModuloCartoes
         servicos.AddScoped<ListarFaturas>();
         servicos.AddScoped<ObterFatura>();
         servicos.AddScoped<PagarFatura>();
+        servicos.AddScoped<SimularPagamento>();
 
         // Contrato público, usado pelo pagamento de cobrança (research R2).
         servicos.AddScoped<IPagamentosCartoes, PagamentosCartoes>();

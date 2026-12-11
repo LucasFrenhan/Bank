@@ -104,7 +104,7 @@ internal sealed class PagamentoFaturaConfiguracao : IEntityTypeConfiguration<Pag
 {
     public void Configure(EntityTypeBuilder<PagamentoFatura> builder)
     {
-        builder.ToTable("pagamentos_fatura", t => t.HasCheckConstraint("ck_pagamentos_fatura_valor", "valor_liberado > 0"));
+        builder.ToTable("pagamentos_fatura", t => t.HasCheckConstraint("ck_pagamentos_fatura_valor", "valor_liberado >= 0"));
         builder.HasKey(p => new { p.CartaoId, p.FaturaId }).HasName("pk_pagamentos_fatura");
         builder.Property(p => p.CartaoId).HasColumnName("cartao_id");
         builder.Property(p => p.FaturaId).HasColumnName("fatura_id");

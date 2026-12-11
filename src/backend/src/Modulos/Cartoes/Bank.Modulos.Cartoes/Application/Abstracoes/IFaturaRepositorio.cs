@@ -2,10 +2,13 @@ using Bank.Modulos.Cartoes.Domain;
 
 namespace Bank.Modulos.Cartoes.Application.Abstracoes;
 
-/// <summary>Fatura não liberada nem paga e as compras legadas (aprovadas antes da spec 026) que faltam lançar nela.</summary>
-/// <summary>Competência e sequência da fatura paga com uma chave de idempotência (specs/026-parcelamento-compras).</summary>
-internal sealed record FaturaPagaPorChave(CompetenciaFatura Competencia, short Sequencia);
+/// <summary>
+/// Competência e sequência da fatura paga com uma chave de idempotência (specs/026-parcelamento-compras), com o valor pago
+/// e se foi parcial (specs/027-pagamento-parcial-estorno, R1).
+/// </summary>
+internal sealed record FaturaPagaPorChave(CompetenciaFatura Competencia, short Sequencia, decimal ValorPago, bool Parcial);
 
+/// <summary>Fatura não liberada nem paga e as compras legadas (aprovadas antes da spec 026) que faltam lançar nela.</summary>
 internal sealed record FaturaAProcessar(Fatura Fatura, IReadOnlyList<CompraCartao> ComprasALancar);
 
 /// <summary>

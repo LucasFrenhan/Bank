@@ -139,3 +139,43 @@ public class ContratoCobrancaPagaTests
             Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), 1m, digitos, DateTimeOffset.UtcNow));
     }
 }
+
+/// <summary>
+/// <c>cartoes.fatura-paga</c> v1 com valor liberado zero (specs/027-pagamento-parcial-estorno, FR-007; T022): o contrato
+/// não muda, e o consumidor do próprio módulo aceita o zero.
+/// </summary>
+public class ContratoFaturaPagaTests
+{
+    private static readonly DateTimeOffset Agora = Application.Cartoes.CartoesDeTeste.Agora;
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("300.00")]
+    public void FaturaPaga_ValorLiberadoZeroOuPositivo_SerializaELe(string valor)
+    {
+        var liberado = decimal.Parse(valor, System.Globalization.CultureInfo.InvariantCulture);
+        var cartao = Application.Cartoes.CartoesDeTeste.Cartao();
+        var fatura = Application.Cartoes.CartoesDeTeste.Fatura(cartao);
+
+        var evento = Bank.Modulos.Cartoes.Application.BandeiraExterna.Eventos.FaturaPagaV1.Criar(cartao, fatura, liberado, Agora);
+        var corpo = JsonDocument.Parse(evento.Payload).RootElement;
+        var leitura = new Bank.Modulos.Cartoes.Infrastructure.Mensageria.ManipuladorFaturaPaga(null!).Ler(
+            new Bank.SharedKernel.Aplicacao.MensagemDeEvento(evento.Tipo, evento.Id.Valor.ToString(), evento.Versao, System.Text.Encoding.UTF8.GetBytes(evento.Payload)));
+
+        Assert.Equal(["eventoId", "cartaoId", "cartaoBandeiraId", "faturaId", "competencia", "valorLiberado", "moeda", "ocorridoEm"], corpo.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(liberado, corpo.GetProperty("valorLiberado").GetDecimal());
+        Assert.True(leitura.Valida, leitura.Erro);
+        Assert.Equal(liberado, ((Bank.Modulos.Cartoes.Application.BandeiraExterna.FaturaPagaNoBank)leitura.Conteudo!).ValorLiberado);
+    }
+
+    [Fact]
+    public void FaturaPaga_ValorNegativo_Invalido()
+    {
+        var corpo = $$"""{"eventoId":"{{Guid.NewGuid()}}","cartaoId":"{{Guid.NewGuid()}}","cartaoBandeiraId":"{{Guid.NewGuid()}}","faturaId":"{{Guid.NewGuid()}}","competencia":"2026-12","valorLiberado":-0.01,"moeda":"BRL","ocorridoEm":"2026-12-11T10:00:00Z"}""";
+
+        var leitura = new Bank.Modulos.Cartoes.Infrastructure.Mensageria.ManipuladorFaturaPaga(null!).Ler(
+            new Bank.SharedKernel.Aplicacao.MensagemDeEvento("cartoes.fatura-paga", Guid.NewGuid().ToString(), 1, System.Text.Encoding.UTF8.GetBytes(corpo)));
+
+        Assert.False(leitura.Valida);
+    }
+}

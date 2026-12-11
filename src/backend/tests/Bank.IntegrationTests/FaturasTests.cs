@@ -26,7 +26,7 @@ public class FaturasTests(CartoesApiFactory factory) : IClassFixture<CartoesApiF
         var fatura = await FaturaAsync(client, cartao, "2027-12");
 
         Assert.Equal(
-            ["competencia", "inicio", "fechamento", "vencimento", "situacao", "total", "diasAtraso", "juros", "valorAPagar", "pagaEm", "valorPago", "lancamentos", "sequencia", "periodo", "adiantada", "adiantamento"],
+            ["competencia", "inicio", "fechamento", "vencimento", "situacao", "total", "diasAtraso", "juros", "valorAPagar", "pagaEm", "valorPago", "lancamentos", "sequencia", "periodo", "adiantada", "adiantamento", "pagamentoMinimo", "pagamentoParcial"],
             fatura.EnumerateObject().Select(p => p.Name));
         Assert.Equal(("2027-12", "2027-11-08", "2027-12-07", "2027-12-10", "Aberta", "0.00", 0),
             (fatura.GetProperty("competencia").GetString(), fatura.GetProperty("inicio").GetString(), fatura.GetProperty("fechamento").GetString(),
@@ -169,7 +169,7 @@ public class FaturasTests(CartoesApiFactory factory) : IClassFixture<CartoesApiF
         Assert.Equal((1, "atual"), (primeira.GetProperty("sequencia").GetInt32(), primeira.GetProperty("periodo").GetString()));
         var lancamentos = primeira.GetProperty("lancamentos").EnumerateArray().ToList();
         Assert.Equal(
-            ["estabelecimento", "descricao", "valor", "dataCompra", "parcela", "restante"],
+            ["estabelecimento", "descricao", "valor", "dataCompra", "parcela", "restante", "tipo", "taxaPercentual"],
             lancamentos[0].EnumerateObject().Select(p => p.Name));
         var parcelado = Assert.Single(lancamentos, l => l.GetProperty("parcela").ValueKind != System.Text.Json.JsonValueKind.Null);
         Assert.Equal((1, 3), (parcelado.GetProperty("parcela").GetProperty("numero").GetInt32(), parcelado.GetProperty("parcela").GetProperty("quantidade").GetInt32()));

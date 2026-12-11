@@ -19,6 +19,12 @@ internal sealed class CartoesOptions
     public decimal LimitePadrao { get; set; } = 5000.00m;
 
     public decimal JurosAtrasoMensalPercentual { get; set; } = 15.00m;
+
+    /// <summary>Mínimo do pagamento parcial, em % do valor a pagar (specs/027-pagamento-parcial-estorno, FR-002).</summary>
+    public decimal PagamentoMinimoPercentual { get; set; } = 30.00m;
+
+    /// <summary>Juros de um mês sobre o saldo anterior (specs/027-pagamento-parcial-estorno, FR-005).</summary>
+    public decimal JurosSaldoAnteriorMensalPercentual { get; set; } = 15.00m;
 }
 
 /// <summary>Valida na inicialização: 0 &lt; mínimo ≤ padrão ≤ máximo e juros entre 0 e 100, todos com até 2 casas.</summary>
@@ -48,9 +54,21 @@ internal sealed class ValidadorCartoesOptions : IValidateOptions<CartoesOptions>
             falhas.Add($"{CartoesOptions.Secao}: o limite padrão precisa estar entre o mínimo e o máximo.");
         }
 
-        if (options.JurosAtrasoMensalPercentual is < 0 or > 100 || !Dinheiro.TemAteDuasCasas(options.JurosAtrasoMensalPercentual))
+        foreach (var (nome, valor) in new[]
         {
-            falhas.Add($"{CartoesOptions.Secao}:{nameof(CartoesOptions.JurosAtrasoMensalPercentual)} deve estar entre 0 e 100 e ter no máximo 2 casas decimais.");
+            (nameof(CartoesOptions.JurosAtrasoMensalPercentual), options.JurosAtrasoMensalPercentual),
+            (nameof(CartoesOptions.JurosSaldoAnteriorMensalPercentual), options.JurosSaldoAnteriorMensalPercentual),
+        })
+        {
+            if (valor is < 0 or > 100 || !Dinheiro.TemAteDuasCasas(valor))
+            {
+                falhas.Add($"{CartoesOptions.Secao}:{nome} deve estar entre 0 e 100 e ter no máximo 2 casas decimais.");
+            }
+        }
+
+        if (options.PagamentoMinimoPercentual is <= 0 or > 100 || !Dinheiro.TemAteDuasCasas(options.PagamentoMinimoPercentual))
+        {
+            falhas.Add($"{CartoesOptions.Secao}:{nameof(CartoesOptions.PagamentoMinimoPercentual)} deve ser maior que 0, até 100, e ter no máximo 2 casas decimais.");
         }
 
         return falhas.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(falhas);

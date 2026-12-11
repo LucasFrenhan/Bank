@@ -44,7 +44,10 @@ internal sealed record CompraRegistradaV1(
     }
 }
 
-/// <summary><c>cartoes.fatura-paga</c> v1: libera na bandeira o total das compras da fatura, sem juros.</summary>
+/// <summary>
+/// <c>cartoes.fatura-paga</c> v1: libera na bandeira o principal pago, sem juros; zero quando o pagamento só quitou juros
+/// (specs/027-pagamento-parcial-estorno, FR-006, FR-007).
+/// </summary>
 internal sealed record FaturaPagaV1(
     Guid EventoId,
     Guid CartaoId,

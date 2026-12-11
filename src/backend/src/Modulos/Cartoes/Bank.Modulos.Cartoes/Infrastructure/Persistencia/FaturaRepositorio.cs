@@ -36,9 +36,11 @@ internal sealed class FaturaRepositorio(CartoesDbContext contexto) : IFaturaRepo
     {
         var paga = await contexto.Faturas.AsNoTracking()
             .Where(f => f.CartaoId == cartaoId && f.ChaveIdempotencia == chaveIdempotencia)
-            .Select(f => new { f.Competencia, f.Sequencia })
+            .Select(f => new { f.Competencia, f.Sequencia, f.ValorPago, f.Total, f.Juros })
             .SingleOrDefaultAsync(cancellationToken);
-        return paga is null ? null : new FaturaPagaPorChave(CompetenciaFatura.DoMes(paga.Competencia), paga.Sequencia);
+        return paga is null
+            ? null
+            : new FaturaPagaPorChave(CompetenciaFatura.DoMes(paga.Competencia), paga.Sequencia, paga.ValorPago ?? 0m, paga.ValorPago < paga.Total + (paga.Juros ?? 0m));
     }
 
     public Task<bool> ExisteVencidaAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken) =>

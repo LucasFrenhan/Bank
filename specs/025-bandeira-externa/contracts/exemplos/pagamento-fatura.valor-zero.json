@@ -1,0 +1,51 @@
+{
+  "descricao": "Pagamento de fatura que só quitou juros (specs/027-pagamento-parcial-estorno, FR-007): valor 0 tira a fatura da inadimplência sem liberar limite.",
+  "preparacao": [
+    {
+      "metodo": "POST",
+      "rota": "/v1/cartoes",
+      "cabecalhos": {
+        "X-Api-Key": "$chave",
+        "Idempotency-Key": "4c3b2a19-0f8e-4d7c-9b6a-5f4e3d2c1b0a"
+      },
+      "corpo": {
+        "numero": "4000123412345678",
+        "rede": "visa",
+        "validade": "11/31",
+        "limiteTotal": 2000.00,
+        "limiteUtilizado": 800.00,
+        "moeda": "BRL",
+        "faturasEmAtraso": [
+          "7a6b5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c5d"
+        ]
+      }
+    }
+  ],
+  "requisicao": {
+    "metodo": "POST",
+    "rota": "/v1/cartoes/{cartaoId}/pagamentos-fatura",
+    "cabecalhos": {
+      "X-Api-Key": "$chave",
+      "Idempotency-Key": "7a6b5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c5d"
+    },
+    "corpo": {
+      "faturaId": "7a6b5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c5d",
+      "valor": 0.00,
+      "moeda": "BRL"
+    }
+  },
+  "resposta": {
+    "status": 200,
+    "corpo": {
+      "faturaId": "7a6b5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c5d",
+      "repetido": false,
+      "inadimplente": false,
+      "limite": {
+        "total": 2000.00,
+        "disponivel": 1200.00,
+        "moeda": "BRL",
+        "versao": 1
+      }
+    }
+  }
+}

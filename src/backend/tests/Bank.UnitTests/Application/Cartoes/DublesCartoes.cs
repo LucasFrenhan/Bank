@@ -63,6 +63,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     IFaturaConsultas, IRecebivelRepositorio, IRecebivelConsultas, ICarteiraRepositorio, IUnidadeDeCobrancas, IUnidadeDeCartoes, IDisposable
 {
     private readonly List<Action> _pendentes = [];
+    private readonly List<Fatura> _novas = []; // abertas nesta unidade de trabalho, como o Local do EF
     private bool _emTransacao;
 
     private readonly MetricasCapturadasBase _metricasCartoes = new(f => new MetricasCartoes(f));
@@ -176,6 +177,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         Recebiveis.Add(execucao.Recebivel);
         Eventos.Add(execucao.Evento);
         _pendentes.Clear();
+        _novas.Clear();
         return execucao;
     }
 
@@ -268,6 +270,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         }
 
         _pendentes.Clear();
+        _novas.Clear();
         return resultado;
     }
 
@@ -275,6 +278,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     {
         _emTransacao = false;
         _pendentes.Clear();
+        _novas.Clear();
         Desfeitas++;
         return Task.CompletedTask;
     }
@@ -356,12 +360,19 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public Task<Fatura> ObterOuAbrirNaoPagaAsync(CartaoId cartaoId, CompetenciaFatura competencia, DateTimeOffset agora, CancellationToken cancellationToken)
     {
-        var fatura = Faturas.Find(f => f.CartaoId == cartaoId && f.Competencia == competencia.PrimeiroDiaDoMes && f.PagaEm is null);
+        var fatura = Faturas.Find(f => f.CartaoId == cartaoId && f.Competencia == competencia.PrimeiroDiaDoMes && f.PagaEm is null && f.EncerradaEm is null)
+            ?? _novas.Find(f => f.CartaoId == cartaoId && f.Competencia == competencia.PrimeiroDiaDoMes);
         if (fatura is null)
         {
             var ultima = Faturas.Where(f => f.CartaoId == cartaoId && f.Competencia == competencia.PrimeiroDiaDoMes).Select(f => (int)f.Sequencia).DefaultIfEmpty(0).Max();
             fatura = Fatura.Abrir(cartaoId, competencia, (short)(ultima + 1), agora);
-            _pendentes.Add(() => Faturas.Add(fatura));
+            var nova = fatura;
+            _novas.Add(nova);
+            _pendentes.Add(() =>
+            {
+                Faturas.Add(nova);
+                _novas.Remove(nova);
+            });
         }
 
         return Task.FromResult(fatura);
@@ -373,7 +384,9 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public Task<FaturaPagaPorChave?> ObterPagaPorChaveAsync(CartaoId cartaoId, Guid chaveIdempotencia, CancellationToken cancellationToken)
     {
         var fatura = Faturas.Find(f => f.CartaoId == cartaoId && f.ChaveIdempotencia == chaveIdempotencia);
-        return Task.FromResult(fatura is null ? null : new FaturaPagaPorChave(CompetenciaFatura.DoMes(fatura.Competencia), fatura.Sequencia));
+        return Task.FromResult(fatura is null
+            ? null
+            : new FaturaPagaPorChave(CompetenciaFatura.DoMes(fatura.Competencia), fatura.Sequencia, fatura.ValorPago ?? 0m, fatura.Parcial));
     }
 
     public Task<bool> ExisteVencidaAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken) =>
@@ -381,12 +394,12 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public Task<IReadOnlyList<CartaoId>> ListarCartoesAProcessarAsync(DateOnly hoje, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<CartaoId>>([.. Faturas
-            .Where(f => f.LiberadaEm is null && f.PagaEm is null && (f.Fechamento < hoje || ALancar().Any(c => c.FaturaId == f.Id && c.DataCompra < hoje)))
+            .Where(f => f.LiberadaEm is null && f.PagaEm is null && f.EncerradaEm is null && (f.Fechamento < hoje || ALancar().Any(c => c.FaturaId == f.Id && c.DataCompra < hoje)))
             .Select(f => f.CartaoId).Distinct()]);
 
     public Task<IReadOnlyList<FaturaAProcessar>> ListarNaoLiberadasAsync(CartaoId cartaoId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<FaturaAProcessar>>([.. Faturas
-            .Where(f => f.CartaoId == cartaoId && f.LiberadaEm is null && f.PagaEm is null)
+            .Where(f => f.CartaoId == cartaoId && f.LiberadaEm is null && f.PagaEm is null && f.EncerradaEm is null)
             .Select(f => new FaturaAProcessar(f, [.. ALancar().Where(c => c.FaturaId == f.Id)]))]);
 
     public void Adicionar(LancamentoFatura lancamento) => _pendentes.Add(() => LancamentosFatura.Add(lancamento));
@@ -400,12 +413,12 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     private ItemFatura ItemDe(LancamentoFatura l)
     {
-        if (l.QuantidadeParcelas <= 1)
+        if (l.Tipo != TipoLancamentoFatura.Compra || l.QuantidadeParcelas <= 1)
         {
-            return new ItemFatura(l.Estabelecimento, l.Descricao, l.Valor, l.DataCompra);
+            return new ItemFatura(l.Estabelecimento, l.Descricao, l.Valor, l.DataCompra, Tipo: l.Tipo, TaxaPercentual: l.TaxaPercentual);
         }
 
-        var seguintes = LancamentosFatura.Where(o => o.CompraId == l.CompraId && o.NumeroParcela > l.NumeroParcela).ToList();
+        var seguintes = LancamentosFatura.Where(o => o.Tipo == TipoLancamentoFatura.Compra && o.CompraId == l.CompraId && o.NumeroParcela > l.NumeroParcela).ToList();
         var naoPagas = seguintes.Where(o => Faturas.Single(f => f.Id == o.FaturaId).PagaEm is null).ToList();
         return new ItemFatura(
             l.Estabelecimento, l.Descricao, l.Valor, l.DataCompra,
@@ -472,7 +485,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         return Task.FromResult(entidade);
     }
 
-    private IEnumerable<CompraCartao> ALancar() => Compras.Where(c => !LancamentosFatura.Exists(l => l.CompraId == c.Id));
+    private IEnumerable<CompraCartao> ALancar() => Compras.Where(c => !LancamentosFatura.Exists(l => l.CompraId == c.Id && l.Tipo == TipoLancamentoFatura.Compra));
 
     private UsuarioComCarteira Criar(string nome, string documento, TipoConta tipo, decimal saldo)
     {

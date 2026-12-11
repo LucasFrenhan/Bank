@@ -11,7 +11,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Bandeira.Api.Infrastructure.Persistencia.Migrations
 {
     [DbContext(typeof(BandeiraDbContext))]
-    internal partial class BandeiraDbContextModelSnapshot : ModelSnapshot
+    partial class BandeiraDbContextModelSnapshot : ModelSnapshot
     {
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
@@ -265,7 +265,7 @@ namespace Bandeira.Api.Infrastructure.Persistencia.Migrations
 
                     b.ToTable("pagamentos_fatura", "bandeira", t =>
                         {
-                            t.HasCheckConstraint("ck_pagamentos_fatura_valor", "valor_liberado > 0");
+                            t.HasCheckConstraint("ck_pagamentos_fatura_valor", "valor_liberado >= 0");
                         });
                 });
 

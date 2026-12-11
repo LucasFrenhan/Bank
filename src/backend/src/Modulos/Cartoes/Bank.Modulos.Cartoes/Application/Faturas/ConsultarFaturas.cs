@@ -22,6 +22,8 @@ internal enum PeriodoFatura
 /// <param name="ValorAPagar">Total com os juros de hoje; nulo se não estiver disponível nem vencida.</param>
 /// <param name="Adiantada">Paga antes do fechamento (specs/026-parcelamento-compras, FR-016).</param>
 /// <param name="Adiantamento">Se pode ser adiantada agora e, se não, o motivo (FR-016a).</param>
+/// <param name="PagamentoMinimo">Mínimo do pagamento parcial; nulo se não estiver disponível nem vencida (specs/027-pagamento-parcial-estorno, FR-002).</param>
+/// <param name="PagamentoParcial">Paga com menos que o valor a pagar (specs/027-pagamento-parcial-estorno, R1).</param>
 internal sealed record DetalheFatura(
     CompetenciaFatura Competencia,
     short Sequencia,
@@ -38,14 +40,18 @@ internal sealed record DetalheFatura(
     decimal? ValorPago,
     IReadOnlyList<ItemFatura> Lancamentos,
     bool Adiantada,
-    AdiantamentoFatura Adiantamento)
+    AdiantamentoFatura Adiantamento,
+    decimal? PagamentoMinimo = null,
+    bool PagamentoParcial = false)
 {
-    public static DetalheFatura De(Fatura fatura, DateOnly hoje, decimal taxaJurosMensal, IReadOnlyList<ItemFatura> lancamentos, bool existeVencida)
+    public static DetalheFatura De(
+        Fatura fatura, DateOnly hoje, decimal taxaJurosMensal, IReadOnlyList<ItemFatura> lancamentos, bool existeVencida, decimal minimoPercentual = 30.00m)
     {
         ArgumentNullException.ThrowIfNull(fatura);
 
         var situacao = fatura.Situacao(hoje);
         var aPagar = situacao is SituacaoFatura.Disponivel or SituacaoFatura.Vencida ? fatura.CalcularPagamento(hoje, taxaJurosMensal) : null;
+        var quitacao = aPagar is null ? null : fatura.Quitacao(hoje, taxaJurosMensal, minimoPercentual);
         var competencia = CompetenciaFatura.DoMes(fatura.Competencia);
         var atual = CompetenciaFatura.De(hoje).PrimeiroDiaDoMes;
 
@@ -66,7 +72,9 @@ internal sealed record DetalheFatura(
             fatura.ValorPago,
             lancamentos,
             fatura.Adiantada,
-            fatura.PodeAdiantar(hoje, existeVencida));
+            fatura.PodeAdiantar(hoje, existeVencida),
+            quitacao?.Minimo,
+            fatura.Parcial);
     }
 }
 
@@ -111,9 +119,10 @@ internal sealed class ListarFaturas(
 
         var pagina = paginacao.Valor;
         var taxa = opcoes.CurrentValue.JurosAtrasoMensalPercentual;
+        var minimo = opcoes.CurrentValue.PagamentoMinimoPercentual;
         var existeVencida = todas.Exists(f => f.Situacao(hoje) == SituacaoFatura.Vencida);
         return Resultado.Ok(new PaginaDe<DetalheFatura>(
-            [.. todas.OrderByDescending(f => f.Competencia).ThenByDescending(f => f.Sequencia).Skip(pagina.Deslocamento).Take(pagina.Tamanho).Select(f => DetalheFatura.De(f, hoje, taxa, [], existeVencida))],
+            [.. todas.OrderByDescending(f => f.Competencia).ThenByDescending(f => f.Sequencia).Skip(pagina.Deslocamento).Take(pagina.Tamanho).Select(f => DetalheFatura.De(f, hoje, taxa, [], existeVencida, minimo))],
             pagina.Numero,
             pagina.Tamanho,
             todas.Count));
@@ -162,6 +171,7 @@ internal sealed class ObterFatura(
         var agora = relogio.AgoraEmMicrossegundos();
         var hoje = calendario.Hoje(agora).Data;
         var taxa = opcoes.CurrentValue.JurosAtrasoMensalPercentual;
+        var minimo = opcoes.CurrentValue.PagamentoMinimoPercentual;
 
         var fatura = await faturas.ObterAsync(cartaoId, competencia, sequencia, cancellationToken);
         if (fatura is not null)
@@ -169,7 +179,7 @@ internal sealed class ObterFatura(
             // A vencida só importa para o adiantamento de fatura aberta com valor (FR-016a).
             var existeVencida = fatura.Situacao(hoje) == SituacaoFatura.Aberta && fatura.Total > 0
                 && await faturas.ExisteVencidaAsync(cartaoId, hoje, cancellationToken);
-            return Resultado.Ok(DetalheFatura.De(fatura, hoje, taxa, await faturas.ListarLancamentosAsync(fatura.Id, cancellationToken), existeVencida));
+            return Resultado.Ok(DetalheFatura.De(fatura, hoje, taxa, await faturas.ListarLancamentosAsync(fatura.Id, cancellationToken), existeVencida, minimo));
         }
 
         return sequencia == 1 && competencia == CompetenciaFatura.De(hoje)

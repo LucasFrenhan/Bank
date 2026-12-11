@@ -49,7 +49,8 @@ internal sealed class FaturaConsultas(CartoesDbContext contexto) : IFaturaConsul
     {
         if (lancamento.Tipo != TipoLancamentoFatura.Compra || lancamento.QuantidadeParcelas <= 1)
         {
-            return new ItemFatura(lancamento.Estabelecimento, lancamento.Descricao, lancamento.Valor, lancamento.DataCompra);
+            return new ItemFatura(
+                lancamento.Estabelecimento, lancamento.Descricao, lancamento.Valor, lancamento.DataCompra, Tipo: lancamento.Tipo, TaxaPercentual: lancamento.TaxaPercentual);
         }
 
         var seguintes = parcelas.Where(p => p.CompraId == lancamento.CompraId && p.Numero > lancamento.NumeroParcela).ToList();
