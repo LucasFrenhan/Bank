@@ -25,6 +25,10 @@ Termos usados aqui:
 - **Valor a pagar**: total da fatura mais os juros de atraso do dia, se vencida.
 - **Juros**: juros de atraso e juros do saldo anterior. Não consomem limite. Os juros do
   parcelamento (13x a 24x) fazem parte do valor das parcelas, consomem limite e não entram aqui.
+- **Recebível**: o direito do cobrador sobre a cobrança paga com cartão (spec 014). É pago no 30º
+  dia útil ou, antes disso, antecipado com taxa de 2%. O **valor recebido** é o que entrou na
+  carteira dele: nada enquanto o recebível está pendente, o valor da cobrança se foi liquidado, ou
+  o valor menos a taxa se foi antecipado.
 - **Principal**: tudo na fatura que não é juros (compras, parcelas e saldo anterior, menos os
   estornos). Pode ser quitado por pagamento ou por crédito.
 
@@ -51,6 +55,17 @@ Termos usados aqui:
   configurável; antes disso, um operador da bandeira pode aprovar ou recusar pela API dela.
 - Q: Até quando o cobrador pode pedir o estorno? → A: até 30 dias depois da compra (configurável);
   o estorno iniciado pela bandeira não tem prazo.
+
+### Session 2026-12-11 (plano)
+
+- Constatação: o cobrador só recebe no 30º dia útil, salvo se antecipar. Decorre das regras já
+  decididas ("debitar o valor que ele recebeu"): se ele ainda não recebeu, não há débito nem
+  exigência de saldo; o recebível fica suspenso até a decisão e é cancelado se aprovado.
+- Constatação: o aviso da bandeira é buscado pelo banco no canal autenticado que já existe, em vez
+  de a bandeira chamar o banco (research R6); o FR-021 e o cenário 4 da US3 foram ajustados.
+- Ajustes da análise: a introdução da US2 e o cenário 7 passam a seguir o FR-010a; a dívida do
+  FR-020 vale também para a aprovação tardia; antes de pedir, o cobrador vê quanto será debitado
+  (zero se ainda não recebeu).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -104,8 +119,9 @@ R$ 700,00 e os juros de R$ 105,00.
 
 ### User Story 2 - Estorno de compra pelo cobrador (Priority: P1)
 
-O cobrador que recebeu uma cobrança paga com cartão pede o estorno da compra. O valor recebido sai
-da carteira dele no pedido, e a bandeira tem até 48 horas para decidir. Aprovado, o estorno é
+O cobrador que recebeu uma cobrança paga com cartão pede o estorno da compra. O que ele já
+recebeu sai da carteira dele no pedido; se ainda não recebeu, o recebível fica suspenso. A bandeira
+tem até 48 horas para decidir. Aprovado, o estorno é
 aplicado nas faturas do cliente: o que está em fatura ainda não fechada é abatido nela; o que está
 em fatura já fechada ou paga vira crédito na próxima fatura.
 
@@ -118,8 +134,9 @@ fechada e o limite liberado.
 
 **Acceptance Scenarios**:
 
-1. **Given** uma compra à vista de R$ 200,00 numa fatura aberta e o cobrador com saldo, **When**
-   ele pede o estorno, **Then** R$ 200,00 são debitados da carteira dele, o estorno fica
+1. **Given** uma compra à vista de R$ 200,00 numa fatura aberta e o cobrador, que antecipou o
+   recebível (recebeu R$ 196,00), com saldo, **When**
+   ele pede o estorno, **Then** R$ 196,00 são debitados da carteira dele, o estorno fica
    "aguardando a bandeira", a fatura não muda e o cobrador e o cliente veem o pedido em andamento.
 2. **Given** o estorno do item anterior aprovado antes do fechamento, **When** ele é aplicado,
    **Then** a fatura recebe o lançamento "estorno" de −R$ 200,00, o total diminui R$ 200,00 e a
@@ -137,16 +154,17 @@ fechada e o limite liberado.
 6. **Given** um estorno enviado à bandeira, **When** passam 48 horas sem resposta, **Then** ele
    fica expirado, nada muda nas faturas e o valor volta para a carteira do cobrador.
 7. **Given** um estorno expirado, **When** a aprovação da bandeira chega depois, **Then** o
-   estorno é aplicado nas faturas e o cobrador é debitado de novo.
+   estorno é aplicado nas faturas; o cobrador que já tinha recebido é debitado de novo, e o recebível
+   ainda pendente é cancelado.
 8. **Given** um aviso de aprovação entregue mais de uma vez, **When** o banco o recebe de novo,
    **Then** o estorno não é aplicado duas vezes.
 9. **Given** uma compra já estornada ou com estorno em andamento, **When** alguém pede outro
    estorno dela, **Then** o pedido é rejeitado.
-10. **Given** o cobrador sem saldo suficiente, **When** ele pede o estorno, **Then** o pedido é
+10. **Given** o cobrador que já recebeu e não tem saldo suficiente, **When** ele pede o estorno, **Then** o pedido é
     rejeitado, sem débito e sem envio à bandeira.
 11. **Given** uma compra de R$ 1.000,00 em 14x (total de R$ 1.040,00) com todas as parcelas em
     faturas não fechadas, **When** o estorno é aprovado, **Then** o cliente recebe R$ 1.040,00 em abatimentos, a bandeira
-    libera R$ 1.040,00 e o cobrador é debitado só em R$ 1.000,00 (o que ele recebeu).
+    libera R$ 1.040,00 e o cobrador, que recebeu o valor da cobrança, é debitado só em R$ 1.000,00.
 12. **Given** uma cobrança paga com cartão, **When** um usuário que não é o cobrador pede o
     estorno, **Then** recebe a mesma resposta de cobrança não encontrada.
 13. **Given** uma compra feita há 30 dias, **When** o cobrador pede o estorno, **Then** o pedido é
@@ -157,6 +175,9 @@ fechada e o limite liberado.
 15. **Given** o crédito do item anterior e uma nova compra de R$ 500,00 na mesma fatura, **When**
     ela fecha, **Then** o total é R$ 300,00 e a bandeira libera R$ 200,00; pago o total, libera os
     R$ 300,00 restantes.
+16. **Given** um cobrador que ainda não recebeu, **When** ele pede o estorno, **Then** nada é
+    debitado, mesmo sem saldo, e o recebível fica suspenso (não é pago nem antecipado); aprovado o
+    estorno, o recebível é cancelado; recusado ou expirado, ele volta a valer.
 
 ---
 
@@ -172,14 +193,15 @@ e verificar o abatimento na fatura e o débito na carteira do cobrador, sem pedi
 
 **Acceptance Scenarios**:
 
-1. **Given** uma compra aprovada e o cobrador com saldo, **When** a bandeira inicia o estorno,
+1. **Given** uma compra aprovada e o cobrador, que já recebeu, com saldo, **When** a bandeira inicia o estorno,
    **Then** ele é aplicado nas faturas e o valor recebido é debitado da carteira do cobrador.
 2. **Given** o mesmo aviso entregue de novo, **When** o banco o recebe, **Then** nada muda.
 3. **Given** um pedido do cobrador em andamento para a mesma compra, **When** chega o estorno
    iniciado pela bandeira, **Then** há um só estorno da compra, que fica aprovado, e o cobrador
    não é debitado de novo.
-4. **Given** um aviso de estorno sem credencial válida da bandeira, **When** ele chega ao banco,
-   **Then** é rejeitado como não autenticado e nada muda.
+4. **Given** uma chamada aos avisos de estorno da bandeira sem a credencial do banco, ou um pedido
+   para iniciar estorno sem a credencial do operador, **When** ela chega, **Then** é rejeitada como
+   não autenticada e nada muda.
 5. **Given** o cobrador com R$ 50,00 na carteira e um valor recebido de R$ 200,00, **When** a
    bandeira inicia o estorno, **Then** o estorno é aplicado ao cliente por inteiro, R$ 50,00 são
    debitados do cobrador e fica uma dívida de R$ 150,00, que ele vê.
@@ -306,6 +328,10 @@ parcial, a fatura seguinte, o pedido de estorno e cada estado dele.
 - **FR-010** (RN-10): No pedido, o banco MUST debitar da carteira do cobrador o valor que ele
   recebeu, na mesma transação e com chave de idempotência. Sem saldo, o pedido MUST ser
   rejeitado, sem débito.
+- **FR-010a**: Se o cobrador ainda não recebeu, o pedido MUST NOT debitar nem exigir saldo: o
+  recebível fica suspenso (não é liquidado nem antecipado) até a decisão. Na aprovação ele MUST ser
+  cancelado; na recusa ou expiração, MUST voltar a valer, sendo pago na próxima liquidação se a data
+  já passou. O estorno iniciado pela bandeira cancela o recebível pendente.
 - **FR-011**: O banco MUST enviar o pedido à bandeira de forma confiável (pelo menos uma vez,
   mesmo com ela fora do ar). Até a aprovação o estorno fica "aguardando a bandeira" e não altera
   faturas nem limite.
@@ -350,13 +376,15 @@ parcial, a fatura seguinte, o pedido de estorno e cada estado dele.
 - **FR-019** (RN-06): A bandeira MUST poder iniciar o estorno de uma compra que autorizou. O banco
   MUST aplicá-lo pelas mesmas regras e debitar do cobrador o valor recebido. Se já houver pedido do
   cobrador em andamento, o aviso MUST concluí-lo, sem novo débito.
-- **FR-020** (substitui a RN-11): Se o cobrador não tiver saldo suficiente nesse débito, o estorno
-  MUST ser aplicado ao cliente mesmo assim. O banco MUST debitar o saldo que houver e registrar o
+- **FR-020** (substitui a RN-11): Se o cobrador não tiver saldo suficiente nesse débito, ou no novo
+  débito de uma aprovação que chega depois da expiração (US2, cenário 7), o estorno MUST ser
+  aplicado ao cliente mesmo assim. O banco MUST debitar o saldo que houver e registrar o
   que faltar como dívida do cobrador, visível para ele, sem deixar a carteira negativa.
 - **FR-020a**: Enquanto houver dívida, todo crédito na carteira do cobrador, de qualquer origem,
   MUST quitá-la na mesma transação, até o menor valor entre o saldo e a dívida, da mais antiga para
   a mais nova. Cada débito MUST aparecer no extrato, identificado com o estorno de origem.
-- **FR-021**: O banco MUST rejeitar avisos da bandeira sem credencial válida, e MUST guardar para
+- **FR-021**: O banco MUST receber os avisos da bandeira só por canal autenticado e cifrado, com
+  entrega pelo menos uma vez, e MUST guardar para
   diagnóstico, sem alterar faturas, o aviso de uma compra que não conhece.
 
 **Consulta, contratos e telas**
@@ -385,6 +413,8 @@ parcial, a fatura seguinte, o pedido de estorno e cada estado dele.
   transação da operação que os originou.
 - **Dívida da carteira** (Contas): valor devido pelo dono da carteira, com valor original, valor
   restante e a origem (o estorno, só por identificador). É quitada pelos créditos seguintes.
+- **Recebível** (Cobranças): pode ficar suspenso por um estorno em andamento e cancelado por um
+  estorno aprovado.
 - **Estorno na bandeira** (serviço de bandeira): pedido do banco ou iniciativa própria, com a
   decisão e o prazo, ligado à autorização da compra.
 
@@ -406,7 +436,8 @@ parcial, a fatura seguinte, o pedido de estorno e cada estado dele.
 - **SC-006**: O cliente conclui um pagamento parcial, e o cobrador um pedido de estorno, em até 1
   minuto, em desktop e celular.
 - **SC-007**: Em todo estorno aprovado, o valor debitado do cobrador somado à dívida restante é
-  igual ao valor que ele recebeu, e nenhuma carteira fica negativa.
+  igual ao valor que ele recebeu (zero se o recebível foi cancelado), e nenhuma carteira fica
+  negativa.
 - **SC-008**: Testes de unidade, integração e e2e passam no CI, e os consumidores atuais do
   pagamento de fatura continuam funcionando sem mudança.
 
@@ -417,8 +448,8 @@ parcial, a fatura seguinte, o pedido de estorno e cada estado dele.
 - Quem pagou parcialmente e quer pagar mais adianta a próxima fatura.
 - O cobrador não pode cancelar um pedido de estorno já feito.
 - Compras anteriores a esta spec também podem ser estornadas, dentro do prazo.
-- O valor recebido pelo cobrador é o da cobrança, sem os juros do parcelamento; a diferença no
-  estorno é do banco emissor, que deixa de ganhar os juros.
+- O cobrador nunca recebe os juros do parcelamento; a diferença no estorno é do banco emissor, que
+  deixa de ganhar os juros e, se houve antecipação, a taxa.
 - Uma cobrança estornada não volta a ficar pendente nem pode ser paga de novo.
 - A bandeira é simulada: a decisão manual e o estorno iniciado por ela são acionados na API dela,
   sem tela. O prazo da aprovação automática e o de expiração (48 horas) são configuráveis; com o
