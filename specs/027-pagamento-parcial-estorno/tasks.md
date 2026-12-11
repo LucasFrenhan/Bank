@@ -271,9 +271,9 @@ seguinte, pedir um estorno e acompanhar cada estado, e ver o aviso de dívida (q
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T103 [P] Acrescentar em `specs/025-bandeira-externa/contracts/bandeira-api.md` a nota apontando para as operações novas da spec 027 (contracts/bandeira-api.md)
+- [X] T103 [P] Acrescentar em `specs/025-bandeira-externa/contracts/bandeira-api.md` a nota apontando para as operações novas da spec 027 (contracts/bandeira-api.md)
 - [ ] T104 [P] Conferir `arq/` (camadas, SQL embutido, identificadores tipados `EstornoId`, `DividaId`, `PagamentoDividaId`, regras de módulos) e `bt/Arquitetura/CamadasTests.cs`, com a lista de exceções vazia
-- [ ] T105 [P] Conferir que nenhum log, métrica ou span novo leva número de cartão ou dado pessoal (`it/DadosSensiveisTelemetriaTests.cs` com os fluxos de estorno e pagamento parcial)
+- [X] T105 [P] Conferir que nenhum log, métrica ou span novo leva número de cartão ou dado pessoal (`it/DadosSensiveisTelemetriaTests.cs` com os fluxos de estorno e pagamento parcial)
 - [ ] T106 [P] Criar `it/DesempenhoEstornoTests.cs`: aplicar o estorno de uma compra em 24x em menos de 200 ms de banco (p95, plan.md)
 - [ ] T107 Executar o roteiro do [quickstart.md](quickstart.md) (§2 a §5) com `docker compose up -d --build` e registrar o resultado, incluindo o tempo para concluir um pagamento parcial e um pedido de estorno em desktop e celular (SC-006, até 1 minuto)
 - [ ] T108 Rodar `dotnet test --solution src/backend/Bank.slnx`, `dotnet test --solution src/bandeira/Bandeira.slnx`, `npm test`, `npm run e2e` e `dotnet ef migrations has-pending-model-changes` em cada módulo alterado; tudo verde

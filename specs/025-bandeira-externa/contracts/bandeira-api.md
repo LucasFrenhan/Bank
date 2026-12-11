@@ -6,6 +6,11 @@
 usados pelos testes de contrato dos dois lados ficam em [exemplos/](exemplos/) (R13). A bandeira
 publica o OpenAPI em `/openapi/v1.json` e o Scalar em `/scalar/v1` fora de produção.
 
+> **Spec 027**: estornos (`POST /v1/autorizacoes/{id}/estornos`), avisos de decisão
+> (`GET /v1/estornos/avisos` e `POST /v1/estornos/avisos/{id}/recebimento`), liberação de limite
+> (`POST /v1/cartoes/{id}/liberacoes`) e as rotas do operador (`/operacao/v1`) estão em
+> [specs/027-pagamento-parcial-estorno/contracts/bandeira-api.md](../../027-pagamento-parcial-estorno/contracts/bandeira-api.md).
+
 ## Convenções
 
 - **Transporte**: só HTTPS (FR-031a). Base no Compose: `https://bandeira:8443`.

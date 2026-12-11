@@ -104,6 +104,90 @@ public class DadosSensiveisCartaoTests(TelemetriaCompletaApiFactory factory) : I
         }
     }
 
+    /// <summary>
+    /// Estorno pedido, enviado e aprovado e pagamento parcial também não vazam o número (specs/027-pagamento-parcial-estorno,
+    /// T105). Sem relógio ajustável nesta fábrica, a fatura aberta é liberada por SQL, como no e2e.
+    /// </summary>
+    [Fact]
+    public async Task EstornoEPagamentoParcial_NadaVaza_EMetricasDoPlano()
+    {
+        using var client = factory.CreateClient();
+        factory.IniciarCapturaDeMetricas();
+        var pj = await CriarPjAsync(client);
+        var cartao = await EmitirCartaoAsync(client, await CriarPfAsync(client));
+        await ComprarAsync(client, cartao, pj, 100m);
+        var estornada = await ComprarAsync(client, cartao, pj, 40m);
+        factory.Bandeira.ConfirmarTodas();
+
+        using (var pedido = await PostAsync(client, pj.Token, $"{Cobrancas}/{estornada}/estorno", chave: Guid.NewGuid()))
+        {
+            Assert.True(pedido.StatusCode == HttpStatusCode.Accepted, await pedido.Content.ReadAsStringAsync(Ct));
+        }
+
+        await EntregarPedidosDeEstornoAsync();
+        var naBandeira = factory.Bandeira.Estornos().Single(e => e.Situacao == "pendente" && factory.Bandeira.Autorizacoes()
+            .Any(a => a.Id == e.AutorizacaoId && a.CartaoId == factory.Bandeira.CartaoPorNumero(cartao.Numero)!.Id));
+        factory.Bandeira.Decidir(naBandeira.Id, aprovado: true);
+        await ActivatorUtilities.CreateInstance<Bank.Modulos.Cartoes.Infrastructure.BandeiraExterna.AvisosEstornoHospedado>(factory.Services).RodadaAsync(50, Ct);
+        Assert.Equal("Aprovado", (await GetOkAsync(client, pj.Token, $"{Cobrancas}/{estornada}")).GetProperty("estorno").GetProperty("estado").GetString());
+
+        var competencia = await LiberarFaturaAbertaAsync(cartao);
+        await CreditarAsync(cartao.Conta, 100m);
+        await GetOkAsync(client, cartao.Conta.Token, $"{Faturas}/{competencia}/simulacao-pagamento?valor=30");
+        using (var parcial = await PostAsync(client, cartao.Conta.Token, $"{Faturas}/{competencia}/pagar", new { valor = 30m }, Guid.NewGuid()))
+        {
+            Assert.True(parcial.StatusCode == HttpStatusCode.OK, await parcial.Content.ReadAsStringAsync(Ct));
+        }
+
+        Assert.All(factory.Logs.Copiar(), l => Assert.DoesNotContain(cartao.Numero, Texto(l), StringComparison.Ordinal));
+        Assert.All(factory.Spans.Copiar(), s => Assert.DoesNotContain(s.TagObjects, t =>
+            t.Value?.ToString()?.Contains(cartao.Numero, StringComparison.Ordinal) == true));
+        Assert.DoesNotContain(factory.Medicoes, m => m.Tags.Values.Any(v => v == cartao.Numero));
+        await AssertBancoSemDadosAsync(cartao);
+
+        AssertMetrica("bank.cartoes.estornos", "resultado", "solicitado");
+        AssertMetrica("bank.cartoes.estornos", "resultado", "aprovado");
+        AssertMetrica("bank.faturas.pagamentos", "tipo", "parcial");
+    }
+
+    /// <summary>Consumidor de <c>cartoes.estorno-solicitado</c>, chamado direto como o Worker faria.</summary>
+    private async Task EntregarPedidosDeEstornoAsync()
+    {
+        await using var contexto = factory.CriarContexto();
+        var eventos = await contexto.EventosOutbox.AsNoTracking().Where(e => e.Tipo == "cartoes.estorno-solicitado").ToListAsync(Ct);
+        foreach (var evento in eventos.Select(e => System.Text.Json.JsonDocument.Parse(e.Payload).RootElement))
+        {
+            await using var escopo = factory.CriarEscopo();
+            var unidade = escopo.ServiceProvider.GetRequiredService<Bank.Modulos.Cartoes.Application.Abstracoes.IUnidadeDeCartoes>();
+            await unidade.IniciarAsync(Ct);
+            var estornoId = Bank.Modulos.Cartoes.Domain.EstornoId.De(evento.GetProperty("estornoId").GetGuid());
+            await ActivatorUtilities.CreateInstance<Bank.Modulos.Cartoes.Application.BandeiraExterna.AvisosBandeira>(escopo.ServiceProvider).SolicitarEstornoAsync(
+                new Bank.Modulos.Cartoes.Application.BandeiraExterna.EstornoSolicitadoNoBank(
+                    estornoId, Bank.Modulos.Cartoes.Domain.AutorizacaoBandeiraId.De(evento.GetProperty("autorizacaoBandeiraId").GetGuid())),
+                Ct);
+            await unidade.ConfirmarAsync(Ct);
+        }
+    }
+
+    /// <summary>Antedata a fatura aberta mais antiga do cartão e a libera, como o e2e (specs/015, research R13).</summary>
+    private async Task<string> LiberarFaturaAbertaAsync(CartaoTeste cartao)
+    {
+        const string hoje = "(now() AT TIME ZONE 'America/Sao_Paulo')::date";
+        await using var conexao = new NpgsqlConnection(factory.ConnectionString);
+        await conexao.OpenAsync(Ct);
+        await using var comando = new NpgsqlCommand($"""
+            UPDATE cartoes.faturas SET
+              competencia = (date_trunc('month', {hoje}) - interval '1 month')::date,
+              inicio = {hoje} - 35, fechamento = {hoje} - 4, vencimento = {hoje} + 5, liberada_em = now()
+            WHERE id = (
+              SELECT f.id FROM cartoes.faturas f JOIN cartoes.cartoes c ON c.id = f.cartao_id
+              WHERE c.usuario_id = @usuario AND f.liberada_em IS NULL AND f.paga_em IS NULL ORDER BY f.competencia LIMIT 1)
+            RETURNING to_char(competencia, 'YYYY-MM')
+            """, conexao);
+        comando.Parameters.AddWithValue("usuario", cartao.Conta.UsuarioId);
+        return (string)(await comando.ExecuteScalarAsync(Ct))!;
+    }
+
     private async Task CreditarAsync(ContaTeste conta, decimal valor)
     {
         await using var escopo = factory.CriarEscopo();
