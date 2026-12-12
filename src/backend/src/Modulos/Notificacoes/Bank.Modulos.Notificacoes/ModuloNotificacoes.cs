@@ -4,12 +4,14 @@ using Bank.Modulos.Notificacoes.Application.Observabilidade;
 using Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 using Bank.Modulos.Notificacoes.Infrastructure.Persistencia;
 using Bank.Modulos.Notificacoes.Infrastructure.Persistencia.Migrations;
+using Bank.Modulos.Notificacoes.Infrastructure.Retencao;
 using Bank.SharedKernel.Aplicacao;
 using Bank.SharedKernel.Infrastructure.Mensageria;
 using Bank.SharedKernel.Infrastructure.Persistencia;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Bank.Modulos.Notificacoes;
 
@@ -33,6 +35,10 @@ public static class ModuloNotificacoes
                 npgsql.MigrationsHistoryTable("__EFMigrationsHistory", NotificacoesDbContext.Schema));
 
         servicos.AddScoped<INotificacoesAuditoria, NotificacoesAuditoriaRepositorio>();
+        servicos.AddScoped<INotificacoesCliente, NotificacoesClienteRepositorio>();
+
+        servicos.AddOptions<NotificacoesOptions>().BindConfiguration(NotificacoesOptions.Secao).ValidateOnStart();
+        servicos.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<NotificacoesOptions>, ValidadorNotificacoesOptions>());
 
         return servicos;
     }

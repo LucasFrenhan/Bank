@@ -39,6 +39,28 @@ public class MigracaoBancoTests
         Assert.Empty(await ObjetosNoPublicAsync(cs, Ct));
     }
 
+    /// <summary>Tabela e índices das notificações ao cliente (specs/028-notificacoes-clientes, data-model §1; T008).</summary>
+    [Fact]
+    public async Task BancoVazio_CriaNotificacoesClienteComIndices()
+    {
+        var cs = await PostgresCompartilhado.CriarConnectionStringAsync();
+
+        await MigrarAsync(cs, Ct);
+
+        Assert.Equal(
+            ["criado_em", "evento_id", "id", "lida_em", "mensagem", "recurso_id", "recurso_tipo", "tipo", "titulo", "usuario_id"],
+            await ListarAsync(cs, "SELECT column_name FROM information_schema.columns WHERE table_schema = 'notificacoes' AND table_name = 'notificacoes_cliente' ORDER BY 1", Ct));
+        Assert.Equal(
+            [
+                "CREATE INDEX ix_notificacoes_cliente_criado ON notificacoes.notificacoes_cliente USING btree (criado_em)",
+                "CREATE INDEX ix_notificacoes_cliente_nao_lidas ON notificacoes.notificacoes_cliente USING btree (usuario_id) WHERE (lida_em IS NULL)",
+                "CREATE INDEX ix_notificacoes_cliente_usuario_criado ON notificacoes.notificacoes_cliente USING btree (usuario_id, criado_em DESC, id DESC)",
+                "CREATE UNIQUE INDEX pk_notificacoes_cliente ON notificacoes.notificacoes_cliente USING btree (id)",
+                "CREATE UNIQUE INDEX ux_notificacoes_cliente_evento ON notificacoes.notificacoes_cliente USING btree (evento_id, usuario_id, tipo)",
+            ],
+            await ListarAsync(cs, "SELECT indexdef FROM pg_indexes WHERE schemaname = 'notificacoes' AND tablename = 'notificacoes_cliente' ORDER BY indexname", Ct));
+    }
+
     /// <summary>
     /// Migration BandeiraExterna sobre um banco existente (specs/025-bandeira-externa, FR-015; T050): todo cartão vira
     /// pendente, com a cópia igual ao disponível de antes e o consumo guardado; as autorizações aprovadas antigas ficam,
@@ -135,6 +157,7 @@ public class MigracaoBancoTests
         "cartoes" => 4,
         "cobrancas" => 3,
         "contas" => 2, // + DividasCarteira (specs/027-pagamento-parcial-estorno)
+        "notificacoes" => 2, // + NotificacoesCliente (specs/028-notificacoes-clientes)
         _ => 1,
     };
 
