@@ -4,7 +4,7 @@
 #   worker — despachante do outbox e consumidores do RabbitMQ (target: worker)
 # Contexto de build: src/backend
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404-alpine3.24 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-alpine3.24 AS build
 WORKDIR /source
 
 # Restore em camada própria para aproveitar o cache
@@ -35,7 +35,7 @@ RUN dotnet publish src/Bank.Api/Bank.Api.csproj -c Release -o /app/api --no-rest
  && dotnet publish src/Bank.Worker/Bank.Worker.csproj -c Release -o /app/worker --no-restore
 
 # Alpine: inclui o wget do BusyBox, usado pelos healthchecks do Compose
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-alpine3.24 AS base
 WORKDIR /app
 # Fuso de Brasília para o limite diário: a imagem Alpine não traz /usr/share/zoneinfo
 # (specs/009-limite-transferencia, research R4)
