@@ -47,7 +47,11 @@ function detalhe(fatura: Fatura): string {
   switch (fatura.situacao) {
     case 'Paga':
       if (fatura.adiantada) return fatura.pagaEm ? `Adiantada em ${formatarData(fatura.pagaEm)}` : 'Adiantada';
+      // Pagamento parcial (specs/027-pagamento-parcial-estorno): o restante foi para a fatura seguinte.
+      if (fatura.pagamentoParcial) return fatura.pagaEm ? `Paga parcialmente em ${formatarData(fatura.pagaEm)}` : 'Paga parcialmente';
       return fatura.pagaEm ? `Paga em ${formatarData(fatura.pagaEm)}` : 'Paga';
+    case 'Encerrada':
+      return 'Nada a pagar';
     case 'Vencida':
       return `Venceu em ${formatarDiaCurto(fatura.vencimento)} · ${diasDeAtraso(fatura.diasAtraso)}`;
     default:

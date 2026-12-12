@@ -121,6 +121,133 @@ public class MovimentacaoContasTests(BankApiFactory factory) : IClassFixture<Ban
         Assert.Equal(new[] { a, b }.OrderBy(c => c.Valor), bloqueadas.Select(c => c.CarteiraId));
     }
 
+    /// <summary>Débito obrigatório (specs/027-pagamento-parcial-estorno, FR-020; R9; T046): com saldo, sem dívida.</summary>
+    [Fact]
+    public async Task DebitarOuEndividar_ComSaldo_SemDivida()
+    {
+        var (a, _) = await DuasCarteirasAsync();
+
+        var resultado = await DebitarOuEndividarAsync(a, 4m, OrigemId.De(Guid.CreateVersion7()));
+
+        Assert.Equal(new ResultadoDebito(4m, 0m), resultado);
+        Assert.Equal((6m, 0m), (await SaldoAsync(a), await DividaAbertaAsync(a)));
+    }
+
+    [Fact]
+    public async Task DebitarOuEndividar_SaldoParcial_DebitaOSaldoEDeixaDividaDoResto()
+    {
+        var (a, _) = await DuasCarteirasAsync();
+        var origem = OrigemId.De(Guid.CreateVersion7());
+
+        var resultado = await DebitarOuEndividarAsync(a, 15.50m, origem);
+
+        Assert.Equal(new ResultadoDebito(10m, 5.50m), resultado);
+        Assert.Equal((0m, 5.50m), (await SaldoAsync(a), await DividaAbertaAsync(a)));
+        await using var contexto = factory.CriarContextoContas();
+        var lancamento = await contexto.Lancamentos.SingleAsync(l => l.OrigemId == origem, Ct);
+        Assert.Equal((TipoLancamento.EstornoCompra, DirecaoLancamento.Saida, 10m, TipoOrigem.Estorno), (lancamento.Tipo, lancamento.Direcao, lancamento.Valor, lancamento.TipoOrigem));
+        var divida = await contexto.Dividas.SingleAsync(d => d.CarteiraId == a, Ct);
+        Assert.Equal((TipoOrigem.Estorno, origem, 5.50m), (divida.TipoOrigem, divida.OrigemId, divida.ValorOriginal));
+    }
+
+    [Fact]
+    public async Task DebitarOuEndividar_SaldoZero_SoDivida_ECreditosQuitamDaMaisAntiga()
+    {
+        var (a, b) = await DuasCarteirasAsync();
+        await DebitarOuEndividarAsync(a, 10m, OrigemId.De(Guid.CreateVersion7())); // zera o saldo
+        Assert.Equal(new ResultadoDebito(0m, 3m), await DebitarOuEndividarAsync(a, 3m, OrigemId.De(Guid.CreateVersion7())));
+        await DebitarOuEndividarAsync(a, 2m, OrigemId.De(Guid.CreateVersion7()));
+        Assert.Equal(5m, await DividaAbertaAsync(a));
+
+        // Crédito de 4: quita a primeira (3) e paga 1 da segunda; nada sobra no saldo.
+        await CreditarAsync(a, 4m, OrigemId.De(Guid.CreateVersion7()));
+        Assert.Equal((0m, 1m), (await SaldoAsync(a), await DividaAbertaAsync(a)));
+
+        // Crédito de 5: quita a segunda (1) e sobra 4 no saldo.
+        await CreditarAsync(a, 5m, OrigemId.De(Guid.CreateVersion7()));
+        Assert.Equal((4m, 0m), (await SaldoAsync(a), await DividaAbertaAsync(a)));
+
+        await using var contexto = factory.CriarContextoContas();
+        var quitacoes = await contexto.Lancamentos.Where(l => l.CarteiraId == a && l.Tipo == TipoLancamento.QuitacaoDivida).OrderBy(l => l.CriadoEm).ToListAsync(Ct);
+        Assert.Equal([1m, 1m, 3m], quitacoes.Select(l => l.Valor).Order()); // as duas do mesmo crédito têm o mesmo instante
+        Assert.All(quitacoes, l => Assert.Equal((DirecaoLancamento.Saida, TipoOrigem.Divida), (l.Direcao, l.TipoOrigem)));
+        Assert.Equal(3, await contexto.PagamentosDivida.CountAsync(p => contexto.Dividas.Any(d => d.Id == p.DividaId && d.CarteiraId == a), Ct));
+        Assert.All(await contexto.Dividas.Where(d => d.CarteiraId == a).ToListAsync(Ct), d => Assert.NotNull(d.QuitadaEm));
+        Assert.Equal(0m, await ApiTransferencias.DiferencaSaldoRazaoAsync(factory, a.Valor));
+        Assert.Equal(10m, await SaldoAsync(b)); // a outra carteira não muda
+    }
+
+    [Fact]
+    public async Task Credito_SemDivida_Inalterado()
+    {
+        var (a, _) = await DuasCarteirasAsync();
+
+        await CreditarAsync(a, 2m, OrigemId.De(Guid.CreateVersion7()));
+
+        Assert.Equal(12m, await SaldoAsync(a));
+        await using var contexto = factory.CriarContextoContas();
+        Assert.False(await contexto.Lancamentos.AnyAsync(l => l.CarteiraId == a && l.Tipo == TipoLancamento.QuitacaoDivida, Ct));
+    }
+
+    [Fact]
+    public async Task QuitacaoDivida_ComoMovimentacao_ErroDeProgramacao()
+    {
+        var (a, _) = await DuasCarteirasAsync();
+
+        await using var escopo = factory.CriarEscopo();
+        var (unidade, contas) = Servicos(escopo);
+        await unidade.IniciarAsync(Ct);
+        var quitacao = new Movimentacao(a, 1m, TipoLancamento.QuitacaoDivida, OrigemId.De(Guid.CreateVersion7()), null, DateTimeOffset.UtcNow);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => contas.DebitarAsync(quitacao, Ct));
+        await unidade.DesfazerAsync(Ct);
+    }
+
+    [Fact]
+    public async Task DebitarOuEndividar_MesmaOrigem_Duplicidade()
+    {
+        var (a, _) = await DuasCarteirasAsync();
+        var origem = OrigemId.De(Guid.CreateVersion7());
+        await DebitarOuEndividarAsync(a, 12m, origem);
+
+        await using var escopo = factory.CriarEscopo();
+        var (unidade, contas) = Servicos(escopo);
+        await unidade.IniciarAsync(Ct);
+        await contas.DebitarOuEndividarAsync(Estorno(a, 12m, origem), Ct);
+        var confirmacao = await unidade.ConfirmarAsync(Ct);
+
+        Assert.False(confirmacao.Sucesso);
+        Assert.Equal((0m, 2m), (await SaldoAsync(a), await DividaAbertaAsync(a)));
+    }
+
+    private static Movimentacao Estorno(CarteiraId carteira, decimal valor, OrigemId origem) =>
+        new(carteira, valor, TipoLancamento.EstornoCompra, origem, "Estorno", DateTimeOffset.UtcNow);
+
+    private async Task<ResultadoDebito> DebitarOuEndividarAsync(CarteiraId carteira, decimal valor, OrigemId origem)
+    {
+        await using var escopo = factory.CriarEscopo();
+        var (unidade, contas) = Servicos(escopo);
+        await unidade.IniciarAsync(Ct);
+        var resultado = await contas.DebitarOuEndividarAsync(Estorno(carteira, valor, origem), Ct);
+        Assert.True((await unidade.ConfirmarAsync(Ct)).Sucesso);
+        return resultado;
+    }
+
+    private async Task CreditarAsync(CarteiraId carteira, decimal valor, OrigemId origem)
+    {
+        await using var escopo = factory.CriarEscopo();
+        var (unidade, contas) = Servicos(escopo);
+        await unidade.IniciarAsync(Ct);
+        await contas.CreditarAsync(new Movimentacao(carteira, valor, TipoLancamento.DevolucaoEstorno, origem, "Devolução", DateTimeOffset.UtcNow), Ct);
+        Assert.True((await unidade.ConfirmarAsync(Ct)).Sucesso);
+    }
+
+    private async Task<decimal> DividaAbertaAsync(CarteiraId carteira)
+    {
+        await using var contexto = factory.CriarContextoContas();
+        return await contexto.Dividas.Where(d => d.CarteiraId == carteira).SumAsync(d => d.ValorRestante, Ct);
+    }
+
     private static (IUnidadeDeTrabalho Unidade, IMovimentacaoContas Contas) Servicos(AsyncServiceScope escopo) =>
         (escopo.ServiceProvider.GetRequiredService<IUnidadeDeTrabalho>(), escopo.ServiceProvider.GetRequiredService<IMovimentacaoContas>());
 

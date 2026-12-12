@@ -104,7 +104,7 @@ internal sealed class PagamentoFaturaConfiguracao : IEntityTypeConfiguration<Pag
 {
     public void Configure(EntityTypeBuilder<PagamentoFatura> builder)
     {
-        builder.ToTable("pagamentos_fatura", t => t.HasCheckConstraint("ck_pagamentos_fatura_valor", "valor_liberado > 0"));
+        builder.ToTable("pagamentos_fatura", t => t.HasCheckConstraint("ck_pagamentos_fatura_valor", "valor_liberado >= 0"));
         builder.HasKey(p => new { p.CartaoId, p.FaturaId }).HasName("pk_pagamentos_fatura");
         builder.Property(p => p.CartaoId).HasColumnName("cartao_id");
         builder.Property(p => p.FaturaId).HasColumnName("fatura_id");
@@ -112,5 +112,82 @@ internal sealed class PagamentoFaturaConfiguracao : IEntityTypeConfiguration<Pag
         builder.Property(p => p.RecebidoEm).HasColumnName("recebido_em");
         builder.HasOne<CartaoBandeira>().WithMany().HasForeignKey(p => p.CartaoId)
             .HasConstraintName("fk_pagamentos_fatura_cartao").OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Tabela <c>estornos</c> (specs/027-pagamento-parcial-estorno, data-model §4).</summary>
+internal sealed class EstornoBandeiraConfiguracao : IEntityTypeConfiguration<EstornoBandeira>
+{
+    public void Configure(EntityTypeBuilder<EstornoBandeira> builder)
+    {
+        builder.ToTable("estornos", t =>
+        {
+            t.HasCheckConstraint("ck_estornos_valor", "valor > 0");
+            t.HasCheckConstraint("ck_estornos_origem", "origem IN ('Emissor', 'Operador')");
+            t.HasCheckConstraint("ck_estornos_situacao", "situacao IN ('Pendente', 'Aprovado', 'Recusado')");
+            t.HasCheckConstraint("ck_estornos_chave", "(origem = 'Emissor') = (chave_idempotencia IS NOT NULL)");
+            t.HasCheckConstraint(
+                "ck_estornos_decisao",
+                "(situacao = 'Pendente' AND decidido_em IS NULL AND motivo IS NULL) "
+                + "OR (situacao = 'Aprovado' AND decidido_em IS NOT NULL AND motivo IS NULL) "
+                + "OR (situacao = 'Recusado' AND decidido_em IS NOT NULL AND motivo IS NOT NULL)");
+        });
+        builder.HasKey(e => e.Id).HasName("pk_estornos");
+        builder.Property(e => e.Id).HasColumnName("id");
+        builder.Property(e => e.AutorizacaoId).HasColumnName("autorizacao_id");
+        builder.Property(e => e.CartaoId).HasColumnName("cartao_id");
+        builder.Property(e => e.Emissor).HasColumnName("emissor").HasMaxLength(CartaoBandeira.TamanhoMaximoEmissor);
+        builder.Property(e => e.Origem).HasColumnName("origem").HasMaxLength(10).HasConversion<string>();
+        builder.Property(e => e.ChaveIdempotencia).HasColumnName("chave_idempotencia");
+        builder.Property(e => e.Valor).HasColumnName("valor").HasPrecision(18, 2);
+        builder.Property(e => e.Situacao).HasColumnName("situacao").HasMaxLength(10).HasConversion<string>();
+        builder.Property(e => e.Motivo).HasColumnName("motivo").HasMaxLength(EstornoBandeira.TamanhoMaximoMotivo);
+        builder.Property(e => e.CriadoEm).HasColumnName("criado_em");
+        builder.Property(e => e.DecididoEm).HasColumnName("decidido_em");
+        builder.Ignore(e => e.Ativo);
+
+        builder.HasIndex(e => e.AutorizacaoId).IsUnique().HasDatabaseName("ux_estornos_autorizacao_ativo")
+            .HasFilter("situacao IN ('Pendente', 'Aprovado')");
+        builder.HasIndex(e => new { e.Emissor, e.ChaveIdempotencia }).IsUnique().HasDatabaseName("ux_estornos_emissor_chave")
+            .HasFilter("chave_idempotencia IS NOT NULL");
+        builder.HasIndex(e => e.CriadoEm).HasDatabaseName("ix_estornos_pendentes").HasFilter("situacao = 'Pendente'");
+        builder.HasOne<AutorizacaoBandeira>().WithMany().HasForeignKey(e => e.AutorizacaoId)
+            .HasConstraintName("fk_estornos_autorizacao").OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CartaoBandeira>().WithMany().HasForeignKey(e => e.CartaoId)
+            .HasConstraintName("fk_estornos_cartao").OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Tabela <c>avisos_estorno</c> (data-model §4): um por estorno, até o emissor confirmar.</summary>
+internal sealed class AvisoEstornoConfiguracao : IEntityTypeConfiguration<AvisoEstorno>
+{
+    public void Configure(EntityTypeBuilder<AvisoEstorno> builder)
+    {
+        builder.ToTable("avisos_estorno");
+        builder.HasKey(a => a.Id).HasName("pk_avisos_estorno");
+        builder.Property(a => a.Id).HasColumnName("id");
+        builder.Property(a => a.EstornoId).HasColumnName("estorno_id");
+        builder.Property(a => a.CriadoEm).HasColumnName("criado_em");
+        builder.Property(a => a.RecebidoEm).HasColumnName("recebido_em");
+        builder.HasIndex(a => a.EstornoId).IsUnique().HasDatabaseName("ux_avisos_estorno_estorno_id");
+        builder.HasIndex(a => a.CriadoEm).HasDatabaseName("ix_avisos_estorno_nao_recebidos").HasFilter("recebido_em IS NULL");
+        builder.HasOne<EstornoBandeira>().WithMany().HasForeignKey(a => a.EstornoId)
+            .HasConstraintName("fk_avisos_estorno_estorno").OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Tabela <c>liberacoes_limite</c> (data-model §4).</summary>
+internal sealed class LiberacaoLimiteConfiguracao : IEntityTypeConfiguration<LiberacaoLimite>
+{
+    public void Configure(EntityTypeBuilder<LiberacaoLimite> builder)
+    {
+        builder.ToTable("liberacoes_limite", t => t.HasCheckConstraint("ck_liberacoes_limite_valor", "valor > 0"));
+        builder.HasKey(l => new { l.CartaoId, l.LiberacaoId }).HasName("pk_liberacoes_limite");
+        builder.Property(l => l.CartaoId).HasColumnName("cartao_id");
+        builder.Property(l => l.LiberacaoId).HasColumnName("liberacao_id");
+        builder.Property(l => l.Valor).HasColumnName("valor").HasPrecision(18, 2);
+        builder.Property(l => l.RecebidaEm).HasColumnName("recebida_em");
+        builder.HasOne<CartaoBandeira>().WithMany().HasForeignKey(l => l.CartaoId)
+            .HasConstraintName("fk_liberacoes_limite_cartao").OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -75,6 +75,8 @@ public sealed class TelemetriaCompletaApiFactory : BankApiFactory
         {
             services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(Spans));
             services.ConfigureOpenTelemetryLoggerProvider(logging => logging.AddInMemoryExporter(Logs));
+            // Decisão dos estornos, que no Worker roda no serviço hospedado (specs/027-pagamento-parcial-estorno, T105).
+            services.AddScoped<Bank.Modulos.Cartoes.Application.Estornos.ReceberAvisoEstorno>();
         });
     }
 

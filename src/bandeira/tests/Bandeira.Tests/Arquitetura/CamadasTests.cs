@@ -82,7 +82,7 @@ public class CamadasTests
     {
         var identificadores = Api.GetTypes().Where(ImplementaIdentificador).ToList();
 
-        Assert.Equal(3, identificadores.Count);
+        Assert.Equal(6, identificadores.Count); // + estorno, aviso de estorno e liberação (specs/027-pagamento-parcial-estorno)
         Assert.All(identificadores, tipo =>
         {
             Assert.True(tipo.IsValueType, tipo.Name);

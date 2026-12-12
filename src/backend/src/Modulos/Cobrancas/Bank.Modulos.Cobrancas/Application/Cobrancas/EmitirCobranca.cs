@@ -1,5 +1,6 @@
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cobrancas.Application.Abstracoes;
+using Bank.Modulos.Cobrancas.Application.Estornos;
 using Bank.Modulos.Cobrancas.Application.Observabilidade;
 using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Contas.Contratos;
@@ -20,6 +21,7 @@ internal sealed partial class EmitirCobranca(
     ICobrancaRepositorio cobrancas,
     ICobrancaConsultas consultas,
     IConsultasCartoes catalogo,
+    InformacoesEstorno informacoes,
     IConsultasContas carteiras,
     IUnidadeDeCobrancas unidade,
     TimeProvider relogio,
@@ -59,7 +61,7 @@ internal sealed partial class EmitirCobranca(
 
             var dados = await consultas.ObterAsync(cobranca.Id, cancellationToken)
                 ?? throw new InvalidOperationException("A cobrança emitida não foi encontrada.");
-            return Resultado.Ok(DetalheCobranca.Para(comando.LojistaUsuarioId, dados, catalogo));
+            return Resultado.Ok(await informacoes.CompletarAsync(comando.LojistaUsuarioId, DetalheCobranca.Para(comando.LojistaUsuarioId, dados, catalogo), cancellationToken));
         }
 
         throw new InvalidOperationException("Não foi possível gerar um código de cobrança inédito.");

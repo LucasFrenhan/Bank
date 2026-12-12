@@ -107,6 +107,74 @@ public class ConcorrenciaPagamentoTests(CartoesApiFactory factory) : IClassFixtu
         await AssertLimiteIgualAsComprasAsync();
     }
 
+    /// <summary>Dois pagamentos parciais simultâneos da mesma fatura (specs/027-pagamento-parcial-estorno, T024): um só débito.</summary>
+    [Fact]
+    public async Task PagamentosParciaisSimultaneos_UmDebito()
+    {
+        using var client = factory.CreateClient();
+        var (cartao, _) = await ComFaturaLiberadaAsync(client);
+        try
+        {
+            var saldo = await SaldoAsync(client, cartao.Conta);
+
+            var status = await StatusAsync(Enumerable.Range(0, 10).Select(_ =>
+                PostAsync(client, cartao.Conta.Token, $"{Faturas}/2027-06/pagar", new { valor = 300.00m }, Guid.NewGuid())));
+
+            Assert.Equal((1, 9), (status.Count(s => s == HttpStatusCode.OK), status.Count(s => s == HttpStatusCode.Conflict)));
+            Assert.Equal(saldo - 300.00m, await SaldoAsync(client, cartao.Conta));
+            var seguinte = await FaturaAsync(client, cartao, "2027-07");
+            Assert.Equal((805.00m, 2), (seguinte.GetProperty("total").GetDecimal(), seguinte.GetProperty("lancamentos").GetArrayLength()));
+        }
+        finally
+        {
+            factory.Relogio.Agora = null;
+        }
+    }
+
+    /// <summary>Pagamento parcial simultâneo a uma compra nova: os dois vão para a mesma fatura aberta, sem perda (T024).</summary>
+    [Fact]
+    public async Task PagamentoParcialECompraSimultaneos_AmbosNaFaturaAberta()
+    {
+        using var client = factory.CreateClient();
+        var (cartao, lojista) = await ComFaturaLiberadaAsync(client);
+        try
+        {
+            var cobranca = await EmitirAsync(client, lojista, 50.00m);
+
+            var status = await StatusAsync([
+                PostAsync(client, cartao.Conta.Token, $"{Faturas}/2027-06/pagar", new { valor = 300.00m }, Guid.NewGuid()),
+                PagarAsync(client, cartao, cobranca)]);
+
+            Assert.All(status, s => Assert.Equal(HttpStatusCode.OK, s));
+            var seguinte = await FaturaAsync(client, cartao, "2027-07");
+            Assert.Equal((855.00m, 3), (seguinte.GetProperty("total").GetDecimal(), seguinte.GetProperty("lancamentos").GetArrayLength()));
+            Assert.Equal(1, await FaturasDaCompetenciaAsync(cartao, new DateOnly(2027, 7, 1)));
+        }
+        finally
+        {
+            factory.Relogio.Agora = null;
+        }
+    }
+
+    private async Task<(CartaoTeste Cartao, ContaTeste Lojista)> ComFaturaLiberadaAsync(HttpClient client)
+    {
+        var cartao = await CriarPfComCartaoAsync(factory, client);
+        var lojista = await CriarPjAsync(client);
+        factory.Relogio.Agora = Brasilia(2027, 5, 15, 10);
+        await ComprarAsync(client, cartao, lojista, 1000.00m);
+        await factory.ProcessarEmAsync(Brasilia(2027, 6, 8, 0, 0, 0));
+        factory.Relogio.Agora = Brasilia(2027, 6, 9, 10);
+        return (cartao, lojista);
+    }
+
+    private async Task<int> FaturasDaCompetenciaAsync(CartaoTeste cartao, DateOnly competencia)
+    {
+        await using var contexto = factory.CriarContextoCartoes();
+        var usuario = Bank.Modulos.Identidade.Contratos.UsuarioId.De(cartao.Conta.UsuarioId);
+        var cartaoId = (await contexto.Cartoes.AsNoTracking().SingleAsync(c => c.UsuarioId == usuario, Ct)).Id;
+        return await contexto.Faturas.CountAsync(f => f.CartaoId == cartaoId && f.Competencia == competencia, Ct);
+    }
+
     private async Task AssertLimiteIgualAsComprasAsync()
     {
         await using var contexto = factory.CriarContextoCartoes();

@@ -22,9 +22,9 @@ public sealed class CobrancasTests : IDisposable
 
     public void Dispose() => _banco.Dispose();
 
-    private EmitirCobranca Emitir() => new(_banco, _banco, _banco.Bandeiras, _banco, _banco, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<EmitirCobranca>());
+    private EmitirCobranca Emitir() => new(_banco, _banco, _banco.Bandeiras, _banco.InformacoesEstorno(), _banco, _banco, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<EmitirCobranca>());
 
-    private CancelarCobranca Cancelar() => new(_banco, _banco, _banco.Bandeiras, _banco, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<CancelarCobranca>());
+    private CancelarCobranca Cancelar() => new(_banco, _banco, _banco.Bandeiras, _banco.InformacoesEstorno(), _banco, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<CancelarCobranca>());
 
     [Fact]
     public async Task Emitir_GravaNaCarteiraDoLojista()
@@ -80,7 +80,7 @@ public sealed class CobrancasTests : IDisposable
         var outraPj = _banco.CriarPj();
         var paga = _banco.Comprar(cartao, pj, 10m);
         var codigo = _banco.Cobrancas.Single(c => c.Id.Valor == paga.Compra.CobrancaId.Valor).Codigo;
-        var casoDeUso = new ConsultarCobrancaPorCodigo(_banco, _banco.Bandeiras);
+        var casoDeUso = new ConsultarCobrancaPorCodigo(_banco, _banco.Bandeiras, _banco.InformacoesEstorno());
 
         foreach (var forma in new[] { codigo.ToString(), codigo.Valor, codigo.Valor.ToLowerInvariant() })
         {
@@ -121,13 +121,13 @@ public sealed class CobrancasTests : IDisposable
         Assert.Null((await ConsultarAsync(pj.Id, recusada.Id)).Pagamento);
 
         async Task<DetalheCobranca> ConsultarAsync(UsuarioId quem, CobrancaId id) =>
-            (await new ConsultarCobranca(_banco, _banco.Bandeiras).ExecutarAsync(new ConsultarCobrancaConsulta(quem, id.ToString()), Ct)).Valor;
+            (await new ConsultarCobranca(_banco, _banco.Bandeiras, _banco.InformacoesEstorno()).ExecutarAsync(new ConsultarCobrancaConsulta(quem, id.ToString()), Ct)).Valor;
     }
 
     [Fact]
     public async Task Consultar_InvalidaOuInexistente()
     {
-        var casoDeUso = new ConsultarCobranca(_banco, _banco.Bandeiras);
+        var casoDeUso = new ConsultarCobranca(_banco, _banco.Bandeiras, _banco.InformacoesEstorno());
         var quem = _banco.CriarPf().Id;
 
         Assert.Equal(ConsultarCobranca.CampoIdentificador, Assert.Single((await casoDeUso.ExecutarAsync(new ConsultarCobrancaConsulta(quem, "x"), Ct)).Erros).Campo);
@@ -141,7 +141,7 @@ public sealed class CobrancasTests : IDisposable
         _banco.CriarCobranca(pj);
         _banco.CriarCobranca(pj).Cancelar(CartoesDeTeste.Agora);
         _banco.CriarCobranca(_banco.CriarPj());
-        var casoDeUso = new ListarMinhasCobrancas(_banco, _banco.Bandeiras);
+        var casoDeUso = new ListarMinhasCobrancas(_banco, _banco.Bandeiras, _banco.InformacoesEstorno());
 
         var todas = (await casoDeUso.ExecutarAsync(new ListarMinhasCobrancasConsulta(pj.Id, null, null, null), Ct)).Valor;
         Assert.Equal((2, 1, 20), (todas.TotalItens, todas.PaginaAtual, todas.TamanhoPagina));

@@ -155,3 +155,19 @@ describe('Antecipar', () => {
     expect(confirmacao).toBeInTheDocument();
   });
 });
+
+/** Recebível suspenso por estorno e cancelado (specs/027-pagamento-parcial-estorno, FR-010a; T096). */
+describe('Recebíveis com estorno', () => {
+  it('suspenso: selo Suspenso, explicação e sem antecipar; cancelado: selo e explicação', async () => {
+    api([
+      recebivel({ descricao: 'Venda suspensa', suspenso: true }),
+      recebivel({ recebivelId: 'c', descricao: 'Venda estornada', situacao: 'Cancelado' }),
+    ]);
+    abrir();
+
+    const itens = within(await screen.findByRole('region', { name: 'Lista de recebíveis' })).getAllByRole('listitem');
+    expect(itens[0]).toHaveTextContent(/Venda suspensaSuspenso até a decisão do estornoSuspenso/);
+    expect(itens[1]).toHaveTextContent(/Venda estornadaCancelado pelo estorno da vendaCancelado/);
+    expect(screen.queryByRole('button', { name: /^Antecipar/ })).not.toBeInTheDocument();
+  });
+});

@@ -3,6 +3,8 @@ using Bank.Modulos.Notificacoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Application.BandeiraExterna;
 using Bank.Modulos.Cartoes.Application.Cartoes;
+using Bank.Modulos.Cartoes.Application.Estornos;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cartoes.Application.Faturas;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Application.Processamento;
@@ -14,8 +16,10 @@ using Bank.Modulos.Cobrancas.Application.Processamento;
 using Bank.Modulos.Cobrancas.Application.Recebiveis;
 using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Cobrancas.Domain;
+using Bank.Modulos.Cobrancas.Application.Estornos;
 using Bank.Modulos.Contas.Application.Abstracoes;
 using Bank.Modulos.Contas.Application.Movimentacoes;
+using Bank.Modulos.Contas.Application.Observabilidade;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Contas.Domain.Carteiras;
 using Bank.Modulos.Identidade.Contratos;
@@ -60,15 +64,17 @@ internal sealed class DadosCartaoFalsos : IDadosCartao
 /// verificam o que foi gravado em <see cref="ConfirmarAsync"/>); a atomicidade real é dos testes de integração.
 /// </summary>
 internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICartaoRepositorio, ICobrancaRepositorio, ICobrancaConsultas, IFaturaRepositorio,
-    IFaturaConsultas, IRecebivelRepositorio, IRecebivelConsultas, ICarteiraRepositorio, IUnidadeDeCobrancas, IUnidadeDeCartoes, IDisposable
+    IFaturaConsultas, IRecebivelRepositorio, IRecebivelConsultas, ICarteiraRepositorio, IUnidadeDeCobrancas, IUnidadeDeCartoes, IEstornoRepositorio, IDisposable
 {
     private readonly List<Action> _pendentes = [];
+    private readonly List<Fatura> _novas = []; // abertas nesta unidade de trabalho, como o Local do EF
     private bool _emTransacao;
 
     private readonly MetricasCapturadasBase _metricasCartoes = new(f => new MetricasCartoes(f));
     private readonly MetricasCapturadasBase _metricasCobrancas = new(f => new MetricasCobrancas(f));
     private readonly MetricasCapturadasBase _metricasProcessamento = new(f => new MetricasProcessamentoRecebiveis(f));
     private readonly MetricasCapturadasBase _metricasProcessamentoCartoes = new(f => new MetricasProcessamentoCartoes(f));
+    private readonly MetricasCapturadasBase _metricasContas = new(f => new MetricasContas(f));
 
     public RelogioDeTeste Relogio { get; } = new(CartoesDeTeste.Agora);
 
@@ -98,6 +104,22 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public List<Lancamento> Lancamentos { get; } = [];
 
+    /// <summary>Estornos de compra (specs/027-pagamento-parcial-estorno, data-model §1).</summary>
+    public List<Estorno> Estornos { get; } = [];
+
+    public List<AvisoEstorno> AvisosEstorno { get; } = [];
+
+    /// <summary>Efeito do estorno no cobrador (data-model §2).</summary>
+    public List<EstornoCobranca> EstornosCobranca { get; } = [];
+
+    /// <summary>Dívidas de carteira (specs/027-pagamento-parcial-estorno, R9).</summary>
+    public List<Divida> Dividas { get; } = [];
+
+    public List<PagamentoDivida> PagamentosDivida { get; } = [];
+
+    /// <summary>Dívidas incluídas na unidade de trabalho e ainda não confirmadas.</summary>
+    private readonly List<Divida> _dividasNovas = [];
+
     /// <summary>Resultado das próximas confirmações, em ordem (simula restrições únicas).</summary>
     public Queue<ResultadoGravacao> Confirmacoes { get; } = new();
 
@@ -121,7 +143,8 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public MetricasProcessamentoCartoes MetricasProcessamentoCartoes => (MetricasProcessamentoCartoes)_metricasProcessamentoCartoes.Instancia;
 
     public IEnumerable<(string Nome, double Valor, Dictionary<string, string?> Tags)> Medicoes =>
-        [.. _metricasCartoes.Medicoes, .. _metricasCobrancas.Medicoes, .. _metricasProcessamento.Medicoes, .. _metricasProcessamentoCartoes.Medicoes];
+        [.. _metricasCartoes.Medicoes, .. _metricasCobrancas.Medicoes, .. _metricasProcessamento.Medicoes, .. _metricasProcessamentoCartoes.Medicoes,
+            .. _metricasContas.Medicoes];
 
     public void Dispose()
     {
@@ -129,6 +152,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         _metricasCobrancas.Dispose();
         _metricasProcessamento.Dispose();
         _metricasProcessamentoCartoes.Dispose();
+        _metricasContas.Dispose();
     }
 
     public UsuarioComCarteira CriarPf(decimal saldo = 5000m) => Criar("Lucas Silva", "52998224725", TipoConta.PessoaFisica, saldo);
@@ -176,6 +200,10 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         Recebiveis.Add(execucao.Recebivel);
         Eventos.Add(execucao.Evento);
         _pendentes.Clear();
+        _novas.Clear();
+        _dividasNovas.Clear();
+        _lancamentosNovos.Clear();
+        _efeitosNovos.Clear();
         return execucao;
     }
 
@@ -200,7 +228,42 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public RegistrarCartoesPendentes RegistrarCartoesPendentes() => new(this, RegistroNaBandeira());
 
     public AvisosBandeira AvisosBandeira(LoggerCapturado<AvisosBandeira>? logger = null) =>
-        new(BandeiraExterna, this, logger ?? new LoggerCapturado<AvisosBandeira>());
+        new(BandeiraExterna, this, this, Relogio, logger ?? new LoggerCapturado<AvisosBandeira>());
+
+    /// <summary>Contrato de estorno de Cartões sobre este banco (specs/027-pagamento-parcial-estorno).</summary>
+    public EstornosCartoes EstornosCartoes() =>
+        new(this, this, Saida, new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio, MetricasCartoes, new LoggerCapturado<EstornosCartoes>());
+
+    public LiberacaoDeLimite LiberacaoDeLimite() => new(this, Saida);
+
+    public ApuracaoNoFechamento ApuracaoNoFechamento() => new(this, LiberacaoDeLimite());
+
+    /// <summary>Reação real de Cobranças (uma instância por escopo, como no contêiner).</summary>
+    public ReacaoEstorno ReacaoEstorno() => new(this, this, Movimentacao, Relogio, new LoggerCapturado<ReacaoEstorno>());
+
+    public ReceberAvisoEstorno ReceberAvisoEstorno(IReacaoEstorno? reacao = null) =>
+        new(this, this, this, reacao ?? ReacaoEstorno(), LiberacaoDeLimite(), this, Calendario, Relogio, MetricasCartoes, new LoggerCapturado<ReceberAvisoEstorno>());
+
+    public ExpirarEstornos ExpirarEstornos(IReacaoEstorno? reacao = null) =>
+        new(this, this, reacao ?? ReacaoEstorno(), this, new MonitorDeOpcoes<CartoesOptions>(Opcoes), Relogio, MetricasCartoes, new LoggerCapturado<ExpirarEstornos>());
+
+    public InformacoesEstorno InformacoesEstorno() => new(EstornosCartoes(), this);
+
+    public SolicitarEstorno SolicitarEstorno() =>
+        new(this, this, this, EstornosCartoes(), Movimentacao, Bandeiras, InformacoesEstorno(), this, Relogio, MetricasCobrancas, new LoggerCapturado<SolicitarEstorno>());
+
+    /// <summary>
+    /// Paga a cobrança com o cartão pelo caminho real (autorização na bandeira falsa, compra, parcelas lançadas, recebível)
+    /// e devolve a compra.
+    /// </summary>
+    public async Task<CompraCartao> PagarComCartaoAsync(UsuarioComCarteira pf, Cartao cartao, DadosDerivados dados, Cobranca cobranca, int parcelas = 1)
+    {
+        var resultado = await PagarCobranca().ExecutarAsync(
+            new PagarCobrancaComando(pf.Id, cobranca.Id.Valor.ToString(), Guid.NewGuid().ToString(), "LUCAS SILVA", dados.Numero.Valor, cartao.Validade.ToString(), dados.Cvv.Valor, parcelas),
+            default);
+        Assert.True(resultado.Sucesso, string.Join("; ", resultado.Erros.Select(e => e.Codigo)));
+        return Compras.Single(c => c.CobrancaId == ReferenciaCobranca.De(cobranca.Id.Valor));
+    }
 
     public Task<Cartao?> ObterAsync(CartaoId cartaoId, CancellationToken cancellationToken) => Task.FromResult(Cartoes.Find(c => c.Id == cartaoId));
 
@@ -232,7 +295,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public ObterFatura ObterFatura() => new(this, this, new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio);
 
     public PagarFatura PagarFatura() =>
-        new(this, this, this, Movimentacao, this, Saida, ObterFatura(), new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio, MetricasCartoes, new LoggerCapturado<PagarFatura>());
+        new(this, this, this, Movimentacao, this, Saida, ApuracaoNoFechamento(), ObterFatura(), new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio, MetricasCartoes, new LoggerCapturado<PagarFatura>());
 
     public AnteciparRecebivel AnteciparRecebivel() =>
         new(this, this, Movimentacao, this, Calendario, Relogio, MetricasCobrancas, new LoggerCapturado<AnteciparRecebivel>());
@@ -241,7 +304,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         new(this, Movimentacao, this, Calendario, Relogio, MetricasProcessamentoRecebiveis, logger ?? new LoggerCapturado<ProcessarRecebiveisDoDia>());
 
     public ProcessarCartoesDoDia ProcessarCartoesDoDia(LoggerCapturado<ProcessarCartoesDoDia>? logger = null) =>
-        new(this, this, this, Saida, Calendario, Relogio, MetricasProcessamentoCartoes, logger ?? new LoggerCapturado<ProcessarCartoesDoDia>());
+        new(this, this, this, Saida, ApuracaoNoFechamento(), Calendario, Relogio, MetricasProcessamentoCartoes, logger ?? new LoggerCapturado<ProcessarCartoesDoDia>());
 
     public Task IniciarAsync(CancellationToken cancellationToken)
     {
@@ -268,6 +331,10 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         }
 
         _pendentes.Clear();
+        _novas.Clear();
+        _dividasNovas.Clear();
+        _lancamentosNovos.Clear();
+        _efeitosNovos.Clear();
         return resultado;
     }
 
@@ -275,6 +342,10 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     {
         _emTransacao = false;
         _pendentes.Clear();
+        _novas.Clear();
+        _dividasNovas.Clear();
+        _lancamentosNovos.Clear();
+        _efeitosNovos.Clear();
         Desfeitas++;
         return Task.CompletedTask;
     }
@@ -356,12 +427,19 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public Task<Fatura> ObterOuAbrirNaoPagaAsync(CartaoId cartaoId, CompetenciaFatura competencia, DateTimeOffset agora, CancellationToken cancellationToken)
     {
-        var fatura = Faturas.Find(f => f.CartaoId == cartaoId && f.Competencia == competencia.PrimeiroDiaDoMes && f.PagaEm is null);
+        var fatura = Faturas.Find(f => f.CartaoId == cartaoId && f.Competencia == competencia.PrimeiroDiaDoMes && f.PagaEm is null && f.EncerradaEm is null)
+            ?? _novas.Find(f => f.CartaoId == cartaoId && f.Competencia == competencia.PrimeiroDiaDoMes);
         if (fatura is null)
         {
             var ultima = Faturas.Where(f => f.CartaoId == cartaoId && f.Competencia == competencia.PrimeiroDiaDoMes).Select(f => (int)f.Sequencia).DefaultIfEmpty(0).Max();
             fatura = Fatura.Abrir(cartaoId, competencia, (short)(ultima + 1), agora);
-            _pendentes.Add(() => Faturas.Add(fatura));
+            var nova = fatura;
+            _novas.Add(nova);
+            _pendentes.Add(() =>
+            {
+                Faturas.Add(nova);
+                _novas.Remove(nova);
+            });
         }
 
         return Task.FromResult(fatura);
@@ -373,7 +451,9 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public Task<FaturaPagaPorChave?> ObterPagaPorChaveAsync(CartaoId cartaoId, Guid chaveIdempotencia, CancellationToken cancellationToken)
     {
         var fatura = Faturas.Find(f => f.CartaoId == cartaoId && f.ChaveIdempotencia == chaveIdempotencia);
-        return Task.FromResult(fatura is null ? null : new FaturaPagaPorChave(CompetenciaFatura.DoMes(fatura.Competencia), fatura.Sequencia));
+        return Task.FromResult(fatura is null
+            ? null
+            : new FaturaPagaPorChave(CompetenciaFatura.DoMes(fatura.Competencia), fatura.Sequencia, fatura.ValorPago ?? 0m, fatura.Parcial));
     }
 
     public Task<bool> ExisteVencidaAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken) =>
@@ -381,15 +461,37 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public Task<IReadOnlyList<CartaoId>> ListarCartoesAProcessarAsync(DateOnly hoje, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<CartaoId>>([.. Faturas
-            .Where(f => f.LiberadaEm is null && f.PagaEm is null && (f.Fechamento < hoje || ALancar().Any(c => c.FaturaId == f.Id && c.DataCompra < hoje)))
+            .Where(f => f.LiberadaEm is null && f.PagaEm is null && f.EncerradaEm is null && (f.Fechamento < hoje || ALancar().Any(c => c.FaturaId == f.Id && c.DataCompra < hoje)))
             .Select(f => f.CartaoId).Distinct()]);
 
     public Task<IReadOnlyList<FaturaAProcessar>> ListarNaoLiberadasAsync(CartaoId cartaoId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<FaturaAProcessar>>([.. Faturas
-            .Where(f => f.CartaoId == cartaoId && f.LiberadaEm is null && f.PagaEm is null)
+            .Where(f => f.CartaoId == cartaoId && f.LiberadaEm is null && f.PagaEm is null && f.EncerradaEm is null)
             .Select(f => new FaturaAProcessar(f, [.. ALancar().Where(c => c.FaturaId == f.Id)]))]);
 
-    public void Adicionar(LancamentoFatura lancamento) => _pendentes.Add(() => LancamentosFatura.Add(lancamento));
+    public void Adicionar(LancamentoFatura lancamento)
+    {
+        _lancamentosNovos.Add(lancamento);
+        _pendentes.Add(() =>
+        {
+            LancamentosFatura.Add(lancamento);
+            _lancamentosNovos.Remove(lancamento);
+        });
+    }
+
+    /// <summary>Lançamentos incluídos na unidade de trabalho e ainda não confirmados, como o Local do EF.</summary>
+    private readonly List<LancamentoFatura> _lancamentosNovos = [];
+
+    public Task<IReadOnlyList<ParcelaEstornada>> ListarParcelasAsync(CompraCartaoId compraId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ParcelaEstornada>>([.. LancamentosFatura
+            .Where(l => l.CompraId == compraId && l.Tipo == TipoLancamentoFatura.Compra)
+            .OrderBy(l => l.NumeroParcela)
+            .Select(l => new ParcelaEstornada(Faturas.Concat(_novas).Single(f => f.Id == l.FaturaId), l))]);
+
+    public Task<IReadOnlyList<LancamentoFatura>> ListarCreditosAsync(FaturaId faturaId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<LancamentoFatura>>([.. LancamentosFatura.Concat(_lancamentosNovos)
+            .Where(l => l.FaturaId == faturaId && l.Tipo == TipoLancamentoFatura.CreditoEstorno)
+            .OrderBy(l => l.LancadoEm).ThenBy(l => l.Id.Valor)]);
 
     public Task<IReadOnlyList<Fatura>> ListarAsync(CartaoId cartaoId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Fatura>>([.. Faturas.Where(f => f.CartaoId == cartaoId).OrderByDescending(f => f.Competencia).ThenByDescending(f => f.Sequencia)]);
@@ -400,12 +502,12 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     private ItemFatura ItemDe(LancamentoFatura l)
     {
-        if (l.QuantidadeParcelas <= 1)
+        if (l.Tipo != TipoLancamentoFatura.Compra || l.QuantidadeParcelas <= 1)
         {
-            return new ItemFatura(l.Estabelecimento, l.Descricao, l.Valor, l.DataCompra);
+            return new ItemFatura(l.Estabelecimento, l.Descricao, l.Valor, l.DataCompra, Tipo: l.Tipo, TaxaPercentual: l.TaxaPercentual);
         }
 
-        var seguintes = LancamentosFatura.Where(o => o.CompraId == l.CompraId && o.NumeroParcela > l.NumeroParcela).ToList();
+        var seguintes = LancamentosFatura.Where(o => o.Tipo == TipoLancamentoFatura.Compra && o.CompraId == l.CompraId && o.NumeroParcela > l.NumeroParcela).ToList();
         var naoPagas = seguintes.Where(o => Faturas.Single(f => f.Id == o.FaturaId).PagaEm is null).ToList();
         return new ItemFatura(
             l.Estabelecimento, l.Descricao, l.Valor, l.DataCompra,
@@ -423,7 +525,88 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         Task.FromResult<RecebivelId?>(Recebiveis.Find(r => r.LojistaUsuarioId == lojista && r.ChaveIdempotencia == chaveIdempotencia)?.Id);
 
     public Task<IReadOnlyList<RecebivelId>> ListarDevidosAsync(DateOnly hoje, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<RecebivelId>>([.. Recebiveis.Where(r => r.Situacao == SituacaoRecebivel.Pendente && r.DataPrevista <= hoje).Select(r => r.Id)]);
+        Task.FromResult<IReadOnlyList<RecebivelId>>([.. Recebiveis.Where(r => r.Situacao == SituacaoRecebivel.Pendente && !r.Suspenso && r.DataPrevista <= hoje).Select(r => r.Id)]);
+
+    public async Task<RecebivelBloqueado?> BloquearDaCobrancaAsync(CobrancaId cobrancaId, CancellationToken cancellationToken)
+    {
+        var recebivel = Recebiveis.Find(r => r.CobrancaId == cobrancaId);
+        if (recebivel is null)
+        {
+            return null;
+        }
+
+        return await BloquearAsync(recebivel.Id, cancellationToken);
+    }
+
+    public Task<EstornoCobranca?> ObterEstornoAsync(EstornoRef estornoId, CancellationToken cancellationToken) =>
+        Task.FromResult(EstornosCobranca.Concat(_efeitosNovos).SingleOrDefault(e => e.EstornoId == estornoId));
+
+    public void Adicionar(EstornoCobranca estorno)
+    {
+        _efeitosNovos.Add(estorno);
+        _pendentes.Add(() =>
+        {
+            EstornosCobranca.Add(estorno);
+            _efeitosNovos.Remove(estorno);
+        });
+    }
+
+    private readonly List<EstornoCobranca> _efeitosNovos = [];
+
+    public Task<IReadOnlyDictionary<CobrancaId, DadosEstornoCobrador>> ObterDadosEstornoAsync(IReadOnlyCollection<CobrancaId> cobrancas, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<CobrancaId, DadosEstornoCobrador>>(Recebiveis
+            .Where(r => cobrancas.Contains(r.CobrancaId))
+            .ToDictionary(
+                r => r.CobrancaId,
+                r => new DadosEstornoCobrador(r.ValorRecebido, EstornosCobranca.Where(e => e.CobrancaId == r.CobrancaId).ToDictionary(e => e.EstornoId.Valor, e => e.Valor))));
+
+    // IEstornoRepositorio (specs/027-pagamento-parcial-estorno)
+    public Task<CompraEstornavel?> ObterCompraDaCobrancaAsync(ReferenciaCobranca cobranca, CancellationToken cancellationToken) =>
+        Task.FromResult(Compras.Where(c => c.CobrancaId == cobranca).Select(Estornavel).SingleOrDefault());
+
+    public Task<CompraEstornavel?> ObterCompraDaAutorizacaoAsync(AutorizacaoBandeiraId autorizacao, CancellationToken cancellationToken) =>
+        Task.FromResult(Compras.Select(Estornavel).SingleOrDefault(c => c.AutorizacaoBandeiraId == autorizacao));
+
+    public Task<ReferenciaEstorno?> ObterReferenciaAsync(EstornoId estornoId, CancellationToken cancellationToken) =>
+        Task.FromResult(Estornos.Where(e => e.Id == estornoId).Select(e => new ReferenciaEstorno(e.CobrancaId, e.CartaoId)).SingleOrDefault());
+
+    public Task<Estorno?> ObterAsync(EstornoId estornoId, CancellationToken cancellationToken) =>
+        Task.FromResult(Estornos.Find(e => e.Id == estornoId));
+
+    public Task<Estorno?> ObterAtivoAsync(CompraCartaoId compraId, CancellationToken cancellationToken) =>
+        Task.FromResult(Estornos.SingleOrDefault(e => e.CompraId == compraId && e.Ativo));
+
+    public Task<Estorno?> ObterUltimoExpiradoAsync(CompraCartaoId compraId, CancellationToken cancellationToken) =>
+        Task.FromResult(Estornos.Where(e => e.CompraId == compraId && e.Estado == SituacaoEstorno.Expirado).OrderByDescending(e => e.SolicitadoEm).FirstOrDefault());
+
+    public Task<bool> IdDaBandeiraEmUsoAsync(EstornoBandeiraId estornoBandeiraId, CancellationToken cancellationToken) =>
+        Task.FromResult(Estornos.Any(e => e.EstornoBandeiraId == estornoBandeiraId));
+
+    public Task<Estorno?> ObterPorChaveAsync(CompraCartaoId compraId, Guid chaveIdempotencia, CancellationToken cancellationToken) =>
+        Task.FromResult(Estornos.SingleOrDefault(e => e.CompraId == compraId && e.ChaveIdempotencia == chaveIdempotencia));
+
+    public Task<IReadOnlyList<Estorno>> ListarMaisRecentesAsync(IReadOnlyCollection<ReferenciaCobranca> cobrancas, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Estorno>>([.. Estornos.Where(e => cobrancas.Contains(e.CobrancaId)).GroupBy(e => e.CobrancaId)
+            .Select(g => g.OrderByDescending(e => e.SolicitadoEm).ThenByDescending(e => e.Id.Valor).First())]);
+
+    public Task<IReadOnlyList<Estorno>> ListarMaisRecentesDasComprasAsync(IReadOnlyCollection<CompraCartaoId> compras, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Estorno>>([.. Estornos.Where(e => compras.Contains(e.CompraId)).GroupBy(e => e.CompraId)
+            .Select(g => g.OrderByDescending(e => e.SolicitadoEm).ThenByDescending(e => e.Id.Valor).First())]);
+
+    public Task<IReadOnlyList<EstornoId>> ListarAExpirarAsync(DateTimeOffset enviadosAntesDe, int lote, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<EstornoId>>([.. Estornos
+            .Where(e => e.Estado == SituacaoEstorno.AguardandoBandeira && e.EnviadoEm < enviadosAntesDe)
+            .OrderBy(e => e.EnviadoEm).Take(lote).Select(e => e.Id)]);
+
+    public Task<bool> AvisoProcessadoAsync(AvisoEstornoBandeiraId avisoId, CancellationToken cancellationToken) =>
+        Task.FromResult(AvisosEstorno.Exists(a => a.AvisoId == avisoId));
+
+    public void Adicionar(Estorno estorno) => _pendentes.Add(() => Estornos.Add(estorno));
+
+    public void Adicionar(AvisoEstorno aviso) => _pendentes.Add(() => AvisosEstorno.Add(aviso));
+
+    private CompraEstornavel Estornavel(CompraCartao compra) =>
+        new(compra, Autorizacoes.Find(a => a.Id == compra.AutorizacaoId)?.AutorizacaoBandeiraId);
 
     public Task<DadosRecebivel?> ObterAsync(UsuarioId lojista, RecebivelId recebivelId, CancellationToken cancellationToken) =>
         Task.FromResult(Recebiveis.Where(r => r.LojistaUsuarioId == lojista && r.Id == recebivelId).Select(Projetar).SingleOrDefault());
@@ -456,8 +639,23 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     void ICarteiraRepositorio.AdicionarNova(Carteira carteira, Lancamento? abertura) => throw new NotSupportedException();
 
+    Task<IReadOnlyList<Divida>> ICarteiraRepositorio.ListarDividasAbertasAsync(CarteiraId carteiraId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Divida>>([.. Dividas.Concat(_dividasNovas).Where(d => d.CarteiraId == carteiraId && !d.Quitada).OrderBy(d => d.CriadaEm)]);
+
+    void ICarteiraRepositorio.Adicionar(Divida divida)
+    {
+        _dividasNovas.Add(divida);
+        _pendentes.Add(() =>
+        {
+            Dividas.Add(divida);
+            _dividasNovas.Remove(divida);
+        });
+    }
+
+    void ICarteiraRepositorio.Adicionar(PagamentoDivida pagamento) => _pendentes.Add(() => PagamentosDivida.Add(pagamento));
+
     /// <summary>Movimentação real de Contas sobre as carteiras em memória (specs/019-modulo-contas, research R4).</summary>
-    public IMovimentacaoContas Movimentacao => new MovimentacaoContas(this);
+    public IMovimentacaoContas Movimentacao => new MovimentacaoContas(this, (MetricasContas)_metricasContas.Instancia);
 
     private Task<T?> Bloquear<T>(Guid id, T? entidade)
         where T : class
@@ -472,7 +670,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         return Task.FromResult(entidade);
     }
 
-    private IEnumerable<CompraCartao> ALancar() => Compras.Where(c => !LancamentosFatura.Exists(l => l.CompraId == c.Id));
+    private IEnumerable<CompraCartao> ALancar() => Compras.Where(c => !LancamentosFatura.Exists(l => l.CompraId == c.Id && l.Tipo == TipoLancamentoFatura.Compra));
 
     private UsuarioComCarteira Criar(string nome, string documento, TipoConta tipo, decimal saldo)
     {
@@ -489,5 +687,5 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     }
 
     private static DadosRecebivel Projetar(Recebivel r) =>
-        new(r.Id, r.CobrancaId, "Café", r.Situacao, r.ValorBruto, r.Taxa, r.ValorLiquido, r.DataPrevista, r.RecebidoEm, r.CriadoEm);
+        new(r.Id, r.CobrancaId, "Café", r.Situacao, r.ValorBruto, r.Taxa, r.ValorLiquido, r.DataPrevista, r.RecebidoEm, r.CriadoEm, r.Suspenso);
 }

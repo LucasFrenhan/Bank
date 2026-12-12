@@ -1,5 +1,6 @@
 using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cobrancas.Application.Abstracoes;
+using Bank.Modulos.Cobrancas.Application.Estornos;
 using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Identidade.Contratos;
@@ -12,7 +13,7 @@ namespace Bank.Modulos.Cobrancas.Application.Cobrancas;
 internal sealed record ConsultarCobrancaConsulta(UsuarioId UsuarioId, string? CobrancaId);
 
 /// <summary>Consulta de uma cobrança por qualquer usuário autenticado (specs/014-cartao-credito-cobrancas, FR-011).</summary>
-internal sealed class ConsultarCobranca(ICobrancaConsultas consultas, IConsultasCartoes catalogo)
+internal sealed class ConsultarCobranca(ICobrancaConsultas consultas, IConsultasCartoes catalogo, InformacoesEstorno informacoes)
 {
     public const string CampoIdentificador = "cobrancaId";
 
@@ -29,7 +30,7 @@ internal sealed class ConsultarCobranca(ICobrancaConsultas consultas, IConsultas
         var dados = await consultas.ObterAsync(CobrancaId.De(id.Valor), cancellationToken);
         return dados is null
             ? Resultado.Falha<DetalheCobranca>(ErrosCobranca.NaoEncontrada)
-            : Resultado.Ok(DetalheCobranca.Para(consulta.UsuarioId, dados, catalogo));
+            : Resultado.Ok(await informacoes.CompletarAsync(consulta.UsuarioId, DetalheCobranca.Para(consulta.UsuarioId, dados, catalogo), cancellationToken));
     }
 }
 
@@ -37,7 +38,7 @@ internal sealed class ConsultarCobranca(ICobrancaConsultas consultas, IConsultas
 internal sealed record ListarMinhasCobrancasConsulta(UsuarioId LojistaUsuarioId, string? Status, string? Pagina, string? TamanhoPagina);
 
 /// <summary>Cobranças emitidas pelo lojista (specs/014-cartao-credito-cobrancas, FR-012).</summary>
-internal sealed class ListarMinhasCobrancas(ICobrancaConsultas consultas, IConsultasCartoes catalogo)
+internal sealed class ListarMinhasCobrancas(ICobrancaConsultas consultas, IConsultasCartoes catalogo, InformacoesEstorno informacoes)
 {
     public const string CampoStatus = "status";
 
@@ -54,7 +55,8 @@ internal sealed class ListarMinhasCobrancas(ICobrancaConsultas consultas, IConsu
 
         var pagina = paginacao.Valor;
         var resultado = await consultas.ListarDoLojistaAsync(consulta.LojistaUsuarioId, status.Valor, pagina.Deslocamento, pagina.Tamanho, cancellationToken);
-        return Resultado.Ok(new PaginaDe<DetalheCobranca>(
-            [.. resultado.Itens.Select(d => DetalheCobranca.Para(consulta.LojistaUsuarioId, d, catalogo))], pagina.Numero, pagina.Tamanho, resultado.TotalItens));
+        var detalhes = await informacoes.CompletarAsync(
+            consulta.LojistaUsuarioId, [.. resultado.Itens.Select(d => DetalheCobranca.Para(consulta.LojistaUsuarioId, d, catalogo))], cancellationToken);
+        return Resultado.Ok(new PaginaDe<DetalheCobranca>([.. detalhes], pagina.Numero, pagina.Tamanho, resultado.TotalItens));
     }
 }

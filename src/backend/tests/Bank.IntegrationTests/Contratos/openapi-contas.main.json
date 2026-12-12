@@ -332,6 +332,14 @@
         "usuarioId": {
           "format": "uuid",
           "type": "string"
+        },
+        "dividaEmAberto": {
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ],
+          "format": "double"
         }
       },
       "required": [
@@ -342,7 +350,8 @@
         "saldo",
         "moeda",
         "atualizadoEm",
-        "contaBancaria"
+        "contaBancaria",
+        "dividaEmAberto"
       ],
       "type": "object"
     }

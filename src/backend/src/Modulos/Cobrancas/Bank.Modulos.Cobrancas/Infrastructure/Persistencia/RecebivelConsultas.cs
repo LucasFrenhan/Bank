@@ -30,5 +30,5 @@ internal sealed class RecebivelConsultas(CobrancasDbContext contexto) : IRecebiv
         from r in recebiveis.AsNoTracking()
         join cobranca in contexto.Cobrancas on r.CobrancaId equals cobranca.Id
         select new DadosRecebivel(
-            r.Id, r.CobrancaId, cobranca.Descricao, r.Situacao, r.ValorBruto, r.Taxa, r.ValorLiquido, r.DataPrevista, r.RecebidoEm, r.CriadoEm);
+            r.Id, r.CobrancaId, cobranca.Descricao, r.Situacao, r.ValorBruto, r.Taxa, r.ValorLiquido, r.DataPrevista, r.RecebidoEm, r.CriadoEm, r.SuspensoEm != null);
 }

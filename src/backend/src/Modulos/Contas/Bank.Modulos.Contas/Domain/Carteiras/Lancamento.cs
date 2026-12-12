@@ -13,6 +13,9 @@ internal sealed class Lancamento
 {
     public const string DescricaoAbertura = "Saldo inicial de demonstração";
 
+    /// <summary>Descrição do lançamento de quitação de dívida (specs/027-pagamento-parcial-estorno, R9).</summary>
+    public const string DescricaoQuitacao = "Pagamento de dívida da carteira";
+
     private Lancamento()
     {
     }
@@ -76,12 +79,33 @@ internal sealed class Lancamento
         };
     }
 
+    /// <summary>Saída que paga parte ou toda uma dívida; a origem é o pagamento (specs/027-pagamento-parcial-estorno, R9).</summary>
+    public static Lancamento DeQuitacao(PagamentoDivida pagamento, CarteiraId carteiraId)
+    {
+        ArgumentNullException.ThrowIfNull(pagamento);
+
+        return new Lancamento
+        {
+            Id = LancamentoId.Novo(pagamento.PagoEm),
+            CarteiraId = carteiraId,
+            Tipo = TipoLancamento.QuitacaoDivida,
+            Direcao = DirecaoLancamento.Saida,
+            Valor = Dinheiro.NormalizarEscala(pagamento.Valor),
+            TipoOrigem = Contratos.TipoOrigem.Divida,
+            OrigemId = Contratos.OrigemId.De(pagamento.Id.Valor),
+            Descricao = DescricaoQuitacao,
+            CriadoEm = pagamento.PagoEm,
+        };
+    }
+
     /// <summary>Tipo de origem de cada tipo de movimentação (data-model, "Preenchimento da origem").</summary>
     public static TipoOrigem OrigemDo(TipoLancamento tipo) => tipo switch
     {
         TipoLancamento.Transferencia => Contratos.TipoOrigem.Transferencia,
         TipoLancamento.PagamentoFatura => Contratos.TipoOrigem.Fatura,
         TipoLancamento.LiquidacaoRecebivel or TipoLancamento.AntecipacaoRecebivel => Contratos.TipoOrigem.Recebivel,
+        TipoLancamento.EstornoCompra or TipoLancamento.DevolucaoEstorno => Contratos.TipoOrigem.Estorno,
+        TipoLancamento.QuitacaoDivida => Contratos.TipoOrigem.Divida,
         _ => throw new ArgumentException("A abertura não é uma movimentação e não tem origem.", nameof(tipo)),
     };
 }

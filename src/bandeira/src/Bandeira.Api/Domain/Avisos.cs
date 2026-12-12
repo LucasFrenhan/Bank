@@ -30,9 +30,10 @@ internal sealed class PagamentoFatura
 
     public PagamentoFatura(CartaoBandeiraId cartaoId, FaturaEmissorId faturaId, decimal valorLiberado, DateTimeOffset recebidoEm)
     {
-        if (valorLiberado <= 0)
+        // Zero quando o pagamento só quitou juros: retira a inadimplência sem liberar limite (specs/027-pagamento-parcial-estorno, FR-007).
+        if (valorLiberado < 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(valorLiberado), "O valor liberado precisa ser positivo.");
+            throw new ArgumentOutOfRangeException(nameof(valorLiberado), "O valor liberado não pode ser negativo.");
         }
 
         CartaoId = cartaoId;

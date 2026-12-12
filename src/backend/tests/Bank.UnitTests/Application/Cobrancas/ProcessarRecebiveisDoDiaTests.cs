@@ -56,6 +56,25 @@ public sealed class ProcessarRecebiveisDoDiaTests : IDisposable
         Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.processamento.recebiveis_liquidados");
     }
 
+    /// <summary>Recebível suspenso pelo estorno (specs/027-pagamento-parcial-estorno, R8; T064).</summary>
+    [Fact]
+    public async Task Suspenso_NaoLiquida_RetomadoComDataPassada_LiquidaNaRodadaSeguinte()
+    {
+        var pj = _banco.CriarPj();
+        var (_, cartao, _) = _banco.CriarPfComCartao();
+        _banco.Comprar(cartao, pj, 10m);
+        var recebivel = _banco.Recebiveis.Single();
+        recebivel.Suspender(_banco.Relogio.Agora);
+
+        Assert.Equal(ResumoProcessamento.Vazio, await ProcessarAsync(2027, 1, 7));
+        Assert.Equal((SituacaoRecebivel.Pendente, 0m), (recebivel.Situacao, pj.Carteira.Saldo));
+
+        recebivel.Retomar();
+
+        Assert.Equal(new ResumoProcessamento(1, 0), await ProcessarAsync(2027, 1, 8));
+        Assert.Equal((SituacaoRecebivel.Liquidado, 10m), (recebivel.Situacao, pj.Carteira.Saldo));
+    }
+
     [Fact]
     public async Task FalhaNaLiquidacao_EAntecipadoDuranteARodada()
     {

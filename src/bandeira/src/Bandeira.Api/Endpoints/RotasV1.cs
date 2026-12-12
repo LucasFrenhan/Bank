@@ -1,6 +1,7 @@
 using Bandeira.Api.Application.Autorizacoes;
 using Bandeira.Api.Application.Avisos;
 using Bandeira.Api.Application.Cartoes;
+using Bandeira.Api.Application.Estornos;
 using Bandeira.Api.Domain;
 using Bandeira.Api.Endpoints.Autenticacao;
 
@@ -33,6 +34,11 @@ internal static class RotasV1
             .Produces<InadimplenciaResposta>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
+        cartoes.MapPost("/{cartaoId:guid}/liberacoes", LiberarAsync).WithName("LiberarLimite").WithTags("Estornos")
+            .Produces<LiberacaoResposta>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         var autorizacoes = v1.MapGroup("/autorizacoes").WithTags("Autorizações");
         autorizacoes.MapPost("/", AutorizarAsync).WithName("AutorizarCompra")
@@ -43,6 +49,20 @@ internal static class RotasV1
             .Produces<ConfirmacaoResposta>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+        autorizacoes.MapPost("/{autorizacaoId:guid}/estornos", SolicitarEstornoAsync).WithName("SolicitarEstorno").WithTags("Estornos")
+            .Produces<EstornoResposta>()
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+
+        // Avisos de decisão de estorno (specs/027-pagamento-parcial-estorno, research R6).
+        var avisos = v1.MapGroup("/estornos/avisos").WithTags("Estornos");
+        avisos.MapGet("/", ListarAvisosEstornoAsync).WithName("ListarAvisosEstorno")
+            .Produces<AvisosEstornoResposta>()
+            .ProducesValidationProblem();
+        avisos.MapPost("/{avisoId:guid}/recebimento", ConfirmarRecebimentoAvisoAsync).WithName("ConfirmarRecebimentoAviso")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         return app;
     }
@@ -113,6 +133,48 @@ internal static class RotasV1
 
         var resultado = await casoDeUso.ExecutarAsync(emissor.Codigo, CartaoBandeiraId.De(cartaoId), pedido.FaturaId, cancellationToken);
         return resultado.Valor is { } registrada ? Results.Ok(InadimplenciaResposta.De(registrada)) : Problemas.De(resultado.Erro!);
+    }
+
+    private static async Task<IResult> SolicitarEstornoAsync(
+        Guid autorizacaoId, HttpRequest requisicao, EmissorAtual emissor, SolicitarEstorno casoDeUso, CancellationToken cancellationToken)
+    {
+        if (!CabecalhoIdempotencia.TentarLer(requisicao, out var chave, out var problema))
+        {
+            return problema!;
+        }
+
+        var resultado = await casoDeUso.ExecutarAsync(emissor.Codigo, AutorizacaoBandeiraId.De(autorizacaoId), chave, cancellationToken);
+        return resultado.Valor is { } estorno ? Results.Ok(EstornoResposta.De(estorno)) : Problemas.De(resultado.Erro!);
+    }
+
+    private static async Task<IResult> ListarAvisosEstornoAsync(int? limite, EmissorAtual emissor, ListarAvisosEstorno casoDeUso, CancellationToken cancellationToken)
+    {
+        var resultado = await casoDeUso.ExecutarAsync(emissor.Codigo, limite, cancellationToken);
+        return resultado.Valor is { } listados ? Results.Ok(AvisosEstornoResposta.De(listados)) : Problemas.De(resultado.Erro!);
+    }
+
+    private static async Task<IResult> ConfirmarRecebimentoAvisoAsync(
+        Guid avisoId, EmissorAtual emissor, ConfirmarRecebimentoAviso casoDeUso, CancellationToken cancellationToken)
+    {
+        var resultado = await casoDeUso.ExecutarAsync(emissor.Codigo, AvisoEstornoId.De(avisoId), cancellationToken);
+        return resultado.Sucesso ? Results.NoContent() : Problemas.De(resultado.Erro!);
+    }
+
+    private static async Task<IResult> LiberarAsync(
+        Guid cartaoId, HttpRequest requisicao, PedidoLiberacao pedido, EmissorAtual emissor, LiberarLimite casoDeUso, CancellationToken cancellationToken)
+    {
+        if (!CabecalhoIdempotencia.TentarLer(requisicao, out var chave, out var problema))
+        {
+            return problema!;
+        }
+
+        if (pedido.LiberacaoId is { } liberacao && liberacao != chave)
+        {
+            return Problemas.Campo(CabecalhoIdempotencia.Nome, "A Idempotency-Key precisa ser o liberacaoId.");
+        }
+
+        var resultado = await casoDeUso.ExecutarAsync(emissor.Codigo, CartaoBandeiraId.De(cartaoId), pedido, cancellationToken);
+        return resultado.Valor is { } registrada ? Results.Ok(LiberacaoResposta.De(registrada)) : Problemas.De(resultado.Erro!);
     }
 
     /// <summary>Nos avisos, <c>Idempotency-Key</c> = <c>faturaId</c> (contracts/bandeira-api.md).</summary>

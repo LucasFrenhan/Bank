@@ -105,7 +105,10 @@ function detalhe(r: Recebivel): string {
   const recebido = r.recebidoEm ? formatarData(r.recebidoEm) : '';
   switch (r.situacao) {
     case 'Pendente':
-      return `Previsto para ${formatarDia(r.dataPrevista)}`;
+      // Suspenso por um estorno pedido (specs/027-pagamento-parcial-estorno, FR-010a).
+      return r.suspenso ? 'Suspenso até a decisão do estorno' : `Previsto para ${formatarDia(r.dataPrevista)}`;
+    case 'Cancelado':
+      return 'Cancelado pelo estorno da venda';
     case 'Antecipado':
       return `${formatarCentavos(saldoEmCentavos(r.valorBruto))} menos taxa de ${formatarCentavos(saldoEmCentavos(r.taxa))} · Recebido em ${recebido}`;
     case 'Liquidado':
@@ -115,9 +118,9 @@ function detalhe(r: Recebivel): string {
   }
 }
 
-/** Só antes do dia previsto, como a API (specs/014, FR-030). */
+/** Só antes do dia previsto e sem estorno pendente, como a API (specs/014, FR-030; specs/027, FR-010a). */
 function antecipavel(r: Recebivel): boolean {
-  return r.situacao === 'Pendente' && r.dataPrevista > hojeBrasilia();
+  return r.situacao === 'Pendente' && !r.suspenso && r.dataPrevista > hojeBrasilia();
 }
 
 function Item({
@@ -140,7 +143,7 @@ function Item({
           <span className={linhas.nome}>{recebivel.descricao}</span>
           <span className={linhas.detalhe}>{detalhe(recebivel)}</span>
         </span>
-        <SeloSituacao situacao={recebivel.situacao} />
+        <SeloSituacao situacao={recebivel.suspenso && recebivel.situacao === 'Pendente' ? 'Suspenso' : recebivel.situacao} />
         <span className={linhas.valor}>{formatarCentavos(saldoEmCentavos(recebido))}</span>
         {pode && !aberta ? (
           <Botao variante="secundario" ref={gatilho} onClick={abrir} aria-label={`Antecipar ${recebivel.descricao}`}>

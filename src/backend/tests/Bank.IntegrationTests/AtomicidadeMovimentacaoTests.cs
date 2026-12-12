@@ -187,6 +187,45 @@ public class AtomicidadeMovimentacaoTests(FalhaNoLancamentoApiFactory factory) :
         }
     }
 
+    /// <summary>
+    /// Dois créditos simultâneos com uma dívida aberta (specs/027-pagamento-parcial-estorno, FR-020a; T047): a carteira
+    /// bloqueada serializa os dois, a dívida é quitada uma vez e o saldo final é exato.
+    /// </summary>
+    [Fact]
+    public async Task DoisCreditosSimultaneos_ComDividaAberta_QuitadaUmaVez()
+    {
+        using var client = factory.CreateClient();
+        var conta = await CriarPfAsync(client);
+        var carteira = Bank.Modulos.Contas.Contratos.CarteiraId.De(conta.CarteiraId);
+        var saldo = await SaldoAsync(client, conta);
+        await MovimentarAsync((contas, ct) => contas.DebitarOuEndividarAsync(Movimento(carteira, saldo + 30m, Bank.Modulos.Contas.Contratos.TipoLancamento.EstornoCompra), ct));
+
+        await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => MovimentarAsync(async (contas, ct) =>
+        {
+            await contas.CreditarAsync(Movimento(carteira, 20m, Bank.Modulos.Contas.Contratos.TipoLancamento.DevolucaoEstorno), ct);
+            return 0;
+        })));
+
+        Assert.Equal(10m, await SaldoAsync(client, conta));
+        Assert.Equal(0L, await ContarAsync($"SELECT count(*) FROM contas.dividas WHERE carteira_id = '{conta.CarteiraId}' AND quitada_em IS NULL"));
+        Assert.Equal(2L, await ContarAsync($"SELECT count(*) FROM contas.lancamentos WHERE carteira_id = '{conta.CarteiraId}' AND tipo = 'QuitacaoDivida'"));
+        Assert.Equal(0m, await DiferencaSaldoRazaoAsync(factory, conta.CarteiraId));
+    }
+
+    private static Bank.Modulos.Contas.Contratos.Movimentacao Movimento(
+        Bank.Modulos.Contas.Contratos.CarteiraId carteira, decimal valor, Bank.Modulos.Contas.Contratos.TipoLancamento tipo) =>
+        new(carteira, valor, tipo, Bank.Modulos.Contas.Contratos.OrigemId.De(Guid.CreateVersion7()), null, DateTimeOffset.UtcNow);
+
+    private async Task<T> MovimentarAsync<T>(Func<Bank.Modulos.Contas.Contratos.IMovimentacaoContas, CancellationToken, Task<T>> operacao)
+    {
+        await using var escopo = factory.CriarEscopo();
+        var unidade = escopo.ServiceProvider.GetRequiredService<Bank.SharedKernel.Aplicacao.IUnidadeDeTrabalho>();
+        await unidade.IniciarAsync(Ct);
+        var resultado = await operacao(escopo.ServiceProvider.GetRequiredService<Bank.Modulos.Contas.Contratos.IMovimentacaoContas>(), Ct);
+        Assert.True((await unidade.ConfirmarAsync(Ct)).Sucesso);
+        return resultado;
+    }
+
     /// <summary>Só a abertura (ou nada) no razão das carteiras, e o saldo coberto pelo razão.</summary>
     private async Task AssertSemMovimentoAsync(params Guid[] carteiras)
     {

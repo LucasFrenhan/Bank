@@ -158,4 +158,44 @@ public sealed class ProcessarCartoesDoDiaTests : IDisposable
 
         Assert.Empty(_banco.LancamentosFatura);
     }
+
+    /// <summary>Apuração na liberação (specs/027-pagamento-parcial-estorno, FR-016, FR-018a; research R3, R4; T057).</summary>
+    [Fact]
+    public async Task CreditoMenorQueOsDebitos_LiberaOCreditoUsado_ELiberaAFatura()
+    {
+        var (_, cartao, _) = _banco.CriarPfComCartao();
+        var compra = _banco.Comprar(cartao, _banco.CriarPj(), 100m).Compra; // 24/11, lançada pela rotina
+        var fatura = _banco.Faturas.Single(f => f.Id == compra.FaturaId);
+        CenarioEstorno.Creditar(_banco, cartao, fatura, 30m);
+
+        Assert.Equal(new ResumoProcessamentoCartoes(1, 1, 0), await ProcessarAsync(2026, 12, 8));
+
+        Assert.Equal((70m, SituacaoFatura.Disponivel), (fatura.Total, fatura.Situacao(new DateOnly(2026, 12, 8))));
+        var evento = Assert.Single(_banco.Saida.Eventos);
+        Assert.Equal("cartoes.limite-liberado", evento.Tipo);
+        var corpo = System.Text.Json.JsonDocument.Parse(evento.Payload).RootElement;
+        Assert.Equal((fatura.Id.Valor, 30m), (corpo.GetProperty("liberacaoId").GetGuid(), corpo.GetProperty("valor").GetDecimal()));
+    }
+
+    /// <summary>FR-017: a fatura zerada pelo crédito é encerrada, a sobra vai para a seguinte e não reaparece no dia seguinte.</summary>
+    [Fact]
+    public async Task FaturaZerada_Encerrada_SobraNaSeguinte_NaoReaparece()
+    {
+        var (_, cartao, _) = _banco.CriarPfComCartao();
+        var compra = _banco.Comprar(cartao, _banco.CriarPj(), 100m).Compra;
+        var fatura = _banco.Faturas.Single(f => f.Id == compra.FaturaId);
+        CenarioEstorno.Creditar(_banco, cartao, fatura, 150m);
+
+        Assert.Equal(new ResumoProcessamentoCartoes(1, 0, 0, FaturasEncerradas: 1), await ProcessarAsync(2026, 12, 8));
+
+        Assert.Equal((SituacaoFatura.Encerrada, 0m), (fatura.Situacao(new DateOnly(2026, 12, 8)), fatura.Total));
+        Assert.Null(fatura.LiberadaEm);
+        var seguinte = _banco.Faturas.Single(f => f.Competencia == new DateOnly(2027, 1, 1));
+        Assert.Equal(50m, seguinte.Creditos);
+        Assert.Single(_banco.LancamentosFatura, l => l.Tipo == TipoLancamentoFatura.CreditoTransferido && l.FaturaId == fatura.Id);
+        Assert.Equal(100m, System.Text.Json.JsonDocument.Parse(Assert.Single(_banco.Saida.Eventos).Payload).RootElement.GetProperty("valor").GetDecimal());
+
+        Assert.Equal(ResumoProcessamentoCartoes.Vazio, await ProcessarAsync(2026, 12, 9));
+        Assert.Single(_banco.Saida.Eventos);
+    }
 }

@@ -255,3 +255,104 @@ describe('Atualização automática', () => {
     expect(estado.consultas).toBe(1);
   });
 });
+
+/** Estorno pedido pelo cobrador (specs/027-pagamento-parcial-estorno, US2 e US4; T095). */
+describe('Estorno da cobrança', () => {
+  const PAGA = { ...COBRANCA_PAGA };
+  const DISPONIVEL_PENDENTE = { disponivel: true, motivo: null, valorADebitar: 0 };
+  const aguardando = (extra: object = {}) => ({
+    estado: 'AguardandoBandeira',
+    origem: 'Cobrador',
+    motivo: null,
+    solicitadoEm: '2026-11-25T10:00:00Z',
+    decididoEm: null,
+    valorDebitado: 0,
+    ...extra,
+  });
+
+  function pedido(resposta: () => Response) {
+    const estado = { chaves: [] as (string | null)[] };
+    servidor.use(
+      http.post('*/api/v1/cobrancas/:id/estorno', ({ request }) => {
+        estado.chaves.push(request.headers.get('Idempotency-Key'));
+        return resposta();
+      }),
+    );
+    return estado;
+  }
+
+  it('recebível pendente: confirmação diz que nada é debitado; pede com chave e mostra aguardando a bandeira', async () => {
+    responder(minha({ ...PAGA, estornoDisponivel: DISPONIVEL_PENDENTE }));
+    const estado = pedido(() =>
+      HttpResponse.json(minha({ ...PAGA, estorno: aguardando(), estornoDisponivel: { disponivel: false, motivo: 'estorno-ja-existente', valorADebitar: null } }), {
+        status: 202,
+      }),
+    );
+    const { usuario } = abrir();
+
+    const secao = await screen.findByRole('region', { name: 'Estorno' });
+    expect(secao).toHaveTextContent('Nada é debitado agora: o recebível fica suspenso até a decisão.');
+    await usuario.click(within(secao).getByRole('button', { name: 'Pedir estorno' }));
+    const confirmacao = within(secao).getByRole('region', { name: 'Pedir o estorno desta venda?' });
+    expect(confirmacao).toHaveTextContent('o recebível fica suspenso até a decisão da bandeira e nada é debitado agora');
+    await usuario.click(within(confirmacao).getByRole('button', { name: 'Pedir estorno' }));
+
+    expect(await within(secao).findByText('Aguardando a bandeira')).toBeInTheDocument();
+    expect(secao).toHaveTextContent('A bandeira tem até 48 horas para decidir.');
+    expect(within(secao).getByRole('button', { name: 'Pedir estorno' })).toBeDisabled();
+    expect(secao).toHaveTextContent('Já existe um estorno em andamento ou aprovado.');
+    expect(estado.chaves).toHaveLength(1);
+    expect(estado.chaves[0]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('já recebido: mostra quanto será debitado; sem saldo, saldo-insuficiente na confirmação', async () => {
+    responder(minha({ ...PAGA, estornoDisponivel: { disponivel: true, motivo: null, valorADebitar: 293.9 } }));
+    pedido(() => problema('saldo-insuficiente', 422));
+    const { usuario } = abrir();
+
+    const secao = await screen.findByRole('region', { name: 'Estorno' });
+    expect(secao).toHaveTextContent(/Serão debitados R\$\s293,90 da sua carteira\./);
+    await usuario.click(within(secao).getByRole('button', { name: 'Pedir estorno' }));
+    const confirmacao = within(secao).getByRole('region', { name: 'Pedir o estorno desta venda?' });
+    expect(confirmacao).toHaveTextContent(/R\$\s293,90 já recebidos serão debitados da sua carteira agora/);
+    await usuario.click(within(confirmacao).getByRole('button', { name: 'Pedir estorno' }));
+
+    expect(await within(confirmacao).findByText('Saldo insuficiente')).toBeInTheDocument();
+    expect(within(confirmacao).getByRole('button', { name: 'Pedir estorno' })).toBeDisabled();
+  });
+
+  it.each([
+    ['Aprovado', 'Estornado', 'O valor voltou para o cliente.'],
+    ['Recusado', 'Recusado', 'Motivo: Prazo da loja'],
+    ['Expirado', 'Expirado', 'A bandeira não respondeu em 48 horas'],
+  ])('estado %s', async (estadoApi, rotulo, texto) => {
+    responder(
+      minha({
+        ...PAGA,
+        estorno: aguardando({ estado: estadoApi, motivo: estadoApi === 'Recusado' ? 'Prazo da loja' : null, decididoEm: '2026-11-26T10:00:00Z', valorDebitado: 293.9 }),
+        estornoDisponivel: estadoApi === 'Aprovado' ? { disponivel: false, motivo: 'estorno-ja-existente', valorADebitar: null } : DISPONIVEL_PENDENTE,
+      }),
+    );
+    abrir();
+
+    const secao = await screen.findByRole('region', { name: 'Estorno' });
+    expect(within(secao).getByText(rotulo)).toBeInTheDocument();
+    expect(secao).toHaveTextContent(texto);
+    expect(secao).toHaveTextContent(/Debitado da carteiraR\$\s293,90/);
+    expect(within(secao).getByRole('button', { name: 'Pedir estorno' })).toHaveProperty('disabled', estadoApi === 'Aprovado');
+  });
+
+  it('fora do prazo: botão desabilitado com o motivo; pendente ou sem disponibilidade: sem seção', async () => {
+    responder(minha({ ...PAGA, estornoDisponivel: { disponivel: false, motivo: 'prazo-estorno-encerrado', valorADebitar: null } }));
+    const prazo = abrir();
+    const secao = await screen.findByRole('region', { name: 'Estorno' });
+    expect(within(secao).getByRole('button', { name: 'Pedir estorno' })).toBeDisabled();
+    expect(secao).toHaveTextContent('O estorno pode ser pedido até 30 dias depois da compra.');
+    prazo.unmount();
+
+    responder(minha({ estornoDisponivel: { disponivel: false, motivo: 'cobranca-nao-estornavel', valorADebitar: null } }));
+    abrir();
+    expect(await screen.findByRole('region', { name: 'Link de pagamento' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Estorno' })).not.toBeInTheDocument();
+  });
+});

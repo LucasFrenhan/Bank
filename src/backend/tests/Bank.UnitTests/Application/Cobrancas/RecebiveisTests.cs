@@ -72,6 +72,18 @@ public sealed class RecebiveisTests : IDisposable
         Assert.Equal(3, _banco.Desfeitas);
     }
 
+    /// <summary>specs/027-pagamento-parcial-estorno, R8; T064.</summary>
+    [Fact]
+    public async Task Suspenso_NaoAntecipavel()
+    {
+        var (pj, recebivel) = ComRecebivel();
+        _banco.Recebiveis.Single(r => r.Id == recebivel.Id).Suspender(_banco.Relogio.Agora);
+
+        Assert.Equal(ErrosRecebivel.NaoAntecipavel, Assert.Single((await AnteciparAsync(pj, recebivel.Id)).Erros));
+        Assert.Equal(0m, pj.Carteira.Saldo);
+        Assert.True((await new ObterRecebivel(_banco).ExecutarAsync(new ObterRecebivelConsulta(pj.Id, recebivel.Id.ToString()), Ct)).Valor.Suspenso);
+    }
+
     [Fact]
     public async Task FalhaInesperada_Desfaz()
     {

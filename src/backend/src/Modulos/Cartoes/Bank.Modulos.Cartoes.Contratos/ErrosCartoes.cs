@@ -33,6 +33,18 @@ public static class ErrosCartoes
     public static readonly Erro RecusadaPelaBandeira =
         new("recusada-pela-bandeira", "A bandeira recusou a compra.", TipoErro.RegraDeNegocio);
 
+    /// <summary>Já há estorno aprovado ou em andamento da compra (specs/027-pagamento-parcial-estorno, FR-014).</summary>
+    public static readonly Erro EstornoJaExistente =
+        new("estorno-ja-existente", "Esta cobrança já tem um estorno aprovado ou em andamento.", TipoErro.Conflito);
+
+    /// <summary>Mais de 30 dias corridos desde a compra (FR-009).</summary>
+    public static readonly Erro PrazoEstornoEncerrado =
+        new("prazo-estorno-encerrado", "O prazo para estornar esta cobrança terminou.", TipoErro.RegraDeNegocio);
+
+    /// <summary>A cobrança não foi paga com o cartão One Bank.</summary>
+    public static readonly Erro CobrancaNaoEstornavel =
+        new("cobranca-nao-estornavel", "Esta cobrança não foi paga com cartão e não pode ser estornada.", TipoErro.Conflito);
+
     public static readonly TitulosProblema Titulos = new(new Dictionary<string, string>
     {
         ["cartao-nao-autorizado"] = "Cartão não autorizado",
@@ -42,6 +54,9 @@ public static class ErrosCartoes
         ["servico-pagamento-indisponivel"] = "Serviço de pagamento indisponível",
         ["cartao-bloqueado"] = "Cartão bloqueado",
         ["recusada-pela-bandeira"] = "Compra recusada pela bandeira",
+        ["estorno-ja-existente"] = "Estorno já existente",
+        ["prazo-estorno-encerrado"] = "Prazo de estorno encerrado",
+        ["cobranca-nao-estornavel"] = "Cobrança não estornável",
     });
 
     /// <summary>O erro de cada motivo de recusa.</summary>

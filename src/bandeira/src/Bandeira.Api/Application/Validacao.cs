@@ -46,6 +46,13 @@ internal sealed class Validacao
         Exigir(valor is null || DuasCasas(valor.Value), campo, "Use no máximo 2 casas decimais.");
     }
 
+    /// <summary>Zero ou positivo, com até 2 casas (pagamento de fatura que só quitou juros; specs/027-pagamento-parcial-estorno, FR-007).</summary>
+    public void ExigirValorNaoNegativo(decimal? valor, string campo)
+    {
+        Exigir(valor is >= 0, campo, "Informe um valor zero ou positivo.");
+        Exigir(valor is null || DuasCasas(valor.Value), campo, "Use no máximo 2 casas decimais.");
+    }
+
     public void ExigirMoeda(string? moeda) =>
         Exigir(string.Equals(moeda, CartaoBandeira.Moeda, StringComparison.Ordinal), "moeda", "Só BRL é aceito.");
 

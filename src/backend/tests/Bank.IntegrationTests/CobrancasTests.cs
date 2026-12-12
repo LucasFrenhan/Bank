@@ -25,7 +25,7 @@ public class CobrancasTests(CartoesApiFactory factory) : IClassFixture<CartoesAp
         var json = await PostOkAsync(client, pj.Token, Cobrancas, new { valor = 299.90m, descricao = "  Café Especial " }, status: HttpStatusCode.Created);
 
         Assert.Equal(
-            ["cobrancaId", "codigo", "lojista", "valor", "descricao", "status", "criadoEm", "pagaEm", "canceladaEm", "pagamento", "ultimaRecusa"],
+            ["cobrancaId", "codigo", "lojista", "valor", "descricao", "status", "criadoEm", "pagaEm", "canceladaEm", "pagamento", "ultimaRecusa", "estorno", "estornoDisponivel"],
             json.EnumerateObject().Select(p => p.Name));
         Assert.Equal(("299.90", "Café Especial", "Pendente"), (json.GetProperty("valor").GetRawText(), json.GetProperty("descricao").GetString(), json.GetProperty("status").GetString()));
         var lojista = json.GetProperty("lojista");

@@ -25,6 +25,12 @@ internal sealed record DadosCobranca(
     MotivoRecusa? UltimaRecusaMotivo,
     DateTimeOffset? UltimaRecusaEm);
 
+/// <summary>
+/// O que o cobrador recebeu pela cobrança e o que cada estorno debitou (specs/027-pagamento-parcial-estorno, R8): base
+/// de <c>valorADebitar</c> e <c>valorDebitado</c>.
+/// </summary>
+internal sealed record DadosEstornoCobrador(decimal ValorRecebido, IReadOnlyDictionary<Guid, decimal> Debitados);
+
 /// <summary>Página de uma consulta, com o total que respeita os filtros.</summary>
 internal sealed record Pagina<T>(IReadOnlyList<T> Itens, int TotalItens);
 
@@ -37,4 +43,7 @@ internal interface ICobrancaConsultas
 
     /// <summary>Emitidas pelo lojista, das mais novas para as mais antigas.</summary>
     Task<Pagina<DadosCobranca>> ListarDoLojistaAsync(UsuarioId lojista, StatusCobranca? status, int deslocamento, int quantidade, CancellationToken cancellationToken);
+
+    /// <summary>Das cobranças que têm recebível (pagas com cartão).</summary>
+    Task<IReadOnlyDictionary<CobrancaId, DadosEstornoCobrador>> ObterDadosEstornoAsync(IReadOnlyCollection<CobrancaId> cobrancas, CancellationToken cancellationToken);
 }

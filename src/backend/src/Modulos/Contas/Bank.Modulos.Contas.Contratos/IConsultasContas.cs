@@ -11,14 +11,18 @@ public sealed record DadosContaBancaria(
     string Digito,
     TipoContaBancaria Tipo);
 
-/// <summary>Carteira de um usuário, só com dados de Contas (o nome do titular vem de Identidade).</summary>
+/// <summary>
+/// Carteira de um usuário, só com dados de Contas (o nome do titular vem de Identidade). <see cref="DividaEmAberto"/> é a soma
+/// dos restantes das dívidas abertas (specs/027-pagamento-parcial-estorno, R9).
+/// </summary>
 public sealed record CarteiraDoUsuario(
     CarteiraId CarteiraId,
     UsuarioId UsuarioId,
     decimal Saldo,
     string Moeda,
     DateTimeOffset AtualizadoEm,
-    DadosContaBancaria ContaBancaria);
+    DadosContaBancaria ContaBancaria,
+    decimal DividaEmAberto = 0m);
 
 /// <summary>Lançamento do razão como o extrato o lê (specs/006-transferencias, FR-012).</summary>
 public sealed record ItemRazao(

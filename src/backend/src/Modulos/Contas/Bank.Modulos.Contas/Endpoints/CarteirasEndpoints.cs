@@ -63,7 +63,8 @@ internal static class CarteirasEndpoints
                 carteira.ContaBancaria.Agencia,
                 carteira.ContaBancaria.Numero,
                 carteira.ContaBancaria.Digito,
-                carteira.ContaBancaria.Tipo.ToString())));
+                carteira.ContaBancaria.Tipo.ToString()),
+            carteira.DividaEmAberto));
     }
 
     public sealed record MinhaCarteiraResposta(
@@ -74,7 +75,8 @@ internal static class CarteirasEndpoints
         decimal Saldo,
         string Moeda,
         DateTimeOffset AtualizadoEm,
-        ContaBancariaResposta ContaBancaria);
+        ContaBancariaResposta ContaBancaria,
+        decimal DividaEmAberto);
 
     /// <summary>Dados bancários da conta, todos como texto (specs/012-dados-bancarios-carteira, contrato 1.1.0).</summary>
     public sealed record ContaBancariaResposta(

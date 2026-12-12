@@ -72,7 +72,7 @@ internal sealed class CartaoRepositorio(CartoesDbContext contexto) : ICartaoRepo
             join fatura in contexto.Faturas on compra.FaturaId equals fatura.Id
             where compra.CartaoId == cartaoId
                 && fatura.LiberadaEm == null
-                && !contexto.LancamentosFatura.Any(l => l.CompraId == compra.Id)
+                && !contexto.LancamentosFatura.Any(l => l.CompraId == compra.Id && l.Tipo == TipoLancamentoFatura.Compra)
             select (decimal?)compra.Valor)
             .SumAsync(cancellationToken) ?? 0.00m;
 }

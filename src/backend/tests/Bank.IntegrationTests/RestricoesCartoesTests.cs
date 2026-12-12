@@ -42,9 +42,14 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
         { "UPDATE cobrancas.cobrancas SET ultima_recusa_motivo = 'FaturaVencida'", "ck_cobrancas_recusa_coerente" },
         { "UPDATE cobrancas.cobrancas SET ultima_recusa_motivo = 'Outro', ultima_recusa_em = now()", "ck_cobrancas_recusa_motivo" },
         { "UPDATE cartoes.faturas SET vencimento = fechamento", "ck_faturas_datas" },
-        { "UPDATE cartoes.faturas SET total = -1", "ck_faturas_total" },
+        { "UPDATE cartoes.faturas SET total = total + 1", "ck_faturas_debitos_creditos" }, // specs/027-pagamento-parcial-estorno
+        { "UPDATE cartoes.faturas SET juros_lancados = debitos + 1", "ck_faturas_debitos_creditos" },
+        { "UPDATE cartoes.faturas SET creditos = -1, total = GREATEST(0, debitos + 1)", "ck_faturas_debitos_creditos" },
+        { "UPDATE cartoes.faturas SET encerrada_em = now()", "ck_faturas_encerrada" },
+        { "UPDATE cartoes.faturas SET paga_em = now(), liberada_em = now(), taxa_juros_mensal = 15, dias_atraso = 0, juros = 0, valor_pago = total, chave_idempotencia = gen_random_uuid(), valor_liberado = total + 1", "ck_faturas_pagamento_coerente" },
+        { "UPDATE cartoes.faturas SET paga_em = now(), taxa_juros_mensal = 15, dias_atraso = 0, juros = 0, valor_pago = total - 0.01, chave_idempotencia = gen_random_uuid(), valor_liberado = 0", "ck_faturas_pagamento_coerente" },
         { "UPDATE cartoes.faturas SET paga_em = now()", "ck_faturas_pagamento_coerente" },
-        { "UPDATE cartoes.faturas SET paga_em = now(), liberada_em = now(), taxa_juros_mensal = 15, dias_atraso = 0, juros = 0, valor_pago = total + 1, chave_idempotencia = gen_random_uuid()", "ck_faturas_pagamento_coerente" },
+        { "UPDATE cartoes.faturas SET paga_em = now(), liberada_em = now(), taxa_juros_mensal = 15, dias_atraso = 0, juros = 0, valor_pago = total + 1, chave_idempotencia = gen_random_uuid(), valor_liberado = 0", "ck_faturas_pagamento_coerente" },
         { "UPDATE cobrancas.recebiveis SET valor_liquido = valor_bruto - 1", "ck_recebiveis_valores" },
         { "UPDATE cobrancas.recebiveis SET situacao = 'Liquidado'", "ck_recebiveis_situacao_coerente" },
         { "UPDATE cobrancas.recebiveis SET situacao = 'Antecipado', recebido_em = now()", "ck_recebiveis_situacao_coerente" },
@@ -109,9 +114,13 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
     {
         { "INSERT INTO cartoes.cartoes (id, usuario_id, codigo_bandeira, nome_impresso, ultimos_digitos, validade_ano, validade_mes, variacao, impressao_digital, limite_total, criado_em, estado, limite_disponivel_informado, versao_limite) SELECT gen_random_uuid(), usuario_id, codigo_bandeira, nome_impresso, ultimos_digitos, validade_ano, validade_mes, variacao, 'outra', limite_total, criado_em, 'PendenteRegistro', limite_total, 0 FROM cartoes.cartoes LIMIT 1", "ux_cartoes_usuario_id" },
         { "INSERT INTO cartoes.lancamentos_fatura SELECT gen_random_uuid(), fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em FROM cartoes.lancamentos_fatura LIMIT 1", "ux_lancamentos_fatura_compra_parcela" },
-        { "INSERT INTO cartoes.faturas (id, cartao_id, competencia, inicio, fechamento, vencimento, total) SELECT gen_random_uuid(), cartao_id, competencia, inicio, fechamento, vencimento, 0 FROM cartoes.faturas LIMIT 1", "ux_faturas_cartao_competencia_sequencia" },
+        // Tipos de lançamento (specs/027-pagamento-parcial-estorno, data-model §1): só por INSERT, porque a tabela é imutável.
+        { "INSERT INTO cartoes.lancamentos_fatura (id, fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em, tipo, estorno_id) SELECT gen_random_uuid(), fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em, 'Estorno', gen_random_uuid() FROM cartoes.lancamentos_fatura LIMIT 1", "ck_lancamentos_fatura_valor_por_tipo" },
+        { "INSERT INTO cartoes.lancamentos_fatura (id, fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em, tipo) SELECT gen_random_uuid(), fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em, 'SaldoAnterior' FROM cartoes.lancamentos_fatura LIMIT 1", "ck_lancamentos_fatura_vinculos" },
+        { "INSERT INTO cartoes.lancamentos_fatura (id, fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em, numero_parcela, quantidade_parcelas, valor_juros) SELECT gen_random_uuid(), fatura_id, compra_id, estabelecimento, descricao, valor, data_compra, lancado_em, 2, 2, valor + 1 FROM cartoes.lancamentos_fatura LIMIT 1", "ck_lancamentos_fatura_valor_juros" },
+        { "INSERT INTO cartoes.faturas (id, cartao_id, competencia, inicio, fechamento, vencimento, total, debitos) SELECT gen_random_uuid(), cartao_id, competencia, inicio, fechamento, vencimento, 0, 0 FROM cartoes.faturas LIMIT 1", "ux_faturas_cartao_competencia_sequencia" },
         // Spec 026 (R4, FR-019): uma segunda fatura não paga na competência, mesmo com outra sequência.
-        { "INSERT INTO cartoes.faturas (id, cartao_id, competencia, sequencia, inicio, fechamento, vencimento, total) SELECT gen_random_uuid(), cartao_id, competencia, 2, inicio, fechamento, vencimento, 0 FROM cartoes.faturas LIMIT 1", "ux_faturas_nao_paga_por_competencia" },
+        { "INSERT INTO cartoes.faturas (id, cartao_id, competencia, sequencia, inicio, fechamento, vencimento, total, debitos) SELECT gen_random_uuid(), cartao_id, competencia, 2, inicio, fechamento, vencimento, 0, 0 FROM cartoes.faturas LIMIT 1", "ux_faturas_nao_paga_por_competencia" },
         { "INSERT INTO cobrancas.cobrancas (id, lojista_usuario_id, carteira_destino_id, valor, descricao, status, criado_em, codigo) SELECT gen_random_uuid(), lojista_usuario_id, carteira_destino_id, 1, 'x', 'Pendente', now(), codigo FROM cobrancas.cobrancas LIMIT 1", "ux_cobrancas_codigo" },
         { "INSERT INTO cobrancas.recebiveis SELECT gen_random_uuid(), cobranca_id, lojista_usuario_id, carteira_id, valor_bruto, taxa, valor_liquido, data_prevista, situacao, criado_em, recebido_em, chave_idempotencia FROM cobrancas.recebiveis LIMIT 1", "ux_recebiveis_cobranca_id" },
         { "INSERT INTO cartoes.autorizacoes_cartao (id, cobranca_id, pagador_usuario_id, cartao_id, codigo_bandeira, ultimos_digitos, valor, total, resultado, motivo, codigo_autorizacao, chave_idempotencia, criado_em, autorizacao_bandeira_id, origem_decisao) SELECT gen_random_uuid(), cobranca_id, pagador_usuario_id, cartao_id, codigo_bandeira, ultimos_digitos, valor, total, resultado, motivo, codigo_autorizacao, gen_random_uuid(), criado_em, autorizacao_bandeira_id, origem_decisao FROM cartoes.autorizacoes_cartao LIMIT 1", "ux_autorizacoes_cartao_cobranca_aprovada" },
@@ -142,14 +151,14 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
 
         await contexto.Database.ExecuteSqlRawAsync(
             """
-            UPDATE cartoes.faturas SET paga_em = now(), taxa_juros_mensal = 15, dias_atraso = 0, juros = 0, valor_pago = total, chave_idempotencia = gen_random_uuid()
+            UPDATE cartoes.faturas SET paga_em = now(), taxa_juros_mensal = 15, dias_atraso = 0, juros = 0, valor_pago = total, chave_idempotencia = gen_random_uuid(), valor_liberado = total
             WHERE id = (SELECT id FROM cartoes.faturas LIMIT 1);
-            INSERT INTO cartoes.faturas (id, cartao_id, competencia, sequencia, inicio, fechamento, vencimento, total)
-            SELECT gen_random_uuid(), cartao_id, competencia, 2, inicio, fechamento, vencimento, 0 FROM cartoes.faturas WHERE paga_em IS NOT NULL LIMIT 1;
+            INSERT INTO cartoes.faturas (id, cartao_id, competencia, sequencia, inicio, fechamento, vencimento, total, debitos)
+            SELECT gen_random_uuid(), cartao_id, competencia, 2, inicio, fechamento, vencimento, 0, 0 FROM cartoes.faturas WHERE paga_em IS NOT NULL LIMIT 1;
             """, Ct);
 
         var erro = await Assert.ThrowsAsync<PostgresException>(() => contexto.Database.ExecuteSqlRawAsync(
-            "INSERT INTO cartoes.faturas (id, cartao_id, competencia, sequencia, inicio, fechamento, vencimento, total) SELECT gen_random_uuid(), cartao_id, competencia, 3, inicio, fechamento, vencimento, 0 FROM cartoes.faturas LIMIT 1", Ct));
+            "INSERT INTO cartoes.faturas (id, cartao_id, competencia, sequencia, inicio, fechamento, vencimento, total, debitos) SELECT gen_random_uuid(), cartao_id, competencia, 3, inicio, fechamento, vencimento, 0, 0 FROM cartoes.faturas LIMIT 1", Ct));
         Assert.Equal("ux_faturas_nao_paga_por_competencia", erro.ConstraintName);
     }
 

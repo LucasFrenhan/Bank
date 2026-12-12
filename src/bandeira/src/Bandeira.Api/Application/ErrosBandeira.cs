@@ -28,4 +28,21 @@ internal static class ErrosBandeira
     public static readonly Erro LiberacaoAcimaDoUtilizado = new(
         TipoErro.RegraDeNegocio, "liberacao-acima-do-utilizado", "Liberação acima do utilizado",
         "O valor do pagamento passa do limite utilizado do cartão.");
+
+    // specs/027-pagamento-parcial-estorno (contracts/bandeira-api.md).
+    public static readonly Erro AutorizacaoNaoConfirmada = new(
+        TipoErro.RegraDeNegocio, "autorizacao-nao-confirmada", "Autorização não confirmada",
+        "Só uma compra aprovada e confirmada pode ser estornada.");
+
+    public static readonly Erro EstornoNaoEncontrado = new(
+        TipoErro.NaoEncontrado, "estorno-nao-encontrado", "Estorno não encontrado",
+        "Nenhum estorno com este id.");
+
+    public static readonly Erro EstornoJaDecidido = new(
+        TipoErro.Conflito, "estorno-ja-decidido", "Estorno já decidido",
+        "O estorno já foi decidido de outra forma; a decisão não muda.");
+
+    public static readonly Erro AvisoNaoEncontrado = new(
+        TipoErro.NaoEncontrado, "aviso-nao-encontrado", "Aviso não encontrado",
+        "Nenhum aviso de estorno do emissor com este id.");
 }

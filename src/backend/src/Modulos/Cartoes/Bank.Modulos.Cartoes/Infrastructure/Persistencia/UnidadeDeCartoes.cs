@@ -27,6 +27,7 @@ internal sealed class UnidadeDeCartoes(Generica generica) : IUnidadeDeCartoes
         RestricoesCartoes.IndicePagamentoAprovado or FaturaConfiguracao.IndiceChave => ResultadoGravacaoCartoes.ChaveDuplicada,
         CartaoConfiguracao.IndiceUsuario => ResultadoGravacaoCartoes.CartaoDoUsuarioDuplicado,
         CartaoConfiguracao.IndiceImpressaoDigital => ResultadoGravacaoCartoes.NumeroDeCartaoDuplicado,
+        AvisoEstornoConfiguracao.ChavePrimaria => ResultadoGravacaoCartoes.AvisoDuplicado,
         _ => throw new InvalidOperationException($"Violação de unicidade inesperada: {restricao}."),
     };
 }

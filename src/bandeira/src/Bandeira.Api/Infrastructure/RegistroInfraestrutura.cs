@@ -2,7 +2,9 @@ using Bandeira.Api.Application.Abstracoes;
 using Bandeira.Api.Application.Autorizacoes;
 using Bandeira.Api.Application.Avisos;
 using Bandeira.Api.Application.Cartoes;
+using Bandeira.Api.Application.Estornos;
 using Bandeira.Api.Application.Observabilidade;
+using Bandeira.Api.Infrastructure.Estornos;
 using Bandeira.Api.Infrastructure.Expiracao;
 using Bandeira.Api.Infrastructure.Persistencia;
 using Bandeira.Api.Infrastructure.Seguranca;
@@ -37,6 +39,7 @@ internal static class RegistroInfraestrutura
         services.AddScoped<ICartaoBandeiraRepositorio, CartaoBandeiraRepositorio>();
         services.AddScoped<IAutorizacaoBandeiraRepositorio, AutorizacaoBandeiraRepositorio>();
         services.AddScoped<IAvisosRepositorio, AvisosRepositorio>();
+        services.AddScoped<IEstornoRepositorio, EstornoRepositorio>();
         services.AddScoped<IUnidadeDeTrabalho, UnidadeDeTrabalho>();
 
         services.AddScoped<RegistrarCartao>();
@@ -46,9 +49,18 @@ internal static class RegistroInfraestrutura
         services.AddScoped<ExpirarReservas>();
         services.AddScoped<RegistrarPagamentoFatura>();
         services.AddScoped<RegistrarInadimplencia>();
+        services.AddScoped<LiberarLimite>();
+        services.AddScoped<SolicitarEstorno>();
+        services.AddScoped<DecidirEstorno>();
+        services.AddScoped<IniciarEstornoOperador>();
+        services.AddScoped<ListarEstornos>();
+        services.AddScoped<ListarAvisosEstorno>();
+        services.AddScoped<ConfirmarRecebimentoAviso>();
 
         services.Configure<ExpiracaoOptions>(configuration.GetSection(ExpiracaoOptions.Secao));
         services.AddHostedService<ExpiracaoReservasHospedada>();
+        services.Configure<EstornoOptions>(configuration.GetSection(EstornoOptions.Secao));
+        services.AddHostedService<AprovacaoAutomaticaHospedada>();
 
         services.AddHealthChecks().AddCheck<SaudeBanco>("banco");
         return services;

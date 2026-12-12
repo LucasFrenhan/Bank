@@ -170,3 +170,26 @@ function avisarInadimplencia(cartaoBandeiraId: string, faturaId: string): void {
     '-d', JSON.stringify({ faturaId }),
   ], { cwd: '../..', encoding: 'utf8' });
 }
+
+/** Estado do estorno da cobrança pela API (specs/027-pagamento-parcial-estorno). */
+export async function estadoEstorno(page: Page, conta: ContaComToken, cobrancaId: string): Promise<string | null> {
+  return (await chamar<{ estorno: { estado: string } | null }>(page, 'get', `/cobrancas/${cobrancaId}`, conta.token)).estorno?.estado ?? null;
+}
+
+/**
+ * O operador da bandeira do Compose aprova os estornos pendentes (specs/027-pagamento-parcial-estorno, FR-012a), em vez de
+ * esperar a aprovação automática. Devolve quantos aprovou; o pedido chega à bandeira pelo Worker, então pode ser 0.
+ */
+export function aprovarEstornosPendentes(): number {
+  const chave = process.env.BANDEIRA_CHAVE_OPERADOR ?? 'operador-dev-only-bandeira-key-change-me';
+  const curl = (...argumentos: string[]) =>
+    execFileSync('docker', ['compose', 'exec', '-T', 'bandeira', 'curl', '-fsS', '--cacert', '/certs/ac.crt', '-H', `X-Api-Key: ${chave}`, ...argumentos], {
+      cwd: '../..',
+      encoding: 'utf8',
+    });
+  const { estornos } = JSON.parse(curl('https://localhost:8443/operacao/v1/estornos?situacao=pendente')) as { estornos: { estornoId: string }[] };
+  for (const { estornoId } of estornos) {
+    curl('-X', 'POST', `https://localhost:8443/operacao/v1/estornos/${estornoId}/aprovacao`);
+  }
+  return estornos.length;
+}

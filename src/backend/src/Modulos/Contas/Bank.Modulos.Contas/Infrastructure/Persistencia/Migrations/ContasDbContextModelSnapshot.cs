@@ -224,6 +224,63 @@ namespace Bank.Modulos.Contas.Infrastructure.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Bank.Modulos.Contas.Domain.Carteiras.Divida", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CarteiraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("carteira_id");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criada_em");
+
+                    b.Property<Guid>("OrigemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origem_id");
+
+                    b.Property<DateTimeOffset?>("QuitadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("quitada_em");
+
+                    b.Property<string>("TipoOrigem")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo_origem");
+
+                    b.Property<decimal>("ValorOriginal")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("valor_original");
+
+                    b.Property<decimal>("ValorRestante")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("valor_restante");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dividas");
+
+                    b.HasIndex("CarteiraId", "CriadaEm")
+                        .HasDatabaseName("ix_dividas_abertas")
+                        .HasFilter("quitada_em IS NULL");
+
+                    b.HasIndex("TipoOrigem", "OrigemId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_dividas_origem");
+
+                    b.ToTable("dividas", "contas", t =>
+                        {
+                            t.HasCheckConstraint("ck_dividas_quitada", "(valor_restante = 0) = (quitada_em IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_dividas_tipo_origem", "tipo_origem IN ('Estorno')");
+
+                            t.HasCheckConstraint("ck_dividas_valores", "valor_original > 0 AND valor_restante >= 0 AND valor_restante <= valor_original");
+                        });
+                });
+
             modelBuilder.Entity("Bank.Modulos.Contas.Domain.Carteiras.Lancamento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -289,13 +346,45 @@ namespace Bank.Modulos.Contas.Infrastructure.Persistencia.Migrations
                         {
                             t.HasCheckConstraint("ck_lancamentos_direcao", "direcao IN ('Entrada', 'Saida')");
 
-                            t.HasCheckConstraint("ck_lancamentos_origem", "(tipo = 'Abertura') = (origem_id IS NULL) AND (tipo_origem IS NULL) = (origem_id IS NULL) AND (tipo = 'Transferencia') = (tipo_origem IS NOT DISTINCT FROM 'Transferencia') AND (tipo = 'PagamentoFatura') = (tipo_origem IS NOT DISTINCT FROM 'Fatura') AND (tipo IN ('LiquidacaoRecebivel', 'AntecipacaoRecebivel')) = (tipo_origem IS NOT DISTINCT FROM 'Recebivel')");
+                            t.HasCheckConstraint("ck_lancamentos_direcao_estorno", "(tipo NOT IN ('EstornoCompra', 'QuitacaoDivida') OR direcao = 'Saida') AND (tipo <> 'DevolucaoEstorno' OR direcao = 'Entrada')");
 
-                            t.HasCheckConstraint("ck_lancamentos_tipo", "tipo IN ('Abertura', 'Transferencia', 'PagamentoFatura', 'LiquidacaoRecebivel', 'AntecipacaoRecebivel')");
+                            t.HasCheckConstraint("ck_lancamentos_origem", "(tipo = 'Abertura') = (origem_id IS NULL) AND (tipo_origem IS NULL) = (origem_id IS NULL) AND (tipo = 'Transferencia') = (tipo_origem IS NOT DISTINCT FROM 'Transferencia') AND (tipo = 'PagamentoFatura') = (tipo_origem IS NOT DISTINCT FROM 'Fatura') AND (tipo IN ('LiquidacaoRecebivel', 'AntecipacaoRecebivel')) = (tipo_origem IS NOT DISTINCT FROM 'Recebivel') AND (tipo IN ('EstornoCompra', 'DevolucaoEstorno')) = (tipo_origem IS NOT DISTINCT FROM 'Estorno') AND (tipo = 'QuitacaoDivida') = (tipo_origem IS NOT DISTINCT FROM 'Divida')");
 
-                            t.HasCheckConstraint("ck_lancamentos_tipo_origem", "tipo_origem IS NULL OR tipo_origem IN ('Transferencia', 'Fatura', 'Recebivel')");
+                            t.HasCheckConstraint("ck_lancamentos_tipo", "tipo IN ('Abertura', 'Transferencia', 'PagamentoFatura', 'LiquidacaoRecebivel', 'AntecipacaoRecebivel', 'EstornoCompra', 'DevolucaoEstorno', 'QuitacaoDivida')");
+
+                            t.HasCheckConstraint("ck_lancamentos_tipo_origem", "tipo_origem IS NULL OR tipo_origem IN ('Transferencia', 'Fatura', 'Recebivel', 'Estorno', 'Divida')");
 
                             t.HasCheckConstraint("ck_lancamentos_valor_positivo", "valor > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Bank.Modulos.Contas.Domain.Carteiras.PagamentoDivida", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DividaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("divida_id");
+
+                    b.Property<DateTimeOffset>("PagoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pago_em");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pagamentos_divida");
+
+                    b.HasIndex("DividaId")
+                        .HasDatabaseName("ix_pagamentos_divida_divida_id");
+
+                    b.ToTable("pagamentos_divida", "contas", t =>
+                        {
+                            t.HasCheckConstraint("ck_pagamentos_divida_valor", "valor > 0");
                         });
                 });
 
@@ -319,6 +408,16 @@ namespace Bank.Modulos.Contas.Infrastructure.Persistencia.Migrations
                         .HasConstraintName("fk_carteiras_bancos_codigo_banco");
                 });
 
+            modelBuilder.Entity("Bank.Modulos.Contas.Domain.Carteiras.Divida", b =>
+                {
+                    b.HasOne("Bank.Modulos.Contas.Domain.Carteiras.Carteira", null)
+                        .WithMany()
+                        .HasForeignKey("CarteiraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_dividas_carteiras");
+                });
+
             modelBuilder.Entity("Bank.Modulos.Contas.Domain.Carteiras.Lancamento", b =>
                 {
                     b.HasOne("Bank.Modulos.Contas.Domain.Carteiras.Carteira", null)
@@ -327,6 +426,16 @@ namespace Bank.Modulos.Contas.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_lancamentos_carteiras");
+                });
+
+            modelBuilder.Entity("Bank.Modulos.Contas.Domain.Carteiras.PagamentoDivida", b =>
+                {
+                    b.HasOne("Bank.Modulos.Contas.Domain.Carteiras.Divida", null)
+                        .WithMany()
+                        .HasForeignKey("DividaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_pagamentos_divida_dividas");
                 });
 #pragma warning restore 612, 618
         }

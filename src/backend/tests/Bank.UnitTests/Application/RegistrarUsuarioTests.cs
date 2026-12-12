@@ -239,6 +239,12 @@ public sealed class RegistrarUsuarioTests : IDisposable
 
         public void Adicionar(Lancamento lancamento) => throw new NotSupportedException();
 
+        public Task<IReadOnlyList<Divida>> ListarDividasAbertasAsync(CarteiraId carteiraId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public void Adicionar(Divida divida) => throw new NotSupportedException();
+
+        public void Adicionar(PagamentoDivida pagamento) => throw new NotSupportedException();
+
         public void AdicionarNova(Carteira carteira, Lancamento? abertura)
         {
             _pendentes.Add(carteira);

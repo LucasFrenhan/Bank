@@ -424,3 +424,19 @@ describe('Início — copiar dados da conta (specs/013, US3)', () => {
     }
   });
 });
+
+/** Dívida do cobrador (specs/027-pagamento-parcial-estorno, US3 e US4; T096). */
+describe('Início — dívida em aberto', () => {
+  it.each(['PessoaJuridica', 'PessoaFisica'] as const)('%s: aviso com o valor da dívida; sem dívida, nada', async (tipoConta) => {
+    servidor.use(http.get('*/api/v1/carteiras/minha', () => HttpResponse.json({ ...carteira(tipoConta), saldo: 0, dividaEmAberto: 146 })));
+    const comDivida = renderizarApp('/', { sessao: tipoConta });
+    expect(await screen.findByText(/Dívida em aberto: R\$\s146,00/)).toBeInTheDocument();
+    expect(screen.getByText(/Os próximos valores que entrarem na carteira quitam a dívida/)).toBeInTheDocument();
+    comDivida.unmount();
+
+    servidor.use(http.get('*/api/v1/carteiras/minha', () => HttpResponse.json(carteira(tipoConta))));
+    renderizarApp('/', { sessao: tipoConta });
+    expect(await screen.findByText('Saldo disponível')).toBeInTheDocument();
+    expect(screen.queryByText(/Dívida em aberto/)).not.toBeInTheDocument();
+  });
+});

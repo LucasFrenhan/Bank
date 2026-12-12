@@ -2,10 +2,11 @@ import type { ReactNode } from 'react';
 import { Botao, BotaoLink } from '../design/componentes/Botao';
 import { mascararCnpj } from '../formatacao/mascaras';
 import { useTitular } from './useTitular';
-import { AvisoErro, Cartao, Carregando, EstadoVazio, Selo } from '../design/componentes/Feedback';
+import { Aviso, AvisoErro, Cartao, Carregando, EstadoVazio, Selo } from '../design/componentes/Feedback';
 import { IconeExtrato, IconeTransferir } from '../design/componentes/Icones';
 import { formatarDataHora } from '../formatacao/data';
 import { formatarMoeda } from '../formatacao/moeda';
+import { formatarCentavos, saldoEmCentavos } from '../formatacao/valor';
 import type { ConsultaExtrato, ItemExtrato, MinhaCarteira } from '../api/cliente';
 import { NOME_BANCO } from '../marca';
 import { Link } from 'react-router';
@@ -59,6 +60,19 @@ function Saldo({ carteira, children }: { carteira: MinhaCarteira; children?: Rea
   );
 }
 
+/**
+ * Dívida em aberto da carteira (specs/027-pagamento-parcial-estorno, US3 e US4): estorno debitado sem saldo. Os próximos
+ * créditos quitam a dívida antes de virar saldo.
+ */
+function AvisoDivida({ carteira }: { carteira: MinhaCarteira }) {
+  if (saldoEmCentavos(carteira.dividaEmAberto) <= 0) return null;
+  return (
+    <Aviso variante="atencao" titulo={`Dívida em aberto: ${formatarCentavos(saldoEmCentavos(carteira.dividaEmAberto))}`}>
+      <p>Um estorno foi debitado sem saldo suficiente. Os próximos valores que entrarem na carteira quitam a dívida antes de virar saldo.</p>
+    </Aviso>
+  );
+}
+
 function InicioPf({ carteira }: { carteira: MinhaCarteira }) {
   return (
     <div className={estilos.pagina}>
@@ -68,6 +82,7 @@ function InicioPf({ carteira }: { carteira: MinhaCarteira }) {
       </div>
 
       <AvisoFatura />
+      <AvisoDivida carteira={carteira} />
 
       <div className={estilos.resumo}>
         <Saldo carteira={carteira}>
@@ -95,6 +110,8 @@ function InicioPj({ carteira }: { carteira: MinhaCarteira }) {
         <h1>{carteira.nomeTitular}</h1>
         <Selo>{NOME_TIPO_CONTA.PessoaJuridica}</Selo>
       </div>
+
+      <AvisoDivida carteira={carteira} />
 
       <div className={[estilos.resumo, estilos.resumoPj].join(' ')}>
         <Saldo carteira={carteira} />

@@ -16,6 +16,7 @@ import { useCopia } from '../useCopia';
 import type { CobrancaPronta } from './Cobranca';
 import estilos from './Cobrancas.module.css';
 import { Linha } from './ComprovanteCartao';
+import { SecaoEstorno } from './SecaoEstorno';
 import { useAtualizacaoAutomatica } from './useAtualizacaoAutomatica';
 
 const MOTIVOS = new Map([
@@ -26,7 +27,10 @@ const MOTIVOS = new Map([
 
 const ANUNCIOS: Record<string, string> = { Paga: 'Cobrança paga', Cancelada: 'Cobrança cancelada' };
 
-/** Cobrança vista por quem a emitiu (specs/015-frontend-cartao-credito, US2; FR-012). */
+/**
+ * Cobrança vista por quem a emitiu (specs/015-frontend-cartao-credito, US2; FR-012), com o pedido e o acompanhamento do
+ * estorno (specs/027-pagamento-parcial-estorno, US4).
+ */
 export function DetalheCobranca({ consulta }: { consulta: CobrancaPronta }) {
   useTitulo('Cobrança');
   const cobranca = consulta.dados;
@@ -38,7 +42,8 @@ export function DetalheCobranca({ consulta }: { consulta: CobrancaPronta }) {
   const titulo = useRef<HTMLHeadingElement>(null);
   const cancelandoRef = useRef(false);
 
-  useAtualizacaoAutomatica(pendente, async () => {
+  const aguardandoEstorno = cobranca.estorno?.estado === 'AguardandoBandeira';
+  useAtualizacaoAutomatica(pendente || aguardandoEstorno, async () => {
     const resultado = await api.consultarCobranca(cobranca.codigo, { silenciosa: true });
     // Enquanto um cancelamento está em andamento, quem decide é a resposta dele.
     if (resultado.ok && !cancelandoRef.current) consulta.definir(resultado.dados);
@@ -139,6 +144,9 @@ export function DetalheCobranca({ consulta }: { consulta: CobrancaPronta }) {
             </Botao>
           ) : null}
         </Cartao>
+        {cobranca.estorno || cobranca.estornoDisponivel?.disponivel || cobranca.estornoDisponivel?.motivo === 'prazo-estorno-encerrado' ? (
+          <SecaoEstorno consulta={consulta} />
+        ) : null}
       </div>
     </div>
   );

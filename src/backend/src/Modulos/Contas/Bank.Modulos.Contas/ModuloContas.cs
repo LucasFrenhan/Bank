@@ -2,6 +2,7 @@ using Bank.Modulos.Contas.Application.Abertura;
 using Bank.Modulos.Contas.Application.Abstracoes;
 using Bank.Modulos.Contas.Application.Carteiras;
 using Bank.Modulos.Contas.Application.Movimentacoes;
+using Bank.Modulos.Contas.Application.Observabilidade;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Contas.Endpoints;
 using Bank.Modulos.Contas.Infrastructure.Identidade;
@@ -24,6 +25,9 @@ namespace Bank.Modulos.Contas;
 /// </summary>
 public static class ModuloContas
 {
+    /// <summary>Medidor do módulo (specs/027-pagamento-parcial-estorno, R10), registrado pela API e pelo Worker.</summary>
+    public const string NomeMedidor = MetricasContas.NomeMeter;
+
     /// <summary>Registro comum à API e ao Worker: persistência, consultas, movimentação e abertura de conta.</summary>
     public static IServiceCollection AddModuloContas(this IServiceCollection servicos, IConfiguration configuracao)
     {
@@ -41,6 +45,7 @@ public static class ModuloContas
 
         servicos.TryAddSingleton(TimeProvider.System);
 
+        servicos.AddSingleton<MetricasContas>();
         servicos.AddScoped<ICarteiraRepositorio, CarteiraRepositorio>();
         servicos.AddScoped<IGeradorNumeroConta, GeradorNumeroConta>();
         servicos.AddScoped<IConsultasContas, ConsultasContas>();

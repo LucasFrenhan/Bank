@@ -73,6 +73,63 @@ public class RecebivelTests
         Assert.False(recebivel.Antecipar(CartoesDeTeste.Hoje, Guid.NewGuid(), Agora).Sucesso);
     }
 
+    /// <summary>Suspensão pelo estorno (specs/027-pagamento-parcial-estorno, R8; T058).</summary>
+    [Fact]
+    public void Suspenso_NaoLiquidaNemAntecipa_RetomadoLiquida()
+    {
+        var recebivel = Novo();
+
+        recebivel.Suspender(Agora);
+
+        Assert.True(recebivel.Suspenso);
+        Assert.Equal(Agora, recebivel.SuspensoEm);
+        Assert.Equal(ErrosRecebivel.NaoAntecipavel, Assert.Single(recebivel.Antecipar(CartoesDeTeste.Hoje, Guid.NewGuid(), Agora).Erros));
+        Assert.False(recebivel.Liquidar(Prevista.AddDays(3), Agora));
+        Assert.Throws<InvalidOperationException>(() => recebivel.Suspender(Agora));
+
+        recebivel.Retomar();
+
+        Assert.False(recebivel.Suspenso);
+        Assert.Throws<InvalidOperationException>(recebivel.Retomar);
+        Assert.True(recebivel.Liquidar(Prevista.AddDays(3), Agora)); // data já passou: a próxima rodada liquida
+        Assert.Equal(299.90m, recebivel.ValorRecebido);
+    }
+
+    [Fact]
+    public void Suspender_SoPendente()
+    {
+        var liquidado = Novo();
+        liquidado.Liquidar(Prevista, Agora);
+
+        Assert.Throws<InvalidOperationException>(() => liquidado.Suspender(Agora));
+    }
+
+    [Fact]
+    public void Cancelar_Pendente_CanceladoSemRecebimento()
+    {
+        var recebivel = Novo();
+        recebivel.Suspender(Agora);
+
+        recebivel.Cancelar();
+
+        Assert.Equal((SituacaoRecebivel.Cancelado, false, 0.00m), (recebivel.Situacao, recebivel.Suspenso, recebivel.ValorRecebido));
+        Assert.Null(recebivel.RecebidoEm);
+        Assert.False(recebivel.Liquidar(Prevista, Agora));
+        Assert.False(recebivel.Antecipar(CartoesDeTeste.Hoje, Guid.NewGuid(), Agora).Sucesso);
+        Assert.Throws<InvalidOperationException>(recebivel.Cancelar);
+    }
+
+    [Fact]
+    public void ValorRecebido_LiquidoDoAntecipado_ZeroNoPendente()
+    {
+        var recebivel = Novo(100m);
+        Assert.Equal(0.00m, recebivel.ValorRecebido);
+
+        Assert.True(recebivel.Antecipar(CartoesDeTeste.Hoje, Guid.NewGuid(), Agora).Sucesso);
+
+        Assert.Equal(98.00m, recebivel.ValorRecebido);
+    }
+
     private static Recebivel Novo(decimal valor = 299.90m) => Recebivel.Criar(CartoesDeTeste.Cobranca(valor), CartoesDeTeste.Hoje, Agora);
 
     private static decimal Decimal(string texto) => decimal.Parse(texto, System.Globalization.CultureInfo.InvariantCulture);

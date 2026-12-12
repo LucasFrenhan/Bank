@@ -59,6 +59,8 @@ export function ComprovanteCartao({ cobranca, parcelamento = null }: { cobranca:
               <Linha rotulo="Total no cartão" valor={formatarCentavos(saldoEmCentavos(parcelamento.total))} />
             </>
           ) : null}
+          {/* O pagador vê o estorno da compra, sem o valor debitado do cobrador (specs/027-pagamento-parcial-estorno, FR-022). */}
+          {cobranca.estorno ? <Linha rotulo="Estorno" valor={ROTULOS_ESTORNO[cobranca.estorno.estado] ?? cobranca.estorno.estado} /> : null}
         </dl>
       </Cartao>
       <p className={[estilos.apoio, estilos.centro].join(' ')}>
@@ -73,6 +75,13 @@ export function ComprovanteCartao({ cobranca, parcelamento = null }: { cobranca:
     </div>
   );
 }
+
+const ROTULOS_ESTORNO: Record<string, string> = {
+  AguardandoBandeira: 'Aguardando a bandeira',
+  Aprovado: 'Aprovado: o valor sai da fatura',
+  Recusado: 'Recusado',
+  Expirado: 'Expirado',
+};
 
 export function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   return (

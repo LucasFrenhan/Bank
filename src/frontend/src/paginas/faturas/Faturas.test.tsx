@@ -355,3 +355,122 @@ describe('Parcelamento nas faturas', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Adiantar pagamento' })).toBeDisabled());
   });
 });
+
+/** Pagamento parcial e lançamentos novos (specs/027-pagamento-parcial-estorno, US1 e US4; T094). */
+describe('Pagamento parcial', () => {
+  const PARCIAL = { situacao: 'Disponivel', total: 1000, valorAPagar: 1000, pagamentoMinimo: 300 };
+
+  function simulacaoEPagamento() {
+    const estado = { simulados: [] as string[], corpos: [] as unknown[] };
+    servidor.use(
+      http.get('*/api/v1/carteiras/minha', () => HttpResponse.json({ ...carteira(), saldo: 2000 })),
+      http.get('*/api/v1/faturas/:competencia/simulacao-pagamento', ({ request }) => {
+        const valor = new URL(request.url).searchParams.get('valor') ?? '';
+        estado.simulados.push(valor);
+        if (Number(valor) < 300) {
+          return HttpResponse.json(
+            { type: 'urn:bank:problema:validacao', status: 400, errors: { valor: ['O valor mínimo é R$ 300,00.'] } },
+            { status: 400 },
+          );
+        }
+        const restante = 1000 - Number(valor);
+        return HttpResponse.json({
+          valor: Number(valor),
+          valorAPagar: 1000,
+          restante,
+          taxaJurosPercentual: 15,
+          juros: restante * 0.15,
+          competenciaDestino: '2027-01',
+        });
+      }),
+      http.post('*/api/v1/faturas/:competencia/pagar', async ({ request }) => {
+        estado.corpos.push(await request.json().catch(() => null));
+        return HttpResponse.json(faturaDetalhada({ ...PARCIAL, situacao: 'Paga', valorAPagar: null, valorPago: 300, pagaEm: '2026-12-09T13:00:00Z', pagamentoParcial: true }));
+      }),
+    );
+    return estado;
+  }
+
+  it('valor preenchido com o total e o mínimo; ao digitar, restante, juros e destino vêm da API; paga { valor }', async () => {
+    const estado = simulacaoEPagamento();
+    const { usuario } = detalhe(PARCIAL);
+    await usuario.click(await screen.findByRole('button', { name: 'Pagar fatura' }));
+    const confirmacao = screen.getByRole('region', { name: 'Confira antes de pagar' });
+    const campo = within(confirmacao).getByLabelText('Quanto você quer pagar');
+    expect(campo).toHaveValue('1000,00');
+    expect(confirmacao).toHaveTextContent(/Mínimo R\$\s300,00 · total R\$\s1\.000,00/);
+    expect(estado.simulados).toHaveLength(0);
+
+    await usuario.clear(campo);
+    await usuario.type(campo, '300');
+
+    const status = await within(confirmacao).findByText(/O restante e os juros vão para a fatura de janeiro de 2027/);
+    expect(status.closest('[role="status"]')).toHaveTextContent(/RestanteR\$\s700,00/);
+    expect(status.closest('[role="status"]')).toHaveTextContent(/Juros do mês \(15%\)R\$\s105,00/);
+    expect(estado.simulados.at(-1)).toBe('300.00');
+    await usuario.click(within(confirmacao).getByRole('button', { name: /^Pagar R\$\s300,00/ }));
+
+    expect(await screen.findByText('Paga')).toBeInTheDocument();
+    expect(estado.corpos).toEqual([{ valor: 300 }]);
+    expect(screen.getByRole('region', { name: 'Resumo' })).toHaveTextContent('Parcial: o restante foi para a fatura seguinte');
+  });
+
+  it('abaixo do mínimo: erro da API no campo valor e sem pagar; com o total, paga sem corpo', async () => {
+    const estado = simulacaoEPagamento();
+    const { usuario } = detalhe(PARCIAL);
+    await usuario.click(await screen.findByRole('button', { name: 'Pagar fatura' }));
+    const confirmacao = screen.getByRole('region', { name: 'Confira antes de pagar' });
+    const campo = within(confirmacao).getByLabelText('Quanto você quer pagar');
+
+    await usuario.clear(campo);
+    await usuario.type(campo, '299,99');
+    expect(await within(confirmacao).findByText('O valor mínimo é R$ 300,00.')).toBeInTheDocument();
+    expect(campo).toHaveAttribute('aria-invalid', 'true');
+    expect(within(confirmacao).getByRole('button', { name: /^Pagar/ })).toBeDisabled();
+
+    await usuario.clear(campo);
+    await usuario.type(campo, '1000');
+    await usuario.click(within(confirmacao).getByRole('button', { name: /^Pagar R\$\s1\.000,00/ }));
+    await screen.findByText('Paga');
+    expect(estado.corpos).toEqual([null]);
+  });
+
+  it('lista marca a paga parcialmente e a encerrada', async () => {
+    servidor.use(
+      paginado('/api/v1/faturas', [
+        fatura({ competencia: '2027-01', situacao: 'Encerrada', vencimento: '2027-01-11' }),
+        fatura({ ...PAGA, valorPago: 300, pagaEm: '2026-12-09T12:00:00Z', pagamentoParcial: true }),
+      ]),
+    );
+    renderizarApp('/cartao/faturas', { sessao: 'PessoaFisica' });
+
+    const links = within(await screen.findByRole('region', { name: 'Lista de faturas' })).getAllByRole('link');
+    expect(links[0]).toHaveTextContent(/Nada a pagarEncerrada/);
+    expect(links[1]).toHaveTextContent(/Paga parcialmente em 9 dez 2026PagaR\$\s300,00/);
+  });
+
+  it('lançamentos de saldo anterior, juros com a taxa, estorno e crédito negativos, e o estado do estorno na compra', async () => {
+    detalhe({
+      situacao: 'Aberta',
+      total: 505,
+      creditoDisponivel: 50,
+      lancamentos: [
+        lancamento({ estabelecimento: 'One Bank', descricao: 'Saldo de novembro de 2026', valor: 700, tipo: 'SaldoAnterior' }),
+        lancamento({ estabelecimento: 'One Bank', descricao: 'Juros de novembro de 2026', valor: 105, tipo: 'JurosSaldoAnterior', taxaPercentual: 15 }),
+        lancamento({ valor: 299.9, estorno: { estado: 'Aprovado' } }),
+        lancamento({ valor: -299.9, tipo: 'Estorno' }),
+        lancamento({ estabelecimento: 'Livraria ME', descricao: 'Livros', valor: -100, tipo: 'CreditoEstorno' }),
+        lancamento({ estabelecimento: 'Papelaria', descricao: 'Cadernos', valor: 80, estorno: { estado: 'AguardandoBandeira' } }),
+      ],
+    });
+
+    const itens = within(await screen.findByRole('region', { name: 'Lançamentos' })).getAllByRole('listitem');
+    expect(itens[0]).toHaveTextContent(/One BankSaldo anterior · Saldo de novembro de 2026/);
+    expect(itens[1]).toHaveTextContent(/Juros do saldo anterior · Juros de novembro de 2026.*Taxa de 15% ao mêsR\$\s105,00/);
+    expect(itens[2]).toHaveTextContent(/Estorno: Estornado/);
+    expect(itens[3]).toHaveTextContent(/Estorno · Kit 3 Pacotes.*-R\$\s299,90/);
+    expect(itens[4]).toHaveTextContent(/Crédito de estorno · Livros.*-R\$\s100,00/);
+    expect(itens[5]).toHaveTextContent(/Estorno: Aguardando a bandeira/);
+    expect(screen.getByRole('region', { name: 'Resumo' })).toHaveTextContent(/Crédito de estornoR\$\s50,00 para abater as próximas compras/);
+  });
+});

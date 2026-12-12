@@ -136,6 +136,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Pagamento parcial e estorno (specs/027-pagamento-parcial-estorno). */
+.credito {
+  color: var(--cor-entrada);
+}
+
+.estornoLancamento {
+  display: inline-flex;
+  gap: var(--espaco-1);
+  align-items: center;
+  color: var(--cor-texto-suave);
+  font: var(--texto-legenda);
+}
+
+.simulacao {
+  display: grid;
+  gap: var(--espaco-2);
+}
+
 @media (min-width: 1024px) {
   .grade {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

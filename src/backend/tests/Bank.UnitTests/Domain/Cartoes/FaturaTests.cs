@@ -258,6 +258,182 @@ public class FaturaTests
     public void Juros_SimplesPorDia(string total, string taxa, int dias, string esperado) =>
         Assert.Equal(esperado, JurosAtraso.Calcular(Decimal(total), Decimal(taxa), dias).ToString(System.Globalization.CultureInfo.InvariantCulture));
 
+    /// <summary>Débitos, créditos e juros (specs/027-pagamento-parcial-estorno, research R2, R3; T003).</summary>
+    [Fact]
+    public void Total_DebitosMenosCreditos_NuncaNegativo()
+    {
+        var cartao = CartoesDeTeste.Cartao();
+        var origem = CartoesDeTeste.Fatura(cartao);
+        var compra = CartoesDeTeste.Pagar(CartoesDeTeste.Cobranca(100m), cartao, origem).Compra;
+        var parcela = origem.LancarAVista(compra, Agora);
+        var fatura = Seguinte(origem);
+        fatura.LancarAVista(CartoesDeTeste.Pagar(CartoesDeTeste.Cobranca(50m), cartao, fatura).Compra, Agora);
+
+        Assert.Equal((50m, 0m, 0m, 50m), (fatura.Debitos, fatura.Creditos, fatura.JurosLancados, fatura.Total));
+
+        fatura.Registrar(LancamentoFatura.CreditoEstorno(fatura, parcela, EstornoId.Novo(Agora), Agora));
+
+        Assert.Equal((50m, 100m, 0m), (fatura.Debitos, fatura.Creditos, fatura.Total));
+    }
+
+    [Fact]
+    public void Lancar_Compra_SomaNosDebitos_JurosComecamEmZero()
+    {
+        var (fatura, _) = FaturaComCompra(10.50m);
+
+        Assert.Equal((10.50m, 0m, 0m, 10.50m), (fatura.Debitos, fatura.Creditos, fatura.JurosLancados, fatura.Total));
+    }
+
+    [Fact]
+    public void Registrar_SaldoAnteriorEJuros_SomamNosDebitosComOsJuros()
+    {
+        var (origem, _) = FaturaComCompra(1000m);
+        var fatura = Seguinte(origem);
+
+        fatura.Registrar(LancamentoFatura.SaldoAnterior(fatura, origem, 700m, 5m, CartoesDeTeste.Hoje, Agora));
+        fatura.Registrar(LancamentoFatura.JurosSaldoAnterior(fatura, origem, 105m, 15m, CartoesDeTeste.Hoje, Agora));
+
+        Assert.Equal((805m, 110m, 805m), (fatura.Debitos, fatura.JurosLancados, fatura.Total));
+    }
+
+    [Fact]
+    public void Registrar_Estorno_SubtraiDosDebitos_SemPassarDoPrincipal()
+    {
+        var (fatura, compra) = FaturaComCompra(100m);
+        var parcela = UnicoLancamento(fatura, compra);
+
+        fatura.Registrar(LancamentoFatura.Estorno(fatura, parcela, EstornoId.Novo(Agora), Agora));
+
+        Assert.Equal((0m, 0m, 0m), (fatura.Debitos, fatura.Creditos, fatura.Total));
+        Assert.Throws<InvalidOperationException>(() => fatura.Registrar(LancamentoFatura.Estorno(fatura, parcela, EstornoId.Novo(Agora), Agora)));
+    }
+
+    [Fact]
+    public void Registrar_RecusaLancamentoDeOutraFatura()
+    {
+        var (fatura, compra) = FaturaComCompra(100m);
+        var outra = Seguinte(fatura);
+
+        Assert.Throws<InvalidOperationException>(() => fatura.Registrar(LancamentoFatura.Estorno(outra, UnicoLancamento(fatura, compra), EstornoId.Novo(Agora), Agora)));
+    }
+
+    [Fact]
+    public void Encerrar_FaturaZeradaDepoisDoFechamento_NaoPagaNemLibera_NuncaVence()
+    {
+        var (fatura, compra) = FaturaComCompra(100m);
+        fatura.Registrar(LancamentoFatura.Estorno(fatura, UnicoLancamento(fatura, compra), EstornoId.Novo(Agora), Agora));
+        Assert.Throws<InvalidOperationException>(() => fatura.Encerrar(Data("2026-12-07"), Agora)); // antes do fechamento
+        Assert.Throws<InvalidOperationException>(() => fatura.Liberar(Data("2026-12-08"), Agora)); // total 0 não é liberada
+
+        fatura.Encerrar(Data("2026-12-08"), Agora);
+
+        Assert.Equal(Agora, fatura.EncerradaEm);
+        Assert.Equal(SituacaoFatura.Encerrada, fatura.Situacao(Data("2026-12-08")));
+        Assert.Equal(SituacaoFatura.Encerrada, fatura.Situacao(Data("2027-06-30")));
+        Assert.Equal(ErrosFatura.NaoDisponivel, Assert.Single(fatura.Pagar(Data("2026-12-09"), 15m, Guid.NewGuid(), Agora).Erros));
+        Assert.Throws<InvalidOperationException>(() => fatura.Liberar(Data("2026-12-09"), Agora));
+        Assert.Throws<InvalidOperationException>(() => fatura.Encerrar(Data("2026-12-09"), Agora));
+    }
+
+    [Fact]
+    public void Encerrar_ComValor_Recusa()
+    {
+        var (fatura, _) = FaturaComCompra(100m);
+
+        Assert.Throws<InvalidOperationException>(() => fatura.Encerrar(Data("2026-12-08"), Agora));
+    }
+
+    [Fact]
+    public void Pagar_Total_GuardaOValorLiberado()
+    {
+        var (fatura, _) = FaturaComCompra(1000m);
+        fatura.Liberar(Data("2026-12-08"), Agora);
+
+        fatura.Pagar(Data("2026-12-20"), 15m, Guid.NewGuid(), Agora);
+
+        Assert.Equal((1050.00m, 1000m), (fatura.ValorPago, fatura.ValorLiberado));
+    }
+
+    /// <summary>Pagamento parcial na fatura (specs/027-pagamento-parcial-estorno, US1; FR-001, FR-008; T018).</summary>
+    [Theory]
+    [InlineData("2026-12-09", "300", 0)] // disponível
+    [InlineData("2026-12-14", "306", 4)] // vencida: 1.020 a pagar
+    public void Pagar_Parcial_FicaPagaParcial_ComOPrincipalLiberado(string dia, string valor, int diasAtraso)
+    {
+        var (fatura, _) = FaturaComCompra(1000m);
+        fatura.Liberar(Data("2026-12-08"), Agora);
+
+        var pagamento = fatura.Pagar(Data(dia), 15m, Guid.NewGuid(), Agora, valor: Decimal(valor)).Valor;
+
+        Assert.Equal(SituacaoFatura.Paga, fatura.Situacao(Data(dia)));
+        Assert.True(fatura.Parcial && pagamento.Parcial);
+        Assert.Equal((Decimal(valor), diasAtraso), (fatura.ValorPago!.Value, fatura.DiasAtraso!.Value));
+        Assert.Equal(diasAtraso == 0 ? 300m : 286m, fatura.ValorLiberado);
+        Assert.Equal(SituacaoFatura.Paga, fatura.Situacao(Data("2027-03-01"))); // nunca vence
+    }
+
+    [Fact]
+    public void Pagar_Parcial_SegundoPagamentoRecusado()
+    {
+        var (fatura, _) = FaturaComCompra(1000m);
+        fatura.Liberar(Data("2026-12-08"), Agora);
+        fatura.Pagar(Data("2026-12-09"), 15m, Guid.NewGuid(), Agora, valor: 300m);
+
+        Assert.Equal(ErrosFatura.NaoDisponivel, Assert.Single(fatura.Pagar(Data("2026-12-09"), 15m, Guid.NewGuid(), Agora, valor: 700m).Erros));
+    }
+
+    [Fact]
+    public void Pagar_Adiantamento_SoOTotal()
+    {
+        var (fatura, _) = FaturaComCompra(500m);
+
+        Assert.Equal("valor", Assert.Single(fatura.Pagar(Data("2026-12-01"), 15m, Guid.NewGuid(), Agora, valor: 499.99m).Erros).Campo);
+        Assert.Null(fatura.PagaEm);
+        Assert.True(fatura.Pagar(Data("2026-12-01"), 15m, Guid.NewGuid(), Agora, valor: 500m).Sucesso);
+        Assert.False(fatura.Parcial);
+    }
+
+    [Fact]
+    public void LancarRestante_SaldoAnteriorEJuros_NaFaturaDeDestino()
+    {
+        var (fatura, _) = FaturaComCompra(1000m);
+        fatura.Liberar(Data("2026-12-08"), Agora);
+        fatura.Pagar(Data("2026-12-09"), 15m, Guid.NewGuid(), Agora, valor: 300m);
+        var destino = Fatura.Abrir(fatura.CartaoId, fatura.CompetenciaDoRestante(Data("2026-12-09")), 1, Agora);
+
+        var lancamentos = fatura.LancarRestante(destino, 15m, Data("2026-12-09"), Agora);
+
+        Assert.Equal("2027-01", CompetenciaFatura.DoMes(destino.Competencia).ToString());
+        Assert.Equal([(TipoLancamentoFatura.SaldoAnterior, 700m), (TipoLancamentoFatura.JurosSaldoAnterior, 105m)], lancamentos.Select(l => (l.Tipo, l.Valor)));
+        Assert.Equal((805m, 105m), (destino.Total, destino.JurosLancados));
+    }
+
+    [Theory]
+    [InlineData("2026-12-09", "2027-01")] // a seguinte
+    [InlineData("2027-01-20", "2027-02")] // a seguinte já fechou: a do ciclo de hoje
+    public void CompetenciaDoRestante_SeguinteOuCicloDeHoje(string hoje, string esperada)
+    {
+        var (fatura, _) = FaturaComCompra(1000m);
+
+        Assert.Equal(esperada, fatura.CompetenciaDoRestante(Data(hoje)).ToString());
+    }
+
+    [Fact]
+    public void LancarRestante_JurosQueArredondamAZero_SoOSaldo()
+    {
+        var (fatura, _) = FaturaComCompra(0.10m);
+        fatura.Liberar(Data("2026-12-08"), Agora);
+        fatura.Pagar(Data("2026-12-09"), 15m, Guid.NewGuid(), Agora, valor: 0.07m); // restante 0,03 → juros 0,0045
+        var destino = Fatura.Abrir(fatura.CartaoId, fatura.CompetenciaDoRestante(Data("2026-12-09")), 1, Agora);
+
+        Assert.Equal(TipoLancamentoFatura.SaldoAnterior, Assert.Single(fatura.LancarRestante(destino, 15m, Data("2026-12-09"), Agora)).Tipo);
+    }
+
+    private static LancamentoFatura UnicoLancamento(Fatura fatura, CompraCartao compra) => LancamentoFatura.De(compra, fatura, 1, compra.Valor, Agora);
+
+    private static Fatura Seguinte(Fatura fatura) =>
+        Fatura.Abrir(fatura.CartaoId, CompetenciaFatura.DoMes(fatura.Competencia).Somar(1), 1, Agora);
+
     private static (Fatura Fatura, CompraCartao Compra) FaturaComCompra(decimal valor)
     {
         var cartao = CartoesDeTeste.Cartao();

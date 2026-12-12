@@ -16,7 +16,8 @@ public partial class ExemplosContratoTests
 {
     /// <summary>Operações cobertas; todas as do contrato v1 já estão implementadas.</summary>
     private static readonly string[] OperacoesHabilitadas =
-        ["registrar", "consultar", "sem-chave", "autorizar", "confirmar", "pagamento-fatura", "inadimplencia"];
+        ["registrar", "consultar", "sem-chave", "autorizar", "confirmar", "pagamento-fatura", "inadimplencia",
+            "estorno", "avisos-estorno", "liberacao"]; // specs/027-pagamento-parcial-estorno
 
     private static readonly string Pasta = Path.Combine(AppContext.BaseDirectory, "Exemplos");
 
@@ -90,7 +91,12 @@ public partial class ExemplosContratoTests
             foreach (var cabecalho in cabecalhos.EnumerateObject())
             {
                 var valor = cabecalho.Value.GetString()!;
-                mensagem.Headers.Add(cabecalho.Name, valor == "$chave" ? BandeiraFactory.ChaveBank : valor);
+                mensagem.Headers.Add(cabecalho.Name, valor switch
+                {
+                    "$chave" => BandeiraFactory.ChaveBank,
+                    "$chave-operador" => BandeiraFactory.ChaveOperador,
+                    _ => valor,
+                });
             }
         }
 
@@ -108,7 +114,7 @@ public partial class ExemplosContratoTests
     private static void Capturar(string json, Dictionary<string, string> variaveis)
     {
         using var documento = JsonDocument.Parse(json);
-        foreach (var campo in new[] { "cartaoId", "autorizacaoId" })
+        foreach (var campo in new[] { "cartaoId", "autorizacaoId", "estornoId" })
         {
             if (documento.RootElement.TryGetProperty(campo, out var valor) && valor.ValueKind == JsonValueKind.String)
             {

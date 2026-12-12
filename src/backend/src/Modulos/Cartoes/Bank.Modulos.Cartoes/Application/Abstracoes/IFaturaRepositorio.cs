@@ -2,10 +2,13 @@ using Bank.Modulos.Cartoes.Domain;
 
 namespace Bank.Modulos.Cartoes.Application.Abstracoes;
 
-/// <summary>Fatura não liberada nem paga e as compras legadas (aprovadas antes da spec 026) que faltam lançar nela.</summary>
-/// <summary>Competência e sequência da fatura paga com uma chave de idempotência (specs/026-parcelamento-compras).</summary>
-internal sealed record FaturaPagaPorChave(CompetenciaFatura Competencia, short Sequencia);
+/// <summary>
+/// Competência e sequência da fatura paga com uma chave de idempotência (specs/026-parcelamento-compras), com o valor pago
+/// e se foi parcial (specs/027-pagamento-parcial-estorno, R1).
+/// </summary>
+internal sealed record FaturaPagaPorChave(CompetenciaFatura Competencia, short Sequencia, decimal ValorPago, bool Parcial);
 
+/// <summary>Fatura não liberada nem paga e as compras legadas (aprovadas antes da spec 026) que faltam lançar nela.</summary>
 internal sealed record FaturaAProcessar(Fatura Fatura, IReadOnlyList<CompraCartao> ComprasALancar);
 
 /// <summary>
@@ -41,6 +44,15 @@ internal interface IFaturaRepositorio
 
     /// <summary>As faturas vencidas e ainda não avisadas do cartão, rastreadas; chame com o cartão bloqueado.</summary>
     Task<IReadOnlyList<Fatura>> ListarInadimplenciasAAvisarAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// As parcelas (lançamentos <c>Compra</c>) da compra com as faturas delas, rastreadas; chame com o cartão bloqueado
+    /// (specs/027-pagamento-parcial-estorno, R3).
+    /// </summary>
+    Task<IReadOnlyList<ParcelaEstornada>> ListarParcelasAsync(CompraCartaoId compraId, CancellationToken cancellationToken);
+
+    /// <summary>Os créditos de estorno da fatura, inclusive os acrescentados nesta unidade de trabalho (R3).</summary>
+    Task<IReadOnlyList<LancamentoFatura>> ListarCreditosAsync(FaturaId faturaId, CancellationToken cancellationToken);
 
     void Adicionar(LancamentoFatura lancamento);
 }

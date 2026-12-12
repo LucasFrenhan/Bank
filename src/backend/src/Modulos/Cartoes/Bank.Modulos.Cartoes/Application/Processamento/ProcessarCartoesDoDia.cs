@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Application.BandeiraExterna.Eventos;
+using Bank.Modulos.Cartoes.Application.Estornos;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Domain;
 using Bank.SharedKernel.Aplicacao;
@@ -10,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace Bank.Modulos.Cartoes.Application.Processamento;
 
 /// <summary>O que uma rodada da rotina de Cartões fez.</summary>
-internal sealed record ResumoProcessamentoCartoes(int ComprasLancadas, int FaturasLiberadas, int Falhas, int InadimplenciasAvisadas = 0)
+internal sealed record ResumoProcessamentoCartoes(int ComprasLancadas, int FaturasLiberadas, int Falhas, int InadimplenciasAvisadas = 0, int FaturasEncerradas = 0)
 {
     public static readonly ResumoProcessamentoCartoes Vazio = new(0, 0, 0);
 }
@@ -19,6 +20,8 @@ internal sealed record ResumoProcessamentoCartoes(int ComprasLancadas, int Fatur
 /// Rotina diária de Cartões (specs/014-cartao-credito-cobrancas, FR-022, FR-023, research R7; specs/021-modulo-cartoes,
 /// FR-014a, research R9): em dia útil de Brasília, libera as faturas fechadas e não pagas. Desde a spec 026 (research R1)
 /// a compra é lançada na aprovação; aqui só se lançam as compras legadas, aprovadas antes disso.
+/// Desde a specs/027-pagamento-parcial-estorno (research R3, R4), a liberação apura os créditos de estorno: a sobra vai
+/// para a fatura seguinte, o crédito usado libera limite e a fatura sem valor a pagar é encerrada, não liberada (FR-017).
 /// Seleciona por estado e data, então repetir, atrasar ou rodar em várias instâncias não duplica. Cada cartão tem a
 /// própria transação, com ele bloqueado. Não chama nem depende da rotina de recebíveis.
 /// </summary>
@@ -27,6 +30,7 @@ internal sealed partial class ProcessarCartoesDoDia(
     IFaturaRepositorio faturas,
     IUnidadeDeCartoes unidade,
     ISaidaDeEventos saida,
+    ApuracaoNoFechamento apuracao,
     CalendarioBrasilia calendario,
     TimeProvider relogio,
     MetricasProcessamentoCartoes metricas,
@@ -55,15 +59,16 @@ internal sealed partial class ProcessarCartoesDoDia(
 
         using var atividade = Fonte.StartActivity(NomeSpan);
         var inicio = relogio.GetTimestamp();
-        var (lancadas, liberadas, falhas) = (0, 0, 0);
+        var (lancadas, liberadas, encerradas, falhas) = (0, 0, 0, 0);
 
         foreach (var cartaoId in cartoesAProcessar)
         {
             try
             {
-                var (compras, faturasDoCartao) = await LancarELiberarAsync(cartaoId, hoje, cancellationToken);
+                var (compras, faturasDoCartao, encerradasDoCartao) = await LancarELiberarAsync(cartaoId, hoje, cancellationToken);
                 lancadas += compras;
                 liberadas += faturasDoCartao;
+                encerradas += encerradasDoCartao;
                 metricas.RegistrarLancamentos(compras, faturasDoCartao);
             }
             catch (Exception excecao) when (!cancellationToken.IsCancellationRequested)
@@ -93,7 +98,7 @@ internal sealed partial class ProcessarCartoesDoDia(
         var duracao = relogio.GetElapsedTime(inicio);
         metricas.RegistrarExecucao(falhas > 0, duracao);
         LogConcluido(logger, hoje, lancadas, liberadas, falhas, duracao.TotalMilliseconds);
-        return new ResumoProcessamentoCartoes(lancadas, liberadas, falhas, avisadas);
+        return new ResumoProcessamentoCartoes(lancadas, liberadas, falhas, avisadas, encerradas);
     }
 
     /// <summary>
@@ -131,14 +136,17 @@ internal sealed partial class ProcessarCartoesDoDia(
         }
     }
 
-    /// <summary>Lança as compras de dias anteriores e libera as faturas fechadas de um cartão, com ele bloqueado (R6).</summary>
-    private async Task<(int Compras, int Faturas)> LancarELiberarAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken)
+    /// <summary>
+    /// Lança as compras de dias anteriores e, com os créditos apurados, libera ou encerra as faturas fechadas de um cartão,
+    /// com ele bloqueado (R6).
+    /// </summary>
+    private async Task<(int Compras, int Faturas, int Encerradas)> LancarELiberarAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken)
     {
-        var (lancadas, liberadas) = (0, 0);
+        var (lancadas, liberadas, encerradas) = (0, 0, 0);
         await unidade.IniciarAsync(cancellationToken);
         try
         {
-            _ = await cartoes.BloquearAsync(cartaoId, cancellationToken)
+            var cartao = await cartoes.BloquearAsync(cartaoId, cancellationToken)
                 ?? throw new InvalidOperationException("O cartão não foi encontrado para bloqueio.");
 
             var agora = relogio.AgoraEmMicrossegundos();
@@ -151,15 +159,26 @@ internal sealed partial class ProcessarCartoesDoDia(
                 }
 
                 lancadas += aLancar.Count;
-                if (fatura.Fechamento < hoje && aLancar.Count == compras.Count && fatura.Total > 0)
+                if (fatura.Fechamento >= hoje || aLancar.Count != compras.Count)
+                {
+                    continue;
+                }
+
+                await apuracao.ApurarAsync(cartao, fatura, agora, cancellationToken);
+                if (fatura.Total > 0)
                 {
                     fatura.Liberar(hoje, agora);
                     liberadas++;
                 }
+                else
+                {
+                    fatura.Encerrar(hoje, agora);
+                    encerradas++;
+                }
             }
 
             await unidade.ConfirmarAsync(cancellationToken);
-            return (lancadas, liberadas);
+            return (lancadas, liberadas, encerradas);
         }
         catch
         {

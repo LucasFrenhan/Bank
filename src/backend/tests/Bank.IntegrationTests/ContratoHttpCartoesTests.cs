@@ -20,13 +20,14 @@ public class ContratoHttpCartoesTests(BankApiFactory factory) : IClassFixture<Ba
         "/api/v1/faturas",
         "/api/v1/faturas/{competencia}",
         "/api/v1/faturas/{competencia}/pagar",
+        "/api/v1/faturas/{competencia}/simulacao-pagamento", // specs/027-pagamento-parcial-estorno
     ];
 
     private static readonly string[] Esquemas =
     [
-        "BandeiraResposta", "CartaoResposta", "DadosCartaoResposta", "FaturaDetalhadaResposta", "FaturaResposta",
+        "BandeiraResposta", "CartaoResposta", "DadosCartaoResposta", "EstornoLancamentoResposta", "FaturaDetalhadaResposta", "FaturaResposta",
         "HttpValidationProblemDetails", "LancamentoFaturaResposta", "OpcaoParcelamentoResposta", "OpcoesParcelamentoResposta", "PaginaFaturasResposta",
-        "ProblemDetails", "SolicitarCartaoRequisicao",
+        "PagarFaturaRequisicao", "ProblemDetails", "SimulacaoPagamentoResposta", "SolicitarCartaoRequisicao",
     ];
 
     [Fact]

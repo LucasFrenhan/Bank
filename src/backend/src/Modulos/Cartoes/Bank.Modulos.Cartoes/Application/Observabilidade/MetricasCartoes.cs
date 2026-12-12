@@ -17,6 +17,8 @@ internal sealed class MetricasCartoes
     private readonly Counter<long> _faturasPagas;
     private readonly Counter<long> _comprasParceladas;
     private readonly Histogram<double> _duracaoBandeira;
+    private readonly Counter<long> _estornos;
+    private readonly Counter<long> _estornosDesconhecidos;
 
     public MetricasCartoes(IMeterFactory meterFactory)
     {
@@ -30,6 +32,10 @@ internal sealed class MetricasCartoes
             "bank.cartoes.compras_parceladas", "{compra}", "Compras aprovadas, por quantidade de parcelas e com ou sem juros (specs/026-parcelamento-compras, R10).");
         _duracaoBandeira = meter.CreateHistogram<double>(
             "bank.cartoes.bandeira.duracao", "s", "Duração das chamadas à bandeira externa, por operação e resultado (specs/025-bandeira-externa, R12).");
+        _estornos = meter.CreateCounter<long>(
+            "bank.cartoes.estornos", "{estorno}", "Estornos de compra, por origem e resultado (specs/027-pagamento-parcial-estorno, R10).");
+        _estornosDesconhecidos = meter.CreateCounter<long>(
+            "bank.cartoes.estornos_desconhecidos", "{aviso}", "Avisos de estorno de autorização sem compra no Bank (specs/027-pagamento-parcial-estorno, R10, FR-021).");
     }
 
     public void RegistrarEmitido(string codigoBandeira) => _emitidos.Add(1, Tag("bandeira", codigoBandeira));
@@ -42,7 +48,7 @@ internal sealed class MetricasCartoes
         _autorizacoes.Add(1, Tag("resultado", resultado), Tag("bandeira", autorizacao.CodigoBandeira ?? "nenhuma"));
     }
 
-    /// <param name="operacao"><c>registrar</c>, <c>autorizar</c>, <c>confirmar</c>, <c>pagamento_fatura</c> ou <c>inadimplencia</c>.</param>
+    /// <param name="operacao"><c>registrar</c>, <c>autorizar</c>, <c>confirmar</c>, <c>pagamento_fatura</c>, <c>inadimplencia</c>, <c>estorno</c>, <c>avisos_estorno</c>, <c>recebimento_aviso_estorno</c> ou <c>liberacao</c>.</param>
     /// <param name="resultado"><c>sucesso</c>, <c>recusa</c> ou <c>indisponivel</c>.</param>
     public void RegistrarChamadaBandeira(string operacao, string resultado, TimeSpan duracao) =>
         _duracaoBandeira.Record(duracao.TotalSeconds, Tag("operacao", operacao), Tag("resultado", resultado));
@@ -53,9 +59,16 @@ internal sealed class MetricasCartoes
         _comprasParceladas.Add(1, Tag("parcelas", plano.Parcelas), Tag("com_juros", plano.ComJuros));
     }
 
-    /// <param name="adiantada">Paga antes do fechamento: tag <c>tipo</c> = <c>adiantamento</c>; senão <c>total</c> (specs/026-parcelamento-compras).</param>
-    public void RegistrarFaturaPaga(bool vencida, bool adiantada = false) =>
-        _faturasPagas.Add(1, Tag("vencida", vencida), Tag("tipo", adiantada ? "adiantamento" : "total"));
+    /// <param name="adiantada">Paga antes do fechamento: tag <c>tipo</c> = <c>adiantamento</c> (specs/026-parcelamento-compras).</param>
+    /// <param name="parcial">Paga com menos que o total: <c>tipo</c> = <c>parcial</c> (specs/027-pagamento-parcial-estorno, R10); senão <c>total</c>.</param>
+    public void RegistrarFaturaPaga(bool vencida, bool adiantada = false, bool parcial = false) =>
+        _faturasPagas.Add(1, Tag("vencida", vencida), Tag("tipo", adiantada ? "adiantamento" : parcial ? "parcial" : "total"));
+
+    /// <param name="origem"><c>cobrador</c> ou <c>bandeira</c>.</param>
+    /// <param name="resultado"><c>solicitado</c>, <c>aprovado</c>, <c>aprovado-tardio</c>, <c>recusado</c> ou <c>expirado</c>.</param>
+    public void RegistrarEstorno(string origem, string resultado) => _estornos.Add(1, Tag("origem", origem), Tag("resultado", resultado));
+
+    public void RegistrarEstornoDesconhecido() => _estornosDesconhecidos.Add(1);
 
     private static KeyValuePair<string, object?> Tag(string nome, object valor) => new(nome, valor);
 }

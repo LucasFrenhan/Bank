@@ -42,6 +42,24 @@ public class AvisosTests(BandeiraFactory factory) : IClassFixture<BandeiraFactor
         Assert.Equal(2000.00m, Disponivel(await ConsultarAsync(factory.ClienteBank, cartaoId)));
     }
 
+    /// <summary>Pagamento que só quitou juros (specs/027-pagamento-parcial-estorno, FR-007; T021).</summary>
+    [Fact]
+    public async Task PagamentoDeFatura_ValorZero_RetiraInadimplenciaSemLiberar()
+    {
+        var faturaId = Guid.NewGuid();
+        var cartao = await RegistrarAsync(factory.ClienteBank, NovoNumero(), 2000.00m, 800.00m, [faturaId]);
+        var cartaoId = Id(cartao, "cartaoId");
+
+        using var resposta = await PagarAsync(cartaoId, faturaId, 0.00m);
+        var corpo = await OkAsync(resposta);
+
+        Assert.False(corpo.GetProperty("inadimplente").GetBoolean());
+        Assert.Equal(1200.00m, Disponivel(corpo));
+        Assert.Equal(1200.00m, Disponivel(await ConsultarAsync(factory.ClienteBank, cartaoId)));
+        using var negativo = await PagarAsync(cartaoId, Guid.NewGuid(), -0.01m);
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, negativo.StatusCode);
+    }
+
     [Fact]
     public async Task ValorAcimaDoUtilizado_422SemGravar()
     {

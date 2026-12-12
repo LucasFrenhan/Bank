@@ -13,7 +13,8 @@ internal sealed record MinhaCarteira(
     decimal Saldo,
     string Moeda,
     DateTimeOffset AtualizadoEm,
-    DadosContaBancaria ContaBancaria);
+    DadosContaBancaria ContaBancaria,
+    decimal DividaEmAberto = 0m);
 
 /// <summary>
 /// Caso de uso de consulta da própria carteira (spec 003, US3, FR-022): dados de Contas compostos com o titular pelo
@@ -38,6 +39,7 @@ internal sealed class ObterMinhaCarteira(IConsultasContas contas, IConsultasIden
             Dinheiro.NormalizarEscala(carteira.Saldo),
             carteira.Moeda,
             carteira.AtualizadoEm,
-            carteira.ContaBancaria));
+            carteira.ContaBancaria,
+            Dinheiro.NormalizarEscala(carteira.DividaEmAberto)));
     }
 }

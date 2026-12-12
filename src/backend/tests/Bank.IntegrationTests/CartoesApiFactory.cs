@@ -1,3 +1,4 @@
+using Bank.Modulos.Cartoes.Application.Estornos;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Application.Processamento;
 using Bank.Modulos.Cobrancas.Application.Observabilidade;
@@ -54,6 +55,9 @@ public class CartoesApiFactory : BankApiFactory
             servicos.AddScoped<ProcessarRecebiveisDoDia>();
             servicos.AddSingleton<MetricasProcessamentoCartoes>();
             servicos.AddScoped<ProcessarCartoesDoDia>();
+            // Decisões e expiração dos estornos, que no Worker rodam nos serviços hospedados (specs/027-pagamento-parcial-estorno).
+            servicos.AddScoped<ReceberAvisoEstorno>();
+            servicos.AddScoped<ExpirarEstornos>();
         });
     }
 }

@@ -21,7 +21,8 @@ internal enum EfeitoInadimplencia
 internal sealed record InadimplenciaRegistrada(FaturaEmissorId FaturaId, CartaoBandeira Cartao, EfeitoInadimplencia Efeito);
 
 /// <summary>
-/// Pagamento de fatura (FR-008, FR-024): libera o valor e tira a fatura da inadimplência, uma vez por
+/// Pagamento de fatura (FR-008, FR-024): libera o valor (zero, se só quitou juros: specs/027-pagamento-parcial-estorno,
+/// FR-007) e tira a fatura da inadimplência, uma vez por
 /// (cartão, fatura). Valor acima do utilizado → <c>liberacao-acima-do-utilizado</c>, sem gravar nada.
 /// </summary>
 internal sealed class RegistrarPagamentoFatura(
@@ -39,7 +40,7 @@ internal sealed class RegistrarPagamentoFatura(
         ArgumentNullException.ThrowIfNull(pedido);
         var validacao = new Validacao();
         validacao.Exigir(pedido.FaturaId is { } f && f != Guid.Empty, "faturaId", "Informe o id da fatura.");
-        validacao.ExigirValor(pedido.Valor, "valor");
+        validacao.ExigirValorNaoNegativo(pedido.Valor, "valor"); // 0: só quitou juros (specs/027-pagamento-parcial-estorno, FR-007)
         validacao.ExigirMoeda(pedido.Moeda);
         if (!validacao.Valida)
         {
@@ -85,7 +86,11 @@ internal sealed class RegistrarPagamentoFatura(
             return ErrosBandeira.LiberacaoAcimaDoUtilizado;
         }
 
-        cartao.Liberar(valor);
+        if (valor > 0)
+        {
+            cartao.Liberar(valor);
+        }
+
         cartao.RemoverInadimplencia(faturaId);
         avisos.Adicionar(new PagamentoFatura(cartaoId, faturaId, valor, relogio.GetUtcNow()));
         return new PagamentoFaturaRegistrado(faturaId, cartao, Repetido: false);

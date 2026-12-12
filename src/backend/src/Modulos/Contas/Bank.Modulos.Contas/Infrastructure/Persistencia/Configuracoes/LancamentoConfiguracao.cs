@@ -17,18 +17,24 @@ internal sealed class LancamentoConfiguracao : IEntityTypeConfiguration<Lancamen
         builder.ToTable("lancamentos", tabela =>
         {
             tabela.HasCheckConstraint("ck_lancamentos_valor_positivo", "valor > 0");
-            tabela.HasCheckConstraint("ck_lancamentos_tipo", "tipo IN ('Abertura', 'Transferencia', 'PagamentoFatura', 'LiquidacaoRecebivel', 'AntecipacaoRecebivel')");
+            tabela.HasCheckConstraint("ck_lancamentos_tipo",
+                "tipo IN ('Abertura', 'Transferencia', 'PagamentoFatura', 'LiquidacaoRecebivel', 'AntecipacaoRecebivel', 'EstornoCompra', 'DevolucaoEstorno', 'QuitacaoDivida')");
             tabela.HasCheckConstraint("ck_lancamentos_direcao", "direcao IN ('Entrada', 'Saida')");
 
             // Origem do lançamento (specs/019-modulo-contas, FR-015; research R3): só a abertura fica sem origem, e o tipo
             // de origem combina com o tipo. IS NOT DISTINCT FROM para um NULL não passar por acidente.
-            tabela.HasCheckConstraint(CheckTipoOrigem, "tipo_origem IS NULL OR tipo_origem IN ('Transferencia', 'Fatura', 'Recebivel')");
+            tabela.HasCheckConstraint(CheckTipoOrigem, "tipo_origem IS NULL OR tipo_origem IN ('Transferencia', 'Fatura', 'Recebivel', 'Estorno', 'Divida')");
             tabela.HasCheckConstraint(CheckOrigem,
                 "(tipo = 'Abertura') = (origem_id IS NULL)"
                 + " AND (tipo_origem IS NULL) = (origem_id IS NULL)"
                 + " AND (tipo = 'Transferencia') = (tipo_origem IS NOT DISTINCT FROM 'Transferencia')"
                 + " AND (tipo = 'PagamentoFatura') = (tipo_origem IS NOT DISTINCT FROM 'Fatura')"
-                + " AND (tipo IN ('LiquidacaoRecebivel', 'AntecipacaoRecebivel')) = (tipo_origem IS NOT DISTINCT FROM 'Recebivel')");
+                + " AND (tipo IN ('LiquidacaoRecebivel', 'AntecipacaoRecebivel')) = (tipo_origem IS NOT DISTINCT FROM 'Recebivel')"
+                + " AND (tipo IN ('EstornoCompra', 'DevolucaoEstorno')) = (tipo_origem IS NOT DISTINCT FROM 'Estorno')"
+                + " AND (tipo = 'QuitacaoDivida') = (tipo_origem IS NOT DISTINCT FROM 'Divida')");
+            // Direção por tipo dos lançamentos da spec 027 (data-model §3).
+            tabela.HasCheckConstraint("ck_lancamentos_direcao_estorno",
+                "(tipo NOT IN ('EstornoCompra', 'QuitacaoDivida') OR direcao = 'Saida') AND (tipo <> 'DevolucaoEstorno' OR direcao = 'Entrada')");
         });
 
         builder.HasKey(l => l.Id).HasName("pk_lancamentos");

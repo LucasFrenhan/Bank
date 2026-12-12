@@ -11,7 +11,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Bandeira.Api.Infrastructure.Persistencia.Migrations
 {
     [DbContext(typeof(BandeiraDbContext))]
-    internal partial class BandeiraDbContextModelSnapshot : ModelSnapshot
+    partial class BandeiraDbContextModelSnapshot : ModelSnapshot
     {
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
@@ -130,6 +130,38 @@ namespace Bandeira.Api.Infrastructure.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Bandeira.Api.Domain.AvisoEstorno", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<Guid>("EstornoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("estorno_id");
+
+                    b.Property<DateTimeOffset?>("RecebidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recebido_em");
+
+                    b.HasKey("Id")
+                        .HasName("pk_avisos_estorno");
+
+                    b.HasIndex("CriadoEm")
+                        .HasDatabaseName("ix_avisos_estorno_nao_recebidos")
+                        .HasFilter("recebido_em IS NULL");
+
+                    b.HasIndex("EstornoId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_avisos_estorno_estorno_id");
+
+                    b.ToTable("avisos_estorno", "bandeira");
+                });
+
             modelBuilder.Entity("Bandeira.Api.Domain.CartaoBandeira", b =>
                 {
                     b.Property<Guid>("Id")
@@ -221,6 +253,93 @@ namespace Bandeira.Api.Infrastructure.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Bandeira.Api.Domain.EstornoBandeira", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AutorizacaoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("autorizacao_id");
+
+                    b.Property<Guid>("CartaoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cartao_id");
+
+                    b.Property<Guid?>("ChaveIdempotencia")
+                        .HasColumnType("uuid")
+                        .HasColumnName("chave_idempotencia");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<DateTimeOffset?>("DecididoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decidido_em");
+
+                    b.Property<string>("Emissor")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("emissor");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("Origem")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("origem");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("situacao");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("Id")
+                        .HasName("pk_estornos");
+
+                    b.HasIndex("AutorizacaoId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_estornos_autorizacao_ativo")
+                        .HasFilter("situacao IN ('Pendente', 'Aprovado')");
+
+                    b.HasIndex("CartaoId");
+
+                    b.HasIndex("CriadoEm")
+                        .HasDatabaseName("ix_estornos_pendentes")
+                        .HasFilter("situacao = 'Pendente'");
+
+                    b.HasIndex("Emissor", "ChaveIdempotencia")
+                        .IsUnique()
+                        .HasDatabaseName("ux_estornos_emissor_chave")
+                        .HasFilter("chave_idempotencia IS NOT NULL");
+
+                    b.ToTable("estornos", "bandeira", t =>
+                        {
+                            t.HasCheckConstraint("ck_estornos_chave", "(origem = 'Emissor') = (chave_idempotencia IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_estornos_decisao", "(situacao = 'Pendente' AND decidido_em IS NULL AND motivo IS NULL) OR (situacao = 'Aprovado' AND decidido_em IS NOT NULL AND motivo IS NULL) OR (situacao = 'Recusado' AND decidido_em IS NOT NULL AND motivo IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_estornos_origem", "origem IN ('Emissor', 'Operador')");
+
+                            t.HasCheckConstraint("ck_estornos_situacao", "situacao IN ('Pendente', 'Aprovado', 'Recusado')");
+
+                            t.HasCheckConstraint("ck_estornos_valor", "valor > 0");
+                        });
+                });
+
             modelBuilder.Entity("Bandeira.Api.Domain.FaturaEmAtraso", b =>
                 {
                     b.Property<Guid>("CartaoId")
@@ -239,6 +358,34 @@ namespace Bandeira.Api.Infrastructure.Persistencia.Migrations
                         .HasName("pk_faturas_em_atraso");
 
                     b.ToTable("faturas_em_atraso", "bandeira");
+                });
+
+            modelBuilder.Entity("Bandeira.Api.Domain.LiberacaoLimite", b =>
+                {
+                    b.Property<Guid>("CartaoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cartao_id");
+
+                    b.Property<Guid>("LiberacaoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("liberacao_id");
+
+                    b.Property<DateTimeOffset>("RecebidaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recebida_em");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("CartaoId", "LiberacaoId")
+                        .HasName("pk_liberacoes_limite");
+
+                    b.ToTable("liberacoes_limite", "bandeira", t =>
+                        {
+                            t.HasCheckConstraint("ck_liberacoes_limite_valor", "valor > 0");
+                        });
                 });
 
             modelBuilder.Entity("Bandeira.Api.Domain.PagamentoFatura", b =>
@@ -265,7 +412,7 @@ namespace Bandeira.Api.Infrastructure.Persistencia.Migrations
 
                     b.ToTable("pagamentos_fatura", "bandeira", t =>
                         {
-                            t.HasCheckConstraint("ck_pagamentos_fatura_valor", "valor_liberado > 0");
+                            t.HasCheckConstraint("ck_pagamentos_fatura_valor", "valor_liberado >= 0");
                         });
                 });
 
@@ -278,6 +425,33 @@ namespace Bandeira.Api.Infrastructure.Persistencia.Migrations
                         .HasConstraintName("fk_autorizacoes_cartao");
                 });
 
+            modelBuilder.Entity("Bandeira.Api.Domain.AvisoEstorno", b =>
+                {
+                    b.HasOne("Bandeira.Api.Domain.EstornoBandeira", null)
+                        .WithMany()
+                        .HasForeignKey("EstornoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_avisos_estorno_estorno");
+                });
+
+            modelBuilder.Entity("Bandeira.Api.Domain.EstornoBandeira", b =>
+                {
+                    b.HasOne("Bandeira.Api.Domain.AutorizacaoBandeira", null)
+                        .WithMany()
+                        .HasForeignKey("AutorizacaoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_estornos_autorizacao");
+
+                    b.HasOne("Bandeira.Api.Domain.CartaoBandeira", null)
+                        .WithMany()
+                        .HasForeignKey("CartaoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_estornos_cartao");
+                });
+
             modelBuilder.Entity("Bandeira.Api.Domain.FaturaEmAtraso", b =>
                 {
                     b.HasOne("Bandeira.Api.Domain.CartaoBandeira", null)
@@ -286,6 +460,16 @@ namespace Bandeira.Api.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_faturas_em_atraso_cartao");
+                });
+
+            modelBuilder.Entity("Bandeira.Api.Domain.LiberacaoLimite", b =>
+                {
+                    b.HasOne("Bandeira.Api.Domain.CartaoBandeira", null)
+                        .WithMany()
+                        .HasForeignKey("CartaoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_liberacoes_limite_cartao");
                 });
 
             modelBuilder.Entity("Bandeira.Api.Domain.PagamentoFatura", b =>

@@ -20,6 +20,10 @@ const NOMES_SEM_CONTRAPARTE = new Map([
   ['PagamentoFatura', 'Pagamento de fatura'],
   ['LiquidacaoRecebivel', 'Recebimento de cobrança'],
   ['AntecipacaoRecebivel', 'Antecipação de recebível'],
+  // Estorno e dívida do cobrador (specs/027-pagamento-parcial-estorno, contracts/bank-api.md).
+  ['EstornoCompra', 'Estorno de venda'],
+  ['DevolucaoEstorno', 'Devolução de estorno'],
+  ['QuitacaoDivida', 'Quitação de dívida'],
 ]);
 
 export function nomeContraparte(item: ItemExtrato): string {

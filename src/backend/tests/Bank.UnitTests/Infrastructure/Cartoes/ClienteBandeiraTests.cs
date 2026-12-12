@@ -119,6 +119,118 @@ public sealed class ClienteBandeiraTests : IDisposable
         Assert.IsType<LiberacaoRecusadaPelaBandeira>(resposta);
         Assert.Equal(fatura.Valor.ToString(), Assert.Single(handler.Recebidas).Requisicao.Headers.GetValues("Idempotency-Key").Single());
     }
+
+    /// <summary>Pedido de estorno (specs/027-pagamento-parcial-estorno, contracts/bandeira-api.md; T063).</summary>
+    [Fact]
+    public async Task SolicitarEstorno_RotaChaveSemCorpo_EAceito()
+    {
+        var (autorizacao, estorno, idNaBandeira) = (AutorizacaoBandeiraId.De(Guid.NewGuid()), EstornoId.Novo(DateTimeOffset.UtcNow), Guid.NewGuid());
+        var (cliente, handler) = Cliente((_, _) => HandlerFalso.Json(HttpStatusCode.OK,
+            $$"""{ "estornoId": "{{idNaBandeira}}", "autorizacaoId": "{{autorizacao.Valor}}", "situacao": "pendente" }"""));
+
+        var resposta = await cliente.SolicitarEstornoAsync(autorizacao, estorno, Ct);
+
+        Assert.Equal(new EstornoAceitoNaBandeira(EstornoBandeiraId.De(idNaBandeira), "pendente"), resposta);
+        var (requisicao, corpo) = Assert.Single(handler.Recebidas);
+        Assert.Equal(("POST", $"/v1/autorizacoes/{autorizacao.Valor}/estornos"), (requisicao.Method.Method, requisicao.RequestUri!.AbsolutePath));
+        Assert.Equal(estorno.Valor.ToString(), requisicao.Headers.GetValues("Idempotency-Key").Single());
+        Assert.Null(corpo);
+        Assert.Contains(_metricas.Medicoes, m => m.Tags.GetValueOrDefault("operacao") == "estorno" && m.Tags["resultado"] == "sucesso");
+    }
+
+    [Theory]
+    [InlineData(404, "urn:bandeira:problema:autorizacao-nao-encontrada", true)]
+    [InlineData(404, "urn:bandeira:problema:outro", false)]
+    [InlineData(422, "urn:bandeira:problema:autorizacao-nao-confirmada", false)]
+    public async Task SolicitarEstorno_AutorizacaoInexistenteRecusada_DemaisIndisponivel(int status, string tipo, bool recusado)
+    {
+        var (cliente, _) = Cliente((_, _) => HandlerFalso.Json((HttpStatusCode)status, $$"""{ "type": "{{tipo}}", "status": {{status}} }"""));
+
+        var resposta = await cliente.SolicitarEstornoAsync(AutorizacaoBandeiraId.De(Guid.NewGuid()), EstornoId.Novo(DateTimeOffset.UtcNow), Ct);
+
+        if (recusado)
+        {
+            Assert.Equal("autorizacao-nao-encontrada", Assert.IsType<EstornoRecusadoPelaBandeira>(resposta).Codigo);
+        }
+        else
+        {
+            Assert.IsType<BandeiraIndisponivel>(resposta);
+        }
+    }
+
+    [Fact]
+    public async Task ListarAvisosEstorno_LeOsAvisos_ComLimiteNaQuery()
+    {
+        var (aviso, estorno, autorizacao) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (cliente, handler) = Cliente((_, _) => HandlerFalso.Json(HttpStatusCode.OK,
+            $$"""{ "avisos": [ { "avisoId": "{{aviso}}", "tipo": "estorno-recusado", "estornoId": "{{estorno}}", "autorizacaoId": "{{autorizacao}}", "origem": "emissor", "motivo": "Prazo da loja", "decididoEm": "2026-12-11T13:00:00Z" } ] }"""));
+
+        var resposta = Assert.IsType<AvisosEstornoNaBandeira>(await cliente.ListarAvisosEstornoAsync(25, Ct));
+
+        var lido = Assert.Single(resposta.Avisos);
+        Assert.Equal(
+            new AvisoEstornoDaBandeira(AvisoEstornoBandeiraId.De(aviso), AvisoEstornoDaBandeira.Recusado, EstornoBandeiraId.De(estorno), AutorizacaoBandeiraId.De(autorizacao),
+                "emissor", "Prazo da loja", new DateTimeOffset(2026, 12, 11, 13, 0, 0, TimeSpan.Zero)),
+            lido);
+        var requisicao = Assert.Single(handler.Recebidas).Requisicao;
+        Assert.Equal(("GET", "/v1/estornos/avisos?limite=25"), (requisicao.Method.Method, requisicao.RequestUri!.PathAndQuery));
+        Assert.False(requisicao.Headers.Contains("Idempotency-Key"));
+    }
+
+    [Fact]
+    public async Task ListarAvisosEstorno_TipoDesconhecido_Indisponivel()
+    {
+        var (cliente, _) = Cliente((_, _) => HandlerFalso.Json(HttpStatusCode.OK,
+            $$"""{ "avisos": [ { "avisoId": "{{Guid.NewGuid()}}", "tipo": "estorno-talvez", "estornoId": "{{Guid.NewGuid()}}", "autorizacaoId": "{{Guid.NewGuid()}}", "origem": "emissor", "decididoEm": "2026-12-11T13:00:00Z" } ] }"""));
+
+        Assert.IsType<BandeiraIndisponivel>(await cliente.ListarAvisosEstornoAsync(25, Ct));
+    }
+
+    [Theory]
+    [InlineData(204, true)]
+    [InlineData(404, false)]
+    public async Task ConfirmarAvisoEstorno_204Confirmado(int status, bool confirmado)
+    {
+        var aviso = AvisoEstornoBandeiraId.De(Guid.NewGuid());
+        var (cliente, handler) = Cliente((_, _) => new HttpResponseMessage((HttpStatusCode)status));
+
+        var resposta = await cliente.ConfirmarAvisoEstornoAsync(aviso, Ct);
+
+        Assert.Equal(confirmado, resposta is RecebimentoAvisoConfirmado);
+        var requisicao = Assert.Single(handler.Recebidas).Requisicao;
+        Assert.Equal(("POST", $"/v1/estornos/avisos/{aviso.Valor}/recebimento"), (requisicao.Method.Method, requisicao.RequestUri!.AbsolutePath));
+    }
+
+    [Fact]
+    public async Task LiberarLimite_CorpoEChave_ELimiteNovo()
+    {
+        var (cartao, liberacao) = (CartaoBandeiraId.De(Guid.NewGuid()), Guid.NewGuid());
+        var (cliente, handler) = Cliente((_, _) => HandlerFalso.Json(HttpStatusCode.OK,
+            $$"""{ "liberacaoId": "{{liberacao}}", "repetida": true, "limite": {{Limite}} }"""));
+
+        var resposta = await cliente.LiberarLimiteAsync(cartao, liberacao, 196.00m, Ct);
+
+        Assert.Equal(new LimiteLiberadoNaBandeira(new LimiteInformado(2000m, 1700m, 2), Repetida: true), resposta);
+        var (requisicao, corpo) = Assert.Single(handler.Recebidas);
+        Assert.Equal(("POST", $"/v1/cartoes/{cartao.Valor}/liberacoes"), (requisicao.Method.Method, requisicao.RequestUri!.AbsolutePath));
+        Assert.Equal(liberacao.ToString(), requisicao.Headers.GetValues("Idempotency-Key").Single());
+        Assert.Contains("\"valor\":196.00", corpo, StringComparison.Ordinal);
+        Assert.Contains($"\"liberacaoId\":\"{liberacao}\"", corpo, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(422, "urn:bandeira:problema:liberacao-acima-do-utilizado", true)]
+    [InlineData(422, "urn:bandeira:problema:outro", false)]
+    [InlineData(404, "urn:bandeira:problema:cartao-nao-encontrado", false)]
+    public async Task LiberarLimite_AcimaDoUtilizadoRecusada_DemaisIndisponivel(int status, string tipo, bool recusada)
+    {
+        var (cliente, _) = Cliente((_, _) => HandlerFalso.Json((HttpStatusCode)status, $$"""{ "type": "{{tipo}}", "status": {{status}} }"""));
+
+        var resposta = await cliente.LiberarLimiteAsync(CartaoBandeiraId.De(Guid.NewGuid()), Guid.NewGuid(), 10m, Ct);
+
+        Assert.Equal(recusada, resposta is LiberacaoRecusadaPelaBandeira);
+        Assert.Equal(!recusada, resposta is BandeiraIndisponivel);
+    }
 }
 
 /// <summary>Opções do cliente (specs/025-bandeira-externa, R5, R7, R10; FR-031a; T030).</summary>
@@ -212,13 +324,18 @@ public sealed class ExemplosContratoBandeiraTests : IDisposable
                 CartaoBandeiraId.De(cartaoId), FaturaId.De(Guid.Parse(corpo!["faturaId"]!.GetValue<string>())), corpo["valor"]!.GetValue<decimal>(), Ct),
             "inadimplencia" => await cliente.InformarInadimplenciaAsync(
                 CartaoBandeiraId.De(cartaoId), FaturaId.De(Guid.Parse(corpo!["faturaId"]!.GetValue<string>())), Ct),
+            "estorno" => await cliente.SolicitarEstornoAsync(AutorizacaoBandeiraId.De(autorizacaoId), EstornoId.De(Guid.Parse(chave!)), Ct),
+            "avisos-estorno" => await cliente.ListarAvisosEstornoAsync(50, Ct),
+            "liberacao" => await cliente.LiberarLimiteAsync(
+                CartaoBandeiraId.De(cartaoId), Guid.Parse(corpo!["liberacaoId"]!.GetValue<string>()), corpo["valor"]!.GetValue<decimal>(), Ct),
             _ => throw new InvalidOperationException(nome),
         };
 
         var (enviada, corpoEnviado) = Assert.Single(handler.Recebidas);
         var rota = requisicao["rota"]!.GetValue<string>().Replace("{cartaoId}", cartaoId.ToString(), StringComparison.Ordinal)
             .Replace("{autorizacaoId}", autorizacaoId.ToString(), StringComparison.Ordinal);
-        Assert.Equal((requisicao["metodo"]!.GetValue<string>(), rota), (enviada.Method.Method, enviada.RequestUri!.AbsolutePath));
+        var caminho = rota.Contains('?', StringComparison.Ordinal) ? enviada.RequestUri!.PathAndQuery : enviada.RequestUri!.AbsolutePath;
+        Assert.Equal((requisicao["metodo"]!.GetValue<string>(), rota), (enviada.Method.Method, caminho));
         if (chave is not null)
         {
             Assert.Equal(chave, enviada.Headers.GetValues("Idempotency-Key").Single());
@@ -256,6 +373,16 @@ public sealed class ExemplosContratoBandeiraTests : IDisposable
 
         static void Visitar(JsonNode no)
         {
+            if (no is JsonArray lista)
+            {
+                foreach (var item in lista.OfType<JsonNode>())
+                {
+                    Visitar(item);
+                }
+
+                return;
+            }
+
             if (no is not JsonObject objeto)
             {
                 return;

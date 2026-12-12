@@ -1,6 +1,7 @@
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Application.BandeiraExterna;
 using Bank.Modulos.Cartoes.Application.Cartoes;
+using Bank.Modulos.Cartoes.Application.Estornos;
 using Bank.Modulos.Cartoes.Application.Faturas;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Application.Processamento;
@@ -59,6 +60,11 @@ public static class ModuloCartoes
         servicos.AddScoped<IFaturaConsultas, FaturaConsultas>();
         servicos.AddScoped<IUnidadeDeCartoes, UnidadeDeCartoes>();
 
+        // Estorno e apuração de créditos (specs/027-pagamento-parcial-estorno): a API paga e adianta, o Worker libera faturas.
+        servicos.AddScoped<IEstornoRepositorio, EstornoRepositorio>();
+        servicos.AddScoped<LiberacaoDeLimite>();
+        servicos.AddScoped<ApuracaoNoFechamento>();
+
         return servicos;
     }
 
@@ -90,10 +96,12 @@ public static class ModuloCartoes
         servicos.AddScoped<ListarFaturas>();
         servicos.AddScoped<ObterFatura>();
         servicos.AddScoped<PagarFatura>();
+        servicos.AddScoped<SimularPagamento>();
 
         // Contrato público, usado pelo pagamento de cobrança (research R2).
         servicos.AddScoped<IPagamentosCartoes, PagamentosCartoes>();
         servicos.AddSingleton<IConsultasCartoes, ConsultasCartoes>();
+        servicos.AddScoped<IEstornosCartoes, EstornosCartoes>();
 
         servicos.AddMigracoesNaInicializacao<CartoesDbContext>(HistoricoDaMain.Ids);
 
@@ -102,7 +110,8 @@ public static class ModuloCartoes
 
     /// <summary>
     /// Só no Worker: a rotina diária de lançamento de compras e liberação de faturas (research R9, R10), a rotina de
-    /// registro dos pendentes e os avisos à bandeira (specs/025-bandeira-externa, R6, R7).
+    /// registro dos pendentes e os avisos à bandeira (specs/025-bandeira-externa, R6, R7), e as rotinas do estorno
+    /// (specs/027-pagamento-parcial-estorno, R6, R7). <c>IReacaoEstorno</c> vem do módulo Cobranças.
     /// </summary>
     public static IServiceCollection AddModuloCartoesWorker(this IServiceCollection servicos, IConfiguration configuracao)
     {
@@ -132,6 +141,14 @@ public static class ModuloCartoes
         servicos.AddEntradaDeEventos<ManipuladorCompraRegistrada>(AssinaturasCartoes.CompraRegistrada(intervalos));
         servicos.AddEntradaDeEventos<ManipuladorFaturaPaga>(AssinaturasCartoes.FaturaPaga(intervalos));
         servicos.AddEntradaDeEventos<ManipuladorFaturaVencida>(AssinaturasCartoes.FaturaVencida(intervalos));
+
+        // Estorno (specs/027-pagamento-parcial-estorno, R4, R6, R7): envio à bandeira, liberação de limite, avisos e expiração.
+        servicos.AddEntradaDeEventos<ManipuladorEstornoSolicitado>(AssinaturasCartoes.EstornoSolicitado(intervalos));
+        servicos.AddEntradaDeEventos<ManipuladorLimiteLiberado>(AssinaturasCartoes.LimiteLiberado(intervalos));
+        servicos.AddScoped<ReceberAvisoEstorno>();
+        servicos.AddScoped<ExpirarEstornos>();
+        servicos.AddHostedService<AvisosEstornoHospedado>();
+        servicos.AddHostedService<ExpiracaoEstornosHospedada>();
 
         return servicos;
     }

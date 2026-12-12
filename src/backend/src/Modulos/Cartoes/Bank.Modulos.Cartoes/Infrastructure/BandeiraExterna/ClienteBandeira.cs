@@ -115,6 +115,71 @@ internal sealed partial class ClienteBandeira(HttpClient http, MetricasCartoes m
                 return new AvisoAplicadoNaBandeira(Limite(aviso.Limite), aviso.Inadimplente);
             }, cancellationToken);
 
+    public Task<RespostaBandeira> SolicitarEstornoAsync(AutorizacaoBandeiraId autorizacao, EstornoId estorno, CancellationToken cancellationToken) =>
+        ChamarAsync("estorno", HttpMethod.Post, $"v1/autorizacoes/{autorizacao.Valor}/estornos", null, estorno.Valor, async resposta =>
+        {
+            if (resposta.StatusCode == HttpStatusCode.NotFound
+                && await TipoDoProblemaAsync(resposta, cancellationToken) is { } tipo
+                && tipo.EndsWith(":autorizacao-nao-encontrada", StringComparison.Ordinal))
+            {
+                return new EstornoRecusadoPelaBandeira("autorizacao-nao-encontrada");
+            }
+
+            if (resposta.StatusCode != HttpStatusCode.OK)
+            {
+                return null; // 422 autorizacao-nao-confirmada também: a reserva ainda vai ser confirmada.
+            }
+
+            var aceito = await LerAsync<EstornoResposta>(resposta, cancellationToken);
+            return aceito.EstornoId == Guid.Empty || string.IsNullOrWhiteSpace(aceito.Situacao)
+                ? null
+                : new EstornoAceitoNaBandeira(EstornoBandeiraId.De(aceito.EstornoId), aceito.Situacao);
+        }, cancellationToken);
+
+    public Task<RespostaBandeira> ListarAvisosEstornoAsync(int limite, CancellationToken cancellationToken) =>
+        ChamarAsync("avisos_estorno", HttpMethod.Get, $"v1/estornos/avisos?limite={limite.ToString(System.Globalization.CultureInfo.InvariantCulture)}", null, null, async resposta =>
+        {
+            if (resposta.StatusCode != HttpStatusCode.OK)
+            {
+                return null;
+            }
+
+            var lista = await LerAsync<AvisosEstornoResposta>(resposta, cancellationToken);
+            if (lista.Avisos is null || lista.Avisos.Any(a => a is null || a.AvisoId == Guid.Empty || a.EstornoId == Guid.Empty || a.AutorizacaoId == Guid.Empty
+                || a.Tipo is not (AvisoEstornoDaBandeira.Aprovado or AvisoEstornoDaBandeira.Recusado)))
+            {
+                return null;
+            }
+
+            return new AvisosEstornoNaBandeira([.. lista.Avisos.Select(a => new AvisoEstornoDaBandeira(
+                AvisoEstornoBandeiraId.De(a.AvisoId), a.Tipo, EstornoBandeiraId.De(a.EstornoId), AutorizacaoBandeiraId.De(a.AutorizacaoId), a.Origem, a.Motivo, a.DecididoEm))]);
+        }, cancellationToken);
+
+    public Task<RespostaBandeira> ConfirmarAvisoEstornoAsync(AvisoEstornoBandeiraId aviso, CancellationToken cancellationToken) =>
+        ChamarAsync("recebimento_aviso_estorno", HttpMethod.Post, $"v1/estornos/avisos/{aviso.Valor}/recebimento", null, null, resposta =>
+            Task.FromResult<RespostaBandeira?>(resposta.StatusCode == HttpStatusCode.NoContent ? new RecebimentoAvisoConfirmado() : null), cancellationToken);
+
+    public Task<RespostaBandeira> LiberarLimiteAsync(CartaoBandeiraId cartao, Guid liberacaoId, decimal valor, CancellationToken cancellationToken) =>
+        ChamarAsync(
+            "liberacao", HttpMethod.Post, $"v1/cartoes/{cartao.Valor}/liberacoes",
+            new LiberacaoRequisicao(liberacaoId, valor, Moeda), liberacaoId, async resposta =>
+            {
+                if (resposta.StatusCode == HttpStatusCode.UnprocessableEntity
+                    && await TipoDoProblemaAsync(resposta, cancellationToken) is { } tipo
+                    && tipo.EndsWith(":liberacao-acima-do-utilizado", StringComparison.Ordinal))
+                {
+                    return new LiberacaoRecusadaPelaBandeira("liberacao-acima-do-utilizado");
+                }
+
+                if (resposta.StatusCode != HttpStatusCode.OK)
+                {
+                    return null;
+                }
+
+                var liberacao = await LerAsync<LiberacaoResposta>(resposta, cancellationToken);
+                return new LimiteLiberadoNaBandeira(Limite(liberacao.Limite), liberacao.Repetida);
+            }, cancellationToken);
+
     /// <summary>
     /// Envia, interpreta e mede. Uma interpretação nula (status inesperado ou corpo incompleto) e qualquer falha de
     /// transporte viram <see cref="BandeiraIndisponivel"/>; o cancelamento de quem chama continua sendo cancelamento.
@@ -159,7 +224,7 @@ internal sealed partial class ClienteBandeira(HttpClient http, MetricasCartoes m
         var classificacao = resultado switch
         {
             BandeiraIndisponivel => Indisponivel,
-            CompraRecusadaNaBandeira or LiberacaoRecusadaPelaBandeira => Recusa,
+            CompraRecusadaNaBandeira or LiberacaoRecusadaPelaBandeira or EstornoRecusadoPelaBandeira => Recusa,
             _ => Sucesso,
         };
         metricas.RegistrarChamadaBandeira(operacao, classificacao, cronometro.Elapsed);
@@ -174,6 +239,9 @@ internal sealed partial class ClienteBandeira(HttpClient http, MetricasCartoes m
     private static async Task<T> LerAsync<T>(HttpResponseMessage resposta, CancellationToken cancellationToken)
         where T : class =>
         await resposta.Content.ReadFromJsonAsync<T>(Json, cancellationToken) ?? throw new JsonException("Corpo vazio.");
+
+    private static async Task<string?> TipoDoProblemaAsync(HttpResponseMessage resposta, CancellationToken cancellationToken) =>
+        (await LerAsync<ProblemaResposta>(resposta, cancellationToken)).Type;
 
     private static LimiteInformado Limite(LimiteResposta limite) =>
         limite is null ? throw new JsonException("Resposta sem o bloco limite.") : new(limite.Total, limite.Disponivel, limite.Versao);

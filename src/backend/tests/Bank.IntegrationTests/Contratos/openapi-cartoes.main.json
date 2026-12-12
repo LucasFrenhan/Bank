@@ -528,6 +528,123 @@
         "summary": "Paga o total da fatura com o saldo da carteira, com idempotência.",
         "tags": [
           "Faturas"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PagarFaturaRequisicao"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/faturas/{competencia}/simulacao-pagamento": {
+      "get": {
+        "description": "valor vai do pagamento mínimo ao valor a pagar, com até 2 casas. Com o total, restante e juros são 0 e competenciaDestino é nula. sequencia é opcional (padrão 1).",
+        "operationId": "SimularPagamentoFatura",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "competencia",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "valor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sequencia",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulacaoPagamentoResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Simula o pagamento de parte da fatura disponível ou vencida: restante, juros e competência de destino.",
+        "tags": [
+          "Faturas"
         ]
       }
     }
@@ -592,6 +709,9 @@
           "type": "string"
         },
         "validade": {
+          "type": "string"
+        },
+        "estado": {
           "type": "string"
         }
       },
@@ -709,6 +829,35 @@
         "vencimento": {
           "format": "date",
           "type": "string"
+        },
+        "adiantada": {
+          "type": "boolean"
+        },
+        "adiantamento": {
+          "$ref": "#/components/schemas/AdiantamentoResposta"
+        },
+        "pagamentoMinimo": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "null",
+            "number",
+            "string"
+          ]
+        },
+        "pagamentoParcial": {
+          "type": "boolean"
+        },
+        "periodo": {
+          "type": "string"
+        },
+        "sequencia": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
         }
       },
       "required": [
@@ -795,6 +944,35 @@
         "vencimento": {
           "format": "date",
           "type": "string"
+        },
+        "adiantada": {
+          "type": "boolean"
+        },
+        "adiantamento": {
+          "$ref": "#/components/schemas/AdiantamentoResposta"
+        },
+        "pagamentoMinimo": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "null",
+            "number",
+            "string"
+          ]
+        },
+        "pagamentoParcial": {
+          "type": "boolean"
+        },
+        "periodo": {
+          "type": "string"
+        },
+        "sequencia": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
         }
       },
       "required": [
@@ -878,6 +1056,38 @@
             "number",
             "string"
           ]
+        },
+        "parcela": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/components/schemas/ParcelaResposta"
+            }
+          ]
+        },
+        "restante": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/components/schemas/RestanteResposta"
+            }
+          ]
+        },
+        "taxaPercentual": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "null",
+            "number",
+            "string"
+          ]
+        },
+        "tipo": {
+          "type": "string"
         }
       },
       "required": [
@@ -1067,12 +1277,108 @@
             "null",
             "string"
           ]
+        },
+        "limite": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "null",
+            "number",
+            "string"
+          ]
         }
       },
       "required": [
         "bandeira"
       ],
       "type": "object"
+    },
+    "PagarFaturaRequisicao": {
+      "properties": {
+        "valor": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "null",
+            "number",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "valor"
+      ],
+      "type": "object"
+    },
+    "SimulacaoPagamentoResposta": {
+      "properties": {
+        "competenciaDestino": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "juros": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "restante": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "taxaJurosPercentual": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "valor": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "valorAPagar": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "valor",
+        "valorAPagar",
+        "restante",
+        "taxaJurosPercentual",
+        "juros",
+        "competenciaDestino"
+      ],
+      "type": "object"
+    },
+    "EstornoLancamentoResposta": {
+      "required": [
+        "estado"
+      ],
+      "type": "object",
+      "properties": {
+        "estado": {
+          "type": "string"
+        }
+      }
     }
   }
 }

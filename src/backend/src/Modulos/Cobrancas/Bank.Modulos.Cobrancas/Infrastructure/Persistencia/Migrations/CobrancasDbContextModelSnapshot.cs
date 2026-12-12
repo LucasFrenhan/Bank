@@ -136,6 +136,67 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Bank.Modulos.Cobrancas.Domain.EstornoCobranca", b =>
+                {
+                    b.Property<Guid>("EstornoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("estorno_id");
+
+                    b.Property<Guid>("CobrancaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cobranca_id");
+
+                    b.Property<DateTimeOffset?>("ConcluidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("concluido_em");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Forma")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("forma");
+
+                    b.Property<Guid?>("OrigemDebito")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origem_debito");
+
+                    b.Property<Guid?>("OrigemDebitoTardio")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origem_debito_tardio");
+
+                    b.Property<Guid?>("OrigemDevolucao")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origem_devolucao");
+
+                    b.Property<Guid>("RecebivelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recebivel_id");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("EstornoId")
+                        .HasName("pk_estornos_cobranca");
+
+                    b.HasIndex("CobrancaId")
+                        .HasDatabaseName("ix_estornos_cobranca_cobranca_id");
+
+                    b.HasIndex("RecebivelId")
+                        .HasDatabaseName("ix_estornos_cobranca_recebivel_id");
+
+                    b.ToTable("estornos_cobranca", "cobrancas", t =>
+                        {
+                            t.HasCheckConstraint("ck_estornos_cobranca_forma", "(forma = 'RecebivelSuspenso' AND origem_debito IS NULL AND origem_devolucao IS NULL) OR (forma = 'DebitoCarteira' AND origem_debito IS NOT NULL AND valor > 0)");
+
+                            t.HasCheckConstraint("ck_estornos_cobranca_valor", "valor >= 0 AND (origem_debito_tardio IS NULL OR valor > 0)");
+                        });
+                });
+
             modelBuilder.Entity("Bank.Modulos.Cobrancas.Domain.Recebivel", b =>
                 {
                     b.Property<Guid>("Id")
@@ -176,6 +237,10 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("situacao");
 
+                    b.Property<DateTimeOffset?>("SuspensoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("suspenso_em");
+
                     b.Property<decimal>("Taxa")
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("taxa");
@@ -200,7 +265,7 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
 
                     b.HasIndex("DataPrevista")
                         .HasDatabaseName("ix_recebiveis_devidos")
-                        .HasFilter("situacao = 'Pendente'");
+                        .HasFilter("situacao = 'Pendente' AND suspenso_em IS NULL");
 
                     b.HasIndex("LojistaUsuarioId", "ChaveIdempotencia")
                         .IsUnique()
@@ -213,12 +278,31 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
 
                     b.ToTable("recebiveis", "cobrancas", t =>
                         {
-                            t.HasCheckConstraint("ck_recebiveis_situacao", "situacao IN ('Pendente', 'Liquidado', 'Antecipado')");
+                            t.HasCheckConstraint("ck_recebiveis_situacao", "situacao IN ('Pendente', 'Liquidado', 'Antecipado', 'Cancelado')");
 
-                            t.HasCheckConstraint("ck_recebiveis_situacao_coerente", "(situacao = 'Pendente') = (recebido_em IS NULL) AND (situacao = 'Antecipado') = (chave_idempotencia IS NOT NULL) AND (situacao = 'Antecipado' OR taxa = 0)");
+                            t.HasCheckConstraint("ck_recebiveis_situacao_coerente", "(situacao IN ('Pendente', 'Cancelado')) = (recebido_em IS NULL) AND (situacao = 'Antecipado') = (chave_idempotencia IS NOT NULL) AND (situacao = 'Antecipado' OR taxa = 0)");
+
+                            t.HasCheckConstraint("ck_recebiveis_suspenso", "suspenso_em IS NULL OR situacao = 'Pendente'");
 
                             t.HasCheckConstraint("ck_recebiveis_valores", "valor_bruto > 0 AND taxa >= 0 AND valor_liquido > 0 AND valor_liquido = valor_bruto - taxa");
                         });
+                });
+
+            modelBuilder.Entity("Bank.Modulos.Cobrancas.Domain.EstornoCobranca", b =>
+                {
+                    b.HasOne("Bank.Modulos.Cobrancas.Domain.Cobranca", null)
+                        .WithMany()
+                        .HasForeignKey("CobrancaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_estornos_cobranca_cobrancas");
+
+                    b.HasOne("Bank.Modulos.Cobrancas.Domain.Recebivel", null)
+                        .WithMany()
+                        .HasForeignKey("RecebivelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_estornos_cobranca_recebiveis");
                 });
 
             modelBuilder.Entity("Bank.Modulos.Cobrancas.Domain.Recebivel", b =>

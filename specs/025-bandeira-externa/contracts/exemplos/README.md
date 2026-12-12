@@ -38,10 +38,11 @@ Um arquivo por caso: `<operacao>.<caso>.json`, por exemplo `autorizar.aprovada.j
   executa; o Bank ignora a preparação).
 - `requisicao`: `metodo`, `rota`, `cabecalhos` e `corpo` (ausente quando não há corpo).
 - `resposta`: `status` e `corpo` (ausente quando o corpo não importa).
-- `"$chave"` em `X-Api-Key` é a chave do emissor de teste; sem o cabeçalho, a requisição vai sem
+- `"$chave"` em `X-Api-Key` é a chave do emissor de teste; `"$chave-operador"`, a do operador
+  (rotas `/operacao/v1`, specs/027-pagamento-parcial-estorno); sem o cabeçalho, a requisição vai sem
   chave.
-- Rotas podem usar `{cartaoId}` e `{autorizacaoId}`: o valor vem da última resposta da preparação
-  que tiver esse campo.
+- Rotas podem usar `{cartaoId}`, `{autorizacaoId}` e `{estornoId}`: o valor vem da última resposta
+  da preparação que tiver esse campo.
 
 ## Valores variáveis
 

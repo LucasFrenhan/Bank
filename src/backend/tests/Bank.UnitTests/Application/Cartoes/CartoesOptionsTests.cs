@@ -34,6 +34,27 @@ public class CartoesOptionsTests
             JurosAtrasoMensalPercentual = decimal.Parse(juros, CultureInfo.InvariantCulture),
         }).Succeeded);
 
+    /// <summary>Mínimo e juros do saldo anterior (specs/027-pagamento-parcial-estorno, FR-002, FR-005; T025).</summary>
+    [Theory]
+    [InlineData("30", "15", true)]
+    [InlineData("100", "0", true)]
+    [InlineData("0.01", "100", true)]
+    [InlineData("0", "15", false)]
+    [InlineData("100.01", "15", false)]
+    [InlineData("30.001", "15", false)]
+    [InlineData("30", "-0.01", false)]
+    [InlineData("30", "100.01", false)]
+    [InlineData("30", "1.555", false)]
+    public void Validacao_PagamentoParcial(string minimo, string juros, bool valida)
+    {
+        Assert.Equal((30.00m, 15.00m), (new CartoesOptions().PagamentoMinimoPercentual, new CartoesOptions().JurosSaldoAnteriorMensalPercentual));
+        Assert.Equal(valida, new ValidadorCartoesOptions().Validate(null, new CartoesOptions
+        {
+            PagamentoMinimoPercentual = decimal.Parse(minimo, CultureInfo.InvariantCulture),
+            JurosSaldoAnteriorMensalPercentual = decimal.Parse(juros, CultureInfo.InvariantCulture),
+        }).Succeeded);
+    }
+
     [Theory]
     [InlineData("100", "5000", "5000", true)]
     [InlineData("100", "5000", "100", true)]

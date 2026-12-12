@@ -31,11 +31,9 @@ public class MigracaoBancoTests
 
         foreach (var schema in Schemas.Where(s => s != "public"))
         {
-            // A Inicial e, em Cartões e Cobranças, as migrations da bandeira externa (specs/025-bandeira-externa); em Cartões,
-            // também a do parcelamento (specs/026-parcelamento-compras).
             var historico = await HistoricoAsync(cs, schema, Ct);
             Assert.EndsWith("_Inicial", historico[0].Split(' ')[0], StringComparison.Ordinal);
-            Assert.Equal(schema is "cartoes" ? 3 : schema is "cobrancas" ? 2 : 1, historico.Count);
+            Assert.Equal(MigracoesEsperadas(schema), historico.Count);
         }
 
         Assert.Empty(await ObjetosNoPublicAsync(cs, Ct));
@@ -95,6 +93,51 @@ public class MigracaoBancoTests
         Assert.All(faturas, f => Assert.Equal((short)1, f.GetProperty("sequencia").GetInt16()));
     }
 
+    /// <summary>
+    /// Migration PagamentoParcialEstorno sobre um banco existente (specs/027-pagamento-parcial-estorno, R11; T013): débitos
+    /// = total, sem créditos nem juros; a fatura paga liberou o total e a aberta não tem valor liberado; os lançamentos são
+    /// todos <c>Compra</c>, sem juros.
+    /// </summary>
+    private static void AssertPagamentoParcialPreenchido(SortedDictionary<string, List<string>> antes, SortedDictionary<string, List<string>> depois)
+    {
+        var faturas = depois["cartoes.faturas"].Select(l => System.Text.Json.JsonDocument.Parse(l).RootElement).ToList();
+        Assert.Equal(antes["cartoes.faturas"].Count, faturas.Count);
+        Assert.Contains(faturas, f => f.GetProperty("paga_em").ValueKind != System.Text.Json.JsonValueKind.Null);
+        Assert.Contains(faturas, f => f.GetProperty("paga_em").ValueKind == System.Text.Json.JsonValueKind.Null);
+        foreach (var f in faturas)
+        {
+            var total = f.GetProperty("total").GetDecimal();
+            Assert.Equal((total, 0m, 0m), (f.GetProperty("debitos").GetDecimal(), f.GetProperty("creditos").GetDecimal(), f.GetProperty("juros_lancados").GetDecimal()));
+            Assert.Equal(System.Text.Json.JsonValueKind.Null, f.GetProperty("encerrada_em").ValueKind);
+            var liberado = f.GetProperty("valor_liberado");
+            if (f.GetProperty("paga_em").ValueKind == System.Text.Json.JsonValueKind.Null)
+            {
+                Assert.Equal(System.Text.Json.JsonValueKind.Null, liberado.ValueKind);
+            }
+            else
+            {
+                Assert.Equal(total, liberado.GetDecimal());
+            }
+        }
+
+        var lancamentos = depois["cartoes.lancamentos_fatura"].Select(l => System.Text.Json.JsonDocument.Parse(l).RootElement).ToList();
+        Assert.NotEmpty(lancamentos);
+        Assert.All(lancamentos, l => Assert.Equal(("Compra", 0m), (l.GetProperty("tipo").GetString(), l.GetProperty("valor_juros").GetDecimal())));
+    }
+
+    /// <summary>
+    /// A Inicial e, em Cartões e Cobranças, as migrations da bandeira externa (specs/025-bandeira-externa); em Cartões, também
+    /// as do parcelamento (specs/026-parcelamento-compras) e do pagamento parcial e estorno
+    /// (specs/027-pagamento-parcial-estorno).
+    /// </summary>
+    private static int MigracoesEsperadas(string schema) => schema switch
+    {
+        "cartoes" => 4,
+        "cobrancas" => 3,
+        "contas" => 2, // + DividasCarteira (specs/027-pagamento-parcial-estorno)
+        _ => 1,
+    };
+
     [Fact]
     public async Task BancoExistente_PreservaTudoEMoveOOutbox()
     {
@@ -108,8 +151,9 @@ public class MigracaoBancoTests
         await MigrarAsync(cs, Ct);
 
         // Cartões, autorizações e faturas ganham as colunas da bandeira externa (specs/025-bandeira-externa, T050); compras e
-        // lançamentos, as do parcelamento (specs/026-parcelamento-compras, T022); o resto fica igual, linha a linha.
-        string[] alteradas = ["cartoes.cartoes", "cartoes.autorizacoes_cartao", "cartoes.faturas", "cartoes.compras_cartao", "cartoes.lancamentos_fatura"];
+        // lançamentos, as do parcelamento (specs/026-parcelamento-compras, T022); recebíveis, a suspensão do estorno
+        // (specs/027-pagamento-parcial-estorno); o resto fica igual, linha a linha.
+        string[] alteradas = ["cartoes.cartoes", "cartoes.autorizacoes_cartao", "cartoes.faturas", "cartoes.compras_cartao", "cartoes.lancamentos_fatura", "cobrancas.recebiveis"];
         var modulosDepois = await FotografarLinhasAsync(cs, tabelasDosModulos, Ct);
         modulosDepois["cartoes.registro_inicial_bandeira"] = (await FotografarLinhasAsync(cs, ["cartoes.registro_inicial_bandeira"], Ct))["cartoes.registro_inicial_bandeira"];
         Assert.Equal(
@@ -117,6 +161,10 @@ public class MigracaoBancoTests
             modulosDepois.Where(t => !alteradas.Contains(t.Key) && t.Key != "cartoes.registro_inicial_bandeira"));
         AssertCartoesConvertidos(modulosAntes, modulosDepois);
         AssertParcelamentoPreenchido(modulosAntes, modulosDepois);
+        AssertPagamentoParcialPreenchido(modulosAntes, modulosDepois);
+        var recebiveis = modulosDepois["cobrancas.recebiveis"].Select(l => System.Text.Json.JsonDocument.Parse(l).RootElement).ToList();
+        Assert.Equal(modulosAntes["cobrancas.recebiveis"].Count, recebiveis.Count);
+        Assert.All(recebiveis, r => Assert.Equal(System.Text.Json.JsonValueKind.Null, r.GetProperty("suspenso_em").ValueKind));
         Assert.Equal(
             outboxAntes.Values,
             (await FotografarLinhasAsync(cs, ["mensageria.outbox_eventos", "mensageria.eventos_processados"], Ct)).Values);
@@ -127,11 +175,9 @@ public class MigracaoBancoTests
         Assert.Empty(await ObjetosNoPublicAsync(cs, Ct));
         foreach (var schema in Schemas.Where(s => s != "public"))
         {
-            // A Inicial e, em Cartões e Cobranças, as migrations da bandeira externa (specs/025-bandeira-externa); em Cartões,
-            // também a do parcelamento (specs/026-parcelamento-compras).
             var historico = await HistoricoAsync(cs, schema, Ct);
             Assert.EndsWith("_Inicial", historico[0].Split(' ')[0], StringComparison.Ordinal);
-            Assert.Equal(schema is "cartoes" ? 3 : schema is "cobrancas" ? 2 : 1, historico.Count);
+            Assert.Equal(MigracoesEsperadas(schema), historico.Count);
         }
     }
 
@@ -272,7 +318,9 @@ public class MigracaoBancoTests
            'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', 1000.00, 100.00, '2026-11-01T11:00:00Z');
         INSERT INTO cartoes.faturas VALUES
           ('01938a00-0000-7000-8000-000000000062', '01938a00-0000-7000-8000-000000000061', '2026-11-01', '2026-10-25', '2026-11-24',
-           '2026-12-04', 100.00, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+           '2026-12-04', 100.00, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+          ('01938a00-0000-7000-8000-000000000067', '01938a00-0000-7000-8000-000000000061', '2026-10-01', '2026-09-25', '2026-10-24',
+           '2026-11-04', 40.00, '2026-10-25T10:00:00Z', '2026-11-04T10:00:00Z', 15.00, 0, 0.00, 40.00, '01938a00-0000-7000-8000-000000000068');
         INSERT INTO cartoes.autorizacoes_cartao VALUES
           ('01938a00-0000-7000-8000-000000000063', '{{Cobranca}}', '{{UsuarioPf}}', '01938a00-0000-7000-8000-000000000061', '001',
            '1234', 100.00, 'Aprovada', NULL, 'A1B2C3', '01938a00-0000-7000-8000-000000000064', '2026-11-05T10:00:00Z');

@@ -72,6 +72,7 @@ public class SqlEmbutidoTests
         [
             "Consultas/BloquearCartao.sql",
             "Procedures/MigrarCartoesParaBandeira.sql", // specs/025-bandeira-externa, T055
+            "Procedures/PreencherFaturasPagamentoParcial.sql", // specs/027-pagamento-parcial-estorno, T012
             "Procedures/PreencherTotaisParcelamento.sql", // specs/026-parcelamento-compras, T020
             "Procedures/ProtegerRegistrosDeCartao.sql",
             "Procedures/RemoverFuncaoDeCartoes.sql",
@@ -85,7 +86,7 @@ public class SqlEmbutidoTests
     [Fact]
     public void ModuloCobrancas_ArquivosSqlEstaoEmbutidosEPodemSerLidos()
     {
-        string[] esperados = ["Consultas/BloquearCobranca.sql", "Consultas/BloquearRecebivel.sql"];
+        string[] esperados = ["Consultas/BloquearCobranca.sql", "Consultas/BloquearRecebivel.sql", "Consultas/BloquearRecebivelDaCobranca.sql"];
 
         Assert.Equal(esperados, SqlCobrancas.Disponiveis().Order(StringComparer.Ordinal));
         Assert.All(esperados, caminho => Assert.StartsWith("-- Origem:", SqlCobrancas.Ler(caminho), StringComparison.Ordinal));

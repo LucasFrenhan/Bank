@@ -50,6 +50,17 @@ internal static class ContratoBandeira
 
     public sealed record ProblemaResposta(string? Type, string? Title, int? Status);
 
+    public sealed record EstornoResposta(Guid EstornoId, Guid AutorizacaoId, string Situacao);
+
+    public sealed record AvisoEstornoResposta(
+        Guid AvisoId, string Tipo, Guid EstornoId, Guid AutorizacaoId, string Origem, string? Motivo, DateTimeOffset DecididoEm);
+
+    public sealed record AvisosEstornoResposta(IReadOnlyList<AvisoEstornoResposta> Avisos);
+
+    public sealed record LiberacaoRequisicao(Guid LiberacaoId, decimal Valor, string Moeda);
+
+    public sealed record LiberacaoResposta(Guid LiberacaoId, bool Repetida, LimiteResposta Limite);
+
     /// <summary>Valores monetários sempre com 2 casas no JSON (<c>1500.00</c>), como o contrato pede.</summary>
     private sealed class DecimalComDuasCasas : JsonConverter<decimal>
     {

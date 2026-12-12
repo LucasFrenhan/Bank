@@ -20,6 +20,13 @@ internal interface ICarteiraRepositorio
 
     void Adicionar(Lancamento lancamento);
 
+    /// <summary>Dívidas abertas da carteira, da mais antiga para a mais nova; chame com a carteira já bloqueada (R9).</summary>
+    Task<IReadOnlyList<Divida>> ListarDividasAbertasAsync(CarteiraId carteiraId, CancellationToken cancellationToken);
+
+    void Adicionar(Divida divida);
+
+    void Adicionar(PagamentoDivida pagamento);
+
     /// <summary>Inclui a carteira de um cadastro e o lançamento de abertura, se houver, sem gravar (research R7).</summary>
     void AdicionarNova(Carteira carteira, Lancamento? abertura);
 }

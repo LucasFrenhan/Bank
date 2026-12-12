@@ -1,6 +1,7 @@
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Application.BandeiraExterna.Eventos;
 using Bank.Modulos.Cartoes.Application.Cartoes;
+using Bank.Modulos.Cartoes.Application.Estornos;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Domain;
 using Bank.Modulos.Contas.Contratos;
@@ -14,13 +15,17 @@ using Microsoft.Extensions.Options;
 namespace Bank.Modulos.Cartoes.Application.Faturas;
 
 /// <param name="Sequencia">Opcional; sem ela, a de sequência 1 (specs/026-parcelamento-compras).</param>
-internal sealed record PagarFaturaComando(UsuarioId UsuarioId, string? Competencia, string? ChaveIdempotencia, string? Sequencia = null);
+/// <param name="Valor">Opcional; sem ele, o total (specs/027-pagamento-parcial-estorno, FR-001, FR-008).</param>
+internal sealed record PagarFaturaComando(UsuarioId UsuarioId, string? Competencia, string? ChaveIdempotencia, string? Sequencia = null, decimal? Valor = null);
 
 /// <summary>
 /// Pagamento total da fatura com o saldo da carteira (specs/014-cartao-credito-cobrancas, US5; FR-028, FR-028a):
 /// bloqueio cartão → carteira, juros do dia, débito (contrato de Contas), lançamento e o aviso à bandeira (evento <c>cartoes.fatura-paga</c>, specs/025-bandeira-externa) numa transação.
 /// Antes do fechamento, é o adiantamento (specs/026-parcelamento-compras, US4; FR-016 a FR-020): sem juros e recusado com
 /// fatura vencida no cartão. O bloqueio do cartão serializa o pagamento com os lançamentos (FR-020).
+/// Desde a specs/027-pagamento-parcial-estorno (US1; research R1, R2), paga do mínimo ao total: o restante vai, com juros,
+/// para a fatura não paga da competência seguinte (ou do ciclo de hoje), na mesma transação, e só o principal libera
+/// limite (evento sempre emitido, inclusive com zero).
 /// </summary>
 internal sealed partial class PagarFatura(
     ICartaoRepositorio cartoes,
@@ -29,6 +34,7 @@ internal sealed partial class PagarFatura(
     IMovimentacaoContas movimentacao,
     IUnidadeDeCartoes unidade,
     ISaidaDeEventos saida,
+    ApuracaoNoFechamento apuracao,
     ObterFatura obterFatura,
     IOptionsMonitor<CartoesOptions> opcoes,
     CalendarioBrasilia calendario,
@@ -90,7 +96,9 @@ internal sealed partial class PagarFatura(
             // Só o adiantamento depende de não haver fatura vencida (FR-016a); a consulta fica sob o bloqueio do cartão.
             var adiantamento = fatura.Situacao(hoje) == SituacaoFatura.Aberta;
             var existeVencida = adiantamento && await faturas.ExisteVencidaAsync(cartao.Id, hoje, cancellationToken);
-            var pagamento = fatura.Pagar(hoje, opcoes.CurrentValue.JurosAtrasoMensalPercentual, chave.Valor, agora, existeVencida);
+            var configuracao = opcoes.CurrentValue;
+            var pagamento = fatura.Pagar(
+                hoje, configuracao.JurosAtrasoMensalPercentual, chave.Valor, agora, existeVencida, comando.Valor, configuracao.PagamentoMinimoPercentual);
             if (!pagamento.Sucesso)
             {
                 if (pagamento.Erros[0] == ErrosFatura.VencidaPendente)
@@ -107,18 +115,32 @@ internal sealed partial class PagarFatura(
                 return await FalharAsync(ErrosFatura.SaldoInsuficiente);
             }
 
+            // O restante, com os juros do mês, na fatura não paga da competência seguinte ou do ciclo de hoje (FR-004, FR-005).
+            if (pagamento.Valor.Parcial)
+            {
+                var destino = await faturas.ObterOuAbrirNaoPagaAsync(cartao.Id, fatura.CompetenciaDoRestante(hoje), agora, cancellationToken);
+                foreach (var lancamento in fatura.LancarRestante(destino, configuracao.JurosSaldoAnteriorMensalPercentual, hoje, agora))
+                {
+                    faturas.Adicionar(lancamento);
+                }
+            }
+
+            // No adiantamento a fatura fecha agora: o crédito de estorno usado libera limite (specs/027-pagamento-parcial-estorno, R3, R4).
+            if (adiantamento)
+            {
+                await apuracao.ApurarAsync(cartao, fatura, agora, cancellationToken);
+            }
+
             // O limite é da bandeira (specs/025-bandeira-externa, R7): cartão ativo avisa pelo outbox; cartão antigo ainda
             // pendente abate o consumo guardado para o primeiro registro (data-model §1). Nunca chama a bandeira aqui.
+            // Só o principal libera limite; o evento vai mesmo com zero, para tirar a inadimplência (FR-006, FR-007).
             if (cartao.Estado == EstadoCartao.Ativo)
             {
-                if (pagamento.Valor.Total > 0)
-                {
-                    saida.Adicionar(FaturaPagaV1.Criar(cartao, fatura, pagamento.Valor.Total, agora));
-                }
+                saida.Adicionar(FaturaPagaV1.Criar(cartao, fatura, pagamento.Valor.ValorLiberado, agora));
             }
             else if (await cartoes.ObterRegistroInicialAsync(cartao.Id, cancellationToken) is { LimiteUtilizado: > 0 } registro)
             {
-                registro.Abater(Math.Min(pagamento.Valor.Total, registro.LimiteUtilizado));
+                registro.Abater(Math.Min(pagamento.Valor.ValorLiberado, registro.LimiteUtilizado));
             }
 
             if (await unidade.ConfirmarAsync(cancellationToken) == ResultadoGravacaoCartoes.ChaveDuplicada)
@@ -129,8 +151,8 @@ internal sealed partial class PagarFatura(
                     : await ResolverExistenteAsync(existente);
             }
 
-            metricas.RegistrarFaturaPaga(pagamento.Valor.DiasAtraso > 0, adiantamento);
-            LogPaga(logger, fatura.Id.Valor, cartao.Id.Valor, pagamento.Valor.ValorAPagar, pagamento.Valor.DiasAtraso, adiantamento);
+            metricas.RegistrarFaturaPaga(pagamento.Valor.DiasAtraso > 0, adiantamento, pagamento.Valor.Parcial);
+            LogPaga(logger, fatura.Id.Valor, cartao.Id.Valor, pagamento.Valor.ValorPago, pagamento.Valor.ValorLiberado, pagamento.Valor.DiasAtraso, adiantamento);
         }
         catch
         {
@@ -140,8 +162,10 @@ internal sealed partial class PagarFatura(
 
         return await obterFatura.DetalharAsync(cartaoDoUsuario.Id, competencia.Valor, cancellationToken, sequencia.Valor);
 
+        // A mesma chave só devolve o original se for a mesma fatura e o mesmo valor (sem valor = o total; R1).
         async Task<Resultado<DetalheFatura>> ResolverExistenteAsync(FaturaPagaPorChave paga) =>
             paga.Competencia == competencia.Valor && paga.Sequencia == sequencia.Valor
+                && (comando.Valor is { } valor ? valor == paga.ValorPago : !paga.Parcial)
                 ? await obterFatura.DetalharAsync(cartaoDoUsuario.Id, paga.Competencia, cancellationToken, paga.Sequencia)
                 : Resultado.Falha<DetalheFatura>(ErrosIdempotencia.Divergente);
 
@@ -152,8 +176,8 @@ internal sealed partial class PagarFatura(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Fatura {FaturaId} do cartão {CartaoId} paga: valor {Valor}, {DiasAtraso} dia(s) de atraso, adiantada {Adiantada}")]
-    private static partial void LogPaga(ILogger logger, Guid faturaId, Guid cartaoId, decimal valor, int diasAtraso, bool adiantada);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Fatura {FaturaId} do cartão {CartaoId} paga: valor {Valor}, liberado {ValorLiberado}, {DiasAtraso} dia(s) de atraso, adiantada {Adiantada}")]
+    private static partial void LogPaga(ILogger logger, Guid faturaId, Guid cartaoId, decimal valor, decimal valorLiberado, int diasAtraso, bool adiantada);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Adiantamento da fatura {FaturaId} do cartão {CartaoId} recusado: há fatura vencida sem pagamento")]
     private static partial void LogAdiantamentoRecusado(ILogger logger, Guid faturaId, Guid cartaoId);
