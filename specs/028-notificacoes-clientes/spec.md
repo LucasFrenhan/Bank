@@ -204,9 +204,9 @@ notificação para ela; emitir para uma PF sem cartão e verificar a rejeição.
    cartões ativos e as parcelas e confirma, **Then** a autorização vai para a bandeira e, aprovada,
    a compra é registrada nesse cartão e o lojista recebe a notificação "pagamento de cobrança
    aprovado" (US3).
-8. **Given** uma cobrança direcionada pendente, **When** a destinatária tenta aprová-la com um
-   cartão que não é dela, cancelado ou bloqueado, **Then** a aprovação é rejeitada e a cobrança
-   continua pendente.
+8. **Given** uma cobrança direcionada pendente, **When** a destinatária tenta aprová-la sem
+   cartão ativo (por exemplo, com o cartão ainda pendente de registro na bandeira ou vencido),
+   **Then** a aprovação é rejeitada e a cobrança continua pendente.
 9. **Given** uma aprovação recusada pela bandeira (por exemplo, limite insuficiente), **When** a
    destinatária confirma, **Then** recebe o motivo da recusa e a cobrança continua pendente, como
    no pagamento por link.
@@ -230,8 +230,8 @@ notificação para ela; emitir para uma PF sem cartão e verificar a rejeição.
   seguinte (spec 027), então ela não recebe lembrete; a fatura seguinte terá os próprios.
 - Notificação com mais de 90 dias: deixa de aparecer na lista e na contagem e é removida pela
   limpeza periódica, mesmo que não tenha sido lida.
-- PF destinatária que cancela ou bloqueia todos os cartões depois da emissão: a cobrança e a
-  notificação continuam, mas ela só consegue aprovar com um cartão ativo.
+- Cartão da destinatária que vence depois da emissão: a cobrança e a notificação continuam, mas
+  a aprovação é rejeitada como no pagamento por link com cartão vencido.
 - Cobrança direcionada acessada por outra pessoa (pelo identificador ou pelo código): tratada
   como inexistente, sem revelar que existe; só o lojista emissor e a destinatária a alcançam.
 
@@ -339,8 +339,8 @@ notificação para ela; emitir para uma PF sem cartão e verificar a rejeição.
 - **FR-032**: Para aprovar, a destinatária MUST escolher um dos próprios cartões de crédito
   ativos e as parcelas (mesmas regras de parcelamento da spec 026), sem informar número,
   validade ou CVV. A autorização MUST seguir para a bandeira e respeitar limite e recusas como no
-  pagamento por link. Cartão de outra pessoa, cancelado ou bloqueado MUST ser rejeitado como erro
-  de validação, mantendo a cobrança pendente.
+  pagamento por link. Sem cartão ativo (pendente de registro na bandeira ou vencido), a aprovação
+  MUST ser rejeitada, mantendo a cobrança pendente.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -393,8 +393,10 @@ notificação para ela; emitir para uma PF sem cartão e verificar a rejeição.
 - A cobrança direcionada é a parte mínima da #70 de que esta spec precisa. Ficam na #70: a
   lista de cobranças recebidas da PF, a recusa pela PF (com notificação ao lojista) e a
   expiração. As telas de emissão e de aprovação da cobrança direcionada são da #72 ou da #70.
-- "Cartão de crédito ativo" é um cartão não cancelado e não bloqueado; a regra só vale no
-  momento da emissão.
+- Hoje cada PF tem no máximo um cartão, e o cartão não é cancelado nem bloqueado: "cartão de
+  crédito ativo" é o cartão já registrado na bandeira e dentro da validade. "Escolher um dos
+  próprios cartões" é, nesta etapa, usar esse cartão; se a PF passar a ter mais de um, a escolha
+  entra como acréscimo no contrato.
 - A retenção de 90 dias vale igual para todos os tipos de notificação.
 - O link para o recurso é a referência (tipo e identificador); a rota de tela é decisão do
   frontend (#72).
