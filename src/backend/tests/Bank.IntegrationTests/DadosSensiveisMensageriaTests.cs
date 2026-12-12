@@ -16,7 +16,8 @@ public class DadosSensiveisMensageriaTests(AmbienteMensageria ambiente) : IClass
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static readonly HashSet<string> TagsPermitidas = new(StringComparer.Ordinal) { "tipo_evento", "status", "motivo", "papel" };
+    // "tipo": tipo da notificação ao cliente (specs/028-notificacoes-clientes, R12), um valor fixo, sem dado pessoal.
+    private static readonly HashSet<string> TagsPermitidas = new(StringComparer.Ordinal) { "tipo_evento", "status", "motivo", "papel", "tipo" };
 
     [Fact]
     public async Task PublicacaoConsumoEDlq_NaoExpoemDadosSensiveis()

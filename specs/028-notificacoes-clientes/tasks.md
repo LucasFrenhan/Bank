@@ -121,14 +121,14 @@ o recebedor e nenhuma para o pagador, mesmo com reentrega (quickstart §2, passo
 
 ### Testes da US2
 
-- [ ] T021 [P] [US2] Acrescentar em `ut/Application/Notificacoes/NotificarTransferenciaConcluidaTests.cs`: grava `TransferenciaRecebida` para o recebedor com o nome do pagador e o valor; nada de cliente para o pagador; auditoria já existente e cliente ausente → grava só a do cliente; cliente já existente e auditoria ausente → grava só a auditoria; as duas existentes → nada e `ignoradas{motivo=reentrega}`; destinatário inexistente em Identidade → exceção, sem gravar nada; os textos de auditoria continuam idênticos aos de hoje
-- [ ] T022 [P] [US2] Criar `it/NotificacoesClienteGatilhosTests.cs`: transferência real de Ana para Bruno consumida pelo Worker → Bruno com uma `TransferenciaRecebida` visível em `GET /api/notificacoes` em até 1 minuto (SC-003), Ana sem nenhuma; reentrega do mesmo evento → nada novo (SC-001); as duas notificações de auditoria gravadas como antes (FR-014)
+- [x] T021 [P] [US2] Acrescentar em `ut/Application/Notificacoes/NotificarTransferenciaConcluidaTests.cs`: grava `TransferenciaRecebida` para o recebedor com o nome do pagador e o valor; nada de cliente para o pagador; auditoria já existente e cliente ausente → grava só a do cliente; cliente já existente e auditoria ausente → grava só a auditoria; as duas existentes → nada e `ignoradas{motivo=reentrega}`; destinatário inexistente em Identidade → exceção, sem gravar nada; os textos de auditoria continuam idênticos aos de hoje
+- [x] T022 [P] [US2] Criar `it/NotificacoesClienteGatilhosTests.cs`: transferência real de Ana para Bruno consumida pelo Worker → Bruno com uma `TransferenciaRecebida` visível em `GET /api/notificacoes` em até 1 minuto (SC-003), Ana sem nenhuma; reentrega do mesmo evento → nada novo (SC-001); as duas notificações de auditoria gravadas como antes (FR-014)
 
 ### Implementação da US2
 
-- [ ] T023 [US2] Alterar `mno/Application/Notificacoes/NotificarTransferenciaConcluida.cs`: injetar `INotificacoesCliente`; separar a 2ª camada de idempotência por tipo de registro (auditoria pelo `ExistemParaEventoAsync` atual; cliente por `ExisteAsync(evento, recebedor, TransferenciaRecebida)`); gravar as duas na mesma transação do consumidor; métrica `criadas{tipo}` e log com `EventId` na faixa 5120–5139, sem nome nem texto (T021 verde)
-- [ ] T024 [US2] Conferir `ut/Modulos/Notificacoes/ManipuladoresDeEventosTests.cs` e `it/ConsumoIdempotenteTests.cs` com o consumidor `notificacoes-transferencias` gravando os dois registros (T022 verde)
-- [ ] T025 [US2] Rodar a suíte; commitar ("feat(notificacoes): notificação de transferência recebida (spec 028)")
+- [x] T023 [US2] Alterar `mno/Application/Notificacoes/NotificarTransferenciaConcluida.cs`: injetar `INotificacoesCliente`; separar a 2ª camada de idempotência por tipo de registro (auditoria pelo `ExistemParaEventoAsync` atual; cliente por `ExisteAsync(evento, recebedor, TransferenciaRecebida)`); gravar as duas na mesma transação do consumidor; métrica `criadas{tipo}` e log com `EventId` na faixa 5120–5139, sem nome nem texto (T021 verde)
+- [x] T024 [US2] Conferir `ut/Modulos/Notificacoes/ManipuladoresDeEventosTests.cs` e `it/ConsumoIdempotenteTests.cs` com o consumidor `notificacoes-transferencias` gravando os dois registros (T022 verde)
+- [x] T025 [US2] Rodar a suíte; commitar ("feat(notificacoes): notificação de transferência recebida (spec 028)")
 
 **Checkpoint**: US1 + US2 entregáveis juntas (MVP).
 

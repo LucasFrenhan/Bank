@@ -26,11 +26,15 @@ public sealed class NotificarTransferenciaConcluidaTests : IDisposable
     private readonly LoggerCapturado<NotificarTransferenciaConcluida> _logger = new();
     private readonly NotificacoesAuditoriaEmMemoria _notificacoes = new();
     private readonly IdentidadeQueConheceTodos _identidade = new();
+    private readonly NotificacoesClienteEmMemoria _cliente = new();
+    private readonly LoggerCapturado<NotificacoesAoCliente> _loggerCliente = new();
 
     public void Dispose() => _metricas.Dispose();
 
     private NotificarTransferenciaConcluida CasoDeUso() =>
-        new((MetricasNotificacoes)_metricas.Instancia, _notificacoes, _identidade, new RelogioFixo(Agora), _logger);
+        new((MetricasNotificacoes)_metricas.Instancia, _notificacoes,
+            new NotificacoesAoCliente(_cliente, (MetricasNotificacoes)_metricas.Instancia, _loggerCliente),
+            _identidade, new RelogioFixo(Agora), _logger);
 
     private static NotificacaoTransferencia Notificacao(string? pagadorNome = "João Silva", string? recebedorNome = "Maria Souza") => new(
         EventoId.De(Guid.CreateVersion7()),
@@ -51,6 +55,66 @@ public sealed class NotificarTransferenciaConcluidaTests : IDisposable
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => CasoDeUso().NotificarAsync(notificacao, CancellationToken.None));
         Assert.False(await _notificacoes.ExistemParaEventoAsync(notificacao.EventoId, CancellationToken.None));
+        Assert.Empty(_cliente.Gravadas);
+    }
+
+    /// <summary>specs/028-notificacoes-clientes, US2 (FR-005, FR-007).</summary>
+    [Fact]
+    public async Task Notificar_GravaTransferenciaRecebidaSoParaORecebedor()
+    {
+        var notificacao = Notificacao();
+
+        await CasoDeUso().NotificarAsync(notificacao, TestContext.Current.CancellationToken);
+
+        var cliente = Assert.Single(_cliente.Gravadas);
+        Assert.Equal(TipoNotificacaoCliente.TransferenciaRecebida, cliente.Tipo);
+        Assert.Equal(notificacao.RecebedorUsuarioId, cliente.UsuarioId);
+        Assert.Equal("Você recebeu R$ 12,34 de João Silva.", cliente.Mensagem);
+        Assert.Equal((NotificacaoCliente.RecursoTransferencia, notificacao.TransferenciaId.Valor), (cliente.RecursoTipo, cliente.RecursoId.Valor));
+        Assert.Equal((notificacao.EventoId, Agora), (cliente.EventoId, cliente.CriadoEm));
+        Assert.Equal(["TransferenciaRecebida"], _metricas.Medicoes.Where(m => m.Nome == "bank.notificacoes.cliente.criadas").Select(m => m.Tags["tipo"]));
+        var log = Assert.Single(_loggerCliente.Registros, r => r.Nivel == Microsoft.Extensions.Logging.LogLevel.Information);
+        Assert.Equal(notificacao.RecebedorUsuarioId.Valor, log.Propriedades["UsuarioId"]);
+        Assert.DoesNotContain("João", log.Mensagem + string.Join(' ', log.Propriedades.Values), StringComparison.Ordinal);
+        Assert.DoesNotContain("Você", log.Mensagem + string.Join(' ', log.Propriedades.Values), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AuditoriaJaExiste_GravaSoADoCliente()
+    {
+        var notificacao = Notificacao();
+        await CasoDeUso().NotificarAsync(notificacao, TestContext.Current.CancellationToken);
+        _cliente.Gravadas.Clear();
+
+        await CasoDeUso().NotificarAsync(notificacao, TestContext.Current.CancellationToken);
+
+        Assert.Single(_cliente.Gravadas);
+        Assert.Equal((2, 1), (_notificacoes.Gravadas.Count, _notificacoes.ChamadasAdicionar));
+    }
+
+    [Fact]
+    public async Task ClienteJaExiste_GravaSoAAuditoria()
+    {
+        var notificacao = Notificacao();
+        await CasoDeUso().NotificarAsync(notificacao, TestContext.Current.CancellationToken);
+        _notificacoes.Gravadas.Clear();
+
+        await CasoDeUso().NotificarAsync(notificacao, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, _notificacoes.Gravadas.Count);
+        Assert.Equal((1, 1), (_cliente.Gravadas.Count, _cliente.ChamadasAdicionar));
+    }
+
+    [Fact]
+    public async Task AsDuasJaExistem_NadaEReentrega()
+    {
+        var notificacao = Notificacao();
+        await CasoDeUso().NotificarAsync(notificacao, TestContext.Current.CancellationToken);
+
+        await CasoDeUso().NotificarAsync(notificacao, TestContext.Current.CancellationToken);
+
+        Assert.Equal((1, 1), (_notificacoes.ChamadasAdicionar, _cliente.ChamadasAdicionar));
+        Assert.Equal(["reentrega"], _metricas.Medicoes.Where(m => m.Nome == "bank.notificacoes.cliente.ignoradas").Select(m => m.Tags["motivo"]));
     }
 
     [Fact]
@@ -153,6 +217,24 @@ internal sealed class NotificacoesAuditoriaEmMemoria : INotificacoesAuditoria
     {
         ChamadasAdicionar++;
         Gravadas.AddRange(notificacoes);
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Notificações ao cliente em memória, com a mesma resposta de "já existe" do repositório real.</summary>
+internal sealed class NotificacoesClienteEmMemoria : INotificacoesCliente
+{
+    public List<NotificacaoCliente> Gravadas { get; } = [];
+
+    public int ChamadasAdicionar { get; private set; }
+
+    public Task<bool> ExisteAsync(EventoId eventoId, UsuarioId usuarioId, TipoNotificacaoCliente tipo, CancellationToken cancellationToken) =>
+        Task.FromResult(Gravadas.Exists(n => n.EventoId == eventoId && n.UsuarioId == usuarioId && n.Tipo == tipo));
+
+    public Task AdicionarAsync(NotificacaoCliente notificacao, CancellationToken cancellationToken)
+    {
+        ChamadasAdicionar++;
+        Gravadas.Add(notificacao);
         return Task.CompletedTask;
     }
 }

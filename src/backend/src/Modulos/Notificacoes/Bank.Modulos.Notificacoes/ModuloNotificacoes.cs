@@ -80,6 +80,7 @@ public static class ModuloNotificacoes
         servicos.TryAddSingleton(TimeProvider.System);
         servicos.AddMetrics();
         servicos.AddSingleton<MetricasNotificacoes>();
+        servicos.AddScoped<NotificacoesAoCliente>();
         servicos.AddScoped<INotificadorTransferencia, NotificarTransferenciaConcluida>();
         servicos.AddScoped<INotificadorCobranca, NotificarCobrancaPaga>();
 
