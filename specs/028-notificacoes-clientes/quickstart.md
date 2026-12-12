@@ -78,7 +78,7 @@ com relógio ajustável:
 
 No ambiente local, dá para conferir as filas novas no painel do RabbitMQ:
 `notificacoes.cobrancas-emitidas.fila`, `notificacoes.faturas-liberadas.fila` e
-`notificacoes.faturas-a-vencer.fila`, cada uma com as filas de espera e a DLQ.
+`notificacoes.lembretes-vencimento.fila`, cada uma com as filas de espera e a DLQ.
 
 ## 5. Retenção e resiliência
 
@@ -92,4 +92,5 @@ No ambiente local, dá para conferir as filas novas no painel do RabbitMQ:
 
 No endpoint de métricas do Worker: `bank.notificacoes.cliente.criadas{tipo=…}`,
 `bank.notificacoes.cliente.ignoradas{motivo=…}`, `bank.notificacoes.cliente.removidas` e
-`bank.cartoes.lembretes-vencimento`. Nenhuma tag leva nome, documento ou id.
+`bank.cartoes.lembretes-vencimento`; na API, `bank.cobrancas.autorizacoes{origem=aprovacao}` depois
+da aprovação. Nenhuma tag leva nome, documento ou id.

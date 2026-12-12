@@ -104,6 +104,7 @@ da compra." A cobrança por link não muda.
 
 ### `POST /api/cobrancas/{cobrancaId}/aprovar` (nova)
 
+Políticas: as mesmas de `/pagar` (usuário autenticado e permissão `PagarCobrancaCartao`).
 Cabeçalho `Idempotency-Key` obrigatório (UUID). Corpo opcional:
 
 ```json
@@ -116,6 +117,8 @@ chave, a mesma cobrança e as mesmas parcelas devolve o resultado original.
 | Status | `type` | Quando |
 | --- | --- | --- |
 | `400` | validação | chave ausente ou inválida; `parcelas` fora das regras da spec 026 |
+| `401` | — | sem token ou com token inválido |
+| `403` | — | token sem a permissão `PagarCobrancaCartao` (por exemplo, de PJ) |
 | `404` | `cobranca-nao-encontrada` | inexistente, por link ou direcionada a outra pessoa |
 | `409` | `cobranca-nao-pendente` | já paga ou cancelada |
 | `409` | `idempotencia-divergente` | mesma chave com outra cobrança ou outras parcelas |

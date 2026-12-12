@@ -5,7 +5,8 @@
 Três eventos novos, todos publicados pelo outbox na transação da operação de origem (Princípio IV),
 nomeados no passado e versionados (Princípio V). JSON em camelCase, UTF-8. Identificadores como
 UUID. Sem dado sensível: nem documento, nem número de cartão (só os 4 últimos dígitos), nem texto
-livre. A routing key e o cabeçalho `type` usam o valor de `Tipo`.
+livre. Todo valor monetário leva a moeda em `moeda` (ISO 4217; hoje sempre `BRL`), como manda o
+Princípio IV. A routing key e o cabeçalho `type` usam o valor de `Tipo`.
 
 Os eventos existentes `transferencia.concluida` v1 e `cobranca.paga` v1 **não mudam**.
 
@@ -24,6 +25,7 @@ Os eventos existentes `transferencia.concluida` v1 e `cobranca.paga` v1 **não m
   "lojistaNome": "Loja Exemplo Ltda",
   "destinatarioUsuarioId": "0193a7c2-7b00-7000-8000-0000000000d1",
   "valor": 250.00,
+  "moeda": "BRL",
   "ocorridoEm": "2026-12-12T15:00:00.000000+00:00"
 }
 ```
@@ -51,6 +53,7 @@ cartão. Faturas encerradas sem valor e faturas pagas antecipadamente não publi
   "ultimosDigitosCartao": "1234",
   "competencia": "2026-12",
   "valor": 1234.56,
+  "moeda": "BRL",
   "vencimento": "2027-01-10",
   "ocorridoEm": "2026-12-12T09:00:00.000000+00:00"
 }
@@ -62,9 +65,12 @@ cartão. Faturas encerradas sem valor e faturas pagas antecipadamente não publi
 **Consumo em Notificações** (`notificacoes-faturas-liberadas`): grava `FaturaFechada` para o
 titular.
 
-## 3. `cartoes.fatura-a-vencer` v1
+## 3. `cartoes.lembrete-vencimento-gerado` v1
 
-**Dono**: Cartões (`Bank.Modulos.Cartoes.Contratos.FaturaAVencerV1`).
+**Dono**: Cartões (`Bank.Modulos.Cartoes.Contratos.LembreteVencimentoGeradoV1`).
+O nome descreve o fato consumado (o lembrete foi gerado), porque o Princípio V exige eventos no
+passado.
+
 **Quando**: uma vez por fatura, na primeira rodada da rotina diária em que ela está liberada, não
 paga e a `AntecedenciaLembreteDias` (padrão 3) dias corridos do vencimento ou menos, com
 `lembrete_vencimento_em` marcado na mesma transação.
@@ -72,7 +78,7 @@ paga e a `AntecedenciaLembreteDias` (padrão 3) dias corridos do vencimento ou m
 ```json
 {
   "eventoId": "0193a7c2-7b00-7000-8000-0000000000a3",
-  "tipoEvento": "FaturaAVencer",
+  "tipoEvento": "LembreteVencimentoGerado",
   "versao": 1,
   "faturaId": "0193a7c2-7b00-7000-8000-0000000000f1",
   "cartaoId": "0193a7c2-7b00-7000-8000-0000000000e1",
@@ -80,6 +86,7 @@ paga e a `AntecedenciaLembreteDias` (padrão 3) dias corridos do vencimento ou m
   "ultimosDigitosCartao": "1234",
   "competencia": "2026-12",
   "valor": 1234.56,
+  "moeda": "BRL",
   "vencimento": "2027-01-10",
   "ocorridoEm": "2027-01-07T09:00:00.000000+00:00"
 }
@@ -87,13 +94,13 @@ paga e a `AntecedenciaLembreteDias` (padrão 3) dias corridos do vencimento ou m
 
 `valor` é o total da fatura no momento do lembrete. Todos os campos são obrigatórios.
 
-**Consumo em Notificações** (`notificacoes-faturas-a-vencer`): grava `FaturaAVencer` para o
+**Consumo em Notificações** (`notificacoes-lembretes-vencimento`): grava `FaturaAVencer` para o
 titular.
 
 ## 4. Leitura e falhas (todos)
 
 Os leitores seguem `LeitorCobrancaPaga`: tipo diferente, versão não suportada, JSON inválido ou
-campo obrigatório ausente tornam a mensagem inválida, que vai para a DLQ sem nova tentativa.
+campo obrigatório ausente (inclusive `moeda`) ou `moeda` diferente de `BRL` tornam a mensagem inválida, que vai para a DLQ sem nova tentativa.
 Destinatário inexistente em Identidade lança exceção, com nova tentativa e depois DLQ (FR-013).
 Exemplos JSON acima entram nos testes de contrato compartilhados.
 
@@ -105,7 +112,7 @@ Exemplos JSON acima entram nos testes de contrato compartilhados.
 | `notificacoes-cobrancas` (existente) | `notificacoes.cobrancas.fila` | `cobranca.paga` | sim |
 | `notificacoes-cobrancas-emitidas` | `notificacoes.cobrancas-emitidas.fila` | `cobranca.emitida` | sim |
 | `notificacoes-faturas-liberadas` | `notificacoes.faturas-liberadas.fila` | `cartoes.fatura-liberada` | sim |
-| `notificacoes-faturas-a-vencer` | `notificacoes.faturas-a-vencer.fila` | `cartoes.fatura-a-vencer` | sim |
+| `notificacoes-lembretes-vencimento` | `notificacoes.lembretes-vencimento.fila` | `cartoes.lembrete-vencimento-gerado` | sim |
 
 Os dois consumidores existentes passam a gravar também a notificação ao cliente, na mesma
 transação (R3).

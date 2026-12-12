@@ -57,7 +57,7 @@ Task<DecisaoBandeira> AutorizarComCartaoDoTitularAsync(PedidoAutorizacaoTitular 
 
 ### Eventos
 
-`FaturaLiberadaV1` e `FaturaAVencerV1`, com `Tipo`, `VersaoAtual`, `TipoEventoValor`, `Json` e
+`FaturaLiberadaV1` e `LembreteVencimentoGeradoV1`, com `Tipo`, `VersaoAtual`, `TipoEventoValor`, `Json` e
 `Serializar()`, no molde de `CobrancaPagaV1`. Ver [eventos.md](eventos.md).
 
 ## Cobranças

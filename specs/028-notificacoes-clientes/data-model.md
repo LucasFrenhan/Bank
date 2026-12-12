@@ -38,7 +38,7 @@ apagada pela limpeza.
 | `PagamentoCobrancaAprovado` | `cobranca.paga` | lojista | `cobranca` | Pagamento de cobrança aprovado | A sua cobrança de R$ 89,90 foi paga. |
 | `NovaCobranca` | `cobranca.emitida` com destinatário | destinatária (PF) | `cobranca` | Nova cobrança | Loja Exemplo enviou uma cobrança de R$ 250,00 para você aprovar. |
 | `FaturaFechada` | `cartoes.fatura-liberada` | titular | `fatura` | Fatura fechada | A fatura de dezembro do cartão final 1234 fechou em R$ 1.234,56, com vencimento em 10/01/2027. |
-| `FaturaAVencer` | `cartoes.fatura-a-vencer` | titular | `fatura` | Fatura perto do vencimento | A fatura do cartão final 1234, de R$ 1.234,56, vence em 10/01/2027. |
+| `FaturaAVencer` | `cartoes.lembrete-vencimento-gerado` | titular | `fatura` | Fatura perto do vencimento | A fatura do cartão final 1234, de R$ 1.234,56, vence em 10/01/2027. |
 
 Regras de texto: valor em reais no formato `1.234,56` (independe da cultura); nome da outra parte
 cortado em `TitularIdentidade.TamanhoMaximoNome` e, ausente, omitido ("Você recebeu R$ 150,00.");
@@ -75,13 +75,13 @@ Sem mudança de tabela, textos ou consumidores (FR-014).
 
 Gerado em `Cobranca.Emitir` e gravado pela saída de eventos como `cobranca.emitida` v1
 ([contracts/eventos.md](contracts/eventos.md)). Leva `EventoId`, `CobrancaId`, `LojistaUsuarioId`,
-`LojistaNome`, `DestinatarioUsuarioId?`, `Valor` e `OcorridoEm`.
+`LojistaNome`, `DestinatarioUsuarioId?`, `Valor`, `Moeda` (`BRL`) e `OcorridoEm`.
 
 ## 3. Cartões: `Fatura` (alterada)
 
 | Campo novo | Coluna | Tipo | Regras |
 | --- | --- | --- | --- |
-| `LembreteVencimentoEm` | `lembrete_vencimento_em` | `timestamptz NULL` | preenchido uma vez, quando `cartoes.fatura-a-vencer` é gravado (FR-010) |
+| `LembreteVencimentoEm` | `lembrete_vencimento_em` | `timestamptz NULL` | preenchido uma vez, quando `cartoes.lembrete-vencimento-gerado` é gravado (FR-010) |
 
 - `MarcarLembreteVencimento(agora)`: `LembreteVencimentoEm ??= agora`; só para fatura liberada e
   não paga.

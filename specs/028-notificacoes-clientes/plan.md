@@ -13,7 +13,7 @@ spec cria a cobrança direcionada.
 1. **Notificação ao cliente** (R1, R2, R9, R10): entidade e tabela novas em Notificações, idempotência
    em três camadas, quatro rotas e índices para o sino.
 2. **Consumidores** (R3): os dois existentes também gravam a notificação ao cliente; três novos.
-3. **Faturas** (R4): Cartões publica `cartoes.fatura-liberada` na liberação e `cartoes.fatura-a-vencer`
+3. **Faturas** (R4): Cartões publica `cartoes.fatura-liberada` na liberação e `cartoes.lembrete-vencimento-gerado`
    numa etapa nova da rotina diária, com marcador na fatura.
 4. **Cobrança direcionada** (R5, R6, R8): destinatário opcional na emissão (PF com cartão ativo),
    acesso só do lojista e da destinatária, e evento `cobranca.emitida`.
@@ -59,7 +59,7 @@ Notificações, 1 rota nova e 4 alteradas em Cobranças; 3 eventos e 3 consumido
 | I. Specification-First | Spec esclarecida (4 respostas em 2026-12-12); issue #71; branch = pasta; ajuste do plano (um cartão por PF, sem estados de bloqueio) já na spec | ✅ |
 | II. Camadas | Textos e leitura no Domain (`NotificacaoCliente`); acesso no Domain (`Cobranca.PodeSerVistaPor`); endpoints só transportam | ✅ |
 | III. ProblemDetails | 400 por campo; 4 `type` novos documentados em [bank-api.md](contracts/bank-api.md) | ✅ |
-| IV. Integridade financeira | Eventos pelo outbox na transação de origem; aprovação reaproveita o caminho atômico do pagamento (bloqueio cobrança → cartão, idempotência por chave); nenhum saldo muda nas notificações | ✅ |
+| IV. Integridade financeira | Eventos pelo outbox na transação de origem, todo valor com `moeda` (`BRL`); aprovação reaproveita o caminho atômico do pagamento (bloqueio cobrança → cartão, idempotência por chave); nenhum saldo muda nas notificações | ✅ |
 | V. Contratos | HTTP, eventos e contratos públicos só com acréscimos; eventos novos no passado e versionados; consumidores internos no mesmo PR | ✅ |
 | VI. Observabilidade | Métricas e logs novos (R12), sem nome, documento ou texto | ✅ |
 | VII. Qualidade | Unidade, integração, contrato e arquitetura (R13), com reentrega, isolamento e desempenho | ✅ |
@@ -72,7 +72,7 @@ Notificações, 1 rota nova e 4 alteradas em Cobranças; 3 eventos e 3 consumido
   aprovação, `cobranca.emitida`), Cartões (eventos de fatura, autorização com o cartão do titular).
 - **Contratos**: acréscimos em Cartões 1.3.0 (`PossuiCartaoAtivoAsync`,
   `AutorizarComCartaoDoTitularAsync`, `ObterAprovadoDoTitularPorChaveAsync`, `FaturaLiberadaV1`,
-  `FaturaAVencerV1`) e em Cobranças (`CobrancaEmitidaV1`). Ver
+  `LembreteVencimentoGeradoV1`) e em Cobranças (`CobrancaEmitidaV1`). Ver
   [contratos-publicos.md](contracts/contratos-publicos.md).
 - **Dados**: cada módulo no próprio schema; entre eles, só ids. Notificações não lê tabelas de
   Cobranças nem de Cartões: tudo vem no evento.
@@ -121,7 +121,7 @@ src/backend/src/Modulos/
 │       └── Endpoints/CobrancasEndpoints.cs
 └── Cartoes/
     ├── Bank.Modulos.Cartoes.Contratos/    # IConsultasCartoes, IPagamentosCartoes, MotivoRecusa, ErrosCartoes,
-    │                                      # FaturaLiberadaV1, FaturaAVencerV1
+    │                                      # FaturaLiberadaV1, LembreteVencimentoGeradoV1
     └── Bank.Modulos.Cartoes/
         ├── Domain/                        # Fatura (LembreteVencimentoEm)
         ├── Application/Cartoes/           # ConsultasCartoes, PagamentosCartoes (autorização do titular)
@@ -141,7 +141,7 @@ docker-compose.yml                                    # opções de retenção e
    gravados direto.
 2. Transferência recebida e pagamento ao lojista nos consumidores existentes (US2, US3), com a
    regressão da auditoria. **Entregável sozinho junto com o passo 1.**
-3. Cartões: coluna, eventos `fatura-liberada` e `fatura-a-vencer` na rotina; consumidores em
+3. Cartões: coluna, eventos `fatura-liberada` e `lembrete-vencimento-gerado` na rotina; consumidores em
    Notificações (US4).
 4. Cobranças: destinatário, acesso, `cobranca.emitida`; consumidor `NovaCobranca` (US5, emissão).
 5. Cartões 1.3.0 e `AprovarCobranca` (US5, aprovação).

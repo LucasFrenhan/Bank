@@ -270,7 +270,7 @@ notificação para ela; emitir para uma PF sem cartão e verificar a rejeição.
   única vez por fatura, na primeira execução da rotina diária em que a fatura está liberada, não
   paga e a 3 dias corridos do vencimento ou menos (antecedência configurável).
 - **FR-011**: Os eventos de fatura MUST levar no próprio conteúdo o que a notificação precisa
-  (titular, fatura, cartão pelos 4 últimos dígitos, valor e vencimento), de modo que Notificações
+  (titular, fatura, cartão pelos 4 últimos dígitos, valor com a moeda e vencimento), de modo que Notificações
   não consulte dados de Cartões para montar o texto.
 - **FR-012**: Os eventos de fatura MUST gerar as notificações "fatura fechada" e "fatura perto do
   vencimento" para o titular do cartão.
@@ -328,8 +328,8 @@ notificação para ela; emitir para uma PF sem cartão e verificar a rejeição.
 - **FR-028**: O evento de uma cobrança direcionada MUST gerar a notificação "nova
   cobrança" para a PF destinatária, e somente para ela; o de uma cobrança por link MUST NOT gerar
   notificação de cliente.
-- **FR-029**: A consulta da cobrança pelo lojista MUST mostrar a destinatária, quando houver,
-  pelo nome e pelo documento mascarado.
+- **FR-029**: A consulta da cobrança pelo lojista e pela própria destinatária MUST mostrar a
+  destinatária, quando houver, pelo nome e pelo documento mascarado.
 - **FR-030**: A cobrança direcionada MUST NOT ser compartilhada por link ou código curto: só o
   lojista emissor e a destinatária MUST poder consultá-la, e qualquer outra pessoa MUST receber a
   mesma resposta de "não encontrada" de uma cobrança inexistente.
@@ -348,9 +348,10 @@ notificação para ela; emitir para uma PF sem cartão e verificar a rejeição.
   (identificador de usuário de Identidade), tipo, título, mensagem, referência ao recurso (tipo
   e identificador, só o identificador do outro contexto), evento de origem (para garantir uma
   por evento e destinatário), data de criação e data de leitura.
-- **Fatura liberada** (evento de Cartões): fatura com valor a pagar liberada depois do
-  fechamento; leva titular, fatura, 4 últimos dígitos do cartão, valor e vencimento.
-- **Fatura com vencimento próximo** (evento de Cartões): lembrete único por fatura liberada e
+- **Fatura liberada** (evento `cartoes.fatura-liberada` de Cartões): fatura com valor a pagar
+  liberada depois do fechamento; leva titular, fatura, 4 últimos dígitos do cartão, valor e vencimento.
+- **Lembrete de vencimento** (evento `cartoes.lembrete-vencimento-gerado` de Cartões; gera a
+  notificação "fatura perto do vencimento"): lembrete único por fatura liberada e
   não paga dentro da antecedência; leva os mesmos dados. Cartões guarda, na fatura, que o
   lembrete já foi publicado.
 - **Cobrança** (Cobranças): existente; ganha o tipo (por link ou direcionada) e, na

@@ -8,7 +8,7 @@ Decisões técnicas da spec 028. Cada item diz o que foi escolhido, por quê e o
 
 **Decision**: nova entidade `NotificacaoCliente` no Domain de Notificações, tabela
 `notificacoes.notificacoes_cliente`, id tipado `NotificacaoClienteId` (UUIDv7). Título e mensagem
-são montados na criação, por fábricas por tipo (`TransferenciaRecebida`, `CobrancaPagaAoLojista`,
+são montados na criação, por fábricas por tipo (`TransferenciaRecebida`, `PagamentoCobrancaAprovado`,
 `NovaCobranca`, `FaturaFechada`, `FaturaAVencer`), com o mesmo formato de reais da
 `NotificacaoAuditoria` (sem depender da cultura do processo). Só `LidaEm` muda depois de criada
 (`MarcarLida(agora)`, que preserva a primeira data).
@@ -52,7 +52,7 @@ consumidor do mesmo evento, que a spec cita).
   | --- | --- | --- |
   | `notificacoes-cobrancas-emitidas` | `notificacoes.cobrancas-emitidas.fila` | `cobranca.emitida` |
   | `notificacoes-faturas-liberadas` | `notificacoes.faturas-liberadas.fila` | `cartoes.fatura-liberada` |
-  | `notificacoes-faturas-a-vencer` | `notificacoes.faturas-a-vencer.fila` | `cartoes.fatura-a-vencer` |
+  | `notificacoes-lembretes-vencimento` | `notificacoes.lembretes-vencimento.fila` | `cartoes.lembrete-vencimento-gerado` |
 
 **Rationale**: `AssinaturaDeEventos` liga uma fila a uma routing key e a um manipulador. Para os
 dois eventos que já têm consumidor, uma segunda fila só duplicaria o consumo e o registro em
@@ -75,7 +75,7 @@ publicados pelo outbox (`ISaidaDeEventos`) na transação da rotina diária, com
   `fatura.Liberar(...)`. Fatura encerrada sem valor (`Encerrar`) não publica nada. Fatura paga
   antecipadamente não chega a ser liberada (a seleção de não liberadas já a exclui) e também não
   publica.
-- **`cartoes.fatura-a-vencer` v1**: numa etapa nova, `AvisarVencimentoProximoAsync`, depois da
+- **`cartoes.lembrete-vencimento-gerado` v1**: numa etapa nova, `AvisarVencimentoProximoAsync`, depois da
   liberação e no mesmo molde da etapa de inadimplência: seleciona faturas `Disponivel` (liberadas
   e não pagas), com `Vencimento - hoje <= AntecedenciaLembreteDias` e `Vencimento >= hoje`, e
   `lembrete_vencimento_em IS NULL`. Para cada uma, faz `fatura.MarcarLembreteVencimento(agora)`
@@ -93,7 +93,9 @@ antes do vencimento ou não sai, e SC-006 já limita a promessa a "desde que a r
 dia da janela".
 
 O payload leva tudo o que o texto precisa (FR-011): titular, fatura, cartão (só os 4 últimos
-dígitos), competência, valor e vencimento. Os eventos são públicos porque saem do módulo, ao
+dígitos), competência, valor, moeda (`BRL`, Princípio IV) e vencimento. O lembrete se chama
+`cartoes.lembrete-vencimento-gerado` porque o Princípio V exige o nome no passado: o fato é "o
+lembrete foi gerado", não "a fatura vai vencer". Os eventos são públicos porque saem do módulo, ao
 contrário dos eventos de Cartões para a bandeira (`EventosCartoesBandeira`), que são internos.
 
 **Alternatives considered**: o Worker de Notificações varrer as faturas (descartada: leria dados
@@ -151,7 +153,9 @@ contradiz a resposta da clarificação, de aprovar sem digitar os dados).
 
 **Decision**:
 
-- Rota nova `POST /api/cobrancas/{cobrancaId}/aprovar`, com `Idempotency-Key` obrigatório e corpo
+- Rota nova `POST /api/cobrancas/{cobrancaId}/aprovar`, com as mesmas políticas de `/pagar`
+  (`politicasPagador`: usuário autenticado e permissão `PagarCobrancaCartao`; PJ recebe 403),
+  `Idempotency-Key` obrigatório e corpo
   `{ "parcelas": 3 }` (opcional, à vista quando ausente). A resposta é a mesma do pagamento
   (`PagamentoResposta`).
 - Caso de uso `AprovarCobranca` em Cobranças, no mesmo molde de `PagarCobranca` (validação →
@@ -183,7 +187,7 @@ campo seria só uma confirmação vazia).
 pelo outbox na transação da emissão, para **toda** cobrança (por link ou direcionada), como
 evento de domínio `CobrancaEmitida` convertido em `EventoIntegracaoCobranca`. Campos: `eventoId`,
 `tipoEvento` (`CobrancaEmitida`), `versao`, `cobrancaId`, `lojistaUsuarioId`, `lojistaNome`,
-`destinatarioUsuarioId` (omitido quando nulo), `valor` e `ocorridoEm`. Sem descrição: é texto
+`destinatarioUsuarioId` (omitido quando nulo), `valor`, `moeda` (`BRL`) e `ocorridoEm`. Sem descrição: é texto
 livre do lojista e não entra na notificação.
 
 O nome do lojista vem de `IConsultasIdentidade.ObterTitularAsync` na emissão.
@@ -244,8 +248,9 @@ desnecessário nesse volume, e criaria uma segunda fonte de verdade).
 
 **Decision**: `LimpezaNotificacoesHospedada` no Worker de Notificações, no molde de
 `LimpezaSessoesHospedado` de Identidade: a cada hora (configurável), apaga em lotes de 1.000
-(`DELETE ... WHERE id IN (SELECT id ... WHERE criado_em < @corte LIMIT 1000)`) até não sobrar
-nada vencido. `NotificacoesOptions.RetencaoDias` = 90 e `IntervaloLimpeza` = 1 h, validados no
+por LINQ (`Where(n => n.CriadoEm < corte).OrderBy(n => n.Id).Take(1000).ExecuteDeleteAsync()`, que
+o Npgsql traduz para um `DELETE` com subconsulta) até não sobrar nada vencido. Sem SQL em string
+no C# (constituição, SQL puro). `NotificacoesOptions.RetencaoDias` = 90 e `IntervaloLimpeza` = 1 h, validados no
 arranque. Várias instâncias podem rodar ao mesmo tempo: o `DELETE` é idempotente.
 
 **Rationale**: lotes evitam transação longa. O filtro na leitura (R9) já esconde o que venceu, então
@@ -262,7 +267,10 @@ rotina diária de Cartões (descartada: é de outro módulo).
 - `bank.notificacoes.cliente.ignoradas` (counter, tag `motivo`: `reentrega` ou `sem-destinatario`);
 - `bank.notificacoes.cliente.removidas` (counter, pela retenção).
 
-Em Cartões, `bank.cartoes.lembretes-vencimento` (counter) no medidor do processamento. Logs com
+Em Cartões, `bank.cartoes.lembretes-vencimento` (counter) no medidor do processamento, e a tag
+`origem` (`link` ou `aprovacao`) em `bank.cobrancas.autorizacoes`, para distinguir a aprovação da
+cobrança direcionada do pagamento por link (constituição, Princípio VI: caso de uso novo com
+métrica). Logs com
 `EventId` próprios (faixa 5120–5139 em Notificações), com ids e tipo, nunca com nome, documento ou
 texto da notificação.
 
