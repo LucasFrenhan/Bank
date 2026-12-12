@@ -277,7 +277,7 @@ seguinte, pedir um estorno e acompanhar cada estado, e ver o aviso de dívida (q
 - [X] T106 [P] Criar `it/DesempenhoEstornoTests.cs`: aplicar o estorno de uma compra em 24x em menos de 200 ms de banco (p95, plan.md)
 - [X] T107 Executar o roteiro do [quickstart.md](quickstart.md) (§2 a §5) com `docker compose up -d --build` e registrar o resultado, incluindo o tempo para concluir um pagamento parcial e um pedido de estorno em desktop e celular (SC-006, até 1 minuto)
 - [X] T108 Rodar `dotnet test --solution src/backend/Bank.slnx`, `dotnet test --solution src/bandeira/Bandeira.slnx`, `npm test`, `npm run e2e` e `dotnet ef migrations has-pending-model-changes` em cada módulo alterado; tudo verde
-- [ ] T109 Abrir o PR para `main` com `--assignee @me` e `Closes #92` na descrição, e ao finalizar marcar `[x]` na issue os itens executados
+- [X] T109 Abrir o PR para `main` com `--assignee @me` e `Closes #92` na descrição, e ao finalizar marcar `[x]` na issue os itens executados
 
 ---
 
