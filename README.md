@@ -46,3 +46,5 @@ implementada.
 
 - [Guia de desenvolvimento](docs/desenvolvimento.md): ambiente local, backend (API) e
   fluxo de desenvolvimento SDD.
+- [Arquitetura](docs/arquitetura.md): diagramas C4 (contexto, containers e componentes) em
+  Mermaid e mapa dos eventos de integração.
