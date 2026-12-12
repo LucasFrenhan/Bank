@@ -1,4 +1,4 @@
-using Bank.Modulos.Notificacoes.Infrastructure.Retencao;
+using Bank.Modulos.Notificacoes.Application.Retencao;
 
 namespace Bank.UnitTests.Application.Notificacoes;
 

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 
-namespace Bank.Modulos.Notificacoes.Infrastructure.Retencao;
+namespace Bank.Modulos.Notificacoes.Application.Retencao;
 
 /// <summary>
 /// Retenção das notificações ao cliente (specs/028-notificacoes-clientes, FR-022; research R11): visíveis por

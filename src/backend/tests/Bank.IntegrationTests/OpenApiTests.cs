@@ -128,6 +128,36 @@ public class OpenApiTests(BankApiFactory factory) : IClassFixture<BankApiFactory
         }
     }
 
+    /// <summary>Caixa de notificações (specs/028-notificacoes-clientes, contracts/bank-api.md §1; T018).</summary>
+    [Fact]
+    public async Task DocumentoOpenApi_DescreveAsRotasDeNotificacoesComBearer()
+    {
+        using var client = factory.CreateClient();
+
+        using var resposta = await client.GetAsync(DocumentoOpenApi, TestContext.Current.CancellationToken);
+
+        using var documento = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var caminhos = documento.RootElement.GetProperty("paths");
+        var rotas = new (string Caminho, string Metodo, string OperationId, string[] Status)[]
+        {
+            ("/api/v1/notificacoes", "get", "ListarNotificacoes", ["200", "400", "401"]),
+            ("/api/v1/notificacoes/nao-lidas/contagem", "get", "ContarNotificacoesNaoLidas", ["200", "401"]),
+            ("/api/v1/notificacoes/{notificacaoId}/lida", "post", "MarcarNotificacaoLida", ["200", "400", "401", "404"]),
+            ("/api/v1/notificacoes/lidas", "post", "MarcarTodasNotificacoesLidas", ["200", "401"]),
+        };
+
+        foreach (var (caminho, metodo, operationId, status) in rotas)
+        {
+            var operacao = caminhos.GetProperty(caminho).GetProperty(metodo);
+            Assert.Equal(operationId, operacao.GetProperty("operationId").GetString());
+            Assert.True(operacao.GetProperty("security")[0].TryGetProperty("Bearer", out _), caminho);
+            foreach (var s in status)
+            {
+                Assert.True(operacao.GetProperty("responses").TryGetProperty(s, out _), $"{caminho} {s}");
+            }
+        }
+    }
+
     /// <summary>specs/012-dados-bancarios-carteira (contracts/carteira-minha.md 1.1.0; FR-009).</summary>
     [Fact]
     public async Task DocumentoOpenApi_ContaBancariaSoNaConsultaDaCarteira()

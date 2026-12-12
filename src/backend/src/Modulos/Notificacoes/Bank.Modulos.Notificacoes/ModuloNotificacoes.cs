@@ -1,13 +1,16 @@
 using Bank.Modulos.Notificacoes.Application.Abstracoes;
+using Bank.Modulos.Notificacoes.Application.Caixa;
 using Bank.Modulos.Notificacoes.Application.Notificacoes;
 using Bank.Modulos.Notificacoes.Application.Observabilidade;
+using Bank.Modulos.Notificacoes.Endpoints;
 using Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 using Bank.Modulos.Notificacoes.Infrastructure.Persistencia;
 using Bank.Modulos.Notificacoes.Infrastructure.Persistencia.Migrations;
-using Bank.Modulos.Notificacoes.Infrastructure.Retencao;
+using Bank.Modulos.Notificacoes.Application.Retencao;
 using Bank.SharedKernel.Aplicacao;
 using Bank.SharedKernel.Infrastructure.Mensageria;
 using Bank.SharedKernel.Infrastructure.Persistencia;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -17,7 +20,8 @@ namespace Bank.Modulos.Notificacoes;
 
 /// <summary>
 /// Ponto de registro do módulo Notificações (specs/017-modulos-fundacao, contracts/formato-modulo.md 1.1.0;
-/// specs/023-modulo-notificacoes, research R10). Único tipo público fora do contrato. Sem rotas (FR-002).
+/// specs/023-modulo-notificacoes, research R10). Único tipo público fora do contrato. As rotas da caixa de notificações
+/// chegaram com a specs/028-notificacoes-clientes (research R9).
 /// </summary>
 public static class ModuloNotificacoes
 {
@@ -43,11 +47,21 @@ public static class ModuloNotificacoes
         return servicos;
     }
 
-    /// <summary>Só na API: a inscrição do contexto no coordenador de migrations (specs/024-remover-nucleo-antigo, R8).</summary>
+    /// <summary>
+    /// Só na API: os casos de uso da caixa de notificações (specs/028-notificacoes-clientes) e a inscrição do contexto no
+    /// coordenador de migrations (specs/024-remover-nucleo-antigo, R8).
+    /// </summary>
     public static IServiceCollection AddModuloNotificacoesApi(this IServiceCollection servicos, IConfiguration configuracao)
     {
         ArgumentNullException.ThrowIfNull(servicos);
         ArgumentNullException.ThrowIfNull(configuracao);
+
+        servicos.TryAddSingleton(TimeProvider.System);
+        servicos.AddScoped<ICaixaNotificacoes, CaixaNotificacoesConsultas>();
+        servicos.AddScoped<ListarNotificacoes>();
+        servicos.AddScoped<ContarNaoLidas>();
+        servicos.AddScoped<MarcarLida>();
+        servicos.AddScoped<MarcarTodasLidas>();
 
         servicos.AddMigracoesNaInicializacao<NotificacoesDbContext>(HistoricoDaMain.Ids);
 
@@ -73,5 +87,14 @@ public static class ModuloNotificacoes
         servicos.AddEntradaDeEventos<ManipuladorCobrancaPaga>(AssinaturasNotificacoes.Cobrancas);
 
         return servicos;
+    }
+
+    /// <summary>As rotas de <c>/api/v1/notificacoes</c> (specs/028-notificacoes-clientes, research R9).</summary>
+    public static IEndpointRouteBuilder MapModuloNotificacoes(this IEndpointRouteBuilder rotas)
+    {
+        ArgumentNullException.ThrowIfNull(rotas);
+
+        rotas.MapNotificacoesEndpoints();
+        return rotas;
     }
 }
