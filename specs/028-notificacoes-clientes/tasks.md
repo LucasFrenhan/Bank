@@ -143,13 +143,13 @@ com reentrega (quickstart §3, passo 8).
 
 ### Testes da US3
 
-- [ ] T026 [P] [US3] Acrescentar em `ut/Application/Notificacoes/NotificarCobrancaPagaTests.cs` os mesmos casos do T021 para `PagamentoCobrancaAprovado` ("A sua cobrança de R$ 89,90 foi paga.", recurso `cobranca`): nada de cliente para o pagador; idempotência separada por tipo de registro; auditoria idêntica à de hoje
-- [ ] T027 [P] [US3] Acrescentar em `it/NotificacoesCobrancaTests.cs`: pagamento real pelo link → uma `PagamentoCobrancaAprovado` para o lojista, nenhuma notificação de cliente para o pagador; reentrega → nada novo; auditoria igual
+- [x] T026 [P] [US3] Acrescentar em `ut/Application/Notificacoes/NotificarCobrancaPagaTests.cs` os mesmos casos do T021 para `PagamentoCobrancaAprovado` ("A sua cobrança de R$ 89,90 foi paga.", recurso `cobranca`): nada de cliente para o pagador; idempotência separada por tipo de registro; auditoria idêntica à de hoje
+- [x] T027 [P] [US3] Acrescentar em `it/NotificacoesCobrancaTests.cs`: pagamento real pelo link → uma `PagamentoCobrancaAprovado` para o lojista, nenhuma notificação de cliente para o pagador; reentrega → nada novo; auditoria igual
 
 ### Implementação da US3
 
-- [ ] T028 [US3] Alterar `mno/Application/Notificacoes/NotificarCobrancaPaga.cs` como no T023, para o lojista (T026 e T027 verdes)
-- [ ] T029 [US3] Rodar a suíte; commitar ("feat(notificacoes): notificação de pagamento de cobrança ao lojista (spec 028)")
+- [x] T028 [US3] Alterar `mno/Application/Notificacoes/NotificarCobrancaPaga.cs` como no T023, para o lojista (T026 e T027 verdes)
+- [x] T029 [US3] Rodar a suíte; commitar ("feat(notificacoes): notificação de pagamento de cobrança ao lojista (spec 028)")
 
 **Checkpoint**: os dois eventos existentes geram notificação ao cliente.
 

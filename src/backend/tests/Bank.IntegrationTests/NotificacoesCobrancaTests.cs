@@ -51,6 +51,48 @@ public class NotificacoesCobrancaTests(AmbienteMensageria ambiente) : IClassFixt
         Assert.Contains(ambiente.Worker.Medicoes, m => m.Nome == "bank.notificacoes.enviadas" && m.Tags["papel"] == "lojista");
     }
 
+    /// <summary>specs/028-notificacoes-clientes, US3 (FR-008, FR-014; T027).</summary>
+    [Fact]
+    public async Task CobrancaPaga_LojistaComPagamentoCobrancaAprovado_PagadorSemNotificacaoDeCliente()
+    {
+        await ambiente.Worker.IniciarProntoAsync();
+        using var client = ambiente.Api.CreateClient();
+        var pj = await CriarPjAsync(client);
+        var cartao = await EmitirCartaoAsync(client, await CriarPfAsync(client));
+        var cobranca = await EmitirAsync(client, pj, 89.90m);
+        using (var pagamento = await PagarAsync(client, cartao, cobranca))
+        {
+            Assert.Equal(HttpStatusCode.OK, pagamento.StatusCode);
+        }
+
+        System.Text.Json.JsonElement itens = default;
+        Assert.True(await BankWorkerFactory.AguardarAsync(async () =>
+        {
+            itens = (await GetOkAsync(client, pj.Token, ApiNotificacoes.Notificacoes)).GetProperty("itens");
+            return itens.GetArrayLength() == 1;
+        }, TimeSpan.FromMinutes(1)), "A notificação do lojista não apareceu.");
+        var notificacao = itens[0];
+        Assert.Equal(("PagamentoCobrancaAprovado", "A sua cobrança de R$ 89,90 foi paga."), (notificacao.GetProperty("tipo").GetString(), notificacao.GetProperty("mensagem").GetString()));
+        Assert.Equal(("cobranca", cobranca), (notificacao.GetProperty("recurso").GetProperty("tipo").GetString(), notificacao.GetProperty("recurso").GetProperty("id").GetGuid()));
+        Assert.Equal(0, (await GetOkAsync(client, cartao.Conta.Token, ApiNotificacoes.Contagem)).GetProperty("naoLidas").GetInt32());
+
+        await using var contexto = ambiente.Api.CriarContexto();
+        var evento = contexto.EventosOutbox.AsNoTracking().AsEnumerable().Single(e => e.Tipo == "cobranca.paga" && e.Payload.Contains(cobranca.ToString(), StringComparison.Ordinal));
+        Assert.Equal(2, await ContarAsync(ambiente.Api, evento.Id.Valor));
+
+        var (conexao, canal) = await ambiente.Worker.AbrirCanalAsync(Ct);
+        await using (conexao)
+        await using (canal)
+        {
+            await BankWorkerFactory.PublicarAsync(canal, evento.Payload, evento.Id.Valor.ToString(), tipo: "cobranca.paga", routingKey: "cobranca.paga", cancellationToken: Ct);
+        }
+
+        Assert.True(await BankWorkerFactory.AguardarAsync(() => ambiente.Worker.Medicoes.Any(m =>
+            m.Nome == "banco.eventos.processados" && m.Tags["tipo_evento"] == "cobranca.paga" && m.Tags["status"] == "duplicado")));
+        Assert.Equal(1, (await GetOkAsync(client, pj.Token, ApiNotificacoes.Notificacoes)).GetProperty("totalItens").GetInt32());
+        Assert.Equal(2, await ContarAsync(ambiente.Api, evento.Id.Valor));
+    }
+
     [Fact]
     public async Task EventoReentregue_NadaNovo()
     {
