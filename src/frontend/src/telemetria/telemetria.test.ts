@@ -1,4 +1,4 @@
-import { apenasCaminho, atributosFalhaApi, NOME_SERVICO, telemetriaHabilitada, urlBaseOtlp, urlSemConsulta } from './config';
+import { apenasCaminho, atributosFalhaApi, NOME_SERVICO, telemetriaHabilitada, urlBaseOtlp, urlsIgnoradasNoFetch, urlSemConsulta } from './config';
 import { definirTelemetria, registrarFalhaApi, registrarNavegacao } from './ponte';
 
 describe('configuração da telemetria (FR-019a–d; research R7)', () => {
@@ -64,5 +64,27 @@ describe('configuração da telemetria (FR-019a–d; research R7)', () => {
       '/cartao/faturas/:competencia',
       '/cartao/faturas',
     ]);
+  });
+
+  it('cobrança aberta pelo id registrada sem o id (specs/029-notificacoes-frontend, R11)', () => {
+    const eventos: string[] = [];
+    definirTelemetria({ registrarNavegacao: (rota) => eventos.push(rota), registrarFalhaApi: () => undefined });
+    registrarNavegacao('/cobrancas/id/019a8f77-1111-7890-abcd-ef1234567890');
+    registrarNavegacao('/notificacoes?situacao=nao-lidas&pagina=2');
+    registrarNavegacao('/cobrancas/nova');
+    definirTelemetria(null);
+
+    expect(eventos).toEqual(['/cobrancas/id/:id', '/notificacoes', '/cobrancas/nova']);
+  });
+
+  it('a contagem do sino não gera span de fetch no navegador; as demais rotas sim (R11)', () => {
+    const ignoradas = urlsIgnoradasNoFetch('http://localhost:3000', '/otlp');
+    const ignorada = (url: string) => ignoradas.some((r) => r.test(url));
+
+    expect(ignorada('http://localhost:3000/api/v1/notificacoes/nao-lidas/contagem')).toBe(true);
+    expect(ignorada('http://localhost:3000/otlp/v1/traces')).toBe(true);
+    expect(ignorada('http://localhost:3000/api/v1/notificacoes?pagina=1&tamanhoPagina=5')).toBe(false);
+    expect(ignorada('http://localhost:3000/api/v1/notificacoes/lidas')).toBe(false);
+    expect(ignorada('http://localhost:3000/api/v1/carteiras/minha')).toBe(false);
   });
 });

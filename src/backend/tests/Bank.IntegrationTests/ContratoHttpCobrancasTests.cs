@@ -28,7 +28,7 @@ public class ContratoHttpCobrancasTests(BankApiFactory factory) : IClassFixture<
 
     private static readonly string[] Esquemas =
     [
-        "AprovarCobrancaRequisicao", "BandeiraResposta", "CobrancaResposta", "DestinatarioResposta", "EmitirCobrancaRequisicao", "EstornoCobrancaResposta", "EstornoDisponivelResposta",
+        "AprovarCobrancaRequisicao", "BandeiraResposta", "CobrancaResposta", "DestinatarioCobrancaResposta", "EmitirCobrancaRequisicao", "EstornoCobrancaResposta", "EstornoDisponivelResposta",
         "HttpValidationProblemDetails", "LojistaResposta",
         "PagamentoDaCobrancaResposta", "PagamentoResposta", "PagarCobrancaRequisicao", "PaginaCobrancasResposta",
         "PaginaRecebiveisResposta", "ProblemDetails", "RecebivelResposta", "UltimaRecusaResposta",

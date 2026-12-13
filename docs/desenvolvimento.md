@@ -636,3 +636,18 @@ branch `<tipo>/<issue>-nome-curto`, por exemplo `docs/1-constituicao`.
 - **Dados do cartão:** só em memória. `bank.operacoes` guarda apenas chaves de idempotência.
 - **e2e de faturas:** `prepararFatura` (`e2e/apoioCartao.ts`) antedata a fatura por `docker compose exec postgres psql`;
   precisa do Compose da raiz em execução.
+
+## Notificações no frontend (spec 029)
+
+- **Rotas:** `/notificacoes` (histórico de 90 dias, filtro `?situacao=nao-lidas` e `?pagina=N`) e
+  `/cobrancas/id/{cobrancaId}`, que abre a cobrança da notificação e troca o endereço por `/c/XXXX-XXXX` sem ficar no
+  histórico.
+- **Sino:** no topo do menu lateral (desktop) e numa barra superior (celular), nas páginas com `Layout`; consulta a
+  contagem ao montar e a cada 30 s com a aba visível. O painel mostra as 5 mais recentes e é consultado a cada
+  abertura.
+- **Destinos:** `notificacoes/destino.ts` monta o link pelo recurso (transferência, cobrança ou fatura com competência e
+  sequência); recurso desconhecido só marca como lida.
+- **Telemetria:** a contagem do sino não gera span de `fetch` no navegador (`urlsIgnoradasNoFetch`).
+- **e2e:** a geração das notificações é assíncrona; `esperarNotificacoes` (`e2e/apoio.ts`) espera pela API antes de
+  abrir a tela. Capturas de `docs/design/telas/*-2[1-4]-*` com
+  `CAPTURAR_TELAS=1 npx playwright test e2e/telasNotificacoes.spec.ts --project=desktop`.

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Estados das notificações</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1440px; min-height: 1040px; box-sizing: border-box; padding: 48px; background: #F5F7FA; font-family: Inter, system-ui, sans-serif; color: #0F172A; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; align-items: start">
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Sino</h2>
+<sc-for list="{{sinos}}" as="s" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 16px; padding: 16px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px">
+<span style="position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; color: #0F172A">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
+<sc-if value="{{s.temNumero}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: 3px; right: {{s.dir}}; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border: 2px solid #FFFFFF; border-radius: 999px; background: #B42318; color: #FFFFFF; font-size: 11px; line-height: 16px; font-weight: 700; text-align: center">{{s.numero}}</span></sc-if>
+</span>
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<div style="font-size: 14px; line-height: 20px; font-weight: 600">{{s.caso}}</div>
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 16px; color: #475569">{{s.nome}}</div>
+</div>
+</div>
+</sc-for>
+<p style="margin: 0; font-size: 12px; line-height: 16px; color: #475569">A contagem é consultada a cada 30 s com a aba visível, de novo ao voltar à aba e logo depois de marcar como lida. A mudança é anunciada de forma educada (aria-live polite), uma vez por mudança.</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Painel</h2>
+<div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; box-shadow: 0 16px 40px rgba(15, 23, 42, 0.12); overflow: hidden">
+<div style="padding: 16px 16px 12px; border-bottom: 1px solid #E2E8F0; font-size: 18px; line-height: 24px; font-weight: 600">Notificações</div>
+<div aria-busy="true" aria-label="Carregando notificações" style="display: flex; flex-direction: column">
+<sc-for list="{{esqueleto}}" as="e" hint-placeholder-count="3"><div style="display: flex; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #EEF2F6"><span style="flex: none; width: 36px; height: 36px; border-radius: 999px; background: #E2E8F0"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 4px"><span style="width: {{e.a}}; height: 12px; border-radius: 6px; background: #E2E8F0"></span><span style="width: {{e.b}}; height: 10px; border-radius: 5px; background: #EEF2F6"></span></span></div></sc-for>
+</div>
+<div style="padding: 8px 16px 12px; font-size: 12px; color: #475569; text-align: center">Carregando</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; box-shadow: 0 16px 40px rgba(15, 23, 42, 0.12); overflow: hidden">
+<div style="padding: 16px 16px 12px; border-bottom: 1px solid #E2E8F0; font-size: 18px; line-height: 24px; font-weight: 600">Notificações</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 24px; text-align: center">
+<span aria-hidden="true" style="display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: #F1F5F9; color: #475569"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></span>
+<div style="font-size: 16px; line-height: 24px; font-weight: 600">Nenhuma notificação por aqui</div>
+<div style="font-size: 14px; line-height: 20px; color: #475569">Avisos de transferências, cobranças e faturas aparecem aqui.</div>
+</div>
+<div style="display: flex; justify-content: center; align-items: center; min-height: 48px; border-top: 1px solid #E2E8F0; font-size: 14px; font-weight: 600; color: #1D4ED8">Ver todas</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; box-shadow: 0 16px 40px rgba(15, 23, 42, 0.12); overflow: hidden">
+<div style="padding: 16px 16px 12px; border-bottom: 1px solid #E2E8F0; font-size: 18px; line-height: 24px; font-weight: 600">Notificações</div>
+<div role="alert" style="display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 24px; text-align: center">
+<div style="font-size: 16px; line-height: 24px; font-weight: 600; color: #B42318">Não foi possível carregar as notificações</div>
+<div style="font-size: 14px; line-height: 20px; color: #475569">A página atual continua funcionando.</div>
+<button style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #E2E8F0; background: #FFFFFF; color: #0F172A; font: 600 14px Inter, sans-serif">Tentar de novo</button>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600">Página</h2>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 24px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; text-align: center">
+<span aria-hidden="true" style="display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; background: #F1F5F9; color: #475569"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></span>
+<div style="font-size: 20px; line-height: 28px; font-weight: 600">Ainda não há notificações</div>
+<div style="font-size: 14px; line-height: 20px; color: #475569">Quando você receber uma transferência, uma cobrança ou o aviso de uma fatura, ele aparece aqui. Guardamos os últimos 90 dias.</div>
+<div style="font-size: 12px; line-height: 16px; color: #475569">Filtro "Todas"</div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 24px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; text-align: center">
+<span aria-hidden="true" style="display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; background: #ECFDF3; color: #047857"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+<div style="font-size: 20px; line-height: 28px; font-weight: 600">Nenhuma notificação não lida</div>
+<div style="font-size: 14px; line-height: 20px; color: #475569">Você já viu tudo o que chegou.</div>
+<button style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #E2E8F0; background: #FFFFFF; color: #0F172A; font: 600 14px Inter, sans-serif">Ver todas</button>
+<div style="font-size: 12px; line-height: 16px; color: #475569">Filtro "Não lidas"</div>
+</div>
+<div role="alert" style="display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 24px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; text-align: center">
+<div style="font-size: 20px; line-height: 28px; font-weight: 600; color: #B42318">Não foi possível carregar as notificações</div>
+<div style="font-size: 14px; line-height: 20px; color: #475569">Confira a conexão e tente de novo.</div>
+<button style="min-height: 48px; padding: 0 24px; border-radius: 10px; border: 0; background: #1D4ED8; color: #FFFFFF; font: 600 16px Inter, sans-serif">Tentar de novo</button>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      sinos: [
+        { caso: 'Sem não lidas', nome: 'Notificações, nenhuma não lida', temNumero: false, numero: '', dir: '1px' },
+        { caso: '3 não lidas', nome: 'Notificações, 3 não lidas', temNumero: true, numero: '3', dir: '1px' },
+        { caso: 'Mais de 99', nome: 'Notificações, 134 não lidas', temNumero: true, numero: '99+', dir: '-6px' },
+        { caso: 'Contagem falhou', nome: 'Notificações (sem número, sem erro na tela)', temNumero: false, numero: '', dir: '1px' },
+      ],
+      esqueleto: [{ a: '55%', b: '85%' }, { a: '40%', b: '70%' }, { a: '60%', b: '80%' }],
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -68,6 +68,17 @@ export function emitirCobranca(page: Page, pj: ContaComToken, valor = 5, descric
   return chamar(page, 'post', '/cobrancas', pj.token, { valor, descricao });
 }
 
+/** Cobrança direcionada a uma PF pelo documento (specs/028-notificacoes-clientes, FR-025). */
+export function emitirCobrancaDirecionada(
+  page: Page,
+  pj: ContaComToken,
+  documentoDestinatario: string,
+  valor = 5,
+  descricao = 'Mensalidade do clube',
+): Promise<CobrancaEmitida> {
+  return chamar(page, 'post', '/cobrancas', pj.token, { valor, descricao, destinatarioDocumento: documentoDestinatario });
+}
+
 /** Sem `parcelas`, à vista (specs/026-parcelamento-compras). */
 export async function pagarCobranca(page: Page, { pf, dados }: CartaoPf, cobranca: CobrancaEmitida, parcelas?: number): Promise<void> {
   await chamar(

@@ -89,6 +89,11 @@ public class IdentificadoresTipadosTests
     public void Notificacoes_IdentificadoresDescobertos(string nome) =>
         Assert.Contains(Identificadores, t => t.Name == nome && t.Namespace == "Bank.Modulos.Notificacoes.Domain");
 
+    /// <summary>Referência pública de fatura do contrato de Cartões 1.4.0 entra na varredura (specs/029-notificacoes-frontend, T009).</summary>
+    [Fact]
+    public void Cartoes_ReferenciaFaturaDescoberta() =>
+        Assert.Contains(Identificadores, t => t.Name == "ReferenciaFatura" && t.Namespace == "Bank.Modulos.Cartoes.Contratos");
+
     /// <summary>
     /// Ids gerados por um serviço externo e só guardados pelo Bank (specs/025-bandeira-externa, R3, R4): têm só <c>De</c>,
     /// porque o Bank nunca os cria. Continuam sendo readonly record struct e gravados como <c>uuid</c>.

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #0F172A; flex: none; position: relative; z-index: 2">
+<sc-if value="{{desktop}}" hint-placeholder-val="{{ true }}">
+<nav aria-label="Menu principal" style="width: 240px; min-height: 900px; height: 100%; box-sizing: border-box; background: #FFFFFF; border-right: 1px solid #E2E8F0; padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 8px">
+<a href="{{casa}}" style="display: flex; align-items: center; gap: 10px; color: #0F172A; text-decoration: none"><span aria-hidden="true" style="display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #1D4ED8; color: #FFFFFF; font-size: 14px; font-weight: 700">1B</span><span style="font-size: 18px; font-weight: 700">One Bank</span></a>
+<dc-import name="Sino" perfil="{{perfil}}" aberto-inicial="{{abertoInicial}}" nao-lidas-extra="{{extra}}" hint-size="44px,44px"></dc-import>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{itens}}" as="i" hint-placeholder-count="5"><a href="{{i.href}}" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; background: {{i.fundo}}; color: {{i.cor}}; font-size: 16px; font-weight: 500; text-decoration: none">{{i.nome}}</a></sc-for>
+</div>
+<a href="#sair" style="margin-top: auto; display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #0F172A; font-size: 16px; font-weight: 500; text-decoration: none">Sair</a>
+</nav>
+</sc-if>
+<sc-if value="{{mobile}}" hint-placeholder-val="{{ false }}">
+<nav aria-label="Menu principal (celular)" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: 72px; background: #FFFFFF; border-top: 1px solid #E2E8F0">
+<sc-for list="{{inferiores}}" as="i" hint-placeholder-count="4"><a href="{{i.href}}" style="display: flex; align-items: center; justify-content: center; min-height: 72px; color: {{i.corInf}}; font-size: 12px; font-weight: 500; text-decoration: none">{{i.nome}}</a></sc-for>
+</nav>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"perfil":{"editor":"enum","options":["PF","PJ"],"default":"PF"},"ativo":{"editor":null,"default":"Início"},"mobile":{"editor":null,"default":false},"abertoInicial":{"editor":"boolean","default":false},"naoLidasExtra":{"editor":null,"default":0},"$preview":{"width":240,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const m = this.props.mobile === true, a = this.props.ativo ?? 'Início', pj = this.props.perfil === 'PJ';
+    const casa = pj ? 'InicioPJ.dc.html' : m ? 'M-Inicio.dc.html' : 'Main.dc.html';
+    const nomes = pj ? ['Início', 'Recebimentos', 'Cobranças', 'Perfil'] : ['Início', 'Transferir', 'Extrato', 'Cartão', 'Perfil'];
+    const itens = nomes.map((n) => ({ nome: n, href: n === 'Início' ? casa : '#' + n, fundo: n === a ? '#EFF4FF' : 'transparent', cor: n === a ? '#1D4ED8' : '#0F172A', corInf: n === a ? '#1D4ED8' : '#475569' }));
+    return {
+      desktop: !m, mobile: m, casa, itens, inferiores: itens.filter((i) => i.nome !== 'Transferir'),
+      perfil: pj ? 'PJ' : 'PF', abertoInicial: this.props.abertoInicial === true, extra: this.props.naoLidasExtra ?? 0,
+    };
+  }
+}
+</script>
+</body>
+</html>

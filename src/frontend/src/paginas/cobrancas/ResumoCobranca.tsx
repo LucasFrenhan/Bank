@@ -1,11 +1,12 @@
+import type { ReactNode } from 'react';
 import type { Cobranca } from '../../api/cliente';
 import { Cartao } from '../../design/componentes/Feedback';
 import { mascararCnpj } from '../../formatacao/mascaras';
 import { formatarCentavos, saldoEmCentavos } from '../../formatacao/valor';
 import estilos from './Cobrancas.module.css';
 
-/** Valor, lojista e descrição, antes de qualquer ação (specs/015, FR-013). */
-export function ResumoCobranca({ cobranca }: { cobranca: Cobranca }) {
+/** Valor, lojista e descrição, antes de qualquer ação (specs/015, FR-013); `children` acrescenta linhas ao fim. */
+export function ResumoCobranca({ cobranca, children }: { cobranca: Cobranca; children?: ReactNode }) {
   return (
     <Cartao className={estilos.quadro} rotulo="Cobrança">
       <dl className={estilos.resumo}>
@@ -24,6 +25,7 @@ export function ResumoCobranca({ cobranca }: { cobranca: Cobranca }) {
           <dt>Descrição</dt>
           <dd>{cobranca.descricao}</dd>
         </div>
+        {children}
       </dl>
     </Cartao>
   );

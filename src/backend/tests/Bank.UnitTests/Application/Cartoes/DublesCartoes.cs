@@ -300,7 +300,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     private ConsultasCartoes? _bandeiras;
 
     /// <summary>Catálogo de bandeiras e cartão ativo (contrato 1.3.0; specs/028-notificacoes-clientes).</summary>
-    public ConsultasCartoes Bandeiras => _bandeiras ??= new(this, Calendario, Relogio);
+    public ConsultasCartoes Bandeiras => _bandeiras ??= new(this, this, Calendario, Relogio);
 
     public PagarCobranca PagarCobranca(LoggerCapturado<PagarCobranca>? logger = null) =>
         new(this, this, PagamentosCartoes(), this, this, logger ?? new LoggerCapturado<PagarCobranca>());
@@ -516,6 +516,18 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         Task.FromResult<IReadOnlyList<LancamentoFatura>>([.. LancamentosFatura.Concat(_lancamentosNovos)
             .Where(l => l.FaturaId == faturaId && l.Tipo == TipoLancamentoFatura.CreditoEstorno)
             .OrderBy(l => l.LancadoEm).ThenBy(l => l.Id.Valor)]);
+
+    /// <summary>Quantas vezes a localização de faturas foi consultada (specs/029-notificacoes-frontend, T004).</summary>
+    public int LocalizacoesDeFaturas { get; private set; }
+
+    public Task<IReadOnlyList<PosicaoFatura>> LocalizarAsync(UsuarioId titular, IReadOnlyCollection<FaturaId> faturas, CancellationToken cancellationToken)
+    {
+        LocalizacoesDeFaturas++;
+        var doTitular = Cartoes.Where(c => c.UsuarioId == titular).Select(c => c.Id).ToHashSet();
+        return Task.FromResult<IReadOnlyList<PosicaoFatura>>([.. Faturas
+            .Where(f => faturas.Contains(f.Id) && doTitular.Contains(f.CartaoId))
+            .Select(f => new PosicaoFatura(f.Id, f.Competencia, f.Sequencia))]);
+    }
 
     public Task<IReadOnlyList<Fatura>> ListarAsync(CartaoId cartaoId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Fatura>>([.. Faturas.Where(f => f.CartaoId == cartaoId).OrderByDescending(f => f.Competencia).ThenByDescending(f => f.Sequencia)]);

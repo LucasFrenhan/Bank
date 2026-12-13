@@ -1,5 +1,6 @@
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Domain;
+using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia;
@@ -22,6 +23,16 @@ internal sealed class FaturaConsultas(CartoesDbContext contexto) : IFaturaConsul
 
     public Task<bool> ExisteVencidaAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken) =>
         contexto.Faturas.AsNoTracking().AnyAsync(f => f.CartaoId == cartaoId && f.LiberadaEm != null && f.PagaEm == null && f.Vencimento < hoje, cancellationToken);
+
+    public async Task<IReadOnlyList<PosicaoFatura>> LocalizarAsync(UsuarioId titular, IReadOnlyCollection<FaturaId> faturas, CancellationToken cancellationToken)
+    {
+        var ids = faturas.ToList();
+        return await (from f in contexto.Faturas.AsNoTracking()
+                      join c in contexto.Cartoes.AsNoTracking() on f.CartaoId equals c.Id
+                      where ids.Contains(f.Id) && c.UsuarioId == titular
+                      select new PosicaoFatura(f.Id, f.Competencia, f.Sequencia))
+            .ToListAsync(cancellationToken);
+    }
 
     public async Task<IReadOnlyList<ItemFatura>> ListarLancamentosAsync(FaturaId faturaId, CancellationToken cancellationToken)
     {

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Notificações</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.linha:hover{background:#F8FAFC}
+.linha.nl:hover{background:#E3EBFF}
+.linha:focus-visible,button:focus-visible{outline:3px solid #1D4ED8;outline-offset:-3px}
+</style>
+</helmet>
+<div style="display: flex; flex-direction: {{dir}}; min-height: {{minH}}; background: #F5F7FA; font-family: Inter, system-ui, sans-serif; color: #0F172A; box-sizing: border-box">
+<sc-if value="{{mobile}}" hint-placeholder-val="{{ false }}"><dc-import name="Topo" perfil="PF" nao-lidas-extra="{{extraSino}}" hint-size="100%,64px"></dc-import></sc-if>
+<sc-if value="{{desktop}}" hint-placeholder-val="{{ true }}"><dc-import name="Menu" perfil="PF" ativo="" nao-lidas-extra="{{extraSino}}" hint-size="240px,1000px"></dc-import></sc-if>
+<main style="flex: 1 1 auto; min-width: 0; padding: {{pad}}; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; max-width: 1000px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+<h1 style="margin: 0; font-size: {{h1}}; line-height: 1.25; font-weight: 600">Notificações</h1>
+<sc-if value="{{marcarNoTitulo}}" hint-placeholder-val="{{ false }}"><button onClick="{{marcarTodas}}" style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #E2E8F0; background: #FFFFFF; color: #0F172A; font: 600 14px Inter, sans-serif; cursor: pointer">Marcar todas como lidas</button></sc-if>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+<div role="group" aria-label="Mostrar" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; width: {{largFiltro}}; padding: 4px; box-sizing: border-box; border-radius: 10px; background: #E9EEF5">
+<button onClick="{{verTodas}}" aria-pressed="{{fTodas}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: {{bgTodas}}; color: {{corTodas}}; font: {{pesoTodas}} 14px Inter, sans-serif; box-shadow: {{sombraTodas}}; cursor: pointer">Todas</button>
+<button onClick="{{verNaoLidas}}" aria-pressed="{{fNaoLidas}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: {{bgNL}}; color: {{corNL}}; font: {{pesoNL}} 14px Inter, sans-serif; box-shadow: {{sombraNL}}; cursor: pointer">{{rotuloNL}}</button>
+</div>
+<sc-if value="{{marcarNaLinha}}" hint-placeholder-val="{{ true }}"><button onClick="{{marcarTodas}}" style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #E2E8F0; background: #FFFFFF; color: #0F172A; font: 600 14px Inter, sans-serif; cursor: pointer">Marcar todas como lidas</button></sc-if>
+</div>
+<sc-if value="{{temAviso}}" hint-placeholder-val="{{ false }}"><div role="status" style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; background: #ECFDF3; border: 1px solid #ABEFC6; color: #05603A; font-size: 14px; line-height: 20px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M20 6 9 17l-5-5"></path></svg>{{aviso}}</div></sc-if>
+<sc-if value="{{temItens}}" hint-placeholder-val="{{ true }}">
+<section aria-label="Lista de notificações" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden">
+<ul style="margin: 0; padding: 0; list-style: none">
+<sc-for list="{{itens}}" as="n" hint-placeholder-count="8">
+<li style="border-bottom: 1px solid #EEF2F6">
+<a href="{{n.href}}" onClick="{{n.abrir}}" class="{{n.classe}}" style="display: flex; gap: 16px; align-items: flex-start; padding: {{padLinha}}; background: {{n.fundo}}; color: #0F172A; text-decoration: none">
+<span aria-hidden="true" style="flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: {{n.fundoIcone}}; color: {{n.corIcone}}">
+<sc-if value="{{n.ehTransf}}" hint-placeholder-val="{{ true }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 7 7 17"></path><path d="M17 17H7V7"></path></svg></sc-if>
+<sc-if value="{{n.ehCobr}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l3-2 3 2 2-2 2 2 3-2 3 2V2l-3 2-3-2-2 2-2-2-3 2z"></path><path d="M8 9h8M8 13h6"></path></svg></sc-if>
+<sc-if value="{{n.ehFat}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><path d="M2 10h20"></path></svg></sc-if>
+</span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<span style="font-size: 16px; line-height: 24px; font-weight: {{n.peso}}">{{n.titulo}}</span>
+<sc-if value="{{n.naoLida}}" hint-placeholder-val="{{ true }}"><span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; background: #DBE5FF; color: #1E3A8A; font-size: 12px; line-height: 16px; font-weight: 600"><span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 999px; background: #1D4ED8"></span>Não lida</span></sc-if>
+</span>
+<span style="font-size: 14px; line-height: 20px; color: #475569">{{n.mensagem}}</span>
+<sc-if value="{{mobile}}" hint-placeholder-val="{{ false }}"><time title="{{n.data}}" style="font-size: 12px; line-height: 16px; color: #475569">{{n.quando}}</time></sc-if>
+</span>
+<sc-if value="{{desktop}}" hint-placeholder-val="{{ true }}"><time title="{{n.data}}" style="flex: none; font-size: 12px; line-height: 24px; color: #475569">{{n.quando}}</time></sc-if>
+</a>
+</li>
+</sc-for>
+</ul>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-top: 1px solid #E2E8F0">
+<p style="margin: 0; font-size: 14px; color: #475569">{{rodape}}</p>
+<div style="display: flex; gap: 8px">
+<button onClick="{{anterior}}" disabled="{{semAnterior}}" style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #E2E8F0; background: #FFFFFF; color: {{corAnt}}; font: 600 14px Inter, sans-serif; cursor: pointer">Anterior</button>
+<button onClick="{{proxima}}" disabled="{{semProxima}}" style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #E2E8F0; background: #FFFFFF; color: {{corProx}}; font: 600 14px Inter, sans-serif; cursor: pointer">Próxima</button>
+</div>
+</div>
+</section>
+</sc-if>
+<sc-if value="{{vazioNL}}" hint-placeholder-val="{{ false }}">
+<section style="display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 24px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 16px; text-align: center">
+<span aria-hidden="true" style="display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; background: #ECFDF3; color: #047857"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+<h2 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600">Nenhuma notificação não lida</h2>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #475569">Você já viu tudo o que chegou.</p>
+<button onClick="{{verTodas}}" style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #E2E8F0; background: #FFFFFF; color: #0F172A; font: 600 14px Inter, sans-serif; cursor: pointer">Ver todas</button>
+</section>
+</sc-if>
+</main>
+<sc-if value="{{mobile}}" hint-placeholder-val="{{ false }}"><div style="margin-top: auto"><dc-import name="Menu" perfil="PF" ativo="" mobile="{{mobile}}" hint-size="100%,72px"></dc-import></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mobile":{"editor":null,"default":false},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { filtro: 'todas', pagina: 1, lidas: {}, aviso: '' }; }
+  renderVals() {
+    const m = this.props.mobile === true, s = this.state;
+    const k = (n) => (m ? 'M-' : '') + n + '.dc.html';
+    const base = [
+      { id: 1, tipo: 'cobr', titulo: 'Nova cobrança', mensagem: 'Padaria Pão Quente enviou uma cobrança de R$ 48,90 para você aprovar.', quando: 'há 5 min', data: '13/12/2026 às 11:55', lida: false, href: k('CobrancaDirecionada') },
+      { id: 2, tipo: 'transf', titulo: 'Transferência recebida', mensagem: 'Você recebeu R$ 150,00 de Maria Souza.', quando: 'há 2 h', data: '13/12/2026 às 10:02', lida: false, href: '#comprovante' },
+      { id: 3, tipo: 'fat', titulo: 'Fatura fechada', mensagem: 'A fatura de dezembro do cartão final 7899 fechou em R$ 299,90, com vencimento em 17/12/2026.', quando: 'ontem', data: '12/12/2026 às 06:00', lida: false, href: '#fatura' },
+      { id: 4, tipo: 'transf', titulo: 'Transferência recebida', mensagem: 'Você recebeu R$ 75,00 de Ana Ribeiro.', quando: '10 dez', data: '10/12/2026 às 18:41', lida: true, href: '#comprovante' },
+      { id: 5, tipo: 'fat', titulo: 'Fatura perto do vencimento', mensagem: 'A fatura do cartão final 7899, de R$ 412,30, vence em 10/11/2026.', quando: '7 nov', data: '07/11/2026 às 09:00', lida: true, href: '#fatura' },
+      { id: 6, tipo: 'fat', titulo: 'Fatura fechada', mensagem: 'A fatura de novembro do cartão final 7899 fechou em R$ 412,30, com vencimento em 10/11/2026.', quando: '3 nov', data: '03/11/2026 às 06:00', lida: true, href: '#fatura' },
+      { id: 7, tipo: 'transf', titulo: 'Transferência recebida', mensagem: 'Você recebeu R$ 1.000,00 de João Lima.', quando: '28 out', data: '28/10/2026 às 15:12', lida: true, href: '#comprovante' },
+      { id: 8, tipo: 'cobr', titulo: 'Nova cobrança', mensagem: 'Livraria Página Um enviou uma cobrança de R$ 64,00 para você aprovar.', quando: '21 out', data: '21/10/2026 às 13:30', lida: true, href: k('CobrancaDirecionada') },
+    ];
+    const lista = base.map((n) => ({ ...n, naoLida: !n.lida && !s.lidas[n.id] }));
+    const naoLidas = lista.filter((n) => n.naoLida).length;
+    const soNL = s.filtro === 'naoLidas';
+    const vis = (soNL ? lista.filter((n) => n.naoLida) : lista).map((n) => ({
+      ...n, peso: n.naoLida ? 600 : 500, fundo: n.naoLida ? '#EFF4FF' : '#FFFFFF', classe: n.naoLida ? 'linha nl' : 'linha',
+      fundoIcone: n.naoLida ? '#DBE5FF' : '#F1F5F9', corIcone: n.naoLida ? '#1D4ED8' : '#475569',
+      ehTransf: n.tipo === 'transf', ehCobr: n.tipo === 'cobr', ehFat: n.tipo === 'fat',
+      abrir: () => this.setState({ lidas: { ...s.lidas, [n.id]: true }, aviso: '' }),
+    }));
+    const ativo = (on) => ({ bg: on ? '#FFFFFF' : 'transparent', cor: on ? '#0F172A' : '#475569', peso: on ? 600 : 500, sombra: on ? '0 1px 2px rgba(15, 23, 42, 0.12)' : 'none' });
+    const t = ativo(!soNL), u = ativo(soNL);
+    const totalPag = soNL ? 1 : 2;
+    return {
+      mobile: m, desktop: !m, dir: m ? 'column' : 'row', minH: m ? '1700px' : '1000px', pad: m ? '24px 16px' : '40px 48px', h1: m ? '24px' : '32px',
+      largFiltro: m ? '100%' : '320px', padLinha: m ? '16px' : '16px 20px',
+      fTodas: !soNL, fNaoLidas: soNL, bgTodas: t.bg, corTodas: t.cor, pesoTodas: t.peso, sombraTodas: t.sombra, bgNL: u.bg, corNL: u.cor, pesoNL: u.peso, sombraNL: u.sombra,
+      rotuloNL: naoLidas > 0 ? 'Não lidas (' + naoLidas + ')' : 'Não lidas',
+      marcarNoTitulo: m && naoLidas > 0, marcarNaLinha: !m && naoLidas > 0, temAviso: s.aviso !== '', aviso: s.aviso,
+      itens: vis, temItens: vis.length > 0, vazioNL: soNL && vis.length === 0,
+      rodape: 'Página ' + (soNL ? 1 : s.pagina) + ' de ' + totalPag + ' · 20 por página',
+      semAnterior: soNL || s.pagina <= 1, semProxima: soNL || s.pagina >= totalPag,
+      corAnt: soNL || s.pagina <= 1 ? '#94A3B8' : '#0F172A', corProx: soNL || s.pagina >= totalPag ? '#94A3B8' : '#0F172A',
+      extraSino: 0,
+      verTodas: () => this.setState({ filtro: 'todas', pagina: 1 }),
+      verNaoLidas: () => this.setState({ filtro: 'naoLidas', pagina: 1 }),
+      marcarTodas: () => { const l = {}; lista.forEach((n) => { l[n.id] = true; }); this.setState({ lidas: l, aviso: naoLidas === 1 ? '1 notificação marcada como lida.' : naoLidas + ' notificações marcadas como lidas.' }); },
+      anterior: () => this.setState({ pagina: Math.max(1, s.pagina - 1) }),
+      proxima: () => this.setState({ pagina: Math.min(totalPag, s.pagina + 1) }),
+    };
+  }
+}
+</script>
+</body>
+</html>

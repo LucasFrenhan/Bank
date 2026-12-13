@@ -13,13 +13,13 @@ internal sealed record ListarNotificacoesConsulta(UsuarioId UsuarioId, string? P
 
 /// <summary>
 /// Notificações do usuário, das mais novas para as mais antigas, dentro da retenção (specs/028-notificacoes-clientes,
-/// FR-016, FR-022).
+/// FR-016, FR-022), com a localização das faturas da página (specs/029-notificacoes-frontend, R2).
 /// </summary>
-internal sealed class ListarNotificacoes(ICaixaNotificacoes caixa, IOptions<NotificacoesOptions> opcoes, TimeProvider relogio)
+internal sealed class ListarNotificacoes(ICaixaNotificacoes caixa, LocalizacaoRecursos localizacao, IOptions<NotificacoesOptions> opcoes, TimeProvider relogio)
 {
     public const string CampoSomenteNaoLidas = "somenteNaoLidas";
 
-    public async Task<Resultado<PaginaDe<NotificacaoCliente>>> ExecutarAsync(ListarNotificacoesConsulta consulta, CancellationToken cancellationToken)
+    public async Task<Resultado<PaginaDe<NotificacaoLocalizada>>> ExecutarAsync(ListarNotificacoesConsulta consulta, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(consulta);
 
@@ -27,13 +27,14 @@ internal sealed class ListarNotificacoes(ICaixaNotificacoes caixa, IOptions<Noti
         var somenteNaoLidas = LerSomenteNaoLidas(consulta.SomenteNaoLidas);
         if (!paginacao.Sucesso || !somenteNaoLidas.Sucesso)
         {
-            return Resultado.Falha<PaginaDe<NotificacaoCliente>>([.. paginacao.Erros, .. somenteNaoLidas.Erros]);
+            return Resultado.Falha<PaginaDe<NotificacaoLocalizada>>([.. paginacao.Erros, .. somenteNaoLidas.Erros]);
         }
 
         var pagina = paginacao.Valor;
         var corte = opcoes.Value.Corte(relogio.GetUtcNow());
         var resultado = await caixa.ListarAsync(consulta.UsuarioId, somenteNaoLidas.Valor, corte, pagina.Deslocamento, pagina.Tamanho, cancellationToken);
-        return Resultado.Ok(new PaginaDe<NotificacaoCliente>(resultado.Itens, pagina.Numero, pagina.Tamanho, resultado.TotalItens));
+        var itens = await localizacao.LocalizarAsync(consulta.UsuarioId, resultado.Itens, cancellationToken);
+        return Resultado.Ok(new PaginaDe<NotificacaoLocalizada>(itens, pagina.Numero, pagina.Tamanho, resultado.TotalItens));
     }
 
     private static Resultado<bool> LerSomenteNaoLidas(string? texto) => texto switch

@@ -6,6 +6,11 @@ Todas as rotas exigem autenticação (`401` sem token) e respondem erros como Pr
 formato do projeto (Princípio III). Erros de validação são `400`, por campo. Mudanças em rotas
 existentes são só acréscimos (Princípio V).
 
+> **Nota (spec 029)**: em execução, as rotas ficam sob `/api/v1` (`/api/v1/notificacoes`, e assim por
+> diante), como as demais rotas do Bank. A spec 029 acrescentou `recurso.competencia` e
+> `recurso.sequencia` às notificações de fatura
+> ([specs/029 — bank-api.md](../../029-notificacoes-frontend/contracts/bank-api.md)).
+
 ## 1. Notificações (novas)
 
 ### `GET /api/notificacoes`

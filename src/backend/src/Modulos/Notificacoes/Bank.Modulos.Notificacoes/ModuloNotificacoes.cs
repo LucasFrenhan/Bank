@@ -59,6 +59,7 @@ public static class ModuloNotificacoes
 
         servicos.TryAddSingleton(TimeProvider.System);
         servicos.AddScoped<ICaixaNotificacoes, CaixaNotificacoesConsultas>();
+        servicos.AddScoped<LocalizacaoRecursos>(); // faturas localizadas pelo contrato de Cartões 1.4.0 (spec 029)
         servicos.AddScoped<ListarNotificacoes>();
         servicos.AddScoped<ContarNaoLidas>();
         servicos.AddScoped<MarcarLida>();

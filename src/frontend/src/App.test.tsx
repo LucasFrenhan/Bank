@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import { restaurarLargura, simularLargura } from './testes/largura';
 import { renderizarApp } from './testes/renderizar';
 
 describe('rotas (contracts/frontend.md; FR-010)', () => {
@@ -71,5 +72,51 @@ describe('rotas (contracts/frontend.md; FR-010)', () => {
 
     await screen.findByRole('heading', { name: 'Criar conta' });
     expect(document.title).toBe('Criar conta · One Bank');
+  });
+});
+
+describe('sino no layout (specs/029-notificacoes-frontend, US1; R1)', () => {
+  afterEach(() => restaurarLargura());
+
+  it.each(['PessoaFisica', 'PessoaJuridica'] as const)('desktop, %s: sino no topo do menu lateral, sem barra superior', async (perfil) => {
+    simularLargura(true);
+    renderizarApp('/perfil', { sessao: perfil });
+
+    const menu = await screen.findByRole('navigation', { name: 'Menu principal' });
+    expect(await within(menu).findByRole('button', { name: /^Notificações/ })).toBeInTheDocument();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Notificações/ })).toHaveLength(1);
+  });
+
+  it.each([
+    ['PessoaFisica', ['Início', 'Extrato', 'Cartão', 'Perfil']],
+    ['PessoaJuridica', ['Início', 'Recebimentos', 'Cobranças', 'Perfil']],
+  ] as const)('celular, %s: barra superior com a marca e o sino; barra inferior com 4 itens', async (perfil, barra) => {
+    simularLargura(false);
+    renderizarApp('/perfil', { sessao: perfil });
+
+    const sino = await screen.findByRole('button', { name: /^Notificações/ });
+    const topo = screen.getByRole('banner');
+    expect(topo).toContainElement(sino);
+    expect(within(topo).getByRole('link', { name: 'One Bank' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Notificações/ })).toHaveLength(1);
+    const inferior = screen.getByRole('navigation', { name: 'Menu principal (celular)' });
+    expect(within(inferior).getAllByRole('link').map((l) => l.textContent)).toEqual(barra);
+  });
+
+  it('"Pular para o conteúdo" continua o primeiro elemento focável', async () => {
+    simularLargura(false);
+    const { usuario } = renderizarApp('/perfil', { sessao: 'PessoaFisica' });
+    await screen.findByRole('banner');
+
+    await usuario.tab();
+    expect(screen.getByRole('link', { name: 'Pular para o conteúdo' })).toHaveFocus();
+  });
+
+  it.each(['/transferir', '/cobrancas/nova'])('%s (LayoutEtapas) não tem sino', async (rota) => {
+    renderizarApp(rota, { sessao: rota === '/transferir' ? 'PessoaFisica' : 'PessoaJuridica' });
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('button', { name: /^Notificações/ })).not.toBeInTheDocument();
   });
 });

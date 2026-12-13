@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Barra superior (celular)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<header style="position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 8px 0 16px; box-sizing: border-box; background: #FFFFFF; border-bottom: 1px solid #E2E8F0; font-family: Inter, system-ui, sans-serif; color: #0F172A">
+<a href="{{casa}}" style="display: flex; align-items: center; gap: 10px; color: #0F172A; text-decoration: none"><span aria-hidden="true" style="display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #1D4ED8; color: #FFFFFF; font-size: 14px; font-weight: 700">1B</span><span style="font-size: 18px; font-weight: 700">One Bank</span></a>
+<dc-import name="Sino" mobile="{{sim}}" perfil="{{perfil}}" aberto-inicial="{{abertoInicial}}" nao-lidas-extra="{{extra}}" hint-size="44px,44px"></dc-import>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"perfil":{"editor":"enum","options":["PF","PJ"],"default":"PF"},"abertoInicial":{"editor":"boolean","default":false},"naoLidasExtra":{"editor":null,"default":0},"$preview":{"width":390,"height":64}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const pj = this.props.perfil === 'PJ';
+    return { sim: true, perfil: pj ? 'PJ' : 'PF', casa: pj ? 'InicioPJ.dc.html' : 'M-Inicio.dc.html', abertoInicial: this.props.abertoInicial === true, extra: this.props.naoLidasExtra ?? 0 };
+  }
+}
+</script>
+</body>
+</html>

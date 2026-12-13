@@ -52,3 +52,11 @@ export function urlSemConsulta(url: string): string {
     return '';
   }
 }
+
+/**
+ * URLs sem span de fetch no navegador: o próprio envio de telemetria e a contagem do sino, consultada a cada 30 s por
+ * aba (specs/029-notificacoes-frontend, R11); o backend continua rastreando a rota.
+ */
+export function urlsIgnoradasNoFetch(origem: string, base: string): RegExp[] {
+  return [new RegExp(`^${origem}${base}/`), new RegExp(`^${origem}/api/v1/notificacoes/nao-lidas/contagem(?:[?#]|$)`)];
+}

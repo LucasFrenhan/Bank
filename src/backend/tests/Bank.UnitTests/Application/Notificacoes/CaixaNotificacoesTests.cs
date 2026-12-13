@@ -1,3 +1,4 @@
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Notificacoes.Application.Abstracoes;
 using Bank.Modulos.Notificacoes.Application.Caixa;
@@ -25,9 +26,11 @@ public sealed class CaixaNotificacoesTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private ListarNotificacoes Listar() => new(_caixa, _opcoes, _relogio);
+    private readonly CartoesFalsos _cartoes = new();
 
-    private MarcarLida Marcar() => new(_caixa, _opcoes, _relogio);
+    private ListarNotificacoes Listar() => new(_caixa, new LocalizacaoRecursos(_cartoes), _opcoes, _relogio);
+
+    private MarcarLida Marcar() => new(_caixa, new LocalizacaoRecursos(_cartoes), _opcoes, _relogio);
 
     private NotificacaoCliente Gravar(UsuarioId usuario, DateTimeOffset criadoEm)
     {
@@ -91,7 +94,7 @@ public sealed class CaixaNotificacoesTests
         var resultado = await Marcar().ExecutarAsync(new MarcarLidaComando(Ana, n.Id.Valor.ToString()), Ct);
 
         Assert.True(resultado.Sucesso);
-        Assert.Equal(Agora, resultado.Valor.LidaEm);
+        Assert.Equal(Agora, resultado.Valor.Notificacao.LidaEm);
         Assert.Equal(1, _caixa.Salvamentos);
     }
 
@@ -103,7 +106,7 @@ public sealed class CaixaNotificacoesTests
 
         var resultado = await Marcar().ExecutarAsync(new MarcarLidaComando(Ana, n.Id.Valor.ToString()), Ct);
 
-        Assert.Equal(Agora.AddHours(-2), resultado.Valor.LidaEm);
+        Assert.Equal(Agora.AddHours(-2), resultado.Valor.Notificacao.LidaEm);
     }
 
     [Theory]
@@ -158,6 +161,79 @@ public sealed class CaixaNotificacoesTests
         Assert.Equal((Ana, Agora, Agora.AddDays(-90)), _caixa.UltimaMarcacaoGeral);
     }
 
+    // Localização das faturas da página (specs/029-notificacoes-frontend, research R2; T005).
+
+    private NotificacaoCliente GravarFatura(UsuarioId usuario, Guid faturaId, DateTimeOffset criadoEm)
+    {
+        var n = NotificacaoCliente.FaturaFechada(EventoId.De(Guid.CreateVersion7()), usuario, faturaId, "7899", new DateOnly(2026, 12, 1), 299.90m, new DateOnly(2026, 12, 17), criadoEm);
+        _caixa.Todas.Add(n);
+        return n;
+    }
+
+    private NotificacaoCliente GravarTransferencia(UsuarioId usuario, DateTimeOffset criadoEm)
+    {
+        var n = NotificacaoCliente.TransferenciaRecebida(EventoId.De(Guid.CreateVersion7()), usuario, Guid.CreateVersion7(), 50m, "Bruno Lima", criadoEm);
+        _caixa.Todas.Add(n);
+        return n;
+    }
+
+    [Fact]
+    public async Task Listar_ComFaturas_LocalizaUmaVezSoComOsIdsDeFatura()
+    {
+        var (fatura1, fatura2) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        GravarTransferencia(Ana, Agora.AddHours(-1));
+        Gravar(Ana, Agora.AddHours(-2));
+        GravarFatura(Ana, fatura1, Agora.AddHours(-3));
+        GravarFatura(Ana, fatura2, Agora.AddHours(-4));
+        _cartoes.Localizacoes[new ReferenciaFatura(fatura1)] = new LocalizacaoFatura(new ReferenciaFatura(fatura1), "2026-12", 1);
+        _cartoes.Localizacoes[new ReferenciaFatura(fatura2)] = new LocalizacaoFatura(new ReferenciaFatura(fatura2), "2026-12", 2);
+
+        var resultado = await Listar().ExecutarAsync(new ListarNotificacoesConsulta(Ana, null, null, null), Ct);
+
+        var chamada = Assert.Single(_cartoes.Chamadas);
+        Assert.Equal(Ana, chamada.Titular);
+        Assert.Equal(new[] { fatura1, fatura2 }.Order(), chamada.Faturas.Select(f => f.Valor).Order());
+        var itens = resultado.Valor.Itens;
+        Assert.Equal(4, itens.Count);
+        Assert.All(itens.Where(i => i.Notificacao.RecursoTipo != NotificacaoCliente.RecursoFatura), i => Assert.Null(i.Fatura));
+        Assert.Equal(("2026-12", 1), (itens.Single(i => i.Notificacao.RecursoId.Valor == fatura1).Fatura!.Competencia, itens.Single(i => i.Notificacao.RecursoId.Valor == fatura1).Fatura!.Sequencia));
+        Assert.Equal(2, itens.Single(i => i.Notificacao.RecursoId.Valor == fatura2).Fatura!.Sequencia);
+    }
+
+    [Fact]
+    public async Task Listar_SemFatura_NaoConsultaCartoes()
+    {
+        GravarTransferencia(Ana, Agora.AddHours(-1));
+
+        var resultado = await Listar().ExecutarAsync(new ListarNotificacoesConsulta(Ana, null, null, null), Ct);
+
+        Assert.Single(resultado.Valor.Itens);
+        Assert.Empty(_cartoes.Chamadas);
+    }
+
+    [Fact]
+    public async Task Listar_FaturaNaoLocalizada_SemLocalizacao()
+    {
+        GravarFatura(Ana, Guid.CreateVersion7(), Agora.AddHours(-1));
+
+        var resultado = await Listar().ExecutarAsync(new ListarNotificacoesConsulta(Ana, null, null, null), Ct);
+
+        Assert.Null(Assert.Single(resultado.Valor.Itens).Fatura);
+    }
+
+    [Fact]
+    public async Task Marcar_NotificacaoDeFatura_DevolveALocalizacao()
+    {
+        var faturaId = Guid.CreateVersion7();
+        var n = GravarFatura(Ana, faturaId, Agora.AddDays(-1));
+        _cartoes.Localizacoes[new ReferenciaFatura(faturaId)] = new LocalizacaoFatura(new ReferenciaFatura(faturaId), "2026-12", 1);
+
+        var resultado = await Marcar().ExecutarAsync(new MarcarLidaComando(Ana, n.Id.Valor.ToString()), Ct);
+
+        Assert.Equal(new LocalizacaoFatura(new ReferenciaFatura(faturaId), "2026-12", 1), resultado.Valor.Fatura);
+        Assert.Equal(Ana, Assert.Single(_cartoes.Chamadas).Titular);
+    }
+
     [Fact]
     public void Erros_TemTitulo() =>
         Assert.Equal("Notificação não encontrada", ErrosNotificacoes.Titulos.Obter(ErrosNotificacoes.CodigoNaoEncontrada));
@@ -180,7 +256,8 @@ public sealed class CaixaNotificacoesTests
         public Task<PaginaNotificacoes> ListarAsync(UsuarioId usuario, bool somenteNaoLidas, DateTimeOffset corte, int deslocamento, int quantidade, CancellationToken cancellationToken)
         {
             UltimaListagem = (usuario, somenteNaoLidas, corte, deslocamento, quantidade);
-            return Task.FromResult(new PaginaNotificacoes([], 0));
+            var doUsuario = Todas.Where(n => n.UsuarioId == usuario && n.CriadoEm >= corte && (!somenteNaoLidas || n.LidaEm is null)).OrderByDescending(n => n.CriadoEm).ToList();
+            return Task.FromResult(new PaginaNotificacoes([.. doUsuario.Skip(deslocamento).Take(quantidade)], doUsuario.Count));
         }
 
         public Task<int> ContarNaoLidasAsync(UsuarioId usuario, DateTimeOffset corte, CancellationToken cancellationToken)
@@ -202,6 +279,26 @@ public sealed class CaixaNotificacoesTests
         {
             UltimaMarcacaoGeral = (usuario, agora, corte);
             return Task.FromResult(NaoLidas);
+        }
+    }
+
+    /// <summary>Cartões só com a localização das faturas; registra cada chamada.</summary>
+    private sealed class CartoesFalsos : IConsultasCartoes
+    {
+        public Dictionary<ReferenciaFatura, LocalizacaoFatura> Localizacoes { get; } = [];
+
+        public List<(UsuarioId Titular, IReadOnlyCollection<ReferenciaFatura> Faturas)> Chamadas { get; } = [];
+
+        public BandeiraResposta? ObterBandeira(string codigo) => throw new NotSupportedException();
+
+        public Task<bool> PossuiCartaoAtivoAsync(UsuarioId usuarioId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IReadOnlyDictionary<ReferenciaFatura, LocalizacaoFatura>> LocalizarFaturasAsync(
+            UsuarioId titular, IReadOnlyCollection<ReferenciaFatura> faturas, CancellationToken cancellationToken)
+        {
+            Chamadas.Add((titular, [.. faturas]));
+            return Task.FromResult<IReadOnlyDictionary<ReferenciaFatura, LocalizacaoFatura>>(
+                faturas.Where(Localizacoes.ContainsKey).ToDictionary(f => f, f => Localizacoes[f]));
         }
     }
 }

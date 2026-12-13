@@ -62,6 +62,44 @@ Onde diferem, vale a spec: nenhuma bandeira vem marcada e o limite não aparece 
 fatura no início da PF foi decidido depois e não está no protótipo. Número, CVV, nomes e valores são
 fictícios.
 
+## Notificações (spec 029)
+
+Protótipo próprio, aprovado para a [spec 029](../../specs/029-notificacoes-frontend/spec.md) (issue #72):
+
+- **Protótipo navegável:** <https://claude.ai/artifact/3YWv9mqJNRMLJrRV98rNQL> (privado; o acesso é concedido pelo
+  dono do link).
+- **Fontes:** [`fontes/notificacoes/`](fontes/notificacoes/), no mesmo formato, com o arranjo das telas em
+  `canvas.json`. As versões de celular (`M-*`) reaproveitam a tela de desktop; o início da PJ reaproveita o da PF.
+- **Capturas das telas prontas:** [`telas/`](telas/), de `21-inicio-painel-pf` a `24-cobranca-direcionada`, em desktop
+  e celular (`e2e/telasNotificacoes.spec.ts`).
+
+| Tela | Perfil | Desktop | Celular |
+| --- | --- | --- | --- |
+| Início com o painel aberto | PF | [Main](fontes/notificacoes/Main.dc.html) · [captura](telas/desktop-21-inicio-painel-pf.png) | [M-Inicio](fontes/notificacoes/M-Inicio.dc.html) · [captura](telas/mobile-21-inicio-painel-pf.png) |
+| Início com o painel aberto | PJ | [InicioPJ](fontes/notificacoes/InicioPJ.dc.html) · [captura](telas/desktop-22-inicio-painel-pj.png) | [captura](telas/mobile-22-inicio-painel-pj.png) |
+| Notificações (histórico) | PF e PJ | [Notificacoes](fontes/notificacoes/Notificacoes.dc.html) · [captura](telas/desktop-23-notificacoes.png) | [M-Notificacoes](fontes/notificacoes/M-Notificacoes.dc.html) · [captura](telas/mobile-23-notificacoes.png) |
+| Cobrança direcionada | PF | [CobrancaDirecionada](fontes/notificacoes/CobrancaDirecionada.dc.html) · [captura](telas/desktop-24-cobranca-direcionada.png) | [M-CobrancaDirecionada](fontes/notificacoes/M-CobrancaDirecionada.dc.html) · [captura](telas/mobile-24-cobranca-direcionada.png) |
+| Estados (sino, painel e página) | PF e PJ | [Estados](fontes/notificacoes/Estados.dc.html) | — |
+| Sino e painel | PF e PJ | [Sino](fontes/notificacoes/Sino.dc.html) | o mesmo, na largura da tela |
+| Barra superior | PF e PJ | — | [Topo](fontes/notificacoes/Topo.dc.html) |
+| Menu | PF e PJ | [Menu](fontes/notificacoes/Menu.dc.html) | o mesmo |
+
+Decisões do protótipo:
+
+- **Lugar do sino:** o app não tem cabeçalho. No desktop, o sino fica no topo do menu lateral, ao lado da marca, e
+  o painel abre para a direita, por cima do conteúdo. No celular, entra uma barra superior (marca e sino) e o
+  painel ocupa a largura da tela; a barra inferior continua com 4 itens.
+- **Contador:** cor de erro com borda branca; "99+" acima de 99; sem número quando não há não lidas ou quando a
+  contagem falha.
+- **Não lida:** fundo azul-claro, ponto azul, título em negrito e o texto "Não lida" (no painel, só para leitor de
+  tela; na página, também visível), para não depender só da cor.
+- **Página:** "Marcar todas como lidas" fica na linha dos filtros "Todas / Não lidas" no desktop e ao lado do título
+  no celular; a paginação segue a do extrato (Anterior / Próxima).
+- **Cobrança direcionada:** a PF vê lojista, valor e descrição, com um aviso de que a aprovação ainda não está
+  disponível pela interface, e nenhuma ação de pagar.
+
+Títulos e mensagens seguem os textos gerados pelo backend (spec 028). Nomes e valores são fictícios.
+
 ## Design system
 
 Capturas: [tipografia e tokens](telas/design-system-01-tipografia.png) e

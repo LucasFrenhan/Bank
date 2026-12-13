@@ -134,3 +134,27 @@ export const IconeOlhoRiscado = () => (
     <path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4M6.2 6.6A17 17 0 0 0 2 12s3.6 7 10 7c1.8 0 3.3-.5 4.6-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />
   </svg>
 );
+
+/* ---------- Notificações (specs/029) ---------- */
+
+export const IconeSino = () => (
+  <svg {...base} width={22} height={22}>
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+  </svg>
+);
+
+/** Transferência recebida. */
+export const IconeRecebida = () => (
+  <svg {...base} width={18} height={18}>
+    <path d="M17 7 7 17M17 17H7V7" />
+  </svg>
+);
+
+/** Cobrança. */
+export const IconeRecibo = () => (
+  <svg {...base} width={18} height={18}>
+    <path d="M4 2v20l3-2 3 2 2-2 2 2 3-2 3 2V2l-3 2-3-2-2 2-2-2-3 2z" />
+    <path d="M8 9h8M8 13h6" />
+  </svg>
+);

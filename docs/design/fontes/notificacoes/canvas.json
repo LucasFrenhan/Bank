@@ -1,0 +1,21 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-13T12:00:00Z"},"title":"One Bank — Notificações","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1440,"h":900,"title":"PF · Início com o painel aberto","expand":"fill","is_interactive":true},
+"Notificacoes.dc.html":{"x":1520,"y":0,"w":1440,"h":1000,"title":"PF · Notificações (histórico)","expand":"fill","is_interactive":true},
+"CobrancaDirecionada.dc.html":{"x":3040,"y":0,"w":1440,"h":900,"title":"PF · Cobrança direcionada","expand":"fill","is_interactive":true},
+"InicioPJ.dc.html":{"x":4560,"y":0,"w":1440,"h":900,"title":"PJ · Início com o painel aberto","expand":"fill","is_interactive":true},
+"M-Inicio.dc.html":{"x":0,"y":1300,"w":390,"h":844,"title":"PF · Início (celular)","is_interactive":true},
+"M-Notificacoes.dc.html":{"x":1520,"y":1300,"w":390,"h":1700,"title":"PF · Notificações (celular)","is_interactive":true},
+"M-CobrancaDirecionada.dc.html":{"x":3040,"y":1300,"w":390,"h":960,"title":"PF · Cobrança direcionada (celular)","is_interactive":true},
+"Estados.dc.html":{"x":0,"y":3500,"w":1440,"h":1040,"title":"Sino, painel e página: estados"},
+"Sino.dc.html":{"x":1520,"y":3500,"w":480,"h":640,"title":"Componente: sino e painel","is_interactive":true},
+"Topo.dc.html":{"x":2080,"y":3500,"w":390,"h":64,"title":"Componente: barra superior (celular)"},
+"Menu.dc.html":{"x":2550,"y":3500,"w":240,"h":900,"title":"Componente: menu"}
+},
+"order":["Main.dc.html","Notificacoes.dc.html","CobrancaDirecionada.dc.html","InicioPJ.dc.html","M-Inicio.dc.html","M-Notificacoes.dc.html","M-CobrancaDirecionada.dc.html","Estados.dc.html","Sino.dc.html","Topo.dc.html","Menu.dc.html"],
+"notes":{
+"t1":{"x":0,"y":-320,"text":"Notificações — protótipo da spec 029, dados fictícios","kind":"title1","maxW":6000},
+"t2":{"x":0,"y":3200,"text":"Estados e componentes","kind":"title1","maxW":2800},
+"n1":{"x":6080,"y":0,"w":380,"text":"Onde fica o sino: o app não tem cabeçalho. No desktop, o sino entra no topo do menu lateral, ao lado da marca, e o painel abre para a direita, por cima do conteúdo. No celular, uma barra superior nova (marca + sino); a barra inferior continua com 4 itens.","fill":"orange"},
+"n2":{"x":6080,"y":560,"w":380,"text":"Não lida: fundo azul-claro, ponto azul, título em negrito e o texto \"Não lida\" para leitor de tela (FR-009). O contador usa a cor de erro, com borda branca; acima de 99 mostra 99+.","fill":"blue"}
+},"designSystems":[]}

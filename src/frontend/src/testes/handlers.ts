@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import type { TipoConta } from '../sessao/claims';
-import type { ContaBancaria } from '../api/cliente';
+import type { ContaBancaria, Notificacao } from '../api/cliente';
 
 /** Respostas simuladas da API (specs 003, 005 e 006) para testes de componentes (research R3). */
 
@@ -325,6 +325,138 @@ export function paginado(caminho: string, itens: object[], filtro?: { parametro:
   });
 }
 
+/* ---------- Notificações (specs/028 e specs/029-notificacoes-frontend) ---------- */
+
+export const ID_FATURA = '019a8f77-3333-7890-abcd-ef1234567890';
+
+/** Notificação de transferência recebida, não lida, com os textos do backend (`NotificacaoCliente.cs`). */
+export function notificacao(extra: Partial<Notificacao> = {}): Notificacao {
+  return {
+    notificacaoId: '019a8f88-0000-7000-8000-000000000001',
+    tipo: 'TransferenciaRecebida',
+    titulo: 'Transferência recebida',
+    mensagem: 'Você recebeu R$ 150,00 de Maria Souza.',
+    recurso: { tipo: 'transferencia', id: ID_TRANSFERENCIA, competencia: null, sequencia: null },
+    criadoEm: '2026-12-13T14:55:00Z',
+    lidaEm: null,
+    ...extra,
+  };
+}
+
+function idNotificacao(indice: number): string {
+  return `019a8f88-0000-7000-8000-${String(indice).padStart(12, '0')}`;
+}
+
+/** Os cinco tipos e um tipo e recurso desconhecidos, das mais novas para as mais antigas; as três primeiras não lidas. */
+export function notificacoesExemplo(): Notificacao[] {
+  return [
+    notificacao({
+      notificacaoId: idNotificacao(1),
+      tipo: 'NovaCobranca',
+      titulo: 'Nova cobrança',
+      mensagem: 'Padaria Pão Quente enviou uma cobrança de R$ 48,90 para você aprovar.',
+      recurso: { tipo: 'cobranca', id: ID_COBRANCA, competencia: null, sequencia: null },
+      criadoEm: '2026-12-13T14:55:00Z',
+    }),
+    notificacao({ notificacaoId: idNotificacao(2), criadoEm: '2026-12-13T13:02:00Z' }),
+    notificacao({
+      notificacaoId: idNotificacao(3),
+      tipo: 'FaturaFechada',
+      titulo: 'Fatura fechada',
+      mensagem: 'A fatura de dezembro do cartão final 7899 fechou em R$ 299,90, com vencimento em 17/12/2026.',
+      recurso: { tipo: 'fatura', id: ID_FATURA, competencia: '2026-12', sequencia: 1 },
+      criadoEm: '2026-12-12T09:00:00Z',
+    }),
+    notificacao({
+      notificacaoId: idNotificacao(4),
+      tipo: 'PagamentoCobrancaAprovado',
+      titulo: 'Pagamento de cobrança aprovado',
+      mensagem: 'A sua cobrança de R$ 89,90 foi paga.',
+      recurso: { tipo: 'cobranca', id: ID_COBRANCA, competencia: null, sequencia: null },
+      criadoEm: '2026-12-10T21:41:00Z',
+      lidaEm: '2026-12-10T22:00:00Z',
+    }),
+    notificacao({
+      notificacaoId: idNotificacao(5),
+      tipo: 'FaturaAVencer',
+      titulo: 'Fatura perto do vencimento',
+      mensagem: 'A fatura do cartão final 7899, de R$ 412,30, vence em 10/11/2026.',
+      recurso: { tipo: 'fatura', id: ID_FATURA, competencia: '2026-11', sequencia: 2 },
+      criadoEm: '2026-11-07T12:00:00Z',
+      lidaEm: '2026-11-07T13:00:00Z',
+    }),
+    notificacao({
+      notificacaoId: idNotificacao(6),
+      tipo: 'EmprestimoAprovado',
+      titulo: 'Novidade',
+      mensagem: 'Um aviso de um tipo que esta versão ainda não conhece.',
+      recurso: { tipo: 'emprestimo', id: '019a8f77-6666-7890-abcd-ef1234567890', competencia: null, sequencia: null },
+      criadoEm: '2026-11-01T12:00:00Z',
+      lidaEm: '2026-11-01T13:00:00Z',
+    }),
+  ];
+}
+
+/** `quantidade` transferências recebidas, das mais novas para as mais antigas, todas não lidas por padrão. */
+export function muitasNotificacoes(quantidade: number, lidas = false): Notificacao[] {
+  return Array.from({ length: quantidade }, (_, i) =>
+    notificacao({
+      notificacaoId: idNotificacao(100 + i),
+      mensagem: `Você recebeu R$ ${i + 1},00 de Pessoa ${i + 1}.`,
+      criadoEm: new Date(Date.UTC(2026, 11, 13, 12, 0, 0) - i * 3_600_000).toISOString(),
+      lidaEm: lidas ? '2026-12-13T14:00:00Z' : null,
+    }),
+  );
+}
+
+/**
+ * Caixa de notificações como a API (specs/028, contracts/bank-api.md §1): lista paginada com `somenteNaoLidas`, contagem,
+ * marcação de uma (404 para id desconhecido) e de todas, sobre uma cópia dos itens dados. `estado` expõe a caixa.
+ */
+export function caixaDe(itens: Notificacao[]) {
+  const estado = { itens: itens.map((n) => ({ ...n })), marcadas: [] as string[], listagens: [] as URLSearchParams[] };
+  const naoLidas = () => estado.itens.filter((n) => n.lidaEm === null);
+  const handlers = [
+    http.get('*/api/v1/notificacoes/nao-lidas/contagem', () => HttpResponse.json({ naoLidas: naoLidas().length })),
+    http.post('*/api/v1/notificacoes/lidas', () => {
+      const marcadas = naoLidas();
+      for (const n of marcadas) n.lidaEm = '2026-12-13T15:00:00Z';
+      return HttpResponse.json({ marcadas: marcadas.length });
+    }),
+    http.post('*/api/v1/notificacoes/:notificacaoId/lida', ({ params }) => {
+      const id = String(params.notificacaoId);
+      estado.marcadas.push(id);
+      const n = estado.itens.find((i) => i.notificacaoId === id);
+      if (!n) return problema('notificacao-nao-encontrada', 404);
+      n.lidaEm ??= '2026-12-13T15:00:00Z';
+      return HttpResponse.json(n);
+    }),
+    http.get('*/api/v1/notificacoes', ({ request }) => {
+      const url = new URL(request.url);
+      estado.listagens.push(url.searchParams);
+      const pagina = Number(url.searchParams.get('pagina') ?? '1');
+      const tamanho = Number(url.searchParams.get('tamanhoPagina') ?? '20');
+      const filtrados = url.searchParams.get('somenteNaoLidas') === 'true' ? naoLidas() : estado.itens;
+      return HttpResponse.json({
+        itens: filtrados.slice((pagina - 1) * tamanho, pagina * tamanho),
+        paginaAtual: pagina,
+        tamanhoPagina: tamanho,
+        totalItens: filtrados.length,
+      });
+    }),
+  ];
+  return { estado, handlers };
+}
+
+/** Cobrança pelo id (specs/029, R3): conhecidas → 200; demais → 404. */
+export function cobrancaPorIdDe(cobrancas: Record<string, object>) {
+  return http.get('*/api/v1/cobrancas/:cobrancaId', ({ params }) => {
+    const id = String(params.cobrancaId);
+    if (id === 'minhas') return undefined; // rota literal: segue para os handlers dela
+    return cobrancas[id] ? HttpResponse.json(cobrancas[id]) : problema('cobranca-nao-encontrada', 404);
+  });
+}
+
 export const handlersPadrao = [
   http.post('*/api/v1/autenticacao/login', () =>
     HttpResponse.json({ tokenAcesso: tokenFalso(), tipoToken: 'Bearer', expiraEmSegundos: 300, ...PRAZOS_SESSAO }),
@@ -365,6 +497,10 @@ export const handlersPadrao = [
   ),
   // Depois do extrato: a rota literal /extrato tem precedência, como na API (spec 008).
   consultaDe({ [ID_TRANSFERENCIA]: comprovante() }),
+  // Caixa vazia por padrão: o sino fica sem número nas telas das specs anteriores (specs/029).
+  ...caixaDe([]).handlers,
+  // Depois das rotas literais de /cobrancas (minhas, codigo): a cobrança pelo id.
+  cobrancaPorIdDe({ [ID_COBRANCA]: cobranca() }),
 ];
 
 /** Consulta por identificador (spec 008): comprovantes conhecidos → 200; demais → 404. */

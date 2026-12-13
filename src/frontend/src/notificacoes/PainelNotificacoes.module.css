@@ -1,0 +1,73 @@
+/* Painel das notificações recentes (specs/029-notificacoes-frontend, R6; protótipo "Sino"). */
+
+.painel {
+  position: absolute;
+  z-index: 30;
+  top: 100%;
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 64px - var(--altura-barra-inferior));
+  overflow: auto;
+  border: 1px solid var(--cor-borda);
+  border-top: 0;
+  border-radius: 0 0 var(--raio-cartao) var(--raio-cartao);
+  background: var(--cor-superficie);
+  box-shadow: 0 16px 40px rgb(15 23 42 / 18%);
+}
+
+.cabecalho {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  padding: var(--espaco-4) var(--espaco-4) var(--espaco-3);
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+.titulo {
+  margin: 0;
+  font: var(--texto-h3);
+  font-weight: 600;
+}
+
+.resumo {
+  color: var(--cor-texto-suave);
+  font: var(--texto-legenda);
+}
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.estado {
+  padding: var(--espaco-4);
+}
+
+.verTodas {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border-top: 1px solid var(--cor-borda);
+  color: var(--cor-primaria);
+  font: var(--texto-rotulo);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (min-width: 1024px) {
+  .painel {
+    top: 52px;
+    right: auto;
+    left: 0;
+    width: 400px;
+    max-height: min(620px, calc(100vh - 80px));
+    border-top: 1px solid var(--cor-borda);
+    border-radius: var(--raio-cartao);
+  }
+}

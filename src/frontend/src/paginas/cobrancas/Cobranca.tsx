@@ -10,6 +10,7 @@ import { useSessaoAtiva } from '../../sessao/ContextoSessao';
 import { useTitulo } from '../comum';
 import { useConsulta, type Consulta } from '../useConsulta';
 import estilos from './Cobrancas.module.css';
+import { CobrancaAguardandoAprovacao } from './CobrancaAguardandoAprovacao';
 import { CobrancaSemAcao } from './CobrancaSemAcao';
 import { ComprovanteCartao, type Parcelamento } from './ComprovanteCartao';
 import { DetalheCobranca } from './DetalheCobranca';
@@ -29,7 +30,8 @@ export function Cobranca() {
   return codigo ? <CobrancaPorCodigo key={codigo} codigo={codigo} /> : <NaoEncontrada />;
 }
 
-function NaoEncontrada() {
+/** "Cobrança não encontrada", também na abertura pelo id (specs/029-notificacoes-frontend, R3). */
+export function NaoEncontrada() {
   useTitulo('Cobrança');
   return (
     <Moldura>
@@ -42,7 +44,7 @@ function NaoEncontrada() {
 }
 
 /** PJ com o menu; PF sem menu, como no pagamento do protótipo. */
-function Moldura({ children }: { children: ReactNode }) {
+export function Moldura({ children }: { children: ReactNode }) {
   const pj = useSessaoAtiva().tipoConta === 'PessoaJuridica';
   return pj ? <Layout>{children}</Layout> : <LayoutEtapas voltar={{ rotulo: 'Voltar ao cartão', para: '/cartao' }}>{children}</LayoutEtapas>;
 }
@@ -87,6 +89,10 @@ function visao(
   const cobranca = consulta.dados;
   if (cobranca.lojista.usuarioId === usuarioId) return <DetalheCobranca consulta={consulta} />;
   if (pj) return <CobrancaSemAcao cobranca={cobranca} motivo="pj" />;
+  // Direcionada a esta PF e pendente: aguarda a aprovação, que ainda não está na interface (specs/029, R10).
+  if (cobranca.tipo === 'direcionada' && cobranca.status === 'Pendente' && cobranca.destinatario?.usuarioId === usuarioId) {
+    return <CobrancaAguardandoAprovacao cobranca={cobranca} />;
+  }
   if (cobranca.status === 'Pendente') return <PagarCobranca consulta={consulta} aoPagar={aoParcelar} />;
   return cobranca.pagamento ? (
     <ComprovanteCartao cobranca={cobranca} parcelamento={parcelamento} />

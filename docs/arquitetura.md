@@ -117,7 +117,7 @@ C4Component
         Component(transferencias, "Transferências", "Bank.Modulos.Transferencias", "Transferências entre carteiras e limites PF.")
         Component(cartoes, "Cartões", "Bank.Modulos.Cartoes", "Cartão de crédito, faturas, pagamento parcial, estornos e cliente da bandeira.")
         Component(cobrancas, "Cobranças", "Bank.Modulos.Cobrancas", "Cobranças da PJ, pagamento com saldo ou cartão e recebíveis.")
-        Component(notificacoes, "Notificações", "Bank.Modulos.Notificacoes", "Sem rotas HTTP: só consome eventos no Worker.")
+        Component(notificacoes, "Notificações", "Bank.Modulos.Notificacoes", "Caixa de notificações do cliente: lista, contagem de não lidas e marcar como lida. Os eventos são consumidos no Worker.")
         Component(kernel, "SharedKernel", "Bank.SharedKernel.*", "Resultado, calendário, unidade de trabalho, outbox, base web e hospedagem.")
     }
 
@@ -128,6 +128,7 @@ C4Component
     Rel(frontend, transferencias, "Transferir", "HTTP")
     Rel(frontend, cartoes, "Cartão e faturas", "HTTP")
     Rel(frontend, cobrancas, "Cobranças e recebíveis", "HTTP")
+    Rel(frontend, notificacoes, "Sino, painel e página de notificações", "HTTP")
 
     Rel(identidade, contas, "Abre a conta no cadastro", "IAberturaContas")
     Rel(transferencias, contas, "Consulta e movimenta carteiras", "IConsultasContas, IMovimentacaoContas")
@@ -136,12 +137,14 @@ C4Component
     Rel(cobrancas, cartoes, "Paga cobrança com cartão, pede estorno", "IPagamentosCartoes, IConsultasCartoes")
     Rel(cartoes, bandeira, "Autoriza compras e estornos", "HTTPS, ClienteBandeira")
     Rel(transferencias, identidade, "Consulta titulares", "IConsultasIdentidade")
+    Rel(notificacoes, cartoes, "Localiza a fatura de cada notificação", "IConsultasCartoes")
 
     Rel(identidade, postgres, "schema identidade")
     Rel(contas, postgres, "schema contas")
     Rel(transferencias, postgres, "schema transferencias")
     Rel(cartoes, postgres, "schema cartoes")
     Rel(cobrancas, postgres, "schema cobrancas")
+    Rel(notificacoes, postgres, "schema notificacoes")
     Rel(kernel, postgres, "schema mensageria (outbox)")
 
     UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
@@ -157,7 +160,7 @@ módulos e o uso do `SharedKernel` por todos eles. Mapa completo dos contratos c
 | Transferências | Identidade (`IConsultasIdentidade`); Contas (`IConsultasContas`, `IMovimentacaoContas`) |
 | Cartões | Identidade (`IConsultasIdentidade`); Contas (`IConsultasContas`, `IMovimentacaoContas`) |
 | Cobranças | Identidade (`IConsultasIdentidade`); Contas (`IConsultasContas`, `IMovimentacaoContas`); Cartões (`IConsultasCartoes`, `IPagamentosCartoes`) |
-| Notificações | Identidade (`IConsultasIdentidade`); formatos dos eventos de Transferências e Cobranças |
+| Notificações | Identidade (`IConsultasIdentidade`); Cartões (`IConsultasCartoes`, para a competência e a sequência da fatura na leitura); formatos dos eventos de Transferências, Cobranças e Cartões |
 
 Nenhum ciclo: Cartões não conhece Cobranças, e nenhum módulo conhece Notificações.
 
@@ -175,7 +178,7 @@ C4Component
         Component(topologia, "TopologiaNaInicializacao", "SharedKernel.Mensageria", "Declara exchanges, filas, filas de espera e DLQ a partir das assinaturas dos módulos.")
         Component(despachante, "DespachanteOutbox", "SharedKernel.Mensageria", "Lê o outbox e publica no broker, levando o traceparent nos cabeçalhos.")
         Component(consumidores, "ConsumidoresDeEventos", "SharedKernel.Mensageria", "Consumidor genérico: idempotência por eventos_processados, nova tentativa e DLQ.")
-        Component(notificacoes, "Notificações", "Bank.Modulos.Notificacoes", "Grava as notificações de transferência e de cobrança paga.")
+        Component(notificacoes, "Notificações", "Bank.Modulos.Notificacoes", "Grava as notificações de transferência, cobrança (emitida e paga) e fatura (fechada e perto do vencimento).")
         Component(cartoesEventos, "Cartões: avisos à bandeira", "Bank.Modulos.Cartoes", "Confirma reservas e repassa faturas pagas/vencidas, estornos e limite liberado.")
         Component(rotinasCartoes, "Cartões: rotinas", "Bank.Modulos.Cartoes", "Processamento diário (compras e faturas), registro de cartões pendentes, avisos de estorno e expiração.")
         Component(rotinasCobrancas, "Cobranças: rotina diária", "Bank.Modulos.Cobrancas", "Processamento dos recebíveis.")
@@ -186,7 +189,7 @@ C4Component
     Rel(despachante, postgres, "Lê eventos pendentes", "schema mensageria")
     Rel(despachante, rabbitmq, "Publica", "AMQP")
     Rel(rabbitmq, consumidores, "Entrega", "AMQP")
-    Rel(consumidores, notificacoes, "transferencia.concluida, cobranca.paga")
+    Rel(consumidores, notificacoes, "transferencia.concluida, cobranca.emitida, cobranca.paga, cartoes.fatura-liberada, cartoes.lembrete-vencimento-gerado")
     Rel(consumidores, cartoesEventos, "cartoes.*")
     Rel(cartoesEventos, bandeira, "Confirma e avisa", "HTTPS")
     Rel(rotinasCartoes, bandeira, "Registra pendentes, busca avisos de estorno", "HTTPS")
@@ -209,15 +212,19 @@ Todo evento sai pelo outbox, é versionado (`V1`) e é consumido com idempotênc
 ```mermaid
 flowchart LR
     transferencias["Transferências"] -- transferencia.concluida --> notificacoes["Notificações"]
-    cobrancas["Cobranças"] -- cobranca.paga --> notificacoes
-    cartoes["Cartões"] -- "cartoes.compra-registrada<br/>cartoes.fatura-paga<br/>cartoes.fatura-vencida<br/>cartoes.estorno-solicitado<br/>cartoes.limite-liberado" --> cartoesWorker["Cartões no Worker"]
+    cobrancas["Cobranças"] -- "cobranca.emitida<br/>cobranca.paga" --> notificacoes
+    cartoes["Cartões"] -- "cartoes.fatura-liberada<br/>cartoes.lembrete-vencimento-gerado" --> notificacoes
+    cartoes -- "cartoes.compra-registrada<br/>cartoes.fatura-paga<br/>cartoes.fatura-vencida<br/>cartoes.estorno-solicitado<br/>cartoes.limite-liberado" --> cartoesWorker["Cartões no Worker"]
     cartoesWorker -- HTTPS --> bandeira[("Bandeira")]
 ```
 
 | Evento | Publicado por | Fila | Consumido por | Efeito |
 | --- | --- | --- | --- | --- |
 | `transferencia.concluida` | Transferências | `notificacoes.transferencias.fila` | Notificações | Notifica origem e destino |
+| `cobranca.emitida` | Cobranças | `notificacoes.cobrancas-emitidas.fila` | Notificações | "Nova cobrança" para a destinatária da cobrança direcionada (a por link não gera notificação) |
 | `cobranca.paga` | Cobranças | `notificacoes.cobrancas.fila` | Notificações | Notifica pagador e recebedor |
+| `cartoes.fatura-liberada` | Cartões (rotina diária) | `notificacoes.faturas-liberadas.fila` | Notificações | "Fatura fechada" para o titular |
+| `cartoes.lembrete-vencimento-gerado` | Cartões (rotina diária) | `notificacoes.lembretes-vencimento.fila` | Notificações | "Fatura perto do vencimento" para o titular |
 | `cartoes.compra-registrada` | Cartões | `cartoes.bandeira.compra-registrada.fila` | Cartões (Worker) | Confirma a reserva na bandeira |
 | `cartoes.fatura-paga` | Cartões | `cartoes.bandeira.fatura-paga.fila` | Cartões (Worker) | Avisa a bandeira do limite liberado pela fatura |
 | `cartoes.fatura-vencida` | Cartões | `cartoes.bandeira.fatura-vencida.fila` | Cartões (Worker) | Avisa a bandeira da fatura vencida |
