@@ -176,3 +176,30 @@ export async function extratoPelaApi(page: Page, conta: Pick<Conta, 'email'>, di
   expect(resposta.status()).toBe(200);
   return (await resposta.json()) as { itens: { tipo: string; direcao: string; valor: number }[]; totalItens: number };
 }
+
+/** Espera o backend gerar as notificações da conta (specs/029): a geração é assíncrona, pelos eventos dos módulos. */
+export async function esperarNotificacoes(page: Page, conta: Pick<Conta, 'email'>, naoLidas: number): Promise<void> {
+  const token = await tokenPelaApi(page, conta);
+  await expect
+    .poll(
+      async () => {
+        const resposta = await page.request.get('/api/v1/notificacoes/nao-lidas/contagem', { headers: { Authorization: `Bearer ${token}` } });
+        return ((await resposta.json()) as { naoLidas: number }).naoLidas;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(naoLidas);
+}
+
+/**
+ * Esconde e mostra a aba de novo: o sino consulta na hora (specs/029, SC-004). A consulta de 30 s não renova a sessão
+ * (specs/016, FR-016a), então os testes não esperam por ela depois que o token curto do CI vence.
+ */
+export async function voltarParaAba(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const estado of ['hidden', 'visible']) {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => estado });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  });
+}

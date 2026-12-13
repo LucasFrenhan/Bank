@@ -70,14 +70,15 @@ Protótipo próprio, aprovado para a [spec 029](../../specs/029-notificacoes-fro
   dono do link).
 - **Fontes:** [`fontes/notificacoes/`](fontes/notificacoes/), no mesmo formato, com o arranjo das telas em
   `canvas.json`. As versões de celular (`M-*`) reaproveitam a tela de desktop; o início da PJ reaproveita o da PF.
-- **Capturas:** ficam para as telas prontas, como na spec 015.
+- **Capturas das telas prontas:** [`telas/`](telas/), de `21-inicio-painel-pf` a `24-cobranca-direcionada`, em desktop
+  e celular (`e2e/telasNotificacoes.spec.ts`).
 
 | Tela | Perfil | Desktop | Celular |
 | --- | --- | --- | --- |
-| Início com o painel aberto | PF | [Main](fontes/notificacoes/Main.dc.html) | [M-Inicio](fontes/notificacoes/M-Inicio.dc.html) |
-| Início com o painel aberto | PJ | [InicioPJ](fontes/notificacoes/InicioPJ.dc.html) | — |
-| Notificações (histórico) | PF e PJ | [Notificacoes](fontes/notificacoes/Notificacoes.dc.html) | [M-Notificacoes](fontes/notificacoes/M-Notificacoes.dc.html) |
-| Cobrança direcionada | PF | [CobrancaDirecionada](fontes/notificacoes/CobrancaDirecionada.dc.html) | [M-CobrancaDirecionada](fontes/notificacoes/M-CobrancaDirecionada.dc.html) |
+| Início com o painel aberto | PF | [Main](fontes/notificacoes/Main.dc.html) · [captura](telas/desktop-21-inicio-painel-pf.png) | [M-Inicio](fontes/notificacoes/M-Inicio.dc.html) · [captura](telas/mobile-21-inicio-painel-pf.png) |
+| Início com o painel aberto | PJ | [InicioPJ](fontes/notificacoes/InicioPJ.dc.html) · [captura](telas/desktop-22-inicio-painel-pj.png) | [captura](telas/mobile-22-inicio-painel-pj.png) |
+| Notificações (histórico) | PF e PJ | [Notificacoes](fontes/notificacoes/Notificacoes.dc.html) · [captura](telas/desktop-23-notificacoes.png) | [M-Notificacoes](fontes/notificacoes/M-Notificacoes.dc.html) · [captura](telas/mobile-23-notificacoes.png) |
+| Cobrança direcionada | PF | [CobrancaDirecionada](fontes/notificacoes/CobrancaDirecionada.dc.html) · [captura](telas/desktop-24-cobranca-direcionada.png) | [M-CobrancaDirecionada](fontes/notificacoes/M-CobrancaDirecionada.dc.html) · [captura](telas/mobile-24-cobranca-direcionada.png) |
 | Estados (sino, painel e página) | PF e PJ | [Estados](fontes/notificacoes/Estados.dc.html) | — |
 | Sino e painel | PF e PJ | [Sino](fontes/notificacoes/Sino.dc.html) | o mesmo, na largura da tela |
 | Barra superior | PF e PJ | — | [Topo](fontes/notificacoes/Topo.dc.html) |

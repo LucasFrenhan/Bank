@@ -95,9 +95,10 @@ describe('sino no layout (specs/029-notificacoes-frontend, US1; R1)', () => {
     simularLargura(false);
     renderizarApp('/perfil', { sessao: perfil });
 
-    const topo = await screen.findByRole('banner');
+    const sino = await screen.findByRole('button', { name: /^Notificações/ });
+    const topo = screen.getByRole('banner');
+    expect(topo).toContainElement(sino);
     expect(within(topo).getByRole('link', { name: 'One Bank' })).toBeInTheDocument();
-    expect(await within(topo).findByRole('button', { name: /^Notificações/ })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Notificações/ })).toHaveLength(1);
     const inferior = screen.getByRole('navigation', { name: 'Menu principal (celular)' });
     expect(within(inferior).getAllByRole('link').map((l) => l.textContent)).toEqual(barra);

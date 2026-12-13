@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { cpf, criarContaPelaApi, email, entrar, SENHA } from './apoio';
+import { cpf, criarContaPelaApi, email, entrar, SENHA, esperarNotificacoes, tokenPelaApi, transferirPelaApi } from './apoio';
 
 /** Avança com Tab até o elemento receber o foco (no máximo `limite` paradas). */
 async function tabAte(page: Page, alvo: Locator, limite = 25): Promise<void> {
@@ -118,5 +118,57 @@ test.describe('Teclado — dados da conta', () => {
     await tabAte(page, cartao.getByRole('button', { name: 'Copiar dados da conta' }));
     await page.keyboard.press('Enter');
     await expect(cartao.getByRole('status')).toHaveText('Dados da conta copiados');
+  });
+});
+
+// Spec 029 — sino, painel e página de notificações só pelo teclado.
+test.describe('Teclado — notificações', () => {
+  test.skip(({ isMobile }) => isMobile, 'navegação por teclado verificada no desktop');
+
+  test('sino → painel → notificação; Esc devolve o foco; filtros, páginas e "Marcar todas"', async ({ page }) => {
+    test.setTimeout(150_000);
+    const pagador = await criarContaPelaApi(page, 'PessoaFisica', 'Ana Teclado');
+    const recebedor = await criarContaPelaApi(page, 'PessoaFisica', 'Bruno Teclado');
+    const token = await tokenPelaApi(page, pagador);
+    // 21 notificações: a página tem 20 por vez.
+    for (let i = 0; i < 21; i++) await transferirPelaApi(page, token, recebedor.documento, 0.01);
+    await esperarNotificacoes(page, recebedor, 21);
+    await entrar(page, recebedor);
+
+    const sino = page.getByRole('button', { name: /^Notificações,/ }).filter({ visible: true });
+    await expect(sino).toHaveAccessibleName('Notificações, 21 não lidas');
+    await tabAte(page, sino);
+    await page.keyboard.press('Enter');
+    const painel = page.getByRole('region', { name: 'Notificações recentes' });
+    await expect(painel.getByRole('heading', { name: 'Notificações' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(painel).toHaveCount(0);
+    await expect(sino).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(painel.getByRole('listitem')).toHaveCount(5);
+    await page.keyboard.press('Tab');
+    await expect(painel.getByRole('link').first()).toBeFocused();
+    const marcacao = page.waitForResponse((r) => r.url().endsWith('/lida') && r.request().method() === 'POST');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/transferencias\//);
+    await marcacao;
+
+    await page.goto('/notificacoes');
+    await expect(sino).toHaveAccessibleName('Notificações, 20 não lidas');
+    const filtros = page.getByRole('group', { name: 'Mostrar' });
+    await tabAte(page, filtros.getByRole('button', { name: /^Não lidas/ }));
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/situacao=nao-lidas/);
+    await tabAte(page, page.getByRole('button', { name: 'Marcar todas como lidas' }));
+    await tabAte(page, filtros.getByRole('button', { name: 'Todas', exact: true }), 40);
+    await page.keyboard.press('Enter');
+    await tabAte(page, page.getByRole('button', { name: 'Próxima' }), 60);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/pagina=2/);
+    await tabAte(page, page.getByRole('button', { name: 'Marcar todas como lidas' }), 60);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('20 notificações marcadas como lidas.')).toBeVisible();
+    await expect(sino).toHaveAccessibleName('Notificações, nenhuma não lida');
   });
 });

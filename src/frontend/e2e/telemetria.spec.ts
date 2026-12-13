@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { contaBancariaPelaApi, cpf, criarContaPelaApi, email, entrar, SENHA } from './apoio';
+import { contaBancariaPelaApi, cpf, criarContaPelaApi, email, entrar, SENHA, esperarNotificacoes, tokenPelaApi, transferirPelaApi } from './apoio';
+import { criarPj, emitirCobranca } from './apoioCartao';
 
 // Spec 007 FR-029 / SC-007 — transferência sem dados pessoais, valor, descrição nem chave de
 // idempotência na telemetria; a navegação do comprovante aparece pelo padrão da rota.
@@ -123,6 +124,40 @@ test.describe('Telemetria — dados da conta', () => {
     const proibidos = [new RegExp(`(?<!\\d)${numero}(?!\\d)`), new RegExp(`${numero}-${digito}`), /ag[eê]ncia/i, /contaBancaria/i];
     for (const proibido of proibidos) {
       expect(corpos.some((c) => proibido.test(c)), `telemetria contém ${proibido}`).toBe(false);
+    }
+  });
+});
+
+// Spec 029 R11 — notificações: a cobrança aberta pelo id aparece pelo padrão da rota; título e mensagem das
+// notificações não entram nos sinais; a contagem do sino não gera span de fetch.
+test.describe('Telemetria — notificações', () => {
+  test.skip(({ isMobile }) => isMobile, 'verificado no desktop');
+
+  test('/cobrancas/id/:id, sem título nem mensagem de notificação nos sinais', async ({ page }) => {
+    test.setTimeout(90_000);
+    const corpos: string[] = [];
+    page.on('request', (requisicao) => {
+      if (new URL(requisicao.url()).pathname.startsWith('/otlp/')) {
+        corpos.push(requisicao.postDataBuffer()?.toString('latin1') ?? '');
+      }
+    });
+
+    const pagador = await criarContaPelaApi(page, 'PessoaFisica', 'Pagadora Sigilosa');
+    const recebedor = await criarContaPelaApi(page, 'PessoaFisica', 'Recebedor Telemetria');
+    await transferirPelaApi(page, await tokenPelaApi(page, pagador), recebedor.documento, 3.21);
+    await esperarNotificacoes(page, recebedor, 1);
+    await entrar(page, recebedor);
+    await page.goto('/notificacoes');
+    await expect(page.getByRole('region', { name: 'Lista de notificações' }).getByRole('listitem')).toHaveCount(1);
+
+    const pj = await criarPj(page, 'Loja Telemetria Ltda');
+    const { cobrancaId } = await emitirCobranca(page, pj, 5, 'Cobranca-sigilosa');
+    await page.goto(`/cobrancas/id/${cobrancaId}`);
+    await expect(page).toHaveURL(/\/c\//);
+
+    await expect.poll(() => corpos.some((c) => c.includes('/cobrancas/id/:id')), { timeout: 15_000 }).toBe(true);
+    for (const sensivel of ['recebida', 'Pagadora Sigilosa', '3,21', 'Cobranca-sigilosa', 'nao-lidas/contagem']) {
+      expect(corpos.some((c) => c.includes(sensivel)), `telemetria contém "${sensivel}"`).toBe(false);
     }
   });
 });
