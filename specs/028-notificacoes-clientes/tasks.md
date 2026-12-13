@@ -254,7 +254,7 @@ para ela; emitir para uma PF sem cartão e verificar a rejeição; aprovar com o
 - [x] T075 [P] Acrescentar em `specs/023-modulo-notificacoes/` (nota no `plan.md` ou no contrato do módulo) que o módulo passou a ter rotas e a notificação ao cliente na spec 028, e expor no `docker-compose.yml`, no padrão de `Cartoes__JurosAtrasoMensalPercentual` e `Sessao__*`, `Notificacoes__RetencaoDias: ${NOTIFICACOES_RETENCAO_DIAS:-90}` (Worker e API) e `Cartoes__AntecedenciaLembreteDias: ${ANTECEDENCIA_LEMBRETE_DIAS:-3}` (Worker)
 - [x] T076 Executar o roteiro do [quickstart.md](quickstart.md) (§2 a §6) com `docker compose up -d --build` e registrar o resultado, incluindo o tempo entre a operação e a notificação visível (SC-003, até 1 minuto)
 - [x] T077 Rodar `dotnet test --solution src/backend/Bank.slnx` e `dotnet ef migrations has-pending-model-changes` em Notificações, Cobranças e Cartões; tudo verde
-- [ ] T078 Abrir o PR para `main` com `--assignee @me` e `Closes #71` na descrição; ao finalizar, marcar `[x]` na issue #71 os itens executados e comentar na #70 que a cobrança direcionada (emissão, acesso e aprovação) já existe, ficando para ela a lista de recebidas, a recusa e a expiração
+- [x] T078 Abrir o PR para `main` com `--assignee @me` e `Closes #71` na descrição; ao finalizar, marcar `[x]` na issue #71 os itens executados e comentar na #70 que a cobrança direcionada (emissão, acesso e aprovação) já existe, ficando para ela a lista de recebidas, a recusa e a expiração
 
 ---
 
