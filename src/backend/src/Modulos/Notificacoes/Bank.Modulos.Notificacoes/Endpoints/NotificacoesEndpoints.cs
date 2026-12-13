@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Notificacoes.Application.Caixa;
-using Bank.Modulos.Notificacoes.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -105,7 +104,9 @@ internal static class NotificacoesEndpoints
         return TypedResults.Ok(new MarcadasResposta(await casoDeUso.ExecutarAsync(usuarioId, cancellationToken)));
     }
 
-    public sealed record RecursoResposta(string Tipo, Guid Id);
+    /// <param name="Competencia">Só na fatura localizada em Cartões: <c>AAAA-MM</c> (specs/029-notificacoes-frontend, R2).</param>
+    /// <param name="Sequencia">Só na fatura localizada: ≥ 1.</param>
+    public sealed record RecursoResposta(string Tipo, Guid Id, string? Competencia, int? Sequencia);
 
     public sealed record NotificacaoResposta(
         Guid NotificacaoId,
@@ -116,16 +117,17 @@ internal static class NotificacoesEndpoints
         DateTimeOffset CriadoEm,
         DateTimeOffset? LidaEm)
     {
-        public static NotificacaoResposta De(NotificacaoCliente notificacao)
+        public static NotificacaoResposta De(NotificacaoLocalizada localizada)
         {
-            ArgumentNullException.ThrowIfNull(notificacao);
+            ArgumentNullException.ThrowIfNull(localizada);
 
+            var notificacao = localizada.Notificacao;
             return new NotificacaoResposta(
                 notificacao.Id.Valor,
                 notificacao.Tipo.ToString(),
                 notificacao.Titulo,
                 notificacao.Mensagem,
-                new RecursoResposta(notificacao.RecursoTipo, notificacao.RecursoId.Valor),
+                new RecursoResposta(notificacao.RecursoTipo, notificacao.RecursoId.Valor, localizada.Fatura?.Competencia, localizada.Fatura?.Sequencia),
                 notificacao.CriadoEm,
                 notificacao.LidaEm);
         }

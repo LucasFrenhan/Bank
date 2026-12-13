@@ -99,3 +99,25 @@ export function formatarHora(iso: string): string {
   const p = partes(partesCompletas, iso);
   return `${p.hour}:${p.minute}`;
 }
+
+/* ---------- Notificações (specs/029-notificacoes-frontend, R9) ---------- */
+
+const partesDiaMes = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/**
+ * Quando a notificação chegou: `agora` (< 1 min) · `há N min` · `há N h` (mesmo dia) · `ontem` · `10 dez` (com o ano
+ * quando diferente do atual: `10 dez 2025`), no fuso do navegador.
+ */
+export function formatarTempoRelativo(iso: string, agora = new Date()): string {
+  const minutos = Math.floor((agora.getTime() - new Date(iso).getTime()) / 60_000);
+  if (minutos < 1) return 'agora';
+  if (minutos < 60) return `há ${minutos} min`;
+
+  const relacao = relacaoComHoje(iso, agora);
+  if (relacao === 'hoje') return `há ${Math.floor(minutos / 60)} h`;
+  if (relacao === 'ontem') return 'ontem';
+
+  const p = partes(partesDiaMes, iso);
+  const ano = p.year === chaveDia(agora).slice(0, 4) ? '' : ` ${p.year}`;
+  return `${p.day} ${p.month}${ano}`;
+}

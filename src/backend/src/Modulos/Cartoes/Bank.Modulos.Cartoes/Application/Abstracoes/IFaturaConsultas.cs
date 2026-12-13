@@ -1,4 +1,5 @@
 using Bank.Modulos.Cartoes.Domain;
+using Bank.Modulos.Identidade.Contratos;
 
 namespace Bank.Modulos.Cartoes.Application.Abstracoes;
 
@@ -24,6 +25,9 @@ internal sealed record ItemFatura(
     decimal? TaxaPercentual = null,
     SituacaoEstorno? Estorno = null);
 
+/// <summary>Competência (primeiro dia do mês) e sequência de uma fatura (specs/029-notificacoes-frontend, R2).</summary>
+internal sealed record PosicaoFatura(FaturaId Fatura, DateOnly Competencia, short Sequencia);
+
 /// <summary>Leitura de faturas (specs/014-cartao-credito-cobrancas, US4).</summary>
 internal interface IFaturaConsultas
 {
@@ -39,4 +43,10 @@ internal interface IFaturaConsultas
     /// (specs/026-parcelamento-compras, research R9).
     /// </summary>
     Task<IReadOnlyList<ItemFatura>> ListarLancamentosAsync(FaturaId faturaId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Posição das faturas informadas que pertencem a cartões do titular, numa consulta sem rastreamento
+    /// (specs/029-notificacoes-frontend, R2).
+    /// </summary>
+    Task<IReadOnlyList<PosicaoFatura>> LocalizarAsync(UsuarioId titular, IReadOnlyCollection<FaturaId> faturas, CancellationToken cancellationToken);
 }

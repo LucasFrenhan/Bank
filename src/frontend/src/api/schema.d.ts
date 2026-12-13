@@ -402,7 +402,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Emite uma cobrança na carteira do lojista (PJ). */
+        /**
+         * Emite uma cobrança na carteira do lojista (PJ).
+         * @description Com destinatarioDocumento (CPF de uma PF com cartão de crédito ativo), a cobrança é direcionada: só o lojista e a destinatária a veem, e ela é avisada na caixa de notificações (specs/028-notificacoes-clientes). Sem ele, a cobrança é por link.
+         */
         post: operations["EmitirCobranca"];
         delete?: never;
         options?: never;
@@ -456,7 +459,7 @@ export interface paths {
         };
         /**
          * Dados de uma cobrança, para quem vai pagar ou para o emissor.
-         * @description pagamento só aparece para o emissor e o pagador; ultimaRecusa, só para o emissor.
+         * @description pagamento só aparece para o emissor e o pagador; ultimaRecusa, só para o emissor. Cobrança direcionada: só o emissor e a destinatária a veem; para os outros, 404.
          */
         get: operations["ConsultarCobranca"];
         put?: never;
@@ -515,9 +518,29 @@ export interface paths {
         put?: never;
         /**
          * Paga uma cobrança com o cartão One Bank do próprio pagador (PF), com idempotência.
-         * @description A bandeira externa decide (specs/025-bandeira-externa). Recusas com 422: cartao-nao-autorizado, cartao-bloqueado-fatura-vencida, limite-cartao-insuficiente, cartao-pendente-registro, cartao-bloqueado ou recusada-pela-bandeira. Sem resposta da bandeira, 503 servico-pagamento-indisponivel com Retry-After: 5; repetir com a mesma chave consulta de novo. A recusa mantém a cobrança pendente e não consome a chave.
+         * @description A bandeira externa decide (specs/025-bandeira-externa). Recusas com 422: cartao-nao-autorizado, cartao-bloqueado-fatura-vencida, limite-cartao-insuficiente, cartao-pendente-registro, cartao-bloqueado ou recusada-pela-bandeira. Sem resposta da bandeira, 503 servico-pagamento-indisponivel com Retry-After: 5; repetir com a mesma chave consulta de novo. A recusa mantém a cobrança pendente e não consome a chave. Cobrança direcionada: 404 para terceiros e 409 cobranca-direcionada para a destinatária, que a aprova com o próprio cartão.
          */
         post: operations["PagarCobranca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{cobrancaId}/aprovar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aprova uma cobrança direcionada com o cartão One Bank da própria destinatária (PF), sem digitar os dados, com idempotência.
+         * @description Só a destinatária: para os outros, e para a cobrança por link, 404. Corpo opcional { "parcelas" } (à vista quando ausente). Recusas com 422, como no /pagar, e também sem-cartao-credito e cartao-vencido. Sem resposta da bandeira, 503 servico-pagamento-indisponivel; repetir com a mesma chave consulta de novo. Mesma chave com outras parcelas: 409 idempotencia-divergente.
+         */
+        post: operations["AprovarCobranca"];
         delete?: never;
         options?: never;
         head?: never;
@@ -575,6 +598,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notificacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Notificações do usuário, das mais novas para as mais antigas, dos últimos 90 dias.
+         * @description tipo e recurso.tipo podem ganhar valores novos; o cliente deve tolerar valores desconhecidos.
+         */
+        get: operations["ListarNotificacoes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notificacoes/nao-lidas/contagem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Quantidade de notificações não lidas, para o sino. */
+        get: operations["ContarNotificacoesNaoLidas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notificacoes/lidas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marca como lidas todas as notificações não lidas do usuário. */
+        post: operations["MarcarTodasNotificacoesLidas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notificacoes/{notificacaoId}/lida": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marca uma notificação do usuário como lida; repetir devolve a mesma data.
+         * @description 404 notificacao-nao-encontrada para id inexistente, de outro usuário ou fora da retenção.
+         */
+        post: operations["MarcarNotificacaoLida"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -582,6 +679,10 @@ export interface components {
         AdiantamentoResposta: {
             disponivel: boolean;
             motivo: null | string;
+        };
+        AprovarCobrancaRequisicao: {
+            /** Format: int32 */
+            parcelas?: null | number | string;
         };
         BancoResposta: {
             codigo: string;
@@ -627,6 +728,9 @@ export interface components {
             ultimaRecusa: null | components["schemas"]["UltimaRecusaResposta"];
             estorno?: null | components["schemas"]["EstornoCobrancaResposta"];
             estornoDisponivel?: null | components["schemas"]["EstornoDisponivelResposta"];
+            /** @default link */
+            tipo: string;
+            destinatario?: null | components["schemas"]["DestinatarioCobrancaResposta"];
         };
         ComprovanteResposta: {
             /** Format: uuid */
@@ -652,6 +756,10 @@ export interface components {
             digito: string;
             tipo: string;
         };
+        ContagemNaoLidasResposta: {
+            /** Format: int32 */
+            naoLidas: number | string;
+        };
         ContraparteResposta: {
             nome: string;
             documento: string;
@@ -664,6 +772,12 @@ export interface components {
             cvv: string;
             bandeira: components["schemas"]["BandeiraResposta"];
         };
+        DestinatarioCobrancaResposta: {
+            /** Format: uuid */
+            usuarioId: string;
+            nome: string;
+            documento: string;
+        };
         DestinatarioResposta: {
             nome: string;
             tipoConta: string;
@@ -672,6 +786,7 @@ export interface components {
             /** Format: double */
             valor: null | number | string;
             descricao: null | string;
+            destinatarioDocumento?: null | string;
         };
         EstornoCobrancaResposta: {
             estado: string;
@@ -847,6 +962,10 @@ export interface components {
             nome: string;
             documento: string;
         };
+        MarcadasResposta: {
+            /** Format: int32 */
+            marcadas: number | string;
+        };
         MinhaCarteiraResposta: {
             /** Format: uuid */
             carteiraId: string;
@@ -862,6 +981,18 @@ export interface components {
             contaBancaria: components["schemas"]["ContaBancariaResposta"];
             /** Format: double */
             dividaEmAberto: number | string;
+        };
+        NotificacaoResposta: {
+            /** Format: uuid */
+            notificacaoId: string;
+            tipo: string;
+            titulo: string;
+            mensagem: string;
+            recurso: components["schemas"]["RecursoResposta"];
+            /** Format: date-time */
+            criadoEm: string;
+            /** Format: date-time */
+            lidaEm: null | string;
         };
         OpcaoParcelamentoResposta: {
             /** Format: int32 */
@@ -942,6 +1073,15 @@ export interface components {
             /** Format: int32 */
             totalItens: number | string;
         };
+        PaginaNotificacoesResposta: {
+            itens: components["schemas"]["NotificacaoResposta"][];
+            /** Format: int32 */
+            paginaAtual: number | string;
+            /** Format: int32 */
+            tamanhoPagina: number | string;
+            /** Format: int32 */
+            totalItens: number | string;
+        };
         PaginaRecebiveisResposta: {
             itens: components["schemas"]["RecebivelResposta"][];
             /** Format: int32 */
@@ -992,6 +1132,14 @@ export interface components {
             /** Format: date-time */
             criadoEm: string;
             suspenso: boolean;
+        };
+        RecursoResposta: {
+            tipo: string;
+            /** Format: uuid */
+            id: string;
+            competencia: null | string;
+            /** Format: int32 */
+            sequencia: null | number | string;
         };
         RegistrarRequisicao: {
             nomeCompleto: null | string;
@@ -2600,6 +2748,98 @@ export interface operations {
             };
         };
     };
+    AprovarCobranca: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description UUID gerado pelo cliente; reenvios com a mesma chave devolvem a aprovação original. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                cobrancaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["AprovarCobrancaRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagamentoResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListarRecebiveis: {
         parameters: {
             query?: {
@@ -2770,6 +3010,155 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListarNotificacoes: {
+        parameters: {
+            query?: {
+                pagina?: string;
+                tamanhoPagina?: string;
+                somenteNaoLidas?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaNotificacoesResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ContarNotificacoesNaoLidas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContagemNaoLidasResposta"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MarcarTodasNotificacoesLidas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarcadasResposta"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MarcarNotificacaoLida: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notificacaoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificacaoResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

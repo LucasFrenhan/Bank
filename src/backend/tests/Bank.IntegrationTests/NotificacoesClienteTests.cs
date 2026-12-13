@@ -128,6 +128,39 @@ public class NotificacoesClienteTests(BankApiFactory factory) : IClassFixture<Ba
         Assert.Equal(1, (await PostOkAsync(client, ana.Token, MarcarTodas)).GetProperty("marcadas").GetInt32());
     }
 
+    /// <summary>Fatura com competência e sequência; os outros recursos com os dois nulos (specs/029-notificacoes-frontend, R2; T006).</summary>
+    [Fact]
+    public async Task Fatura_TrazCompetenciaESequencia_OutrosRecursosNulos()
+    {
+        using var client = factory.CreateClient();
+        var ana = await CriarPfAsync(client);
+        var bruno = await CriarPfAsync(client);
+        var faturas = await GravarFaturasAsync(factory, ana.UsuarioId, (new DateOnly(2026, 12, 1), 1), (new DateOnly(2026, 12, 1), 2));
+        var faturaDoBruno = (await GravarFaturasAsync(factory, bruno.UsuarioId, (new DateOnly(2026, 11, 1), 1)))[0];
+        var instantes = Recentes(4).ToList();
+        var transferencia = (await GravarAsync(factory, ana.UsuarioId, [instantes[0]]))[0];
+        var primeira = await GravarFaturaFechadaAsync(factory, ana.UsuarioId, faturas[0], instantes[1]);
+        var adiantada = await GravarFaturaFechadaAsync(factory, ana.UsuarioId, faturas[1], instantes[2]);
+        var alheia = await GravarFaturaFechadaAsync(factory, ana.UsuarioId, faturaDoBruno, instantes[3]);
+
+        var itens = (await GetOkAsync(client, ana.Token, Notificacoes)).GetProperty("itens").EnumerateArray()
+            .ToDictionary(i => i.GetProperty("notificacaoId").GetGuid(), i => i.GetProperty("recurso"));
+
+        Assert.Equal(["tipo", "id", "competencia", "sequencia"], itens[primeira].EnumerateObject().Select(p => p.Name));
+        Assert.Equal(("fatura", "2026-12", 1), (itens[primeira].GetProperty("tipo").GetString(), itens[primeira].GetProperty("competencia").GetString(), itens[primeira].GetProperty("sequencia").GetInt32()));
+        Assert.Equal(("2026-12", 2), (itens[adiantada].GetProperty("competencia").GetString(), itens[adiantada].GetProperty("sequencia").GetInt32()));
+        foreach (var semLocalizacao in new[] { transferencia, alheia })
+        {
+            Assert.Equal(JsonValueKind.Null, itens[semLocalizacao].GetProperty("competencia").ValueKind);
+            Assert.Equal(JsonValueKind.Null, itens[semLocalizacao].GetProperty("sequencia").ValueKind);
+        }
+
+        var marcada = (await PostOkAsync(client, ana.Token, MarcarLida(adiantada))).GetProperty("recurso");
+        Assert.Equal(("2026-12", 2), (marcada.GetProperty("competencia").GetString(), marcada.GetProperty("sequencia").GetInt32()));
+        var transferenciaMarcada = (await PostOkAsync(client, ana.Token, MarcarLida(transferencia))).GetProperty("recurso");
+        Assert.Equal(JsonValueKind.Null, transferenciaMarcada.GetProperty("competencia").ValueKind);
+    }
+
     public static TheoryData<string, string> Rotas() => new()
     {
         { "GET", Notificacoes },

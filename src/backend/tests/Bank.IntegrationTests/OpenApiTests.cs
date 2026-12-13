@@ -158,6 +158,24 @@ public class OpenApiTests(BankApiFactory factory) : IClassFixture<BankApiFactory
         }
     }
 
+    /// <summary>Localização da fatura no recurso, só por acréscimo (specs/029-notificacoes-frontend, contracts/bank-api.md §1; T008).</summary>
+    [Fact]
+    public async Task DocumentoOpenApi_RecursoDaNotificacao_CompetenciaESequenciaNulas()
+    {
+        using var client = factory.CreateClient();
+
+        using var resposta = await client.GetAsync(DocumentoOpenApi, TestContext.Current.CancellationToken);
+
+        using var documento = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var recurso = documento.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("RecursoResposta");
+        var propriedades = recurso.GetProperty("properties");
+        Assert.Equal(["null", "string"], propriedades.GetProperty("competencia").GetProperty("type").EnumerateArray().Select(t => t.GetString()).Order(StringComparer.Ordinal));
+        // Inteiros seguem a convenção do documento (número ou texto numérico), agora também nulos.
+        Assert.Equal(["integer", "null", "string"], propriedades.GetProperty("sequencia").GetProperty("type").EnumerateArray().Select(t => t.GetString()).Order(StringComparer.Ordinal));
+        Assert.Equal("uuid", propriedades.GetProperty("id").GetProperty("format").GetString());
+        Assert.Equal("string", propriedades.GetProperty("tipo").GetProperty("type").GetString());
+    }
+
     /// <summary>specs/012-dados-bancarios-carteira (contracts/carteira-minha.md 1.1.0; FR-009).</summary>
     [Fact]
     public async Task DocumentoOpenApi_ContaBancariaSoNaConsultaDaCarteira()

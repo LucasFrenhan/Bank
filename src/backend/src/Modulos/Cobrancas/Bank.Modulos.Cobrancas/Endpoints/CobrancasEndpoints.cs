@@ -269,8 +269,12 @@ internal static class CobrancasEndpoints
 
     public sealed record LojistaResposta(Guid UsuarioId, string Nome, string Documento);
 
-    /// <summary>Destinatária da cobrança direcionada, com o documento mascarado (specs/028-notificacoes-clientes, FR-029).</summary>
-    public sealed record DestinatarioResposta(Guid UsuarioId, string Nome, string Documento);
+    /// <summary>
+    /// Destinatária da cobrança direcionada, com o documento mascarado (specs/028-notificacoes-clientes, FR-029). Nome
+    /// próprio no OpenAPI: como <c>DestinatarioResposta</c>, colidia com o esquema de Transferências e o documento
+    /// descrevia o campo errado (corrigido na specs/029-notificacoes-frontend; o JSON não muda).
+    /// </summary>
+    public sealed record DestinatarioCobrancaResposta(Guid UsuarioId, string Nome, string Documento);
 
     public sealed record PagamentoDaCobrancaResposta(BandeiraResposta Bandeira, string UltimosDigitosCartao, string CodigoAutorizacao);
 
@@ -298,7 +302,7 @@ internal static class CobrancasEndpoints
         EstornoCobrancaResposta? Estorno = null,
         EstornoDisponivelResposta? EstornoDisponivel = null,
         string Tipo = CobrancaResposta.TipoLink,
-        DestinatarioResposta? Destinatario = null)
+        DestinatarioCobrancaResposta? Destinatario = null)
     {
         /// <summary>Valores de <see cref="Tipo"/> (specs/028-notificacoes-clientes, contracts/bank-api.md §2).</summary>
         public const string TipoLink = "link";
@@ -328,7 +332,7 @@ internal static class CobrancasEndpoints
                 detalhe.EstornoDisponivel is { } d ? new EstornoDisponivelResposta(d.Disponivel, d.Motivo, d.ValorADebitar) : null,
                 dados.DestinatarioUsuarioId is null ? TipoLink : TipoDirecionada,
                 dados.Destinatario is { } destinatario
-                    ? new DestinatarioResposta(destinatario.UsuarioId.Valor, destinatario.Nome, destinatario.DocumentoMascarado)
+                    ? new DestinatarioCobrancaResposta(destinatario.UsuarioId.Valor, destinatario.Nome, destinatario.DocumentoMascarado)
                     : null);
         }
     }

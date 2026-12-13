@@ -48,6 +48,11 @@ export type EstornoCobranca = Esquemas['EstornoCobrancaResposta'];
 export type EstornoDisponivel = Esquemas['EstornoDisponivelResposta'];
 export type Recebivel = Esquemas['RecebivelResposta'];
 export type PaginaRecebiveis = Esquemas['PaginaRecebiveisResposta'];
+// Caixa de notificações (specs/028-notificacoes-clientes e specs/029-notificacoes-frontend).
+export type Notificacao = Esquemas['NotificacaoResposta'];
+export type PaginaNotificacoes = Esquemas['PaginaNotificacoesResposta'];
+export type ContagemNaoLidas = Esquemas['ContagemNaoLidasResposta'];
+export type NotificacoesMarcadas = Esquemas['MarcadasResposta'];
 
 /** Dados digitados no pagamento: nunca guardados (specs/015, FR-008). */
 export interface CartaoDigitado {
@@ -308,6 +313,13 @@ export const api = {
       ...(opcoes.silenciosa ? { esperados: 'todos' as const } : {}),
     }),
 
+  /** Pela notificação (specs/029-notificacoes-frontend, R3): inexistente ou não visível → 404 `cobranca-nao-encontrada`. */
+  consultarCobrancaPorId: (cobrancaId: string) =>
+    chamar<Cobranca>(() => cliente.GET('/api/v1/cobrancas/{cobrancaId}', { params: { path: { cobrancaId } } }), {
+      contexto: 'cobranca',
+      esperados: ['cobranca-nao-encontrada'],
+    }),
+
   cancelarCobranca: (cobrancaId: string) =>
     chamar<Cobranca>(() => cliente.POST('/api/v1/cobrancas/{cobrancaId}/cancelar', { params: { path: { cobrancaId } } }), {
       contexto: 'cobranca',
@@ -383,6 +395,27 @@ export const api = {
         }),
       { contexto: 'fatura', esperados: ['validacao', 'fatura-nao-disponivel'], ...(sinal ? { sinal } : {}) },
     ),
+
+  /* ---------- Notificações (specs/029-notificacoes-frontend) ---------- */
+
+  listarNotificacoes: (pagina: number, tamanhoPagina: number, somenteNaoLidas = false) =>
+    chamar<PaginaNotificacoes>(() =>
+      cliente.GET('/api/v1/notificacoes', {
+        params: { query: { ...paginacao({ pagina, tamanhoPagina }), ...(somenteNaoLidas ? { somenteNaoLidas: 'true' } : {}) } },
+      }),
+    ),
+
+  /** Consultada a cada 30 s: uma falha só deixa o sino sem número, sem log (FR-007). */
+  contarNotificacoesNaoLidas: () =>
+    chamar<ContagemNaoLidas>(() => cliente.GET('/api/v1/notificacoes/nao-lidas/contagem'), { esperados: 'todos' }),
+
+  /** A notificação que sumiu (retenção) não impede abrir o recurso (FR-015). */
+  marcarNotificacaoLida: (notificacaoId: string) =>
+    chamar<Notificacao>(() => cliente.POST('/api/v1/notificacoes/{notificacaoId}/lida', { params: { path: { notificacaoId } } }), {
+      esperados: ['notificacao-nao-encontrada'],
+    }),
+
+  marcarTodasNotificacoesLidas: () => chamar<NotificacoesMarcadas>(() => cliente.POST('/api/v1/notificacoes/lidas')),
 
   /* ---------- Recebíveis (PJ) ---------- */
 

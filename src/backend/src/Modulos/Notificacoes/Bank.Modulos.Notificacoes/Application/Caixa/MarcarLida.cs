@@ -13,27 +13,27 @@ internal sealed record MarcarLidaComando(UsuarioId UsuarioId, string? Notificaca
 
 /// <summary>
 /// Marca uma notificação do usuário como lida; repetir preserva a primeira data (specs/028-notificacoes-clientes, FR-018,
-/// FR-020).
+/// FR-020). Devolve a notificação com a localização da fatura (specs/029-notificacoes-frontend, R2).
 /// </summary>
-internal sealed class MarcarLida(ICaixaNotificacoes caixa, IOptions<NotificacoesOptions> opcoes, TimeProvider relogio)
+internal sealed class MarcarLida(ICaixaNotificacoes caixa, LocalizacaoRecursos localizacao, IOptions<NotificacoesOptions> opcoes, TimeProvider relogio)
 {
     public const string CampoIdentificador = "notificacaoId";
 
-    public async Task<Resultado<NotificacaoCliente>> ExecutarAsync(MarcarLidaComando comando, CancellationToken cancellationToken)
+    public async Task<Resultado<NotificacaoLocalizada>> ExecutarAsync(MarcarLidaComando comando, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(comando);
 
         var id = Entradas.LerIdentificador(comando.NotificacaoId, CampoIdentificador);
         if (!id.Sucesso)
         {
-            return Resultado.Falha<NotificacaoCliente>(id.Erros);
+            return Resultado.Falha<NotificacaoLocalizada>(id.Erros);
         }
 
         var agora = relogio.AgoraEmMicrossegundos();
         var notificacao = await caixa.ObterDoUsuarioAsync(NotificacaoClienteId.De(id.Valor), comando.UsuarioId, opcoes.Value.Corte(agora), cancellationToken);
         if (notificacao is null)
         {
-            return Resultado.Falha<NotificacaoCliente>(ErrosNotificacoes.NaoEncontrada);
+            return Resultado.Falha<NotificacaoLocalizada>(ErrosNotificacoes.NaoEncontrada);
         }
 
         if (notificacao.LidaEm is null)
@@ -42,6 +42,6 @@ internal sealed class MarcarLida(ICaixaNotificacoes caixa, IOptions<Notificacoes
             await caixa.SalvarAsync(cancellationToken);
         }
 
-        return Resultado.Ok(notificacao);
+        return Resultado.Ok((await localizacao.LocalizarAsync(comando.UsuarioId, [notificacao], cancellationToken))[0]);
     }
 }

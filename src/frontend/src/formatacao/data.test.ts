@@ -1,4 +1,4 @@
-import { chaveDia, formatarData, formatarDataCurta, formatarDataHora, formatarDataRelativa, rotuloDia } from './data';
+import { chaveDia, formatarData, formatarDataCurta, formatarDataHora, formatarDataRelativa, formatarTempoRelativo, rotuloDia } from './data';
 
 describe('formatação de datas (fuso do navegador: America/Sao_Paulo nos testes)', () => {
   it('data e hora no padrão do protótipo', () => {
@@ -42,5 +42,30 @@ describe('datas do extrato e do início (specs/007, data-model "Item de extrato"
     ['2025-11-15T12:00:00Z', '15 de novembro de 2025'],
   ])('rotuloDia(%s) → %s', (iso, esperado) => {
     expect(rotuloDia(iso, agora)).toBe(esperado);
+  });
+});
+
+describe('tempo relativo das notificações (specs/029-notificacoes-frontend, R9)', () => {
+  // 13/12/2026 12:00 em São Paulo.
+  const agora = new Date('2026-12-13T15:00:00Z');
+
+  it.each([
+    ['2026-12-13T14:59:30Z', 'agora'],
+    ['2026-12-13T15:00:20Z', 'agora'], // relógio adiantado no servidor
+    ['2026-12-13T14:59:00Z', 'há 1 min'],
+    ['2026-12-13T14:05:00Z', 'há 55 min'],
+    ['2026-12-13T14:00:00Z', 'há 1 h'],
+    ['2026-12-13T03:00:00Z', 'há 12 h'], // 00:00 do mesmo dia em Brasília
+    ['2026-12-13T02:59:00Z', 'ontem'], // 23:59 do dia anterior em Brasília
+    ['2026-12-12T03:00:00Z', 'ontem'],
+    ['2026-12-10T21:00:00Z', '10 dez'],
+    ['2026-01-02T12:00:00Z', '2 jan'],
+    ['2025-12-10T12:00:00Z', '10 dez 2025'],
+  ])('formatarTempoRelativo(%s) → %s', (iso, esperado) => {
+    expect(formatarTempoRelativo(iso, agora)).toBe(esperado);
+  });
+
+  it('virada do ano em Brasília: 31/12 é "ontem" em 1º/1', () => {
+    expect(formatarTempoRelativo('2026-12-31T20:00:00Z', new Date('2027-01-01T12:00:00Z'))).toBe('ontem');
   });
 });

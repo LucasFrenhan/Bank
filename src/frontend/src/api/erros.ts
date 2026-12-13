@@ -146,6 +146,12 @@ const RECUSAS: Record<string, { mensagem: string; detalhe: string; variante: Var
     variante: 'neutro',
     proximaAcao: { rotulo: 'Ir para o início', para: '/' },
   },
+  // Marcação de notificação que sumiu (specs/029-notificacoes-frontend, FR-015): o recurso abre mesmo assim.
+  'notificacao-nao-encontrada': {
+    mensagem: 'Notificação não encontrada',
+    detalhe: 'Ela pode ter passado do prazo de 90 dias.',
+    variante: 'neutro',
+  },
   'cobranca-nao-pendente': {
     mensagem: 'Esta cobrança não está mais disponível',
     detalhe: 'Ela já foi paga ou cancelada.',

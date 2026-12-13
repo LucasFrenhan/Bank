@@ -1091,7 +1091,7 @@
               "type": "null"
             },
             {
-              "$ref": "#/components/schemas/DestinatarioResposta"
+              "$ref": "#/components/schemas/DestinatarioCobrancaResposta"
             }
           ]
         },
@@ -1628,18 +1628,23 @@
         }
       }
     },
-    "DestinatarioResposta": {
+    "DestinatarioCobrancaResposta": {
       "properties": {
+        "documento": {
+          "type": "string"
+        },
         "nome": {
           "type": "string"
         },
-        "tipoConta": {
+        "usuarioId": {
+          "format": "uuid",
           "type": "string"
         }
       },
       "required": [
+        "usuarioId",
         "nome",
-        "tipoConta"
+        "documento"
       ],
       "type": "object"
     },
