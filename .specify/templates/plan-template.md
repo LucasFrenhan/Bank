@@ -52,7 +52,10 @@
   - comunicação síncrona na mesma transação quando o Princípio IV exigir atomicidade,
     eventos de domínio para efeitos posteriores;
   - nada novo no Shared Kernel sem justificativa;
-  - nenhuma exceção nova nos testes de arquitetura.
+  - nenhuma exceção nova nos testes de arquitetura;
+  - impacto em `docs/arquitetura.md`: o que muda em cada diagrama (contexto, containers,
+    componentes da API e do Worker) e nas tabelas (contratos consumidos, eventos e filas),
+    ou "nenhum" com justificativa.
 -->
 
 ## Project Structure

@@ -612,10 +612,13 @@ Definidos em [`specs/013-frontend-dados-bancarios`](../specs/013-frontend-dados-
 1. Crie a branch da spec a partir de `main` atualizada, com o mesmo nome da pasta da
    spec: `NNN-nome-curto` (ex.: `002-setup-api`).
 2. Especifique: `/speckit-specify` (e `/speckit-clarify` se houver ambiguidades).
-3. Planeje: `/speckit-plan` — o plano passa pelo *Constitution Check*.
+3. Planeje: `/speckit-plan` — o plano passa pelo *Constitution Check*, que inclui o
+   impacto em [`docs/arquitetura.md`](arquitetura.md).
 4. Gere as tarefas: `/speckit-tasks` (opcional: `/speckit-analyze` para checar
    consistência entre spec, plano e tarefas).
-5. Implemente: `/speckit-implement`.
+5. Implemente: `/speckit-implement`. Se a spec muda containers, módulos, contratos entre
+   módulos, rotas, eventos, filas ou rotinas em segundo plano, os diagramas e as tabelas de
+   `docs/arquitetura.md` são atualizados no mesmo PR (Princípio VIII).
 6. Abra o PR para `main` referenciando a issue (`Closes #N`). O merge é feito
    por merge commit (sem squash), preservando o histórico da branch.
 
