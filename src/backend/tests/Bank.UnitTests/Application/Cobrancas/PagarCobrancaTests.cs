@@ -244,6 +244,9 @@ internal sealed class PagamentosCartoesFalsos : IPagamentosCartoes
 
     public List<PedidoAutorizacao> Pedidos { get; } = [];
 
+    /// <summary>Pedidos da aprovação com o cartão do titular (specs/028-notificacoes-clientes, R7).</summary>
+    public List<PedidoAutorizacaoTitular> PedidosTitular { get; } = [];
+
     public Dictionary<Guid, PagamentoAprovadoCartao> Aprovados { get; } = [];
 
     /// <summary>Próxima decisão; nula aprova.</summary>
@@ -277,20 +280,39 @@ internal sealed class PagamentosCartoesFalsos : IPagamentosCartoes
     public Task<DecisaoBandeira> AutorizarAsync(PedidoAutorizacao pedido, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pedido);
+        if (!Falhar)
+        {
+            Pedidos.Add(pedido);
+        }
+
+        return Decidir(pedido.Cobranca, pedido.Valor, pedido.Parcelas, pedido.Estabelecimento, pedido.ChaveIdempotencia);
+    }
+
+    public Task<PagamentoAprovadoCartao?> ObterAprovadoDoTitularPorChaveAsync(UsuarioId pagador, Guid chaveIdempotencia, CancellationToken cancellationToken) =>
+        Task.FromResult(Aprovados.TryGetValue(chaveIdempotencia, out var aprovado) ? aprovado : null);
+
+    public Task<DecisaoBandeira> AutorizarComCartaoDoTitularAsync(PedidoAutorizacaoTitular pedido, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pedido);
+        PedidosTitular.Add(pedido);
+        return Decidir(pedido.Cobranca, pedido.Valor, pedido.Parcelas, pedido.Estabelecimento, pedido.ChaveIdempotencia);
+    }
+
+    private Task<DecisaoBandeira> Decidir(ReferenciaCobranca cobranca, decimal valor, int parcelas, string estabelecimento, Guid chave)
+    {
         if (Falhar)
         {
             throw new InvalidOperationException("Falha de teste.");
         }
 
-        Pedidos.Add(pedido);
-        var plano = Bank.Modulos.Cartoes.Domain.PlanoParcelamento.Criar(pedido.Valor, pedido.Parcelas).Valor;
+        var plano = Bank.Modulos.Cartoes.Domain.PlanoParcelamento.Criar(valor, parcelas).Valor;
         var decisao = Proxima ?? new DecisaoBandeira(
             ResultadoDecisao.Aprovada, null, "001", "7899", "ABC123", Guid.NewGuid(), CartoesDeTeste.Hoje, CartoesDeTeste.Agora, plano.Parcelas, plano.Total);
         Proxima = null;
         if (decisao.Resultado == ResultadoDecisao.Aprovada && RegistrarAprovados)
         {
-            Aprovados[pedido.ChaveIdempotencia] = new PagamentoAprovadoCartao(
-                pedido.Cobranca, pedido.Valor, decisao.CodigoBandeira!, decisao.UltimosDigitos, decisao.CodigoAutorizacao!, pedido.Estabelecimento, decisao.Em, true, plano.Parcelas, plano.Total);
+            Aprovados[chave] = new PagamentoAprovadoCartao(
+                cobranca, valor, decisao.CodigoBandeira!, decisao.UltimosDigitos, decisao.CodigoAutorizacao!, estabelecimento, decisao.Em, true, plano.Parcelas, plano.Total);
         }
 
         return Task.FromResult(decisao);

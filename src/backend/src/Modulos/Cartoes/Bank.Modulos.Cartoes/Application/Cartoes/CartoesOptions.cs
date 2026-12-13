@@ -29,6 +29,12 @@ internal sealed class CartoesOptions
     /// <summary>Dias corridos, desde a compra, em que o cobrador pode pedir o estorno; o último incluso (FR-009).</summary>
     public int PrazoEstornoDias { get; set; } = 30;
 
+    /// <summary>
+    /// Dias corridos antes do vencimento em que a rotina diária gera o lembrete de fatura a vencer, de 1 a 10
+    /// (specs/028-notificacoes-clientes, FR-010; research R4).
+    /// </summary>
+    public int AntecedenciaLembreteDias { get; set; } = 3;
+
     /// <summary>Rotinas do estorno no Worker (specs/027-pagamento-parcial-estorno, R6, R7).</summary>
     public EstornoCartoesOptions Estorno { get; set; } = new();
 }
@@ -99,6 +105,11 @@ internal sealed class ValidadorCartoesOptions : IValidateOptions<CartoesOptions>
         if (options.PrazoEstornoDias is < 1 or > 365)
         {
             falhas.Add($"{CartoesOptions.Secao}:{nameof(CartoesOptions.PrazoEstornoDias)} deve estar entre 1 e 365.");
+        }
+
+        if (options.AntecedenciaLembreteDias is < 1 or > 10)
+        {
+            falhas.Add($"{CartoesOptions.Secao}:{nameof(CartoesOptions.AntecedenciaLembreteDias)} deve estar entre 1 e 10.");
         }
 
         var estorno = options.Estorno;

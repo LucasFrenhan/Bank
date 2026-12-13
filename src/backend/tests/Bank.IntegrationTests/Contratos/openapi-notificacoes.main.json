@@ -1,0 +1,430 @@
+{
+  "paths": {
+    "/api/v1/notificacoes": {
+      "get": {
+        "description": "tipo e recurso.tipo podem ganhar valores novos; o cliente deve tolerar valores desconhecidos.",
+        "operationId": "ListarNotificacoes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pagina",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tamanhoPagina",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "somenteNaoLidas",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaNotificacoesResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Notificações do usuário, das mais novas para as mais antigas, dos últimos 90 dias.",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/v1/notificacoes/lidas": {
+      "post": {
+        "operationId": "MarcarTodasNotificacoesLidas",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarcadasResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Marca como lidas todas as notificações não lidas do usuário.",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/v1/notificacoes/nao-lidas/contagem": {
+      "get": {
+        "operationId": "ContarNotificacoesNaoLidas",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContagemNaoLidasResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Quantidade de notificações não lidas, para o sino.",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/v1/notificacoes/{notificacaoId}/lida": {
+      "post": {
+        "description": "404 notificacao-nao-encontrada para id inexistente, de outro usuário ou fora da retenção.",
+        "operationId": "MarcarNotificacaoLida",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notificacaoId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificacaoResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Marca uma notificação do usuário como lida; repetir devolve a mesma data.",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    }
+  },
+  "schemas": {
+    "ContagemNaoLidasResposta": {
+      "properties": {
+        "naoLidas": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "naoLidas"
+      ],
+      "type": "object"
+    },
+    "HttpValidationProblemDetails": {
+      "properties": {
+        "detail": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "errors": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        },
+        "instance": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "status": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "null",
+            "integer",
+            "string"
+          ]
+        },
+        "title": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "type": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "MarcadasResposta": {
+      "properties": {
+        "marcadas": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "marcadas"
+      ],
+      "type": "object"
+    },
+    "NotificacaoResposta": {
+      "properties": {
+        "criadoEm": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "lidaEm": {
+          "format": "date-time",
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "mensagem": {
+          "type": "string"
+        },
+        "notificacaoId": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "recurso": {
+          "$ref": "#/components/schemas/RecursoResposta"
+        },
+        "tipo": {
+          "type": "string"
+        },
+        "titulo": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "notificacaoId",
+        "tipo",
+        "titulo",
+        "mensagem",
+        "recurso",
+        "criadoEm",
+        "lidaEm"
+      ],
+      "type": "object"
+    },
+    "PaginaNotificacoesResposta": {
+      "properties": {
+        "itens": {
+          "items": {
+            "$ref": "#/components/schemas/NotificacaoResposta"
+          },
+          "type": "array"
+        },
+        "paginaAtual": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "tamanhoPagina": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "totalItens": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "itens",
+        "paginaAtual",
+        "tamanhoPagina",
+        "totalItens"
+      ],
+      "type": "object"
+    },
+    "ProblemDetails": {
+      "properties": {
+        "detail": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "instance": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "status": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "null",
+            "integer",
+            "string"
+          ]
+        },
+        "title": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "type": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "RecursoResposta": {
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "type": "string"
+        },
+        "tipo": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tipo",
+        "id"
+      ],
+      "type": "object"
+    }
+  }
+}

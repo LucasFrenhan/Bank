@@ -24,11 +24,12 @@ internal sealed class CobrancaConfiguracao : IEntityTypeConfiguration<Cobranca>
                 "num_nonnulls(pagador_usuario_id, codigo_bandeira, ultimos_digitos_cartao, codigo_autorizacao, paga_em) = CASE status WHEN 'Paga' THEN 5 ELSE 0 END");
             tabela.HasCheckConstraint("ck_cobrancas_cancelada_coerente", "(status = 'Cancelada') = (cancelada_em IS NOT NULL)");
             tabela.HasCheckConstraint("ck_cobrancas_recusa_coerente", "(ultima_recusa_motivo IS NULL) = (ultima_recusa_em IS NULL)");
-            // Motivos novos da bandeira externa (specs/025-bandeira-externa, R9).
+            // Motivos novos da bandeira externa (specs/025-bandeira-externa, R9) e as recusas locais da aprovação com o cartão da
+            // destinatária (specs/028-notificacoes-clientes, contracts/contratos-publicos.md).
             tabela.HasCheckConstraint(
                 "ck_cobrancas_recusa_motivo",
                 "ultima_recusa_motivo IN ('CartaoNaoAutorizado', 'FaturaVencida', 'LimiteInsuficiente', 'CartaoPendenteRegistro', "
-                + "'ServicoPagamentoIndisponivel', 'CartaoBloqueado', 'RecusadaPelaBandeira')");
+                + "'ServicoPagamentoIndisponivel', 'CartaoBloqueado', 'RecusadaPelaBandeira', 'SemCartao', 'CartaoVencido')");
             tabela.HasCheckConstraint("ck_cobrancas_ultimos_digitos", "ultimos_digitos_cartao ~ '^[0-9]{4}$'");
         });
 
@@ -51,6 +52,8 @@ internal sealed class CobrancaConfiguracao : IEntityTypeConfiguration<Cobranca>
         builder.Property(c => c.UltimaRecusaEm).HasColumnName("ultima_recusa_em");
         builder.Property(c => c.CriadoEm).HasColumnName("criado_em").IsRequired();
         builder.Property(c => c.CanceladaEm).HasColumnName("cancelada_em");
+        builder.Property(c => c.DestinatarioUsuarioId).HasColumnName("destinatario_usuario_id"); // specs/028-notificacoes-clientes
+        builder.Ignore(c => c.Emissao);
 
         builder.HasIndex(c => new { c.LojistaUsuarioId, c.CriadoEm, c.Id })
             .IsDescending(false, true, true)
@@ -59,6 +62,12 @@ internal sealed class CobrancaConfiguracao : IEntityTypeConfiguration<Cobranca>
         builder.HasIndex(c => c.CarteiraDestinoId).HasDatabaseName("ix_cobrancas_carteira_destino_id");
         builder.HasIndex(c => c.PagadorUsuarioId).HasDatabaseName("ix_cobrancas_pagador_usuario_id");
         builder.HasIndex(c => c.CodigoBandeira).HasDatabaseName("ix_cobrancas_codigo_bandeira");
+
+        // Recebidas pela destinatária (specs/028-notificacoes-clientes, data-model §2; a lista é da #70).
+        builder.HasIndex(c => new { c.DestinatarioUsuarioId, c.CriadoEm })
+            .IsDescending(false, true)
+            .HasFilter("destinatario_usuario_id IS NOT NULL")
+            .HasDatabaseName("ix_cobrancas_destinatario");
 
     }
 }

@@ -18,11 +18,15 @@ internal sealed class NotificacoesDbContext(DbContextOptions<NotificacoesDbConte
 
     public DbSet<NotificacaoAuditoria> NotificacoesAuditoria => Set<NotificacaoAuditoria>();
 
+    public DbSet<NotificacaoCliente> NotificacoesCliente => Set<NotificacaoCliente>();
+
     /// <summary>Identificadores tipados gravados como <c>uuid</c> (issue #43).</summary>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         ArgumentNullException.ThrowIfNull(configurationBuilder);
         configurationBuilder.Properties<NotificacaoAuditoriaId>().HaveConversion<IdentificadorConverter<NotificacaoAuditoriaId>>();
+        configurationBuilder.Properties<NotificacaoClienteId>().HaveConversion<IdentificadorConverter<NotificacaoClienteId>>();
+        configurationBuilder.Properties<RecursoNotificacaoId>().HaveConversion<IdentificadorConverter<RecursoNotificacaoId>>();
         configurationBuilder.Properties<EventoId>().HaveConversion<IdentificadorConverter<EventoId>>();
         configurationBuilder.Properties<UsuarioId>().HaveConversion<IdentificadorConverter<UsuarioId>>();
     }

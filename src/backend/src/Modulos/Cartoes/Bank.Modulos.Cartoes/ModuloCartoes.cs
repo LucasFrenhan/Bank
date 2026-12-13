@@ -100,7 +100,7 @@ public static class ModuloCartoes
 
         // Contrato público, usado pelo pagamento de cobrança (research R2).
         servicos.AddScoped<IPagamentosCartoes, PagamentosCartoes>();
-        servicos.AddSingleton<IConsultasCartoes, ConsultasCartoes>();
+        servicos.AddScoped<IConsultasCartoes, ConsultasCartoes>(); // lê o cartão desde o contrato 1.3.0 (spec 028)
         servicos.AddScoped<IEstornosCartoes, EstornosCartoes>();
 
         servicos.AddMigracoesNaInicializacao<CartoesDbContext>(HistoricoDaMain.Ids);

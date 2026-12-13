@@ -14,10 +14,12 @@ public class ErrosCartoesTests
     [InlineData(MotivoRecusa.ServicoPagamentoIndisponivel, 5)]
     [InlineData(MotivoRecusa.CartaoBloqueado, 6)]
     [InlineData(MotivoRecusa.RecusadaPelaBandeira, 7)]
+    [InlineData(MotivoRecusa.SemCartao, 8)] // specs/028-notificacoes-clientes (T062)
+    [InlineData(MotivoRecusa.CartaoVencido, 9)]
     public void Motivos_MantemNumeroENome(MotivoRecusa motivo, int valor) => Assert.Equal(valor, (int)motivo);
 
     [Fact]
-    public void SaoSeteMotivos() => Assert.Equal(7, Enum.GetValues<MotivoRecusa>().Length);
+    public void SaoNoveMotivos() => Assert.Equal(9, Enum.GetValues<MotivoRecusa>().Length);
 
     [Theory]
     [InlineData(MotivoRecusa.CartaoNaoAutorizado, "cartao-nao-autorizado", TipoErro.RegraDeNegocio)]
@@ -27,6 +29,8 @@ public class ErrosCartoesTests
     [InlineData(MotivoRecusa.ServicoPagamentoIndisponivel, "servico-pagamento-indisponivel", TipoErro.Indisponivel)]
     [InlineData(MotivoRecusa.CartaoBloqueado, "cartao-bloqueado", TipoErro.RegraDeNegocio)]
     [InlineData(MotivoRecusa.RecusadaPelaBandeira, "recusada-pela-bandeira", TipoErro.RegraDeNegocio)]
+    [InlineData(MotivoRecusa.SemCartao, "sem-cartao-credito", TipoErro.RegraDeNegocio)]
+    [InlineData(MotivoRecusa.CartaoVencido, "cartao-vencido", TipoErro.RegraDeNegocio)]
     public void De_DevolveOTypeEOTipoDoR9(MotivoRecusa motivo, string codigo, TipoErro tipo)
     {
         var erro = ErrosCartoes.De(motivo);
@@ -36,7 +40,7 @@ public class ErrosCartoesTests
     }
 
     [Fact]
-    public void Titulos_CobremOsSete()
+    public void Titulos_CobremTodos()
     {
         foreach (var motivo in Enum.GetValues<MotivoRecusa>())
         {
@@ -45,5 +49,7 @@ public class ErrosCartoesTests
 
         Assert.Equal("Serviço de pagamento indisponível", ErrosCartoes.Titulos.Obter("servico-pagamento-indisponivel"));
         Assert.Equal("Compra recusada pela bandeira", ErrosCartoes.Titulos.Obter("recusada-pela-bandeira"));
+        Assert.Equal(("Sem cartão de crédito", "Cartão vencido"), (ErrosCartoes.Titulos.Obter("sem-cartao-credito"), ErrosCartoes.Titulos.Obter("cartao-vencido")));
+        Assert.Equal(("Você não tem cartão de crédito.", "O seu cartão está vencido."), (ErrosCartoes.SemCartao.Mensagem, ErrosCartoes.CartaoVencido.Mensagem));
     }
 }

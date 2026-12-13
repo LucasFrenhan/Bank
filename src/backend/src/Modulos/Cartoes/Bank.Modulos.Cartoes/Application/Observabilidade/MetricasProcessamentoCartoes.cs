@@ -17,6 +17,7 @@ internal sealed class MetricasProcessamentoCartoes
     private readonly Counter<long> _faturasLiberadas;
     private readonly Counter<long> _falhas;
     private readonly Histogram<double> _duracao;
+    private readonly Counter<long> _lembretes;
 
     public MetricasProcessamentoCartoes(IMeterFactory meterFactory)
     {
@@ -28,12 +29,22 @@ internal sealed class MetricasProcessamentoCartoes
         _faturasLiberadas = meter.CreateCounter<long>("bank.processamento.faturas_liberadas", "{fatura}", "Faturas liberadas para pagamento.");
         _falhas = meter.CreateCounter<long>("bank.processamento.falhas", "{item}", "Itens que falharam, por etapa.");
         _duracao = meter.CreateHistogram<double>("bank.processamento.duracao", "s", "Duração das rodadas com trabalho.");
+        _lembretes = meter.CreateCounter<long>(
+            "bank.cartoes.lembretes-vencimento", "{lembrete}", "Lembretes de fatura perto do vencimento gerados (specs/028-notificacoes-clientes).");
     }
 
     public void RegistrarLancamentos(int compras, int faturasLiberadas)
     {
         _comprasLancadas.Add(compras);
         _faturasLiberadas.Add(faturasLiberadas);
+    }
+
+    public void RegistrarLembretes(int quantidade)
+    {
+        if (quantidade > 0)
+        {
+            _lembretes.Add(quantidade);
+        }
     }
 
     public void RegistrarFalha() => _falhas.Add(1, new KeyValuePair<string, object?>("etapa", EtapaLancamento));

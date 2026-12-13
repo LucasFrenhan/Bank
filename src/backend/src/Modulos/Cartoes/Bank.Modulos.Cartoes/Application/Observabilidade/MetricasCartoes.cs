@@ -1,4 +1,5 @@
 using System.Diagnostics.Metrics;
+using Bank.Modulos.Cartoes.Contratos;
 using Bank.Modulos.Cartoes.Domain;
 
 namespace Bank.Modulos.Cartoes.Application.Observabilidade;
@@ -40,12 +41,24 @@ internal sealed class MetricasCartoes
 
     public void RegistrarEmitido(string codigoBandeira) => _emitidos.Add(1, Tag("bandeira", codigoBandeira));
 
-    public void RegistrarAutorizacao(AutorizacaoCartao autorizacao)
+    /// <summary>Tag <c>origem</c> de bank.cobrancas.autorizacoes (specs/028-notificacoes-clientes, R10).</summary>
+    public const string OrigemLink = "link";
+
+    public const string OrigemAprovacao = "aprovacao";
+
+    /// <param name="origem"><see cref="OrigemLink"/> (pagamento por link) ou <see cref="OrigemAprovacao"/> (cobrança direcionada).</param>
+    public void RegistrarAutorizacao(AutorizacaoCartao autorizacao, string origem = OrigemLink)
     {
         ArgumentNullException.ThrowIfNull(autorizacao);
 
-        var resultado = autorizacao.Motivo is { } motivo ? Contratos.ErrosCartoes.De(motivo).Codigo : "aprovada";
-        _autorizacoes.Add(1, Tag("resultado", resultado), Tag("bandeira", autorizacao.CodigoBandeira ?? "nenhuma"));
+        RegistrarAutorizacao(autorizacao.Motivo, autorizacao.CodigoBandeira, origem);
+    }
+
+    /// <summary>Recusa local sem autorização gravada (sem cartão ou cartão vencido na aprovação; specs/028-notificacoes-clientes, R7).</summary>
+    public void RegistrarAutorizacao(MotivoRecusa? motivo, string? codigoBandeira, string origem)
+    {
+        var resultado = motivo is { } m ? ErrosCartoes.De(m).Codigo : "aprovada";
+        _autorizacoes.Add(1, Tag("resultado", resultado), Tag("bandeira", codigoBandeira ?? "nenhuma"), Tag("origem", origem));
     }
 
     /// <param name="operacao"><c>registrar</c>, <c>autorizar</c>, <c>confirmar</c>, <c>pagamento_fatura</c>, <c>inadimplencia</c>, <c>estorno</c>, <c>avisos_estorno</c>, <c>recebimento_aviso_estorno</c> ou <c>liberacao</c>.</param>

@@ -10,12 +10,22 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia;
 /// <summary>
 /// Cobranças e pagamento aprovado (specs/014-cartao-credito-cobrancas, FR-018, FR-021): o recebível vai ao contexto e o
 /// evento <c>cobranca.paga</c> à saída de eventos, na mesma unidade de trabalho (specs/022-modulo-cobrancas, research R5).
+/// A emissão grava também <c>cobranca.emitida</c> (specs/028-notificacoes-clientes, research R8).
 /// </summary>
 internal sealed class CobrancaRepositorio(CobrancasDbContext contexto, ISaidaDeEventos saida) : ICobrancaRepositorio
 {
     public const string ArquivoBloqueio = "Consultas/BloquearCobranca.sql";
 
-    public void Adicionar(Cobranca cobranca) => contexto.Cobrancas.Add(cobranca);
+    public void Adicionar(Cobranca cobranca)
+    {
+        ArgumentNullException.ThrowIfNull(cobranca);
+
+        contexto.Cobrancas.Add(cobranca);
+        if (cobranca.Emissao is { } emissao)
+        {
+            saida.Adicionar(EventoIntegracaoCobranca.De(emissao));
+        }
+    }
 
     public async Task<Cobranca?> BloquearAsync(CobrancaId cobrancaId, CancellationToken cancellationToken)
     {

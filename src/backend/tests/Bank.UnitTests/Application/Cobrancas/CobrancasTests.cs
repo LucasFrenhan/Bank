@@ -9,6 +9,7 @@ using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.UnitTests.Application.Cartoes;
+using Bank.SharedKernel;
 using Bank.UnitTests.Application.Transferencias;
 
 namespace Bank.UnitTests.Application.Cobrancas;
@@ -22,7 +23,7 @@ public sealed class CobrancasTests : IDisposable
 
     public void Dispose() => _banco.Dispose();
 
-    private EmitirCobranca Emitir() => new(_banco, _banco, _banco.Bandeiras, _banco.InformacoesEstorno(), _banco, _banco, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<EmitirCobranca>());
+    private EmitirCobranca Emitir() => new(_banco, _banco, _banco.Bandeiras, _banco.InformacoesEstorno(), _banco, _banco, _banco, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<EmitirCobranca>());
 
     private CancelarCobranca Cancelar() => new(_banco, _banco, _banco.Bandeiras, _banco.InformacoesEstorno(), _banco, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<CancelarCobranca>());
 
@@ -173,5 +174,121 @@ public sealed class CobrancasTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => Cancelar().ExecutarAsync(new CancelarCobrancaComando(cobranca.LojistaUsuarioId, cobranca.Id.ToString()), Ct));
 
         Assert.Equal(1, _banco.Desfeitas);
+    }
+
+    // Cobrança direcionada (specs/028-notificacoes-clientes, US5; FR-025 a FR-030; R5, R6, R8; T048).
+
+    private const string CpfDestinataria = "39053344705";
+
+    private Task<Resultado<DetalheCobranca>> EmitirParaAsync(UsuarioComCarteira lojista, string? documento, decimal? valor = 250m, string? descricao = "Pedido 1234") =>
+        Emitir().ExecutarAsync(new EmitirCobrancaComando(lojista.Id, valor, descricao, documento), Ct);
+
+    [Fact]
+    public async Task Emitir_ParaPfComCartaoAtivo_Direcionada_ComEventoDeEmissao()
+    {
+        var pj = _banco.CriarPj();
+        var (pf, _, _) = _banco.CriarPfComCartao(documento: CpfDestinataria);
+
+        var resultado = await EmitirParaAsync(pj, "390.533.447-05");
+
+        var cobranca = Assert.Single(_banco.Cobrancas);
+        Assert.Equal(pf.Id, cobranca.DestinatarioUsuarioId);
+        var destinatario = resultado.Valor.Dados.Destinatario!;
+        Assert.Equal((pf.Id, pf.NomeCompleto), (destinatario.UsuarioId, destinatario.Nome));
+        Assert.DoesNotContain(CpfDestinataria, destinatario.DocumentoMascarado, StringComparison.Ordinal);
+        var emissao = Assert.Single(_banco.Emissoes);
+        Assert.Equal((cobranca.Id, (UsuarioId?)pf.Id, pj.NomeCompleto, 250m), (emissao.CobrancaId, emissao.DestinatarioUsuarioId, emissao.LojistaNome, emissao.Valor));
+    }
+
+    [Fact]
+    public async Task Emitir_SemDestinatario_PorLink_ComEventoSemDestinatario()
+    {
+        var pj = _banco.CriarPj();
+
+        var resultado = await EmitirParaAsync(pj, null);
+
+        Assert.Null(resultado.Valor.Dados.DestinatarioUsuarioId);
+        Assert.Null(Assert.Single(_banco.Emissoes).DestinatarioUsuarioId);
+    }
+
+    [Theory]
+    [InlineData("123", null)] // mensagem de NormalizarDocumento
+    [InlineData("11144477735", "Nenhum cliente encontrado com este CPF.")]
+    [InlineData("12ABC34501DE35", "A cobrança direcionada só pode ser emitida para pessoa física.")]
+    [InlineData("52998224725", "Este cliente não tem cartão de crédito ativo.")]
+    public async Task Emitir_DestinatarioInvalido_ErroNoCampo_SemGravar(string documento, string? mensagem)
+    {
+        var pj = _banco.CriarPj();
+        _banco.CriarPf(); // 529.982.247-25, sem cartão
+
+        var resultado = await EmitirParaAsync(pj, documento);
+
+        var erro = Assert.Single(resultado.Erros);
+        Assert.Equal(EmitirCobranca.CampoDestinatario, erro.Campo);
+        if (mensagem is not null)
+        {
+            Assert.Equal(mensagem, erro.Mensagem);
+        }
+
+        Assert.Empty(_banco.Cobrancas);
+        Assert.Empty(_banco.Emissoes);
+    }
+
+    [Fact]
+    public async Task Emitir_PfComCartaoPendente_SemCartaoAtivo()
+    {
+        var pj = _banco.CriarPj();
+        _banco.CriarPfComCartao(ativo: false, documento: CpfDestinataria);
+
+        Assert.Equal("Este cliente não tem cartão de crédito ativo.", Assert.Single((await EmitirParaAsync(pj, CpfDestinataria)).Erros).Mensagem);
+    }
+
+    [Fact]
+    public async Task Emitir_ErrosDoDestinatario_SomadosAosOutros()
+    {
+        var pj = _banco.CriarPj();
+
+        var resultado = await EmitirParaAsync(pj, "11144477735", valor: null, descricao: " ");
+
+        Assert.Equal(3, resultado.Erros.Count);
+        Assert.Contains(resultado.Erros, e => e.Campo == EmitirCobranca.CampoDestinatario);
+        Assert.Empty(_banco.Cobrancas);
+    }
+
+    [Fact]
+    public async Task Direcionada_TerceiroNaoVe_LojistaEDestinatariaVeem()
+    {
+        var pj = _banco.CriarPj();
+        var (pf, _, _) = _banco.CriarPfComCartao(documento: CpfDestinataria);
+        var terceiro = _banco.CriarPf();
+        var emitida = (await EmitirParaAsync(pj, CpfDestinataria)).Valor.Dados;
+        var porId = new ConsultarCobranca(_banco, _banco.Bandeiras, _banco.InformacoesEstorno());
+        var porCodigo = new ConsultarCobrancaPorCodigo(_banco, _banco.Bandeiras, _banco.InformacoesEstorno());
+
+        foreach (var quem in new[] { pj.Id, pf.Id })
+        {
+            Assert.True((await porId.ExecutarAsync(new ConsultarCobrancaConsulta(quem, emitida.CobrancaId.ToString()), Ct)).Sucesso);
+            Assert.True((await porCodigo.ExecutarAsync(new ConsultarCobrancaPorCodigoConsulta(quem, emitida.Codigo.ToString()), Ct)).Sucesso);
+        }
+
+        Assert.Equal(ErrosCobranca.NaoEncontrada, Assert.Single((await porId.ExecutarAsync(new ConsultarCobrancaConsulta(terceiro.Id, emitida.CobrancaId.ToString()), Ct)).Erros));
+        Assert.Equal(ErrosCobranca.NaoEncontrada, Assert.Single((await porCodigo.ExecutarAsync(new ConsultarCobrancaPorCodigoConsulta(terceiro.Id, emitida.Codigo.ToString()), Ct)).Erros));
+    }
+
+    [Fact]
+    public async Task Direcionada_PagamentoPorLink_TerceiroNaoEncontrada_DestinatariaDirecionada()
+    {
+        var pj = _banco.CriarPj();
+        var (pf, _, _) = _banco.CriarPfComCartao(documento: CpfDestinataria);
+        var terceiro = _banco.CriarPf();
+        var emitida = (await EmitirParaAsync(pj, CpfDestinataria)).Valor.Dados;
+        var pagar = new PagarCobranca(_banco, _banco, new PagamentosCartoesFalsos(), _banco, _banco, new LoggerCapturado<PagarCobranca>());
+
+        Task<Resultado<CobrancaPagaComCartao>> PagarAsync(UsuarioId quem) => pagar.ExecutarAsync(
+            new PagarCobrancaComando(quem, emitida.CobrancaId.ToString(), Guid.NewGuid().ToString(), "LUCAS", "4000001234567899", "11/31", "123"), Ct);
+
+        Assert.Equal(ErrosCobranca.NaoEncontrada, Assert.Single((await PagarAsync(terceiro.Id)).Erros));
+        Assert.Equal(ErrosCobranca.Direcionada, Assert.Single((await PagarAsync(pf.Id)).Erros));
+        Assert.Equal(StatusCobranca.Pendente, Assert.Single(_banco.Cobrancas).Status);
     }
 }

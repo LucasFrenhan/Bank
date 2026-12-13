@@ -18,7 +18,7 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("cartoes")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -571,6 +571,10 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasDefaultValue(0m)
                         .HasColumnName("juros_lancados");
 
+                    b.Property<DateTimeOffset?>("LembreteVencimentoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lembrete_vencimento_em");
+
                     b.Property<DateTimeOffset?>("LiberadaEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("liberada_em");
@@ -612,10 +616,6 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                         .HasDatabaseName("ix_faturas_nao_liberadas")
                         .HasFilter("liberada_em IS NULL AND paga_em IS NULL AND encerrada_em IS NULL");
 
-                    b.HasIndex("Vencimento")
-                        .HasDatabaseName("ix_faturas_inadimplencia_a_avisar")
-                        .HasFilter("paga_em IS NULL AND inadimplencia_avisada_em IS NULL AND liberada_em IS NOT NULL");
-
                     b.HasIndex("CartaoId", "ChaveIdempotencia")
                         .IsUnique()
                         .HasDatabaseName("ux_faturas_chave")
@@ -633,6 +633,14 @@ namespace Bank.Modulos.Cartoes.Infrastructure.Persistencia.Migrations
                     b.HasIndex("CartaoId", "Competencia", "Sequencia")
                         .IsUnique()
                         .HasDatabaseName("ux_faturas_cartao_competencia_sequencia");
+
+                    b.HasIndex(new[] { "Vencimento" }, "ix_faturas_inadimplencia_a_avisar")
+                        .HasDatabaseName("ix_faturas_inadimplencia_a_avisar")
+                        .HasFilter("paga_em IS NULL AND inadimplencia_avisada_em IS NULL AND liberada_em IS NOT NULL");
+
+                    b.HasIndex(new[] { "Vencimento" }, "ix_faturas_lembrete_pendente")
+                        .HasDatabaseName("ix_faturas_lembrete_pendente")
+                        .HasFilter("liberada_em IS NOT NULL AND paga_em IS NULL AND lembrete_vencimento_em IS NULL");
 
                     b.ToTable("faturas", "cartoes", t =>
                         {

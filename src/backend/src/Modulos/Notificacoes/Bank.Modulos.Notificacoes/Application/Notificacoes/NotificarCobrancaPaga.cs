@@ -9,11 +9,14 @@ namespace Bank.Modulos.Notificacoes.Application.Notificacoes;
 /// <summary>
 /// Notifica pagador e lojista de uma cobrança paga (specs/014-cartao-credito-cobrancas, US7; FR-035), com as
 /// mesmas garantias de <see cref="NotificarTransferenciaConcluida"/>: grava na transação do consumidor, e log e
-/// métrica saem sem nome nem dados de cartão.
+/// métrica saem sem nome nem dados de cartão. Desde a specs/028-notificacoes-clientes (US3; research R3), grava na mesma
+/// transação a notificação <see cref="TipoNotificacaoCliente.PagamentoCobrancaAprovado"/> só para o lojista, com a
+/// idempotência separada por tipo de registro e os textos de auditoria iguais (FR-014).
 /// </summary>
 internal sealed partial class NotificarCobrancaPaga(
     MetricasNotificacoes metricas,
     INotificacoesAuditoria notificacoes,
+    NotificacoesAoCliente notificacoesAoCliente,
     IConsultasIdentidade identidade,
     TimeProvider relogio,
     ILogger<NotificarCobrancaPaga> logger) : INotificadorCobranca
@@ -25,8 +28,11 @@ internal sealed partial class NotificarCobrancaPaga(
     {
         ArgumentNullException.ThrowIfNull(notificacao);
 
-        // 2ª camada de idempotência: a 1ª é eventos_processados, no consumidor (spec 011, R3).
-        if (await notificacoes.ExistemParaEventoAsync(notificacao.EventoId, cancellationToken))
+        // 2ª camada de idempotência, por tipo de registro: a 1ª é eventos_processados, no consumidor (spec 011, R3; spec 028, R2).
+        var auditoriaExiste = await notificacoes.ExistemParaEventoAsync(notificacao.EventoId, cancellationToken);
+        var clienteExiste = await notificacoesAoCliente.JaExisteAsync(
+            notificacao.EventoId, notificacao.LojistaUsuarioId, TipoNotificacaoCliente.PagamentoCobrancaAprovado, cancellationToken);
+        if (auditoriaExiste && clienteExiste)
         {
             LogJaRegistradas(logger, notificacao.EventoId.Valor);
             return;
@@ -36,6 +42,22 @@ internal sealed partial class NotificarCobrancaPaga(
             identidade, [notificacao.PagadorUsuarioId, notificacao.LojistaUsuarioId], cancellationToken);
 
         var agora = relogio.GetUtcNow();
+        if (!auditoriaExiste)
+        {
+            await GravarAuditoriaAsync(notificacao, agora, cancellationToken);
+        }
+
+        if (!clienteExiste)
+        {
+            await notificacoesAoCliente.GravarAsync(
+                NotificacaoCliente.PagamentoCobrancaAprovado(
+                    notificacao.EventoId, notificacao.LojistaUsuarioId, notificacao.CobrancaId.Valor, notificacao.Valor, agora),
+                cancellationToken);
+        }
+    }
+
+    private async Task GravarAuditoriaAsync(NotificacaoCobranca notificacao, DateTimeOffset agora, CancellationToken cancellationToken)
+    {
         var comprovante = NotificacaoAuditoria.ComprovanteCobranca(
             notificacao.EventoId, notificacao.PagadorUsuarioId, notificacao.Valor, notificacao.LojistaNome, agora);
         var aviso = NotificacaoAuditoria.CobrancaPaga(notificacao.EventoId, notificacao.LojistaUsuarioId, notificacao.Valor, agora);

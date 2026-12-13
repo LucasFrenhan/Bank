@@ -274,3 +274,45 @@ public class RedeDeSegurancaDlqTests(AmbienteSemFilasDeEspera ambiente) : IClass
             "O log de republicação sem confirmação não foi escrito.");
     }
 }
+
+/// <summary>Ambiente só desta classe: o Worker fica parado até o teste ligá-lo.</summary>
+public sealed class AmbienteWorkerParado : AmbienteMensageria;
+
+/// <summary>
+/// Resiliência das notificações ao cliente (specs/028-notificacoes-clientes, SC-005; T074): com o Worker parado (sem
+/// publicação nem consumo), transferência, emissão e aprovação de cobrança respondem normalmente; quando ele volta, cada
+/// notificação aparece uma vez.
+/// </summary>
+public class ResilienciaNotificacoesClienteTests(AmbienteWorkerParado ambiente) : IClassFixture<AmbienteWorkerParado>
+{
+    [Fact]
+    public async Task ConsumidoresParados_OperacoesRespondem_ENotificacoesChegamUmaVezNaVolta()
+    {
+        using var client = ambiente.Api.CreateClient();
+        var ana = await ApiTransferencias.CriarPfAsync(client);
+        var bruno = await ApiTransferencias.CriarPfAsync(client);
+        var pj = await ApiTransferencias.CriarPjAsync(client);
+        var cartao = await ApiCartoes.EmitirCartaoAsync(client, bruno);
+
+        using (var transferencia = await ApiTransferencias.TransferirAsync(client, ana, bruno.Documento, 2m))
+        {
+            Assert.Equal(System.Net.HttpStatusCode.Created, transferencia.StatusCode);
+        }
+
+        var cobranca = (await ApiCartoes.PostOkAsync(client, pj.Token, ApiCartoes.Cobrancas,
+            new { valor = 40m, descricao = "Pedido", destinatarioDocumento = bruno.Documento }, status: System.Net.HttpStatusCode.Created)).GetProperty("cobrancaId").GetGuid();
+        await ApiCartoes.PostOkAsync(client, cartao.Conta.Token, $"{ApiCartoes.Cobrancas}/{cobranca}/aprovar", chave: Guid.NewGuid());
+        Assert.Equal(0, (await ApiCartoes.GetOkAsync(client, bruno.Token, ApiNotificacoes.Notificacoes)).GetProperty("totalItens").GetInt32());
+
+        await ambiente.Worker.IniciarProntoAsync();
+
+        // Bruno: transferência recebida e nova cobrança; o lojista: pagamento aprovado.
+        Assert.True(await BankWorkerFactory.AguardarAsync(async () =>
+            (await ApiCartoes.GetOkAsync(client, bruno.Token, ApiNotificacoes.Notificacoes)).GetProperty("totalItens").GetInt32() == 2
+            && (await ApiCartoes.GetOkAsync(client, pj.Token, ApiNotificacoes.Notificacoes)).GetProperty("totalItens").GetInt32() == 1, TimeSpan.FromMinutes(1)),
+            "As notificações não chegaram depois da volta do Worker.");
+        var tipos = (await ApiCartoes.GetOkAsync(client, bruno.Token, ApiNotificacoes.Notificacoes)).GetProperty("itens").EnumerateArray()
+            .Select(i => i.GetProperty("tipo").GetString()).Order(StringComparer.Ordinal);
+        Assert.Equal(["NovaCobranca", "TransferenciaRecebida"], tipos);
+    }
+}

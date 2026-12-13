@@ -9,6 +9,7 @@ using Bank.SharedKernel.Web;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Routing;
 
 namespace Bank.Modulos.Cobrancas.Endpoints;
@@ -31,6 +32,7 @@ internal static class CobrancasEndpoints
             .RequireAuthorization(politicasLojista)
             .WithName("EmitirCobranca")
             .WithSummary("Emite uma cobrança na carteira do lojista (PJ).")
+            .WithDescription("Com destinatarioDocumento (CPF de uma PF com cartão de crédito ativo), a cobrança é direcionada: só o lojista e a destinatária a veem, e ela é avisada na caixa de notificações (specs/028-notificacoes-clientes). Sem ele, a cobrança é por link.")
             .Produces<CobrancaResposta>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -60,7 +62,7 @@ internal static class CobrancasEndpoints
             .RequireAuthorization(PoliticasIdentidade.UsuarioAutenticado)
             .WithName("ConsultarCobranca")
             .WithSummary("Dados de uma cobrança, para quem vai pagar ou para o emissor.")
-            .WithDescription("pagamento só aparece para o emissor e o pagador; ultimaRecusa, só para o emissor.")
+            .WithDescription("pagamento só aparece para o emissor e o pagador; ultimaRecusa, só para o emissor. Cobrança direcionada: só o emissor e a destinatária a veem; para os outros, 404.")
             .Produces<CobrancaResposta>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -96,8 +98,24 @@ internal static class CobrancasEndpoints
             .RequireAuthorization(politicasPagador)
             .WithName("PagarCobranca")
             .WithSummary("Paga uma cobrança com o cartão One Bank do próprio pagador (PF), com idempotência.")
-            .WithDescription("A bandeira externa decide (specs/025-bandeira-externa). Recusas com 422: cartao-nao-autorizado, cartao-bloqueado-fatura-vencida, limite-cartao-insuficiente, cartao-pendente-registro, cartao-bloqueado ou recusada-pela-bandeira. Sem resposta da bandeira, 503 servico-pagamento-indisponivel com Retry-After: 5; repetir com a mesma chave consulta de novo. A recusa mantém a cobrança pendente e não consome a chave.")
+            .WithDescription("A bandeira externa decide (specs/025-bandeira-externa). Recusas com 422: cartao-nao-autorizado, cartao-bloqueado-fatura-vencida, limite-cartao-insuficiente, cartao-pendente-registro, cartao-bloqueado ou recusada-pela-bandeira. Sem resposta da bandeira, 503 servico-pagamento-indisponivel com Retry-After: 5; repetir com a mesma chave consulta de novo. A recusa mantém a cobrança pendente e não consome a chave. Cobrança direcionada: 404 para terceiros e 409 cobranca-direcionada para a destinatária, que a aprova com o próprio cartão.")
             .ComChaveIdempotencia("UUID gerado pelo cliente; reenvios com a mesma chave devolvem o pagamento original.")
+            .Produces<PagamentoResposta>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        // Aprovação da cobrança direcionada com o cartão da destinatária (specs/028-notificacoes-clientes, R7).
+        grupo.MapPost("/{cobrancaId}/aprovar", AprovarAsync)
+            .RequireAuthorization(politicasPagador)
+            .WithName("AprovarCobranca")
+            .WithSummary("Aprova uma cobrança direcionada com o cartão One Bank da própria destinatária (PF), sem digitar os dados, com idempotência.")
+            .WithDescription("Só a destinatária: para os outros, e para a cobrança por link, 404. Corpo opcional { \"parcelas\" } (à vista quando ausente). Recusas com 422, como no /pagar, e também sem-cartao-credito e cartao-vencido. Sem resposta da bandeira, 503 servico-pagamento-indisponivel; repetir com a mesma chave consulta de novo. Mesma chave com outras parcelas: 409 idempotencia-divergente.")
+            .ComChaveIdempotencia("UUID gerado pelo cliente; reenvios com a mesma chave devolvem a aprovação original.")
             .Produces<PagamentoResposta>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -117,7 +135,7 @@ internal static class CobrancasEndpoints
             return TypedResults.Forbid();
         }
 
-        var resultado = await casoDeUso.ExecutarAsync(new EmitirCobrancaComando(usuarioId, requisicao.Valor, requisicao.Descricao), cancellationToken);
+        var resultado = await casoDeUso.ExecutarAsync(new EmitirCobrancaComando(usuarioId, requisicao.Valor, requisicao.Descricao, requisicao.DestinatarioDocumento), cancellationToken);
         return resultado.Sucesso
             ? TypedResults.Created((string?)null, CobrancaResposta.De(resultado.Valor))
             : resultado.ParaProblema();
@@ -212,8 +230,33 @@ internal static class CobrancasEndpoints
         return resultado.Sucesso ? TypedResults.Ok(PagamentoResposta.De(resultado.Valor.Pagamento, catalogo)) : resultado.ParaProblema();
     }
 
-    /// <summary>Campos opcionais: ausências e valores inválidos viram erros por campo.</summary>
-    public sealed record EmitirCobrancaRequisicao(decimal? Valor, string? Descricao);
+    private static async Task<IResult> AprovarAsync(
+        string cobrancaId,
+        [FromHeader(Name = EndpointsIdempotentes.CabecalhoIdempotencia)] string? chaveIdempotencia,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] AprovarCobrancaRequisicao? requisicao,
+        ClaimsPrincipal usuario,
+        AprovarCobranca casoDeUso,
+        IConsultasCartoes catalogo,
+        CancellationToken cancellationToken)
+    {
+        if (!usuario.TentarObterUsuarioId(out var usuarioId))
+        {
+            return TypedResults.Forbid();
+        }
+
+        var resultado = await casoDeUso.ExecutarAsync(
+            new AprovarCobrancaComando(usuarioId, cobrancaId, chaveIdempotencia, requisicao?.Parcelas), cancellationToken);
+        return resultado.Sucesso ? TypedResults.Ok(PagamentoResposta.De(resultado.Valor.Pagamento, catalogo)) : resultado.ParaProblema();
+    }
+
+    /// <summary>Corpo opcional da aprovação: ausente, à vista (specs/028-notificacoes-clientes, R7).</summary>
+    public sealed record AprovarCobrancaRequisicao(int? Parcelas = null);
+
+    /// <summary>
+    /// Campos opcionais: ausências e valores inválidos viram erros por campo. <paramref name="DestinatarioDocumento"/>
+    /// ausente: cobrança por link (specs/028-notificacoes-clientes, FR-025).
+    /// </summary>
+    public sealed record EmitirCobrancaRequisicao(decimal? Valor, string? Descricao, string? DestinatarioDocumento = null);
 
     /// <summary>
     /// Dados do cartão, nunca gravados; o texto do registro não os mostra (research R2). <paramref name="Parcelas"/> é
@@ -225,6 +268,9 @@ internal static class CobrancasEndpoints
     }
 
     public sealed record LojistaResposta(Guid UsuarioId, string Nome, string Documento);
+
+    /// <summary>Destinatária da cobrança direcionada, com o documento mascarado (specs/028-notificacoes-clientes, FR-029).</summary>
+    public sealed record DestinatarioResposta(Guid UsuarioId, string Nome, string Documento);
 
     public sealed record PagamentoDaCobrancaResposta(BandeiraResposta Bandeira, string UltimosDigitosCartao, string CodigoAutorizacao);
 
@@ -250,8 +296,15 @@ internal static class CobrancasEndpoints
         PagamentoDaCobrancaResposta? Pagamento,
         UltimaRecusaResposta? UltimaRecusa,
         EstornoCobrancaResposta? Estorno = null,
-        EstornoDisponivelResposta? EstornoDisponivel = null)
+        EstornoDisponivelResposta? EstornoDisponivel = null,
+        string Tipo = CobrancaResposta.TipoLink,
+        DestinatarioResposta? Destinatario = null)
     {
+        /// <summary>Valores de <see cref="Tipo"/> (specs/028-notificacoes-clientes, contracts/bank-api.md §2).</summary>
+        public const string TipoLink = "link";
+
+        public const string TipoDirecionada = "direcionada";
+
         public static CobrancaResposta De(DetalheCobranca detalhe)
         {
             ArgumentNullException.ThrowIfNull(detalhe);
@@ -272,7 +325,11 @@ internal static class CobrancasEndpoints
                 detalhe.Estorno is { } e
                     ? new EstornoCobrancaResposta(e.Estado.ToString(), e.Origem.ToString(), e.Motivo, e.SolicitadoEm, e.DecididoEm, e.ValorDebitado)
                     : null,
-                detalhe.EstornoDisponivel is { } d ? new EstornoDisponivelResposta(d.Disponivel, d.Motivo, d.ValorADebitar) : null);
+                detalhe.EstornoDisponivel is { } d ? new EstornoDisponivelResposta(d.Disponivel, d.Motivo, d.ValorADebitar) : null,
+                dados.DestinatarioUsuarioId is null ? TipoLink : TipoDirecionada,
+                dados.Destinatario is { } destinatario
+                    ? new DestinatarioResposta(destinatario.UsuarioId.Valor, destinatario.Nome, destinatario.DocumentoMascarado)
+                    : null);
         }
     }
 

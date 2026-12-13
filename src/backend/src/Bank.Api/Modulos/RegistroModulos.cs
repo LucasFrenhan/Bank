@@ -42,6 +42,7 @@ public static class RegistroModulos
         rotas.MapModuloTransferencias();
         rotas.MapModuloCartoes();
         rotas.MapModuloCobrancas();
+        rotas.MapModuloNotificacoes(); // specs/028-notificacoes-clientes
         return rotas;
     }
 }

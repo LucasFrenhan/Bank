@@ -39,6 +39,25 @@ public class ConcorrenciaPagamentoTests(CartoesApiFactory factory) : IClassFixtu
         Assert.Equal(1, await contexto.Recebiveis.CountAsync(r => r.CobrancaId == CobrancaId.De(cobranca), Ct));
     }
 
+    /// <summary>Duas aprovações simultâneas da mesma cobrança direcionada: uma compra só (specs/028-notificacoes-clientes, T064).</summary>
+    [Fact]
+    public async Task MesmaDirecionada_AprovacoesSimultaneas_UmaCompra()
+    {
+        using var client = factory.CreateClient();
+        var pj = await CriarLojistaAsync(factory, client);
+        var cartao = await CriarPfComCartaoAsync(factory, client);
+        var cobranca = (await PostOkAsync(client, pj.Token, Cobrancas,
+            new { valor = 100m, descricao = "x", destinatarioDocumento = cartao.Conta.Documento }, status: HttpStatusCode.Created)).GetProperty("cobrancaId").GetGuid();
+
+        var status = await StatusAsync(Enumerable.Range(0, 2).Select(_ =>
+            PostAsync(client, cartao.Conta.Token, $"{Cobrancas}/{cobranca}/aprovar", chave: Guid.NewGuid())));
+
+        Assert.Equal((1, 1), (status.Count(s => s == HttpStatusCode.OK), status.Count(s => s == HttpStatusCode.Conflict)));
+        Assert.Equal(4900m, await LimiteDisponivelAsync(client, cartao));
+        await using var contexto = factory.CriarContextoCobrancas();
+        Assert.Equal(1, await contexto.Recebiveis.CountAsync(r => r.CobrancaId == CobrancaId.De(cobranca), Ct));
+    }
+
     [Fact]
     public async Task CobrancasQueSomadasExcedemOLimite_NuncaFicaNegativo()
     {

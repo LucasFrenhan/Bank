@@ -80,6 +80,7 @@ public static class ModuloCobrancas
         servicos.AddScoped<ListarMinhasCobrancas>();
         servicos.AddScoped<CancelarCobranca>();
         servicos.AddScoped<PagarCobranca>();
+        servicos.AddScoped<AprovarCobranca>(); // specs/028-notificacoes-clientes (R7)
         servicos.AddScoped<ListarRecebiveis>();
         servicos.AddScoped<ObterRecebivel>();
         servicos.AddScoped<AnteciparRecebivel>();

@@ -23,6 +23,12 @@ public enum MotivoRecusa
 
     /// <summary>A bandeira recusou com um código que o Bank não conhece.</summary>
     RecusadaPelaBandeira = 7,
+
+    /// <summary>Aprovação da cobrança direcionada sem cartão do titular (recusa local; specs/028-notificacoes-clientes, R7).</summary>
+    SemCartao = 8,
+
+    /// <summary>Aprovação da cobrança direcionada com o cartão do titular vencido (recusa local; specs/028-notificacoes-clientes, R7).</summary>
+    CartaoVencido = 9,
 }
 
 /// <summary>Resultado da decisão da bandeira sobre um pagamento com o cartão (specs/021-modulo-cartoes, research R5).</summary>

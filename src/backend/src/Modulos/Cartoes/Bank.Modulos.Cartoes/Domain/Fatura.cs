@@ -126,6 +126,23 @@ internal sealed class Fatura
     /// <summary>Marca o aviso de inadimplência; idempotente (a primeira marca fica).</summary>
     public void MarcarInadimplenciaAvisada(DateTimeOffset agora) => InadimplenciaAvisadaEm ??= agora;
 
+    /// <summary>
+    /// Quando a rotina diária gravou o lembrete <c>cartoes.lembrete-vencimento-gerado</c> (specs/028-notificacoes-clientes,
+    /// FR-010; research R4).
+    /// </summary>
+    public DateTimeOffset? LembreteVencimentoEm { get; private set; }
+
+    /// <summary>Marca o lembrete de vencimento; idempotente (a primeira marca fica) e só em fatura liberada e não paga.</summary>
+    public void MarcarLembreteVencimento(DateTimeOffset agora)
+    {
+        if (LiberadaEm is null || PagaEm is not null)
+        {
+            throw new InvalidOperationException("Só a fatura liberada e não paga recebe o lembrete de vencimento.");
+        }
+
+        LembreteVencimentoEm ??= agora;
+    }
+
     public static Fatura Abrir(CartaoId cartaoId, CompetenciaFatura competencia, short sequencia, DateTimeOffset agora)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(sequencia, (short)1);

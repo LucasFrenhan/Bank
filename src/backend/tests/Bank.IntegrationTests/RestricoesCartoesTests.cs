@@ -191,7 +191,7 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
 
         var cartao = Cartao.Emitir(CartaoId.Novo(agora), Bank.Modulos.Identidade.Contratos.UsuarioId.De(pf.UsuarioId), Bandeira.Visa, "Lucas Silva", ValidadeCartao.DaEmissao(hoje), 0, "7899", "impressao", 5000m, agora);
         cartoes.RegistrosIniciaisBandeira.Add(new RegistroInicialBandeira(cartao.Id, 0m));
-        var cobranca = Cobranca.Emitir(Bank.Modulos.Identidade.Contratos.UsuarioId.De(pj.UsuarioId), Bank.Modulos.Contas.Contratos.CarteiraId.De(pj.CarteiraId), ValorMonetario.Criar(100m).Valor, "Café", CodigoCobranca.Novo(), agora);
+        var cobranca = Cobranca.Emitir(Bank.Modulos.Identidade.Contratos.UsuarioId.De(pj.UsuarioId), Bank.Modulos.Contas.Contratos.CarteiraId.De(pj.CarteiraId), ValorMonetario.Criar(100m).Valor, "Café", CodigoCobranca.Novo(), agora, "Loja");
         var fatura = Fatura.Abrir(cartao.Id, CompetenciaFatura.De(hoje), 1, agora);
         // Parte de Cartões e parte de Cobranças do pagamento aprovado (specs/021-modulo-cartoes, research R7).
         var referencia = ReferenciaCobranca.De(cobranca.Id.Valor);

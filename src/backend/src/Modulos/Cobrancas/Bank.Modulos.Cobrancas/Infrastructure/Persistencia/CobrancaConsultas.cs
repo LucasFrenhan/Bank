@@ -9,7 +9,8 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia;
 /// <summary>
 /// Leitura de cobranças (specs/014-cartao-credito-cobrancas, FR-011, FR-012). Nome e documento do lojista vêm do contrato
 /// de Identidade, sem join entre schemas (specs/018-modulo-identidade, research R7); sem lojista, a cobrança não aparece,
-/// como no join interno anterior.
+/// como no join interno anterior. Nome e documento mascarado da destinatária vêm do mesmo contrato
+/// (specs/028-notificacoes-clientes, FR-024, FR-029).
 /// </summary>
 internal sealed class CobrancaConsultas(CobrancasDbContext contexto, IConsultasIdentidade identidade) : ICobrancaConsultas
 {
@@ -50,16 +51,24 @@ internal sealed class CobrancaConsultas(CobrancasDbContext contexto, IConsultasI
     private async Task<List<DadosCobranca>> ProjetarAsync(IQueryable<Cobranca> cobrancas, CancellationToken cancellationToken)
     {
         var lidas = await cobrancas.AsNoTracking().ToListAsync(cancellationToken);
-        var lojistas = await identidade.ObterTitularesAsync([.. lidas.Select(c => c.LojistaUsuarioId)], cancellationToken);
+        var titulares = await identidade.ObterTitularesAsync(
+            [.. lidas.Select(c => c.LojistaUsuarioId).Concat(lidas.Where(c => c.DestinatarioUsuarioId is not null).Select(c => c.DestinatarioUsuarioId!.Value)).Distinct()],
+            cancellationToken);
 
         return
         [
             .. from c in lidas
-               where lojistas.ContainsKey(c.LojistaUsuarioId)
-               let lojista = lojistas[c.LojistaUsuarioId]
+               where titulares.ContainsKey(c.LojistaUsuarioId)
+               let lojista = titulares[c.LojistaUsuarioId]
                select new DadosCobranca(
                    c.Id, c.Codigo, c.LojistaUsuarioId, lojista.NomeCompleto, lojista.Documento, c.Valor, c.Descricao, c.Status, c.CriadoEm, c.PagaEm, c.CanceladaEm,
-                   c.PagadorUsuarioId, c.CodigoBandeira, c.UltimosDigitosCartao, c.CodigoAutorizacao, c.UltimaRecusaMotivo, c.UltimaRecusaEm),
+                   c.PagadorUsuarioId, c.CodigoBandeira, c.UltimosDigitosCartao, c.CodigoAutorizacao, c.UltimaRecusaMotivo, c.UltimaRecusaEm,
+                   c.DestinatarioUsuarioId, Destinatario(c.DestinatarioUsuarioId, titulares)),
         ];
     }
+
+    private DestinatarioCobranca? Destinatario(UsuarioId? destinatario, IReadOnlyDictionary<UsuarioId, TitularIdentidade> titulares) =>
+        destinatario is { } id && titulares.TryGetValue(id, out var titular)
+            ? new DestinatarioCobranca(id, titular.NomeCompleto, identidade.OcultarDocumento(titular.Documento))
+            : null;
 }

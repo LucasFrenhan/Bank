@@ -16,7 +16,8 @@ public class DadosSensiveisMensageriaTests(AmbienteMensageria ambiente) : IClass
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static readonly HashSet<string> TagsPermitidas = new(StringComparer.Ordinal) { "tipo_evento", "status", "motivo", "papel" };
+    // "tipo": tipo da notificação ao cliente (specs/028-notificacoes-clientes, R12), um valor fixo, sem dado pessoal.
+    private static readonly HashSet<string> TagsPermitidas = new(StringComparer.Ordinal) { "tipo_evento", "status", "motivo", "papel", "tipo" };
 
     [Fact]
     public async Task PublicacaoConsumoEDlq_NaoExpoemDadosSensiveis()
@@ -81,6 +82,64 @@ public class DadosSensiveisMensageriaTests(AmbienteMensageria ambiente) : IClass
 
         Assert.Equal($"Você enviou R$ 1,00 para {nomeRecebedor}.", mensagens[0]);
         Assert.DoesNotContain(textos, t => t.Contains("Você enviou", StringComparison.Ordinal) || t.Contains("Você recebeu", StringComparison.Ordinal));
+        foreach (var sensivel in sensiveis)
+        {
+            Assert.DoesNotContain(textos, t => t.Contains(sensivel, StringComparison.OrdinalIgnoreCase));
+        }
+
+        Assert.All(worker.Medicoes.Where(m => m.Nome.StartsWith("banco.", StringComparison.Ordinal) || m.Nome.StartsWith("bank.notificacoes", StringComparison.Ordinal)),
+            m => Assert.Subset(TagsPermitidas, m.Tags.Keys.ToHashSet(StringComparer.Ordinal)));
+    }
+
+    /// <summary>
+    /// Eventos novos consumidos por Notificações (specs/028-notificacoes-clientes, T072): o payload de
+    /// <c>cobranca.emitida</c> não tem documento nem descrição, e a telemetria do Worker não tem nomes, documento, número
+    /// de cartão nem o texto das notificações ao cliente.
+    /// </summary>
+    [Fact]
+    public async Task CobrancaDirecionadaEAprovacao_NaoExpoemDadosSensiveis()
+    {
+        var worker = ambiente.Worker;
+        await worker.IniciarProntoAsync();
+        using var client = ambiente.Api.CreateClient();
+
+        const string nomePf = "Destinataria Confidencial";
+        const string nomePj = "Lojista Confidencial Ltda";
+        const string descricao = "Encomenda sigilosa";
+        var emailPf = Dados.Email();
+        var cpf = Dados.Cpf();
+        var emailPj = Dados.Email();
+        var cnpj = Dados.CnpjAlfanumerico();
+        await ApiBank.RegistrarAsync(client, new { nomeCompleto = nomePf, email = emailPf, documento = cpf, tipoConta = "PessoaFisica", senha = Dados.SenhaValida });
+        await ApiBank.RegistrarAsync(client, new { nomeCompleto = nomePj, email = emailPj, documento = cnpj, tipoConta = "PessoaJuridica", senha = Dados.SenhaValida });
+        var pf = new ContaTeste(emailPf, cpf, Guid.Empty, Guid.Empty, await ApiBank.ObterTokenAsync(client, emailPf));
+        var pj = new ContaTeste(emailPj, cnpj, Guid.Empty, Guid.Empty, await ApiBank.ObterTokenAsync(client, emailPj));
+        var cartao = await ApiCartoes.EmitirCartaoAsync(client, pf);
+
+        var cobranca = (await ApiCartoes.PostOkAsync(client, pj.Token, ApiCartoes.Cobrancas,
+            new { valor = 75m, descricao, destinatarioDocumento = cpf }, status: HttpStatusCode.Created)).GetProperty("cobrancaId").GetGuid();
+        await ApiCartoes.PostOkAsync(client, pf.Token, $"{ApiCartoes.Cobrancas}/{cobranca}/aprovar", chave: Guid.NewGuid());
+
+        // Notificações da destinatária (NovaCobranca) e do lojista (PagamentoCobrancaAprovado) gravadas.
+        Assert.True(await BankWorkerFactory.AguardarAsync(async () =>
+            (await ApiCartoes.GetOkAsync(client, pf.Token, ApiNotificacoes.Notificacoes)).GetProperty("totalItens").GetInt32() == 1
+            && (await ApiCartoes.GetOkAsync(client, pj.Token, ApiNotificacoes.Notificacoes)).GetProperty("totalItens").GetInt32() == 1, TimeSpan.FromMinutes(1)));
+
+        await using (var contexto = ambiente.Api.CriarContexto())
+        {
+            var emitida = contexto.EventosOutbox.AsNoTracking().AsEnumerable()
+                .Single(e => e.Tipo == "cobranca.emitida" && e.Payload.Contains(cobranca.ToString(), StringComparison.Ordinal));
+            Assert.False(Contem(emitida.Payload, cpf, descricao, nomePf, cartao.Numero));
+        }
+
+        // Sem o CVV: com 3 dígitos, ele aparece por acaso em qualquer texto (durações, ids); o número cobre o cartão.
+        string[] sensiveis = [nomePf, nomePj, descricao, cpf, Dados.CpfComMascara(cpf), cnpj, emailPf, emailPj, cartao.Numero];
+        var textos = worker.TextosDosLogs()
+            .Concat(worker.Spans.Copiar().SelectMany(s => s.TagObjects.Select(t => $"{s.DisplayName} {t.Key}={t.Value}")))
+            .Concat(worker.Medicoes.SelectMany(m => m.Tags.Select(t => $"{m.Nome} {t.Key}={t.Value}")))
+            .ToList();
+        Assert.NotEmpty(textos);
+        Assert.DoesNotContain(textos, t => t.Contains("enviou uma cobrança", StringComparison.Ordinal) || t.Contains("foi paga", StringComparison.Ordinal));
         foreach (var sensivel in sensiveis)
         {
             Assert.DoesNotContain(textos, t => t.Contains(sensivel, StringComparison.OrdinalIgnoreCase));

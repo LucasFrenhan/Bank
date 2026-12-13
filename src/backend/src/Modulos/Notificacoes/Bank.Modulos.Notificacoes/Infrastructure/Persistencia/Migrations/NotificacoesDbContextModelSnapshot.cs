@@ -18,7 +18,7 @@ namespace Bank.Modulos.Notificacoes.Infrastructure.Persistencia.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("notificacoes")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -75,6 +75,77 @@ namespace Bank.Modulos.Notificacoes.Infrastructure.Persistencia.Migrations
 
                             t.HasCheckConstraint("ck_notificacoes_auditoria_tipo", "tipo IN ('comprovante_envio', 'aviso_credito', 'comprovante_cobranca', 'cobranca_paga')");
                         });
+                });
+
+            modelBuilder.Entity("Bank.Modulos.Notificacoes.Domain.NotificacaoCliente", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<Guid>("EventoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("evento_id");
+
+                    b.Property<DateTimeOffset?>("LidaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lida_em");
+
+                    b.Property<string>("Mensagem")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("mensagem");
+
+                    b.Property<Guid>("RecursoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recurso_id");
+
+                    b.Property<string>("RecursoTipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("recurso_tipo");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("titulo");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notificacoes_cliente");
+
+                    b.HasIndex("CriadoEm")
+                        .HasDatabaseName("ix_notificacoes_cliente_criado");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_notificacoes_cliente_nao_lidas")
+                        .HasFilter("lida_em IS NULL");
+
+                    b.HasIndex("EventoId", "UsuarioId", "Tipo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_notificacoes_cliente_evento");
+
+                    b.HasIndex("UsuarioId", "CriadoEm", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_notificacoes_cliente_usuario_criado");
+
+                    b.ToTable("notificacoes_cliente", "notificacoes");
                 });
 #pragma warning restore 612, 618
         }

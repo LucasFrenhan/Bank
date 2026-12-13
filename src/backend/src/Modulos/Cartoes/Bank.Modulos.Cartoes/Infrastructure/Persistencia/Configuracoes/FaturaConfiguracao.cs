@@ -55,6 +55,7 @@ internal sealed class FaturaConfiguracao : IEntityTypeConfiguration<Fatura>
         builder.Property(f => f.ValorPago).HasColumnName("valor_pago").HasColumnType("numeric(18,2)");
         builder.Property(f => f.ChaveIdempotencia).HasColumnName("chave_idempotencia");
         builder.Property(f => f.InadimplenciaAvisadaEm).HasColumnName("inadimplencia_avisada_em");
+        builder.Property(f => f.LembreteVencimentoEm).HasColumnName("lembrete_vencimento_em");
 
         builder.HasIndex(f => new { f.CartaoId, f.Competencia, f.Sequencia }).IsUnique().HasDatabaseName("ux_faturas_cartao_competencia_sequencia");
         builder.HasIndex(f => new { f.CartaoId, f.Competencia }).IsUnique().HasFilter("paga_em IS NULL AND encerrada_em IS NULL").HasDatabaseName(IndiceNaoPagaPorCompetencia);
@@ -62,9 +63,13 @@ internal sealed class FaturaConfiguracao : IEntityTypeConfiguration<Fatura>
         builder.HasIndex(f => f.Fechamento).HasFilter("liberada_em IS NULL AND paga_em IS NULL AND encerrada_em IS NULL").HasDatabaseName("ix_faturas_nao_liberadas");
         builder.HasIndex(f => new { f.CartaoId, f.Vencimento }).HasFilter("liberada_em IS NOT NULL AND paga_em IS NULL").HasDatabaseName("ix_faturas_em_aberto");
         // Rotina diária: faturas vencidas ainda não avisadas à bandeira (specs/025-bandeira-externa, R7).
-        builder.HasIndex(f => f.Vencimento)
+        builder.HasIndex(f => f.Vencimento, "ix_faturas_inadimplencia_a_avisar")
             .HasFilter("paga_em IS NULL AND inadimplencia_avisada_em IS NULL AND liberada_em IS NOT NULL")
             .HasDatabaseName("ix_faturas_inadimplencia_a_avisar");
+        // Rotina diária: faturas liberadas, não pagas e ainda sem lembrete de vencimento (specs/028-notificacoes-clientes, R4).
+        builder.HasIndex(f => f.Vencimento, "ix_faturas_lembrete_pendente")
+            .HasFilter("liberada_em IS NOT NULL AND paga_em IS NULL AND lembrete_vencimento_em IS NULL")
+            .HasDatabaseName("ix_faturas_lembrete_pendente");
 
         builder.HasOne<Cartao>().WithMany().HasForeignKey(f => f.CartaoId)
             .HasConstraintName("fk_faturas_cartoes").OnDelete(DeleteBehavior.Restrict);

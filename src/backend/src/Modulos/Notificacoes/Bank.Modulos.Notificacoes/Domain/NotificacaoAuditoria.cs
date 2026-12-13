@@ -1,4 +1,3 @@
-using System.Globalization;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 
@@ -16,12 +15,6 @@ internal sealed class NotificacaoAuditoria
     public const int TamanhoMaximoMensagem = 500;
     public const int TamanhoMaximoTipo = 30;
     public const int TamanhoMaximoCanal = 30;
-
-    /// <summary>
-    /// Formato brasileiro (<c>1.234,56</c>) sem depender da cultura do processo: a solução roda com
-    /// <c>InvariantGlobalization</c>, sem a cultura pt-BR (research R5).
-    /// </summary>
-    private static readonly NumberFormatInfo FormatoReais = CriarFormatoReais();
 
     private NotificacaoAuditoria()
     {
@@ -73,7 +66,8 @@ internal sealed class NotificacaoAuditoria
     public static NotificacaoAuditoria CobrancaPaga(EventoId eventoId, UsuarioId lojista, decimal valor, DateTimeOffset agora) =>
         new(eventoId, lojista, TipoNotificacao.CobrancaPaga, $"A sua cobrança de R$ {Reais(valor)} foi paga.", agora);
 
-    private static string Reais(decimal valor) => valor.ToString("#,##0.00", FormatoReais);
+    /// <summary>Formato brasileiro (<c>1.234,56</c>), sem depender da cultura do processo (research R5).</summary>
+    private static string Reais(decimal valor) => FormatoTexto.Reais(valor);
 
     private static string Texto(string acao, decimal valor, string preposicao, string? nomeOutraParte)
     {
@@ -82,13 +76,5 @@ internal sealed class NotificacaoAuditoria
         return string.IsNullOrEmpty(nome)
             ? $"{acao} R$ {valorFormatado}."
             : $"{acao} R$ {valorFormatado} {preposicao} {nome}.";
-    }
-
-    private static NumberFormatInfo CriarFormatoReais()
-    {
-        var formato = (NumberFormatInfo)CultureInfo.InvariantCulture.NumberFormat.Clone();
-        formato.NumberDecimalSeparator = ",";
-        formato.NumberGroupSeparator = ".";
-        return NumberFormatInfo.ReadOnly(formato);
     }
 }

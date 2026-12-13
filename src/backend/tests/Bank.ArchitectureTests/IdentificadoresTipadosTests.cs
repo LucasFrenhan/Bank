@@ -82,12 +82,22 @@ public class IdentificadoresTipadosTests
         Assert.True(violacoes.Count == 0, string.Join("; ", violacoes));
     }
 
+    /// <summary>Identificadores de Notificações entram na varredura (specs/028-notificacoes-clientes, T004).</summary>
+    [Theory]
+    [InlineData("NotificacaoAuditoriaId")]
+    [InlineData("NotificacaoClienteId")]
+    public void Notificacoes_IdentificadoresDescobertos(string nome) =>
+        Assert.Contains(Identificadores, t => t.Name == nome && t.Namespace == "Bank.Modulos.Notificacoes.Domain");
+
     /// <summary>
     /// Ids gerados por um serviço externo e só guardados pelo Bank (specs/025-bandeira-externa, R3, R4): têm só <c>De</c>,
     /// porque o Bank nunca os cria. Continuam sendo readonly record struct e gravados como <c>uuid</c>.
     /// </summary>
     private static readonly HashSet<string> GeradosForaDoBank =
-        ["CartaoBandeiraId", "AutorizacaoBandeiraId", "EstornoBandeiraId", "AvisoEstornoBandeiraId"]; // specs/025 e 027: gerados pela bandeira
+        [
+            "CartaoBandeiraId", "AutorizacaoBandeiraId", "EstornoBandeiraId", "AvisoEstornoBandeiraId", // specs/025 e 027: gerados pela bandeira
+            "RecursoNotificacaoId", // specs/028: id do recurso no módulo dono, que vem no evento
+        ];
 
     public static TheoryData<string> Contextos() => ["Bank", "Identidade", "Transferencias", "Cartoes", "Cobrancas", "Notificacoes"];
 

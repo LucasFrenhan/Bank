@@ -66,6 +66,26 @@ internal sealed class FaturaRepositorio(CartoesDbContext contexto) : IFaturaRepo
             .OrderBy(f => f.Vencimento)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<CartaoId>> ListarCartoesComLembreteAEnviarAsync(DateOnly hoje, int antecedenciaDias, CancellationToken cancellationToken)
+    {
+        var limite = hoje.AddDays(antecedenciaDias);
+        return await contexto.Faturas.AsNoTracking()
+            .Where(f => f.LiberadaEm != null && f.PagaEm == null && f.LembreteVencimentoEm == null && f.Vencimento >= hoje && f.Vencimento <= limite)
+            .Select(f => f.CartaoId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Fatura>> ListarLembretesAEnviarAsync(CartaoId cartaoId, DateOnly hoje, int antecedenciaDias, CancellationToken cancellationToken)
+    {
+        var limite = hoje.AddDays(antecedenciaDias);
+        return await contexto.Faturas
+            .Where(f => f.CartaoId == cartaoId && f.LiberadaEm != null && f.PagaEm == null && f.LembreteVencimentoEm == null
+                && f.Vencimento >= hoje && f.Vencimento <= limite)
+            .OrderBy(f => f.Vencimento)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<CartaoId>> ListarCartoesAProcessarAsync(DateOnly hoje, CancellationToken cancellationToken) =>
         await contexto.Faturas.AsNoTracking()
             .Where(f => f.LiberadaEm == null && f.PagaEm == null && f.EncerradaEm == null

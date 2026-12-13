@@ -63,7 +63,8 @@
           {
             "Bearer": []
           }
-        ]
+        ],
+        "description": "Com destinatarioDocumento (CPF de uma PF com cartão de crédito ativo), a cobrança é direcionada: só o lojista e a destinatária a veem, e ela é avisada na caixa de notificações (specs/028-notificacoes-clientes). Sem ele, a cobrança é por link."
       }
     },
     "/api/v1/cobrancas/minhas": {
@@ -218,7 +219,7 @@
           "Cobranças"
         ],
         "summary": "Dados de uma cobrança, para quem vai pagar ou para o emissor.",
-        "description": "pagamento só aparece para o emissor e o pagador; ultimaRecusa, só para o emissor.",
+        "description": "pagamento só aparece para o emissor e o pagador; ultimaRecusa, só para o emissor. Cobrança direcionada: só o emissor e a destinatária a veem; para os outros, 404.",
         "operationId": "ConsultarCobranca",
         "parameters": [
           {
@@ -381,7 +382,7 @@
           "Cobranças"
         ],
         "summary": "Paga uma cobrança com o cartão One Bank do próprio pagador (PF), com idempotência.",
-        "description": "A bandeira simulada recusa com 422: cartao-nao-autorizado, cartao-bloqueado-fatura-vencida ou limite-cartao-insuficiente. A recusa mantém a cobrança pendente e não consome a chave.",
+        "description": "A bandeira externa decide (specs/025-bandeira-externa). Recusas com 422: cartao-nao-autorizado, cartao-bloqueado-fatura-vencida, limite-cartao-insuficiente, cartao-pendente-registro, cartao-bloqueado ou recusada-pela-bandeira. Sem resposta da bandeira, 503 servico-pagamento-indisponivel com Retry-After: 5; repetir com a mesma chave consulta de novo. A recusa mantém a cobrança pendente e não consome a chave. Cobrança direcionada: 404 para terceiros e 409 cobranca-direcionada para a destinatária, que a aprova com o próprio cartão.",
         "operationId": "PagarCobranca",
         "parameters": [
           {
@@ -482,6 +483,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "security": [
@@ -846,6 +857,138 @@
           }
         ]
       }
+    },
+    "/api/v1/cobrancas/{cobrancaId}/aprovar": {
+      "post": {
+        "description": "Só a destinatária: para os outros, e para a cobrança por link, 404. Corpo opcional { \"parcelas\" } (à vista quando ausente). Recusas com 422, como no /pagar, e também sem-cartao-credito e cartao-vencido. Sem resposta da bandeira, 503 servico-pagamento-indisponivel; repetir com a mesma chave consulta de novo. Mesma chave com outras parcelas: 409 idempotencia-divergente.",
+        "operationId": "AprovarCobranca",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cobrancaId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "UUID gerado pelo cliente; reenvios com a mesma chave devolvem a aprovação original.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AprovarCobrancaRequisicao"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagamentoResposta"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "summary": "Aprova uma cobrança direcionada com o cartão One Bank da própria destinatária (PF), sem digitar os dados, com idempotência.",
+        "tags": [
+          "Cobranças"
+        ]
+      }
     }
   },
   "schemas": {
@@ -941,6 +1084,40 @@
               "$ref": "#/components/schemas/UltimaRecusaResposta"
             }
           ]
+        },
+        "destinatario": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/components/schemas/DestinatarioResposta"
+            }
+          ]
+        },
+        "estorno": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/components/schemas/EstornoCobrancaResposta"
+            }
+          ]
+        },
+        "estornoDisponivel": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/components/schemas/EstornoDisponivelResposta"
+            }
+          ]
+        },
+        "tipo": {
+          "default": "link",
+          "type": "string"
         }
       }
     },
@@ -961,6 +1138,12 @@
           "format": "double"
         },
         "descricao": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "destinatarioDocumento": {
           "type": [
             "null",
             "string"
@@ -1063,7 +1246,9 @@
         "ultimosDigitosCartao",
         "codigoAutorizacao",
         "lojistaNome",
-        "pagaEm"
+        "pagaEm",
+        "parcelas",
+        "total"
       ],
       "type": "object",
       "properties": {
@@ -1097,6 +1282,22 @@
         "pagaEm": {
           "type": "string",
           "format": "date-time"
+        },
+        "parcelas": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "total": {
+          "format": "double",
+          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+          "type": [
+            "number",
+            "string"
+          ]
         }
       }
     },
@@ -1130,6 +1331,15 @@
         "cvv": {
           "type": [
             "null",
+            "string"
+          ]
+        },
+        "parcelas": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "null",
+            "integer",
             "string"
           ]
         }
@@ -1266,7 +1476,8 @@
         "valorLiquido",
         "dataPrevista",
         "recebidoEm",
-        "criadoEm"
+        "criadoEm",
+        "suspenso"
       ],
       "type": "object",
       "properties": {
@@ -1322,6 +1533,9 @@
         "criadoEm": {
           "type": "string",
           "format": "date-time"
+        },
+        "suspenso": {
+          "type": "boolean"
         }
       }
     },
@@ -1413,6 +1627,35 @@
           "format": "double"
         }
       }
+    },
+    "DestinatarioResposta": {
+      "properties": {
+        "nome": {
+          "type": "string"
+        },
+        "tipoConta": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "nome",
+        "tipoConta"
+      ],
+      "type": "object"
+    },
+    "AprovarCobrancaRequisicao": {
+      "properties": {
+        "parcelas": {
+          "format": "int32",
+          "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "type": [
+            "null",
+            "integer",
+            "string"
+          ]
+        }
+      },
+      "type": "object"
     }
   }
 }
