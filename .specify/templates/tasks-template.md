@@ -157,6 +157,7 @@ Examples of foundational tasks (adjust based on your project):
 **Purpose**: Improvements that affect multiple user stories
 
 - [ ] TXXX [P] Documentation updates in docs/
+- [ ] TXXX [P] Atualizar `docs/arquitetura.md` (diagramas Mermaid e tabelas de contratos, eventos e filas) conforme o impacto registrado no plan.md, ou registrar que nada muda (Princípio VIII)
 - [ ] TXXX Code cleanup and refactoring
 - [ ] TXXX Performance optimization across all stories
 - [ ] TXXX [P] Additional unit tests (if requested) in tests/unit/

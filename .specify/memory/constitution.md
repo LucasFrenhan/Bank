@@ -167,12 +167,19 @@ cresça.
   filas que consome.
 - Um módulo existe mesmo que fique pequeno: o critério é o contexto de negócio, não o
   tamanho.
+- `docs/arquitetura.md` (modelo C4 em Mermaid e mapa dos eventos de integração) é
+  documentação viva como `specs/`: toda spec que criar, remover ou alterar containers,
+  módulos, contratos entre módulos, rotas HTTP, eventos, filas ou rotinas em segundo plano
+  MUST atualizar os diagramas e as tabelas desse documento no mesmo pull request. O
+  `plan.md` registra o impacto (ou "nenhum", com justificativa) e o `tasks.md` traz a
+  tarefa correspondente.
 
 Racional: as camadas sozinhas não verificam fronteiras entre contextos. Numa organização
 só por camadas, todos os contextos ficam separados apenas por pasta, e uma tabela como
 `lancamentos` acaba com chave estrangeira para todos os outros. Com fronteiras explícitas,
 cada contexto pode ser entendido, testado e, se um dia for necessário, extraído como
-serviço sem reescrita.
+serviço sem reescrita. Um diagrama defasado esconde justamente essas fronteiras; por isso
+ele muda junto com o código.
 
 ## Restrições Técnicas e Estrutura do Repositório
 
@@ -352,4 +359,4 @@ Violações são corrigidas antes do merge ou justificadas explicitamente na se�
 A constituição é revisada sempre que arquitetura, contratos, segurança ou plataforma
 mudarem materialmente.
 
-**Version**: 1.5.0 | **Ratified**: 2026-11-16 | **Last Amended**: 2026-11-30
+**Version**: 1.6.0 | **Ratified**: 2026-11-16 | **Last Amended**: 2026-12-13
