@@ -207,6 +207,45 @@ public class DadosSensiveisTelemetriaTests(TelemetriaCompletaApiFactory factory)
         Assert.Contains(textos, t => t.Contains("Transferência recusada por limite", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Cobrança direcionada, aprovação e caixa de notificações (specs/028-notificacoes-clientes, T072): nem documento,
+    /// nem número de cartão, nem nomes, nem o texto da notificação na telemetria da API.
+    /// </summary>
+    [Fact]
+    public async Task CobrancaDirecionadaENotificacoes_NaoExpoemDadosSensiveis()
+    {
+        using var client = factory.CreateClient();
+        factory.IniciarCapturaDeMetricas();
+        var emailPf = Dados.Email();
+        var cpf = Dados.Cpf();
+        (await client.PostAsJsonAsync(ApiBank.Registrar, new { nomeCompleto = "Destinataria Reservada", email = emailPf, documento = cpf, tipoConta = "PessoaFisica", senha = Dados.SenhaValida }, Ct)).Dispose();
+        var emailPj = Dados.Email();
+        (await client.PostAsJsonAsync(ApiBank.Registrar, new { nomeCompleto = "Lojista Reservada Ltda", email = emailPj, documento = Dados.CnpjAlfanumerico(), tipoConta = "PessoaJuridica", senha = Dados.SenhaValida }, Ct)).Dispose();
+        var pf = new ContaTeste(emailPf, cpf, Guid.Empty, Guid.Empty, await ApiBank.ObterTokenAsync(client, emailPf));
+        var pj = new ContaTeste(emailPj, string.Empty, Guid.Empty, Guid.Empty, await ApiBank.ObterTokenAsync(client, emailPj));
+        var cartao = await ApiCartoes.EmitirCartaoAsync(client, pf);
+
+        var cobranca = (await ApiCartoes.PostOkAsync(client, pj.Token, ApiCartoes.Cobrancas,
+            new { valor = 80m, descricao = "Pedido reservado", destinatarioDocumento = Dados.CpfComMascara(cpf) }, status: System.Net.HttpStatusCode.Created)).GetProperty("cobrancaId").GetGuid();
+        (await ApiTransferencias.GetComTokenAsync(client, pf.Token, $"{ApiCartoes.Cobrancas}/{cobranca}")).Dispose();
+        await ApiCartoes.PostOkAsync(client, pf.Token, $"{ApiCartoes.Cobrancas}/{cobranca}/aprovar", new { parcelas = 1 }, Guid.NewGuid());
+        (await ApiTransferencias.GetComTokenAsync(client, pf.Token, ApiNotificacoes.Notificacoes)).Dispose();
+        (await ApiTransferencias.GetComTokenAsync(client, pf.Token, ApiNotificacoes.Contagem)).Dispose();
+
+        ForcarExportacao();
+
+        var textos = TextosExportados();
+        string[] sensiveis = [cpf, Dados.CpfComMascara(cpf), cartao.Numero, cartao.Cvv, emailPf, emailPj, "Destinataria Reservada", "Lojista Reservada", "Pedido reservado", "enviou uma cobrança"];
+        foreach (var sensivel in sensiveis)
+        {
+            Assert.DoesNotContain(textos, t => t.Contains(sensivel, StringComparison.OrdinalIgnoreCase));
+        }
+
+        Assert.Contains(factory.Medicoes, m => m.Nome == "bank.cobrancas.autorizacoes" && m.Tags.GetValueOrDefault("origem") == "aprovacao");
+        Assert.All(factory.Medicoes.Where(m => m.Nome.StartsWith("bank.", StringComparison.Ordinal)),
+            m => Assert.DoesNotContain(m.Tags.Values, v => v is not null && (v.Contains(cpf, StringComparison.Ordinal) || v.Contains("Reservad", StringComparison.Ordinal))));
+    }
+
     private void ForcarExportacao()
     {
         factory.Services.GetRequiredService<TracerProvider>().ForceFlush();

@@ -167,6 +167,8 @@ services:
       Sessao__InatividadeSegundos: ${SESSAO_INATIVIDADE_SEGUNDOS:-900}
       Sessao__ToleranciaReusoSegundos: ${SESSAO_TOLERANCIA_REUSO_SEGUNDOS:-30}
       Sessao__LimiteAbsolutoHoras: ${SESSAO_LIMITE_ABSOLUTO_HORAS:-8}
+      # Caixa de notificações (specs/028-notificacoes-clientes, R11): a leitura esconde as mais antigas que a retenção
+      Notificacoes__RetencaoDias: ${NOTIFICACOES_RETENCAO_DIAS:-90}
     volumes:
       - ${BANDEIRA_CERTS:-./docker/certs/bandeira}/ac.crt:/certs/bandeira/ac.crt:ro
     ports:
@@ -211,6 +213,10 @@ services:
       Cartoes__Bandeira__ChaveApi: ${BANDEIRA_CHAVE_API:-bank-dev-only-bandeira-api-key-change-me}
       Cartoes__Bandeira__CertificadoAc: /certs/bandeira/ac.crt
       Sessao__LimiteAbsolutoHoras: ${SESSAO_LIMITE_ABSOLUTO_HORAS:-8}
+      # Notificações ao cliente (specs/028-notificacoes-clientes, R4 e R11): retenção apagada pelo Worker e
+      # antecedência do lembrete de vencimento da fatura
+      Notificacoes__RetencaoDias: ${NOTIFICACOES_RETENCAO_DIAS:-90}
+      Cartoes__AntecedenciaLembreteDias: ${ANTECEDENCIA_LEMBRETE_DIAS:-3}
     volumes:
       - ${BANDEIRA_CERTS:-./docker/certs/bandeira}/ac.crt:/certs/bandeira/ac.crt:ro
     depends_on:

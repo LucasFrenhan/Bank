@@ -94,3 +94,17 @@ No endpoint de métricas do Worker: `bank.notificacoes.cliente.criadas{tipo=…}
 `bank.notificacoes.cliente.ignoradas{motivo=…}`, `bank.notificacoes.cliente.removidas` e
 `bank.cartoes.lembretes-vencimento`; na API, `bank.cobrancas.autorizacoes{origem=aprovacao}` depois
 da aprovação. Nenhuma tag leva nome, documento ou id.
+
+## Resultado da validação (12/12/2026)
+
+Roteiro executado contra `docker compose up -d --build` (T076), por script, com usuários novos:
+
+- §2 (8 passos) e §3 (9 passos): 21 de 21 conferências OK. Como em Development a PF começa com
+  R$ 10,00, a transferência do passo 2.1 foi de R$ 5,00 em vez de R$ 150,00.
+- SC-003: a notificação ficou visível cerca de 2 s depois da operação (transferência, emissão
+  direcionada e aprovação), com a consulta repetida a cada 1 s.
+- §4: `notificacoes.cobrancas-emitidas.fila`, `notificacoes.faturas-liberadas.fila` e
+  `notificacoes.lembretes-vencimento.fila` com um consumidor cada, e as DLQs criadas. As faturas
+  e o lembrete foram conferidos nos testes de integração com relógio ajustável.
+- §5 e §6: cobertos pelos testes de integração (`LimpezaNotificacoesTests`,
+  `ResilienciaNotificacoesClienteTests` e os testes de métricas e de dados sensíveis).

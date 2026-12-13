@@ -4,6 +4,12 @@
 
 **Input**: Feature specification from `specs/023-modulo-notificacoes/spec.md` (issue #61, parte da #58)
 
+> **Nota (specs/028-notificacoes-clientes, issue #71)**: depois desta extração, o módulo passou a ter rotas
+> (`/api/v1/notificacoes`: lista, contagem de não lidas e marcação de leitura), a notificação ao cliente
+> (`notificacoes.notificacoes_cliente`, com retenção de 90 dias no Worker) e consumidores novos
+> (`cartoes.fatura-liberada`, `cartoes.lembrete-vencimento-gerado` e `cobranca.emitida`), além dos de
+> `transferencia.concluida` e `cobranca.paga`. A notificação de auditoria descrita aqui continua igual.
+
 ## Summary
 
 Notificações sai do núcleo antigo para `Modulos/Notificacoes`, no formato da spec 017 com os ajustes

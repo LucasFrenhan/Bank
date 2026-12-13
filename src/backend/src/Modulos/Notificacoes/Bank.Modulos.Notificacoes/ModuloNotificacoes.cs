@@ -6,6 +6,7 @@ using Bank.Modulos.Notificacoes.Endpoints;
 using Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 using Bank.Modulos.Notificacoes.Infrastructure.Persistencia;
 using Bank.Modulos.Notificacoes.Infrastructure.Persistencia.Migrations;
+using Bank.Modulos.Notificacoes.Infrastructure.Retencao;
 using Bank.Modulos.Notificacoes.Application.Retencao;
 using Bank.SharedKernel.Aplicacao;
 using Bank.SharedKernel.Infrastructure.Mensageria;
@@ -69,8 +70,8 @@ public static class ModuloNotificacoes
     }
 
     /// <summary>
-    /// Só no Worker: métricas, casos de uso e os manipuladores keyed pelo nome do consumidor
-    /// (specs/023-modulo-notificacoes, research R3 e R10).
+    /// Só no Worker: métricas, casos de uso, os manipuladores keyed pelo nome do consumidor
+    /// (specs/023-modulo-notificacoes, research R3 e R10) e a retenção (specs/028-notificacoes-clientes, R11).
     /// </summary>
     public static IServiceCollection AddModuloNotificacoesWorker(this IServiceCollection servicos, IConfiguration configuracao)
     {
@@ -92,6 +93,10 @@ public static class ModuloNotificacoes
         servicos.AddEntradaDeEventos<ManipuladorFaturaLiberada>(AssinaturasNotificacoes.FaturasLiberadas);
         servicos.AddEntradaDeEventos<ManipuladorLembreteVencimento>(AssinaturasNotificacoes.LembretesVencimento);
         servicos.AddEntradaDeEventos<ManipuladorCobrancaEmitida>(AssinaturasNotificacoes.CobrancasEmitidas);
+
+        // Retenção da caixa de notificações (specs/028-notificacoes-clientes, FR-022; research R11).
+        servicos.AddScoped<LimpezaNotificacoes>();
+        servicos.AddHostedService<LimpezaNotificacoesHospedada>();
 
         return servicos;
     }
