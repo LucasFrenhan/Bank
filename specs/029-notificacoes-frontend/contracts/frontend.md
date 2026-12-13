@@ -32,7 +32,7 @@ A barra inferior não muda (4 itens). `LayoutEtapas` não tem sino. Nenhum item 
 | Botão | `aria-expanded`, `aria-controls` do painel; nome "Notificações, N não lidas" · "Notificações, 1 não lida" · "Notificações, nenhuma não lida" · "Notificações" (contagem desconhecida) |
 | Número | sobre o sino, `aria-hidden`; 1 a 99 ou "99+"; ausente com 0 ou contagem desconhecida |
 | Anúncio | `role="status"` educado: "N notificações não lidas" / "1 notificação não lida" / "Nenhuma notificação não lida", só quando a contagem muda depois do primeiro valor |
-| Consulta | ao montar; a cada 30 s com a aba visível; ao voltar à aba; depois de marcar uma ou todas |
+| Consulta | ao montar; a cada 30 s com a aba visível; ao voltar à aba; depois de marcar uma ou todas. Nunca renova a sessão: com o token vencido (401), mantém o último número (spec 016, FR-016a) |
 
 ## Painel
 

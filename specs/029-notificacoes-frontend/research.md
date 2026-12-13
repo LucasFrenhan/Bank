@@ -65,10 +65,16 @@ contagem e expõe `atualizarContagem()` e `abrir(notificacao)`. O `Sino` consult
 usa `useAtualizacaoAutomatica`, que passa a aceitar o intervalo (padrão 5 s, das cobranças; 30 s no
 sino). O hook já não consulta com a aba oculta e consulta ao voltar (FR-003, SC-004). Marcar uma ou
 todas chama `atualizarContagem()` ao terminar (FR-004). Falha na contagem deixa o valor como
-"desconhecido": o sino fica sem número e sem mensagem (FR-007). 401 segue o tratamento da sessão.
+"desconhecido": o sino fica sem número e sem mensagem (FR-007). A contagem nunca renova a sessão:
+com o token vencido, o 401 não dispara a renovação nem encerra a sessão, e o sino mantém o último número
+até a próxima ação da pessoa renovar o token.
 
 **Motivo**: o provedor acima das rotas mantém a contagem entre páginas, e a página `/notificacoes`
-atualiza o sino sem acoplar componentes. O hook já resolve aba oculta e chamadas sobrepostas.
+atualiza o sino sem acoplar componentes. O hook já resolve aba oculta e chamadas sobrepostas. A
+consulta por temporizador não pode renovar: renovação conta como atividade e o app só renova sob
+demanda, "nunca por temporizador" (spec 016, FR-016a); renovando, a sessão nunca terminaria por
+inatividade com a aba aberta (encontrado pelo e2e de sessão com os prazos curtos do CI). O sino fica
+parado entre o vencimento do token (5 min) e a próxima ação ou o fim da sessão.
 
 **Alternativas**: `BroadcastChannel` entre abas (a spec aceita esperar a próxima consulta); estado
 dentro do `Layout` (a página e o painel precisariam passar callbacks).

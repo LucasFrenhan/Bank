@@ -112,13 +112,22 @@ const middlewareSessao: Middleware = {
 };
 
 /**
+ * Marca uma consulta automática, que não é atividade da pessoa: um 401 nela não renova a sessão nem a encerra, para
+ * não estender o limite de inatividade (specs/016, FR-016a; specs/029-notificacoes-frontend, R4). Sai da requisição
+ * antes do envio.
+ */
+const CABECALHO_SEM_RENOVAR = 'X-Sem-Renovar';
+
+/**
  * Um 401 numa chamada autenticada renova a sessão e repete a mesma requisição uma única vez, com o mesmo corpo e
  * o mesmo `Idempotency-Key` (specs/016-sessao-refresh-token, FR-014, FR-018; research R9). Chamadas a
  * `/autenticacao/*` nunca disparam renovação (sem laço).
  */
 async function buscarComRenovacao(requisicao: Request): Promise<Response> {
+  const semRenovar = requisicao.headers.has(CABECALHO_SEM_RENOVAR);
+  if (semRenovar) requisicao.headers.delete(CABECALHO_SEM_RENOVAR);
   const autenticada = requisicao.headers.has('Authorization');
-  const copia = autenticada ? requisicao.clone() : null;
+  const copia = autenticada && !semRenovar ? requisicao.clone() : null;
   // Resolve o fetch a cada chamada: a instrumentação do OpenTelemetry (carregada depois) e os
   // testes substituem o fetch global; capturá-lo na criação ignoraria essas substituições.
   const resposta = await globalThis.fetch(requisicao);
@@ -407,7 +416,10 @@ export const api = {
 
   /** Consultada a cada 30 s: uma falha só deixa o sino sem número, sem log (FR-007). */
   contarNotificacoesNaoLidas: () =>
-    chamar<ContagemNaoLidas>(() => cliente.GET('/api/v1/notificacoes/nao-lidas/contagem'), { esperados: 'todos' }),
+    chamar<ContagemNaoLidas>(
+      () => cliente.GET('/api/v1/notificacoes/nao-lidas/contagem', { headers: { [CABECALHO_SEM_RENOVAR]: '1' } }),
+      { esperados: 'todos' },
+    ),
 
   /** A notificação que sumiu (retenção) não impede abrir o recurso (FR-015). */
   marcarNotificacaoLida: (notificacaoId: string) =>

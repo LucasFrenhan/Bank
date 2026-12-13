@@ -99,6 +99,25 @@ describe('cliente da API: 401 → renova e repete uma vez', () => {
     expect(naoAutenticado).toBe(0);
   });
 
+  it('contagem do sino (consulta por temporizador): 401 não renova nem encerra a sessão, e a marca não vai ao servidor (specs/029)', async () => {
+    const cabecalhos: string[][] = [];
+    servidor.use(
+      http.get('*/api/v1/notificacoes/nao-lidas/contagem', ({ request }) => {
+        cabecalhos.push([...request.headers.keys()]);
+        return problema('nao-autenticado', 401);
+      }),
+    );
+
+    const resultado = await api.contarNotificacoesNaoLidas();
+
+    expect(resultado.ok).toBe(false);
+    expect(cabecalhos).toHaveLength(1);
+    expect(cabecalhos[0]).toContain('authorization');
+    expect(cabecalhos[0]).not.toContain('x-sem-renovar');
+    expect(renovacoes).toBe(0);
+    expect(naoAutenticado).toBe(0);
+  });
+
   it('sem sessão (sem Authorization), um 401 não renova', async () => {
     salvarSessao(null as never);
     servidor.use(http.get('*/api/v1/carteiras/minha', () => problema('nao-autenticado', 401)));

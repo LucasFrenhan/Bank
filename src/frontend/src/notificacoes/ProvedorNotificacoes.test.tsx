@@ -85,24 +85,22 @@ describe('ProvedorNotificacoes (specs/029-notificacoes-frontend, R4)', () => {
     expect(texto()).toBe('desconhecida');
   });
 
-  it('401 fica com a sessão: encerrada, o sino some e nada mais é consultado', async () => {
-    const chamadas = contagemDe(2, 'nao-autenticado');
+  it('401 (token vencido) não renova: a contagem fica como estava e a próxima consulta segue (FR-016a da spec 016)', async () => {
+    let renovacoes = 0;
+    servidor.use(
+      http.post('*/api/v1/autenticacao/renovar', () => {
+        renovacoes++;
+        return HttpResponse.json(sessaoEmitida());
+      }),
+    );
+    contagemDe(2, 'nao-autenticado', 5);
     renderizar();
     await act(() => contexto.atualizarContagem());
     expect(texto()).toBe('2');
 
     await act(() => contexto.atualizarContagem());
-    expect(texto()).toBe('desconhecida');
-    const depoisDoEncerramento = chamadas();
-    await act(() => contexto.atualizarContagem());
-    expect(chamadas()).toBe(depoisDoEncerramento);
-  });
-
-  it('401 com a sessão renovada repete a consulta e guarda o número', async () => {
-    contagemDe(2, 'nao-autenticado', 5);
-    servidor.use(http.post('*/api/v1/autenticacao/renovar', () => HttpResponse.json(sessaoEmitida())));
-    renderizar();
-    await act(() => contexto.atualizarContagem());
+    expect(texto()).toBe('2');
+    expect(renovacoes).toBe(0);
 
     await act(() => contexto.atualizarContagem());
     expect(texto()).toBe('5');
