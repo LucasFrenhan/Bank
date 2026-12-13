@@ -177,11 +177,11 @@ descrição e o aviso, sem botão de pagar; cobrança por link continua com o pa
 
 ### Tests for User Story 4
 
-- [ ] T043 [P] [US4] Ampliar os testes da página de cobrança em `fs/paginas/cobrancas/` (novo `CobrancaAguardandoAprovacao.test.tsx` e casos em `PagarCobranca.test.tsx`): direcionada `Pendente` com `destinatario.usuarioId` igual ao da sessão → título "Cobrança", selo "Pendente", "{lojista} cobra de você", valor, lojista, descrição, enviada em e o aviso `role="note"` com os textos do contrato, sem botão de pagar nem campos de cartão; direcionada paga ou cancelada → os casos de hoje; cobrança por link pendente → pagamento como hoje; lojista emissor → detalhe como hoje
+- [X] T043 [P] [US4] Ampliar os testes da página de cobrança em `fs/paginas/cobrancas/` (novo `CobrancaAguardandoAprovacao.test.tsx` e casos em `PagarCobranca.test.tsx`): direcionada `Pendente` com `destinatario.usuarioId` igual ao da sessão → título "Cobrança", selo "Pendente", "{lojista} cobra de você", valor, lojista, descrição, enviada em e o aviso `role="note"` com os textos do contrato, sem botão de pagar nem campos de cartão; direcionada paga ou cancelada → os casos de hoje; cobrança por link pendente → pagamento como hoje; lojista emissor → detalhe como hoje
 
 ### Implementation for User Story 4
 
-- [ ] T044 [US4] Criar `fs/paginas/cobrancas/CobrancaAguardandoAprovacao.tsx` (reaproveitando `ResumoCobranca` e `SeloSituacao` onde servirem) e acrescentar o caso em `visao()` de `fs/paginas/cobrancas/Cobranca.tsx`, antes do pagamento, mantendo o `LayoutEtapas` da PF (R10) (T043 verde)
+- [X] T044 [US4] Criar `fs/paginas/cobrancas/CobrancaAguardandoAprovacao.tsx` (reaproveitando `ResumoCobranca` e `SeloSituacao` onde servirem) e acrescentar o caso em `visao()` de `fs/paginas/cobrancas/Cobranca.tsx`, antes do pagamento, mantendo o `LayoutEtapas` da PF (R10) (T043 verde)
 
 **Checkpoint**: nenhuma ação de pagar para cobrança direcionada (SC-007).
 

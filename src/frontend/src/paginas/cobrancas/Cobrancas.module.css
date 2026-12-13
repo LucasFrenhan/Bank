@@ -218,3 +218,15 @@
     width: 100%;
   }
 }
+
+/* Título com o selo da situação ao lado (cobrança direcionada; specs/029-notificacoes-frontend). */
+.tituloComSelo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+
+.tituloComSelo h1 {
+  margin: 0;
+}

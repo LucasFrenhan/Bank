@@ -32,11 +32,14 @@ export function Aviso({
   titulo,
   children,
   id,
+  nota = false,
 }: {
   variante: VarianteAviso;
   titulo?: string;
   children?: ReactNode;
   id?: string;
+  /** Explicação fixa da tela, sem anúncio (`role="note"`; specs/029-notificacoes-frontend, R10). */
+  nota?: boolean;
 }) {
   const Icone = iconeAviso[variante];
 
@@ -44,7 +47,7 @@ export function Aviso({
     <div
       id={id}
       className={[estilos.aviso, classeAviso[variante]].join(' ')}
-      role={variante === 'erro' || variante === 'atencao' ? 'alert' : 'status'}
+      role={nota ? 'note' : variante === 'erro' || variante === 'atencao' ? 'alert' : 'status'}
       tabIndex={-1}
     >
       {Icone ? (

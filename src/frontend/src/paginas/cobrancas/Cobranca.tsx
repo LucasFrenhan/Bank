@@ -10,6 +10,7 @@ import { useSessaoAtiva } from '../../sessao/ContextoSessao';
 import { useTitulo } from '../comum';
 import { useConsulta, type Consulta } from '../useConsulta';
 import estilos from './Cobrancas.module.css';
+import { CobrancaAguardandoAprovacao } from './CobrancaAguardandoAprovacao';
 import { CobrancaSemAcao } from './CobrancaSemAcao';
 import { ComprovanteCartao, type Parcelamento } from './ComprovanteCartao';
 import { DetalheCobranca } from './DetalheCobranca';
@@ -88,6 +89,10 @@ function visao(
   const cobranca = consulta.dados;
   if (cobranca.lojista.usuarioId === usuarioId) return <DetalheCobranca consulta={consulta} />;
   if (pj) return <CobrancaSemAcao cobranca={cobranca} motivo="pj" />;
+  // Direcionada a esta PF e pendente: aguarda a aprovação, que ainda não está na interface (specs/029, R10).
+  if (cobranca.tipo === 'direcionada' && cobranca.status === 'Pendente' && cobranca.destinatario?.usuarioId === usuarioId) {
+    return <CobrancaAguardandoAprovacao cobranca={cobranca} />;
+  }
   if (cobranca.status === 'Pendente') return <PagarCobranca consulta={consulta} aoPagar={aoParcelar} />;
   return cobranca.pagamento ? (
     <ComprovanteCartao cobranca={cobranca} parcelamento={parcelamento} />
