@@ -1,17 +1,20 @@
 using System.Diagnostics;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Application.BandeiraExterna.Eventos;
+using Bank.Modulos.Cartoes.Application.Cartoes;
 using Bank.Modulos.Cartoes.Application.Estornos;
 using Bank.Modulos.Cartoes.Application.Observabilidade;
 using Bank.Modulos.Cartoes.Domain;
 using Bank.SharedKernel.Aplicacao;
 using Bank.SharedKernel.Calendario;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Bank.Modulos.Cartoes.Application.Processamento;
 
 /// <summary>O que uma rodada da rotina de Cartões fez.</summary>
-internal sealed record ResumoProcessamentoCartoes(int ComprasLancadas, int FaturasLiberadas, int Falhas, int InadimplenciasAvisadas = 0, int FaturasEncerradas = 0)
+internal sealed record ResumoProcessamentoCartoes(
+    int ComprasLancadas, int FaturasLiberadas, int Falhas, int InadimplenciasAvisadas = 0, int FaturasEncerradas = 0, int LembretesEnviados = 0)
 {
     public static readonly ResumoProcessamentoCartoes Vazio = new(0, 0, 0);
 }
@@ -24,6 +27,9 @@ internal sealed record ResumoProcessamentoCartoes(int ComprasLancadas, int Fatur
 /// para a fatura seguinte, o crédito usado libera limite e a fatura sem valor a pagar é encerrada, não liberada (FR-017).
 /// Seleciona por estado e data, então repetir, atrasar ou rodar em várias instâncias não duplica. Cada cartão tem a
 /// própria transação, com ele bloqueado. Não chama nem depende da rotina de recebíveis.
+/// Desde a specs/028-notificacoes-clientes (research R4), a liberação grava <c>cartoes.fatura-liberada</c> e uma etapa
+/// nova, depois da liberação e antes da inadimplência, grava <c>cartoes.lembrete-vencimento-gerado</c> uma vez por fatura
+/// perto do vencimento, com o marcador na fatura.
 /// </summary>
 internal sealed partial class ProcessarCartoesDoDia(
     ICartaoRepositorio cartoes,
@@ -31,6 +37,7 @@ internal sealed partial class ProcessarCartoesDoDia(
     IUnidadeDeCartoes unidade,
     ISaidaDeEventos saida,
     ApuracaoNoFechamento apuracao,
+    IOptionsMonitor<CartoesOptions> opcoes,
     CalendarioBrasilia calendario,
     TimeProvider relogio,
     MetricasProcessamentoCartoes metricas,
@@ -39,6 +46,7 @@ internal sealed partial class ProcessarCartoesDoDia(
     public const string NomeFonte = "Bank.Processamento";
     public const string NomeSpan = "processamento diario";
     public const string EtapaInadimplencia = "inadimplencia";
+    public const string EtapaLembrete = "lembrete-vencimento";
 
     private static readonly ActivitySource Fonte = new(NomeFonte);
 
@@ -50,9 +58,11 @@ internal sealed partial class ProcessarCartoesDoDia(
             return ResumoProcessamentoCartoes.Vazio;
         }
 
+        var antecedencia = opcoes.CurrentValue.AntecedenciaLembreteDias;
         var cartoesAProcessar = await faturas.ListarCartoesAProcessarAsync(hoje, cancellationToken);
         var cartoesInadimplentes = await faturas.ListarCartoesComInadimplenciaAAvisarAsync(hoje, cancellationToken);
-        if (cartoesAProcessar.Count == 0 && cartoesInadimplentes.Count == 0)
+        var cartoesComLembrete = await faturas.ListarCartoesComLembreteAEnviarAsync(hoje, antecedencia, cancellationToken);
+        if (cartoesAProcessar.Count == 0 && cartoesInadimplentes.Count == 0 && cartoesComLembrete.Count == 0)
         {
             return ResumoProcessamentoCartoes.Vazio;
         }
@@ -79,6 +89,24 @@ internal sealed partial class ProcessarCartoesDoDia(
             }
         }
 
+        // Faturas liberadas agora e já dentro da antecedência também entram: a consulta é refeita depois da liberação.
+        var lembretes = 0;
+        foreach (var cartaoId in await faturas.ListarCartoesComLembreteAEnviarAsync(hoje, antecedencia, cancellationToken))
+        {
+            try
+            {
+                var doCartao = await AvisarVencimentoProximoAsync(cartaoId, hoje, antecedencia, cancellationToken);
+                lembretes += doCartao;
+                metricas.RegistrarLembretes(doCartao);
+            }
+            catch (Exception excecao) when (!cancellationToken.IsCancellationRequested)
+            {
+                falhas++;
+                metricas.RegistrarFalha();
+                LogFalha(logger, excecao, EtapaLembrete, cartaoId.Valor);
+            }
+        }
+
         // Faturas liberadas agora e já vencidas também entram: a consulta é refeita depois do lançamento.
         var avisadas = 0;
         foreach (var cartaoId in await faturas.ListarCartoesComInadimplenciaAAvisarAsync(hoje, cancellationToken))
@@ -98,7 +126,37 @@ internal sealed partial class ProcessarCartoesDoDia(
         var duracao = relogio.GetElapsedTime(inicio);
         metricas.RegistrarExecucao(falhas > 0, duracao);
         LogConcluido(logger, hoje, lancadas, liberadas, falhas, duracao.TotalMilliseconds);
-        return new ResumoProcessamentoCartoes(lancadas, liberadas, falhas, avisadas, encerradas);
+        return new ResumoProcessamentoCartoes(lancadas, liberadas, falhas, avisadas, encerradas, lembretes);
+    }
+
+    /// <summary>
+    /// Grava <c>cartoes.lembrete-vencimento-gerado</c> uma vez por fatura liberada, não paga e perto do vencimento, com o
+    /// cartão bloqueado e o marcador na fatura na mesma transação (specs/028-notificacoes-clientes, FR-009, FR-010; R4).
+    /// </summary>
+    private async Task<int> AvisarVencimentoProximoAsync(CartaoId cartaoId, DateOnly hoje, int antecedencia, CancellationToken cancellationToken)
+    {
+        await unidade.IniciarAsync(cancellationToken);
+        try
+        {
+            var cartao = await cartoes.BloquearAsync(cartaoId, cancellationToken)
+                ?? throw new InvalidOperationException("O cartão não foi encontrado para bloqueio.");
+
+            var agora = relogio.AgoraEmMicrossegundos();
+            var aAvisar = await faturas.ListarLembretesAEnviarAsync(cartaoId, hoje, antecedencia, cancellationToken);
+            foreach (var fatura in aAvisar)
+            {
+                fatura.MarcarLembreteVencimento(agora);
+                saida.Adicionar(EventosFaturaCliente.LembreteVencimento(cartao, fatura, agora));
+            }
+
+            await unidade.ConfirmarAsync(cancellationToken);
+            return aAvisar.Count;
+        }
+        catch
+        {
+            await unidade.DesfazerAsync(CancellationToken.None);
+            throw;
+        }
     }
 
     /// <summary>
@@ -168,6 +226,7 @@ internal sealed partial class ProcessarCartoesDoDia(
                 if (fatura.Total > 0)
                 {
                     fatura.Liberar(hoje, agora);
+                    saida.Adicionar(EventosFaturaCliente.FaturaLiberada(cartao, fatura, agora));
                     liberadas++;
                 }
                 else

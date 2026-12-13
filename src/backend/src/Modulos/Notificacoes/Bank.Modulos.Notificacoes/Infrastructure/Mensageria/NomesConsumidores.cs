@@ -10,4 +10,10 @@ internal static class NomesConsumidores
     public const string Transferencias = "notificacoes-transferencias";
 
     public const string Cobrancas = "notificacoes-cobrancas";
+
+    /// <summary>specs/028-notificacoes-clientes, research R3.</summary>
+    public const string FaturasLiberadas = "notificacoes-faturas-liberadas";
+
+    /// <summary>specs/028-notificacoes-clientes, research R3.</summary>
+    public const string LembretesVencimento = "notificacoes-lembretes-vencimento";
 }

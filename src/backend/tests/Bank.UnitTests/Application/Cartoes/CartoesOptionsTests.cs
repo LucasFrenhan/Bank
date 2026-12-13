@@ -106,6 +106,25 @@ public class CartoesOptionsTests
         Assert.False(Entradas.LerFiltro<DayOfWeek>("5", "dia").Sucesso);
     }
 
+    /// <summary>Antecedência do lembrete de vencimento (specs/028-notificacoes-clientes, FR-010; T033).</summary>
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(3, true)]
+    [InlineData(10, true)]
+    [InlineData(0, false)]
+    [InlineData(11, false)]
+    [InlineData(-1, false)]
+    public void Validacao_AntecedenciaLembrete(int dias, bool valida)
+    {
+        Assert.Equal(3, new CartoesOptions().AntecedenciaLembreteDias);
+        var resultado = new ValidadorCartoesOptions().Validate(null, new CartoesOptions { AntecedenciaLembreteDias = dias });
+        Assert.Equal(valida, resultado.Succeeded);
+        if (!valida)
+        {
+            Assert.Contains("AntecedenciaLembreteDias", resultado.FailureMessage, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public void Agora_TemPrecisaoDeMicrossegundos() =>
         Assert.Equal(0, new RelogioFixo(new DateTimeOffset(2026, 11, 24, 0, 0, 0, TimeSpan.Zero).AddTicks(1234567)).AgoraEmMicrossegundos().Ticks % 10);

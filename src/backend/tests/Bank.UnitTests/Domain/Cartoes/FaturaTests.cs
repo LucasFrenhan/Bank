@@ -73,6 +73,22 @@ public class FaturaTests
         Assert.Equal((fatura.Id, compra.Id), (lancamento.FaturaId, lancamento.CompraId));
     }
 
+    /// <summary>Marcador do lembrete de vencimento (specs/028-notificacoes-clientes, FR-010; T031).</summary>
+    [Fact]
+    public void MarcarLembreteVencimento_UmaVez_SoEmLiberadaENaoPaga()
+    {
+        var (fatura, _) = FaturaComCompra(10m);
+        Assert.Throws<InvalidOperationException>(() => fatura.MarcarLembreteVencimento(Agora)); // não liberada
+        fatura.Liberar(Data("2026-12-08"), Agora);
+
+        fatura.MarcarLembreteVencimento(Agora);
+        fatura.MarcarLembreteVencimento(Agora.AddDays(1));
+
+        Assert.Equal(Agora, fatura.LembreteVencimentoEm);
+        fatura.Pagar(Data("2026-12-09"), 15m, Guid.NewGuid(), Agora);
+        Assert.Throws<InvalidOperationException>(() => fatura.MarcarLembreteVencimento(Agora.AddDays(2))); // paga
+    }
+
     [Fact]
     public void Lancar_RecusaCompraDeOutraFaturaEFaturaLiberada()
     {

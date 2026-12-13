@@ -287,6 +287,16 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public Task<IReadOnlyList<Fatura>> ListarInadimplenciasAAvisarAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Fatura>>([.. Faturas.Where(f => f.CartaoId == cartaoId && f.LiberadaEm != null && f.PagaEm == null && f.InadimplenciaAvisadaEm == null && f.Vencimento < hoje)]);
 
+    public Task<IReadOnlyList<CartaoId>> ListarCartoesComLembreteAEnviarAsync(DateOnly hoje, int antecedenciaDias, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<CartaoId>>([.. LembretesAEnviar(hoje, antecedenciaDias).Select(f => f.CartaoId).Distinct()]);
+
+    public Task<IReadOnlyList<Fatura>> ListarLembretesAEnviarAsync(CartaoId cartaoId, DateOnly hoje, int antecedenciaDias, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Fatura>>([.. LembretesAEnviar(hoje, antecedenciaDias).Where(f => f.CartaoId == cartaoId).OrderBy(f => f.Vencimento)]);
+
+    /// <summary>Mesma seleção do repositório real (specs/028-notificacoes-clientes, data-model §3).</summary>
+    private IEnumerable<Fatura> LembretesAEnviar(DateOnly hoje, int antecedenciaDias) => Faturas.Where(f =>
+        f.LiberadaEm != null && f.PagaEm == null && f.LembreteVencimentoEm == null && f.Vencimento >= hoje && f.Vencimento <= hoje.AddDays(antecedenciaDias));
+
     public ConsultasCartoes Bandeiras { get; } = new();
 
     public PagarCobranca PagarCobranca(LoggerCapturado<PagarCobranca>? logger = null) =>
@@ -304,7 +314,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         new(this, Movimentacao, this, Calendario, Relogio, MetricasProcessamentoRecebiveis, logger ?? new LoggerCapturado<ProcessarRecebiveisDoDia>());
 
     public ProcessarCartoesDoDia ProcessarCartoesDoDia(LoggerCapturado<ProcessarCartoesDoDia>? logger = null) =>
-        new(this, this, this, Saida, ApuracaoNoFechamento(), Calendario, Relogio, MetricasProcessamentoCartoes, logger ?? new LoggerCapturado<ProcessarCartoesDoDia>());
+        new(this, this, this, Saida, ApuracaoNoFechamento(), new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio, MetricasProcessamentoCartoes, logger ?? new LoggerCapturado<ProcessarCartoesDoDia>());
 
     public Task IniciarAsync(CancellationToken cancellationToken)
     {

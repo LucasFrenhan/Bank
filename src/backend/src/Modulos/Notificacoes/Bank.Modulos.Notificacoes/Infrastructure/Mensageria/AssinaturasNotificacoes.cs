@@ -14,4 +14,12 @@ internal static class AssinaturasNotificacoes
     /// <summary>Consumidor e filas de espera desde a specs/014-cartao-credito-cobrancas (US7).</summary>
     public static readonly AssinaturaDeEventos Cobrancas = new(
         NomesConsumidores.Cobrancas, "notificacoes.cobrancas.fila", "cobranca.paga", ComFilasEspera: true);
+
+    /// <summary>Fatura fechada para o titular (specs/028-notificacoes-clientes, contracts/eventos.md §5).</summary>
+    public static readonly AssinaturaDeEventos FaturasLiberadas = new(
+        NomesConsumidores.FaturasLiberadas, "notificacoes.faturas-liberadas.fila", "cartoes.fatura-liberada", ComFilasEspera: true);
+
+    /// <summary>Fatura perto do vencimento para o titular (specs/028-notificacoes-clientes, contracts/eventos.md §5).</summary>
+    public static readonly AssinaturaDeEventos LembretesVencimento = new(
+        NomesConsumidores.LembretesVencimento, "notificacoes.lembretes-vencimento.fila", "cartoes.lembrete-vencimento-gerado", ComFilasEspera: true);
 }

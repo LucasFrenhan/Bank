@@ -265,6 +265,33 @@ public class ProcessamentoDiarioTests(CartoesApiFactory factory) : IClassFixture
         Assert.Equal(("Disponivel", 10m), Resumo(await FaturaAsync(client, comFalha, "2027-08")));
     }
 
+    /// <summary>
+    /// Sem o consumo de Notificações (esta fábrica não tem Worker), a rotina conclui igual: a fatura é liberada e os
+    /// eventos ficam no outbox (specs/028-notificacoes-clientes, SC-005; T041).
+    /// </summary>
+    [Fact]
+    public async Task SemConsumoDeNotificacoes_RotinaConcluiIgual_EventosNoOutbox()
+    {
+        using var client = factory.CreateClient();
+        var (pj, cartao) = await ContasAsync(client);
+        factory.Relogio.Agora = Brasilia(2031, 12, 2, 10);
+        await ComprarAsync(client, cartao, pj, 70m);
+
+        await factory.ProcessarEmAsync(Brasilia(2031, 12, 8, 9));
+
+        Assert.Equal(("Disponivel", 70m), Resumo(await FaturaAsync(client, cartao, "2031-12")));
+        Assert.Equal(1, await EventosDoTitularAsync(factory, "cartoes.fatura-liberada", cartao.Conta.UsuarioId));
+        Assert.Equal(1, await EventosDoTitularAsync(factory, "cartoes.lembrete-vencimento-gerado", cartao.Conta.UsuarioId)); // vence em 10/12
+    }
+
+    /// <summary>Eventos de fatura do titular no outbox (specs/028-notificacoes-clientes).</summary>
+    internal static async Task<int> EventosDoTitularAsync(BankApiFactory api, string tipo, Guid titular)
+    {
+        await using var contexto = api.CriarContexto();
+        return contexto.EventosOutbox.AsNoTracking().AsEnumerable()
+            .Count(e => e.Tipo == tipo && e.Payload.Contains(titular.ToString(), StringComparison.Ordinal));
+    }
+
     private async Task<(ContaTeste Lojista, CartaoTeste Cartao)> ContasAsync(HttpClient client) =>
         (await CriarLojistaAsync(factory, client), await CriarPfComCartaoAsync(factory, client));
 
@@ -316,7 +343,9 @@ public class ProcessamentoHospedadoTests(AmbienteProcessamento ambiente) : IClas
             (await FaturaAsync(client, cartao, "2028-01")).GetProperty("situacao").GetString() == "Disponivel"), "A segunda rodada não liberou a fatura.");
 
         Assert.Contains(ambiente.Worker.Spans.Copiar(), s => s.OperationName == ProcessarRecebiveisDoDia.NomeSpan);
-        Assert.True(ambiente.Worker.Somar("bank.processamento.execucoes", "resultado", "concluida") >= 2);
+        // A rodada registra a execução depois das etapas que seguem a liberação (lembrete e inadimplência; spec 028).
+        Assert.True(await BankWorkerFactory.AguardarAsync(() => ambiente.Worker.Somar("bank.processamento.execucoes", "resultado", "concluida") >= 2),
+            "A segunda rodada não terminou.");
         Assert.Equal(0, ambiente.Worker.Somar("bank.processamento.compras_lancadas")); // lançadas na aprovação (spec 026)
         Assert.Equal(2, ambiente.Worker.Somar("bank.processamento.faturas_liberadas"));
         Assert.True(ambiente.Worker.Somar("bank.processamento.duracao") >= 0);
@@ -352,6 +381,165 @@ public sealed class AmbienteProcessamento : IAsyncLifetime
             });
         });
         _worker.Iniciar();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_worker is not null)
+        {
+            await _worker.DisposeAsync();
+        }
+
+        await Api.DisposeAsync();
+    }
+}
+
+/// <summary>
+/// Notificações de fatura fechada e de vencimento próximo, da rotina diária à caixa do titular (specs/028-notificacoes-clientes,
+/// US4; FR-009 a FR-011; T041): a API roda a rotina num relógio ajustável e o Worker, no mesmo relógio, consome os eventos.
+/// Cada teste usa um mês próprio.
+/// </summary>
+public class NotificacoesFaturaTests(AmbienteNotificacoesFatura ambiente) : IClassFixture<AmbienteNotificacoesFatura>
+{
+    private static readonly TimeSpan UmMinuto = TimeSpan.FromMinutes(1);
+
+    private CartoesApiFactory Api => ambiente.Api;
+
+    [Fact]
+    public async Task LiberadaJaNaJanela_FaturaFechadaEAVencer_ParaOTitular()
+    {
+        using var client = Api.CreateClient();
+        Api.Relogio.Agora = Brasilia(2032, 12, 1, 10); // o cartão nasce no mês do teste
+        var pj = await CriarLojistaAsync(Api, client);
+        var cartao = await CriarPfComCartaoAsync(Api, client);
+        await ComprarAsync(client, cartao, pj, 1234.56m);
+
+        await Api.ProcessarEmAsync(Brasilia(2032, 12, 8, 9)); // vence em 10/12: faltam 2 dias
+
+        var itens = await AguardarNotificacoesAsync(client, cartao, 2);
+        var final = cartao.Numero[^4..];
+        var fechada = itens.Single(i => i.GetProperty("tipo").GetString() == "FaturaFechada");
+        Assert.Equal(
+            ("Fatura fechada", $"A fatura de dezembro do cartão final {final} fechou em R$ 1.234,56, com vencimento em 10/12/2032.", "fatura"),
+            (fechada.GetProperty("titulo").GetString(), fechada.GetProperty("mensagem").GetString(), fechada.GetProperty("recurso").GetProperty("tipo").GetString()));
+        var aVencer = itens.Single(i => i.GetProperty("tipo").GetString() == "FaturaAVencer");
+        Assert.Equal($"A fatura do cartão final {final}, de R$ 1.234,56, vence em 10/12/2032.", aVencer.GetProperty("mensagem").GetString());
+        Assert.Equal(fechada.GetProperty("recurso").GetProperty("id").GetGuid(), aVencer.GetProperty("recurso").GetProperty("id").GetGuid());
+        foreach (var item in itens)
+        {
+            Assert.DoesNotContain(cartao.Numero, item.GetProperty("mensagem").GetString(), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>Julho/2032: 10/07 é sábado, vence em 12/07; liberada em 08/07 faltam 4 dias, em 09/07 faltam 3.</summary>
+    [Fact]
+    public async Task TresDiasAntes_UmLembreteSo_MesmoComRotinaRepetida()
+    {
+        using var client = Api.CreateClient();
+        Api.Relogio.Agora = Brasilia(2032, 7, 1, 10);
+        var pj = await CriarLojistaAsync(Api, client);
+        var cartao = await CriarPfComCartaoAsync(Api, client);
+        await ComprarAsync(client, cartao, pj, 50m);
+
+        await Api.ProcessarEmAsync(Brasilia(2032, 7, 8, 9));
+        Assert.Equal("FaturaFechada", (await AguardarNotificacoesAsync(client, cartao, 1))[0].GetProperty("tipo").GetString());
+        Assert.Equal(0, await ProcessamentoDiarioTests.EventosDoTitularAsync(Api, "cartoes.lembrete-vencimento-gerado", cartao.Conta.UsuarioId));
+
+        await Api.ProcessarEmAsync(Brasilia(2032, 7, 9, 9));
+        await Api.ProcessarEmAsync(Brasilia(2032, 7, 9, 15));
+        await Api.ProcessarEmAsync(Brasilia(2032, 7, 12, 9)); // dia do vencimento: já avisado
+
+        var itens = await AguardarNotificacoesAsync(client, cartao, 2);
+        Assert.Equal("A fatura do cartão final " + cartao.Numero[^4..] + ", de R$ 50,00, vence em 12/07/2032.",
+            itens.Single(i => i.GetProperty("tipo").GetString() == "FaturaAVencer").GetProperty("mensagem").GetString());
+        Assert.Equal(1, await ProcessamentoDiarioTests.EventosDoTitularAsync(Api, "cartoes.lembrete-vencimento-gerado", cartao.Conta.UsuarioId));
+    }
+
+    /// <summary>
+    /// Setembro/2033: vence em 12/09 (10/09 é sábado). Paga no dia da liberação, antes da janela: sem lembrete. Dezembro/2033:
+    /// paga antes do fechamento (adiantada), não é liberada: sem fatura fechada.
+    /// </summary>
+    [Fact]
+    public async Task PagaAntesDaJanelaOuAdiantada_SemNotificacaoDaquelaFatura()
+    {
+        using var client = Api.CreateClient();
+        Api.Relogio.Agora = Brasilia(2033, 9, 1, 10);
+        var pj = await CriarLojistaAsync(Api, client);
+        var paga = await CriarPfComCartaoAsync(Api, client);
+        var adiantada = await CriarPfComCartaoAsync(Api, client);
+        var testemunha = await CriarPfComCartaoAsync(Api, client);
+
+        await ComprarAsync(client, paga, pj, 20m);
+        await Api.ProcessarEmAsync(Brasilia(2033, 9, 8, 9));
+        // Conferida ainda em setembro: em dezembro, ela já estaria fora dos 90 dias da caixa (FR-022).
+        Assert.Equal(["FaturaFechada"], (await AguardarNotificacoesAsync(client, paga, 1)).Select(i => i.GetProperty("tipo").GetString()));
+        Api.Relogio.Agora = Brasilia(2033, 9, 8, 10);
+        using (var pagamento = await PagarFaturaAsync(client, paga, "2033-09"))
+        {
+            Assert.True(pagamento.IsSuccessStatusCode, await pagamento.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        }
+
+        await Api.ProcessarEmAsync(Brasilia(2033, 9, 9, 9));
+        Assert.Equal(0, await ProcessamentoDiarioTests.EventosDoTitularAsync(Api, "cartoes.lembrete-vencimento-gerado", paga.Conta.UsuarioId));
+
+        Api.Relogio.Agora = Brasilia(2033, 12, 1, 10);
+        await ComprarAsync(client, adiantada, pj, 30m);
+        await ComprarAsync(client, testemunha, pj, 40m);
+        using (var pagamento = await PagarFaturaAsync(client, adiantada, "2033-12"))
+        {
+            Assert.True(pagamento.IsSuccessStatusCode, await pagamento.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        }
+
+        await Api.ProcessarEmAsync(Brasilia(2033, 12, 8, 9)); // vence em 12/12: faltam 4 dias
+
+        // A notificação da testemunha prova que o consumo andou; a da adiantada não existe.
+        await AguardarNotificacoesAsync(client, testemunha, 1);
+        Assert.Equal(0, await ProcessamentoDiarioTests.EventosDoTitularAsync(Api, "cartoes.fatura-liberada", adiantada.Conta.UsuarioId));
+        Assert.Equal(0, (await GetOkAsync(client, adiantada.Conta.Token, ApiNotificacoes.Notificacoes)).GetProperty("totalItens").GetInt32());
+    }
+
+    private async Task<List<System.Text.Json.JsonElement>> AguardarNotificacoesAsync(HttpClient client, CartaoTeste cartao, int quantidade)
+    {
+        List<System.Text.Json.JsonElement> itens = [];
+        var chegaram = await BankWorkerFactory.AguardarAsync(async () =>
+        {
+            itens = [.. (await GetOkAsync(client, cartao.Conta.Token, ApiNotificacoes.Notificacoes)).GetProperty("itens").EnumerateArray()];
+            return itens.Count >= quantidade;
+        }, UmMinuto);
+        Assert.True(chegaram, $"Esperava {quantidade} notificação(ões) do titular; vieram {itens.Count}. {await DiagnosticoAsync(cartao)}");
+        Assert.Equal(quantidade, itens.Count);
+        return itens;
+    }
+
+    /// <summary>O que o banco tem do titular quando a notificação não chega: notificações e eventos de fatura no outbox.</summary>
+    private async Task<string> DiagnosticoAsync(CartaoTeste cartao)
+    {
+        var usuario = Bank.Modulos.Identidade.Contratos.UsuarioId.De(cartao.Conta.UsuarioId);
+        await using var notificacoes = Api.CriarContextoNotificacoes();
+        var gravadas = await notificacoes.NotificacoesCliente.AsNoTracking().Where(n => n.UsuarioId == usuario)
+            .Select(n => n.Tipo + "@" + n.CriadoEm.ToString("O", System.Globalization.CultureInfo.InvariantCulture)).ToListAsync(TestContext.Current.CancellationToken);
+        await using var mensageria = Api.CriarContexto();
+        var eventos = mensageria.EventosOutbox.AsNoTracking().AsEnumerable()
+            .Where(e => e.Tipo.StartsWith("cartoes.", StringComparison.Ordinal) && e.Payload.Contains(cartao.Conta.UsuarioId.ToString(), StringComparison.Ordinal))
+            .Select(e => $"{e.Tipo}@{e.OcorridoEm:O} publicado={e.PublicadoEm:O}");
+        return $"Relógio da API: {Api.Relogio.GetUtcNow():O}. Gravadas: [{string.Join(", ", gravadas)}]. Eventos: [{string.Join(", ", eventos)}].";
+    }
+}
+
+/// <summary>API de Cartões com relógio ajustável e Worker no mesmo relógio, com a rotina desligada (a API a executa).</summary>
+public sealed class AmbienteNotificacoesFatura : IAsyncLifetime
+{
+    private BankWorkerFactory? _worker;
+
+    public CartoesApiFactory Api { get; } = new();
+
+    public async ValueTask InitializeAsync()
+    {
+        await Api.InitializeAsync();
+        _ = Api.Server;
+        var broker = await RabbitMqCompartilhado.CriarVirtualHostAsync();
+        _worker = new BankWorkerFactory(Api.ConnectionString, broker, servicos => servicos.AddSingleton<TimeProvider>(Api.Relogio), Api.Bandeira, Api.ChaveCartoes);
+        await _worker.IniciarProntoAsync();
     }
 
     public async ValueTask DisposeAsync()

@@ -46,6 +46,15 @@ internal interface IFaturaRepositorio
     Task<IReadOnlyList<Fatura>> ListarInadimplenciasAAvisarAsync(CartaoId cartaoId, DateOnly hoje, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Cartões com fatura liberada, não paga, sem lembrete e que vence entre hoje e <paramref name="antecedenciaDias"/> dias
+    /// corridos depois (specs/028-notificacoes-clientes, R4).
+    /// </summary>
+    Task<IReadOnlyList<CartaoId>> ListarCartoesComLembreteAEnviarAsync(DateOnly hoje, int antecedenciaDias, CancellationToken cancellationToken);
+
+    /// <summary>As faturas do cartão com lembrete a enviar, rastreadas; chame com o cartão bloqueado.</summary>
+    Task<IReadOnlyList<Fatura>> ListarLembretesAEnviarAsync(CartaoId cartaoId, DateOnly hoje, int antecedenciaDias, CancellationToken cancellationToken);
+
+    /// <summary>
     /// As parcelas (lançamentos <c>Compra</c>) da compra com as faturas delas, rastreadas; chame com o cartão bloqueado
     /// (specs/027-pagamento-parcial-estorno, R3).
     /// </summary>

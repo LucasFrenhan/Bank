@@ -257,3 +257,50 @@ public class ContratoEventosEstornoTests
             Bank.Modulos.Cartoes.Application.BandeiraExterna.Eventos.LimiteLiberadoV1.Criar(Application.Cartoes.CartoesDeTeste.Cartao(), Guid.NewGuid(), 0m, Agora));
     }
 }
+
+/// <summary>
+/// Eventos públicos de fatura para o titular (specs/028-notificacoes-clientes, contracts/eventos.md §2 e §3; T030): campos
+/// e ordem do contrato, competência, moeda e vencimento no formato combinado e só os 4 últimos dígitos.
+/// </summary>
+public class ContratoEventosFaturaTests
+{
+    private const string Referencia =
+        """{"eventoId":"0193a7c2-7b00-7000-8000-0000000000a2","tipoEvento":"{TIPO}","versao":1,"faturaId":"0193a7c2-7b00-7000-8000-0000000000f1","cartaoId":"0193a7c2-7b00-7000-8000-0000000000e1","titularUsuarioId":"0193a7c2-7b00-7000-8000-0000000000a9","ultimosDigitosCartao":"1234","competencia":"2026-12","valor":1234.56,"moeda":"BRL","vencimento":"2027-01-10","ocorridoEm":"2026-12-12T09:00:00+00:00"}""";
+
+    private static readonly DateTimeOffset OcorridoEm = new(2026, 12, 12, 9, 0, 0, TimeSpan.Zero);
+
+    private static string Serializar(string tipo, string digitos = "1234") => tipo switch
+    {
+        "FaturaLiberada" => new Bank.Modulos.Cartoes.Contratos.FaturaLiberadaV1(
+            Guid.Parse("0193a7c2-7b00-7000-8000-0000000000a2"), Guid.Parse("0193a7c2-7b00-7000-8000-0000000000f1"),
+            Guid.Parse("0193a7c2-7b00-7000-8000-0000000000e1"), Guid.Parse("0193a7c2-7b00-7000-8000-0000000000a9"), digitos,
+            new DateOnly(2026, 12, 1), 1234.56m, new DateOnly(2027, 1, 10), OcorridoEm).Serializar(),
+        _ => new Bank.Modulos.Cartoes.Contratos.LembreteVencimentoGeradoV1(
+            Guid.Parse("0193a7c2-7b00-7000-8000-0000000000a2"), Guid.Parse("0193a7c2-7b00-7000-8000-0000000000f1"),
+            Guid.Parse("0193a7c2-7b00-7000-8000-0000000000e1"), Guid.Parse("0193a7c2-7b00-7000-8000-0000000000a9"), digitos,
+            new DateOnly(2026, 12, 1), 1234.56m, new DateOnly(2027, 1, 10), OcorridoEm).Serializar(),
+    };
+
+    [Theory]
+    [InlineData("FaturaLiberada")]
+    [InlineData("LembreteVencimentoGerado")]
+    public void PayloadIgualAoDoContrato(string tipo) =>
+        Assert.Equal(Referencia.Replace("{TIPO}", tipo, StringComparison.Ordinal), Serializar(tipo));
+
+    [Fact]
+    public void TiposEVersoes()
+    {
+        Assert.Equal(("cartoes.fatura-liberada", 1), (Bank.Modulos.Cartoes.Contratos.FaturaLiberadaV1.Tipo, Bank.Modulos.Cartoes.Contratos.FaturaLiberadaV1.VersaoAtual));
+        Assert.Equal(("cartoes.lembrete-vencimento-gerado", 1),
+            (Bank.Modulos.Cartoes.Contratos.LembreteVencimentoGeradoV1.Tipo, Bank.Modulos.Cartoes.Contratos.LembreteVencimentoGeradoV1.VersaoAtual));
+    }
+
+    [Theory]
+    [InlineData("FaturaLiberada", "123")]
+    [InlineData("FaturaLiberada", "12345")]
+    [InlineData("FaturaLiberada", "1234567812345678")]
+    [InlineData("LembreteVencimentoGerado", "12a4")]
+    [InlineData("LembreteVencimentoGerado", "")]
+    public void SoAceitaOsQuatroUltimosDigitos(string tipo, string digitos) =>
+        Assert.Throws<ArgumentException>(() => Serializar(tipo, digitos));
+}

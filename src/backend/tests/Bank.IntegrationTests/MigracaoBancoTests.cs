@@ -61,6 +61,23 @@ public class MigracaoBancoTests
             await ListarAsync(cs, "SELECT indexdef FROM pg_indexes WHERE schemaname = 'notificacoes' AND tablename = 'notificacoes_cliente' ORDER BY indexname", Ct));
     }
 
+    /// <summary>Marcador e índice do lembrete de vencimento (specs/028-notificacoes-clientes, data-model §3; T035).</summary>
+    [Fact]
+    public async Task BancoVazio_CriaMarcadorDeLembreteNasFaturas()
+    {
+        var cs = await PostgresCompartilhado.CriarConnectionStringAsync();
+
+        await MigrarAsync(cs, Ct);
+
+        Assert.Equal(
+            ["timestamp with time zone|YES"],
+            await ListarAsync(cs, "SELECT data_type || '|' || is_nullable FROM information_schema.columns WHERE table_schema = 'cartoes' AND table_name = 'faturas' AND column_name = 'lembrete_vencimento_em'", Ct));
+        Assert.Equal(
+            ["CREATE INDEX ix_faturas_lembrete_pendente ON cartoes.faturas USING btree (vencimento) WHERE ((liberada_em IS NOT NULL) AND (paga_em IS NULL) AND (lembrete_vencimento_em IS NULL))"],
+            await ListarAsync(cs, "SELECT indexdef FROM pg_indexes WHERE schemaname = 'cartoes' AND indexname = 'ix_faturas_lembrete_pendente'", Ct));
+        Assert.Single(await ListarAsync(cs, "SELECT indexname FROM pg_indexes WHERE schemaname = 'cartoes' AND indexname = 'ix_faturas_inadimplencia_a_avisar'", Ct));
+    }
+
     /// <summary>
     /// Migration BandeiraExterna sobre um banco existente (specs/025-bandeira-externa, FR-015; T050): todo cartão vira
     /// pendente, com a cópia igual ao disponível de antes e o consumo guardado; as autorizações aprovadas antigas ficam,
@@ -154,7 +171,7 @@ public class MigracaoBancoTests
     /// </summary>
     private static int MigracoesEsperadas(string schema) => schema switch
     {
-        "cartoes" => 4,
+        "cartoes" => 5, // + LembreteVencimento (specs/028-notificacoes-clientes)
         "cobrancas" => 3,
         "contas" => 2, // + DividasCarteira (specs/027-pagamento-parcial-estorno)
         "notificacoes" => 2, // + NotificacoesCliente (specs/028-notificacoes-clientes)
