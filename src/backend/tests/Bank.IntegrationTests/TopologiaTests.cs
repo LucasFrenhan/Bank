@@ -22,7 +22,7 @@ public class TopologiaTests(AmbienteMensageria ambiente) : IClassFixture<Ambient
             try
             {
                 await broker.ObterFilaAsync("notificacoes.cobrancas.espera.400", Ct);
-                await broker.ObterFilaAsync("notificacoes.lembretes-vencimento.espera.400", Ct); // a última de Notificações
+                await broker.ObterFilaAsync("notificacoes.cobrancas-emitidas.espera.400", Ct); // a última de Notificações
                 return true;
             }
             catch (HttpRequestException)
@@ -48,8 +48,8 @@ public class TopologiaTests(AmbienteMensageria ambiente) : IClassFixture<Ambient
         // Testes usam 100/200/400 ms (appsettings.Testing.json do Worker).
         foreach (var intervalo in new[] { 100, 200, 400 })
         {
-            // cobranças: specs/014; faturas e lembretes: specs/028-notificacoes-clientes (T042).
-            foreach (var consumidor in new[] { "transferencias", "cobrancas", "faturas-liberadas", "lembretes-vencimento" })
+            // cobranças: specs/014; faturas, lembretes e cobranças emitidas: specs/028-notificacoes-clientes (T042, T052).
+            foreach (var consumidor in new[] { "transferencias", "cobrancas", "faturas-liberadas", "lembretes-vencimento", "cobrancas-emitidas" })
             {
                 var espera = await broker.ObterFilaAsync($"notificacoes.{consumidor}.espera.{intervalo}", Ct);
                 Assert.True(espera.GetProperty("durable").GetBoolean());
@@ -65,8 +65,8 @@ public class TopologiaTests(AmbienteMensageria ambiente) : IClassFixture<Ambient
         Assert.Contains(("banco.eventos.dlx", "cobranca.paga.dlq"), await broker.ObterBindingsAsync("notificacoes.cobrancas.dlq", Ct));
         Assert.True((await broker.ObterFilaAsync("notificacoes.cobrancas.dlq", Ct)).GetProperty("durable").GetBoolean());
 
-        // Eventos de fatura para o titular (specs/028-notificacoes-clientes, contracts/eventos.md §5; T042).
-        foreach (var (consumidor, chave) in new[] { ("faturas-liberadas", "cartoes.fatura-liberada"), ("lembretes-vencimento", "cartoes.lembrete-vencimento-gerado") })
+        // Eventos de fatura e de cobrança emitida (specs/028-notificacoes-clientes, contracts/eventos.md §5; T042, T052).
+        foreach (var (consumidor, chave) in new[] { ("faturas-liberadas", "cartoes.fatura-liberada"), ("lembretes-vencimento", "cartoes.lembrete-vencimento-gerado"), ("cobrancas-emitidas", "cobranca.emitida") })
         {
             var fila = await broker.ObterFilaAsync($"notificacoes.{consumidor}.fila", Ct);
             Assert.True(fila.GetProperty("durable").GetBoolean());

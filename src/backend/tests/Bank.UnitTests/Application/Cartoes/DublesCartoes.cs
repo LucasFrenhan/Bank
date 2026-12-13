@@ -155,14 +155,14 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         _metricasContas.Dispose();
     }
 
-    public UsuarioComCarteira CriarPf(decimal saldo = 5000m) => Criar("Lucas Silva", "52998224725", TipoConta.PessoaFisica, saldo);
+    public UsuarioComCarteira CriarPf(decimal saldo = 5000m, string documento = "52998224725") => Criar("Lucas Silva", documento, TipoConta.PessoaFisica, saldo);
 
     public UsuarioComCarteira CriarPj() => Criar("Cafeteria Ltda", "12ABC34501DE35", TipoConta.PessoaJuridica, 0m);
 
     /// <summary>PF com cartão já emitido e, por padrão, registrado na bandeira falsa.</summary>
-    public (UsuarioComCarteira Pf, Cartao Cartao, DadosDerivados Dados) CriarPfComCartao(decimal limite = 5000m, decimal saldo = 5000m, bool ativo = true)
+    public (UsuarioComCarteira Pf, Cartao Cartao, DadosDerivados Dados) CriarPfComCartao(decimal limite = 5000m, decimal saldo = 5000m, bool ativo = true, string documento = "52998224725")
     {
-        var pf = CriarPf(saldo);
+        var pf = CriarPf(saldo, documento);
         var id = CartaoId.Novo(Relogio.Agora);
         var validade = ValidadeCartao.DaEmissao(CartoesDeTeste.Hoje);
         var dados = Dados.Derivar(id, Bandeira.Visa, 0, validade);
@@ -179,7 +179,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public Cobranca CriarCobranca(UsuarioComCarteira lojista, decimal valor = 299.90m)
     {
-        var cobranca = Cobranca.Emitir(lojista.Id, lojista.Carteira.Id, ValorMonetario.Criar(valor).Valor, "Café", CodigoCobranca.Novo(), Relogio.Agora);
+        var cobranca = Cobranca.Emitir(lojista.Id, lojista.Carteira.Id, ValorMonetario.Criar(valor).Valor, "Café", CodigoCobranca.Novo(), Relogio.Agora, lojista.NomeCompleto);
         Cobrancas.Add(cobranca);
         return cobranca;
     }
@@ -297,7 +297,10 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     private IEnumerable<Fatura> LembretesAEnviar(DateOnly hoje, int antecedenciaDias) => Faturas.Where(f =>
         f.LiberadaEm != null && f.PagaEm == null && f.LembreteVencimentoEm == null && f.Vencimento >= hoje && f.Vencimento <= hoje.AddDays(antecedenciaDias));
 
-    public ConsultasCartoes Bandeiras { get; } = new();
+    private ConsultasCartoes? _bandeiras;
+
+    /// <summary>Catálogo de bandeiras e cartão ativo (contrato 1.3.0; specs/028-notificacoes-clientes).</summary>
+    public ConsultasCartoes Bandeiras => _bandeiras ??= new(this, Calendario, Relogio);
 
     public PagarCobranca PagarCobranca(LoggerCapturado<PagarCobranca>? logger = null) =>
         new(this, this, PagamentosCartoes(), this, this, logger ?? new LoggerCapturado<PagarCobranca>());
@@ -365,7 +368,8 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public Task<TitularIdentidade?> ObterTitularAsync(UsuarioId usuarioId, CancellationToken cancellationToken) =>
         Task.FromResult(Usuarios.Find(x => x.Id == usuarioId)?.ParaTitular());
 
-    public Task<UsuarioEncontrado?> ObterPorDocumentoAsync(string documento, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task<UsuarioEncontrado?> ObterPorDocumentoAsync(string documento, CancellationToken cancellationToken) =>
+        Task.FromResult(Usuarios.Find(u => u.Documento == documento) is { } u ? new UsuarioEncontrado(u.Id, u.NomeCompleto, u.Documento, u.TipoConta) : null);
 
     public Task<IReadOnlyDictionary<UsuarioId, TitularIdentidade>> ObterTitularesAsync(IReadOnlyCollection<UsuarioId> usuarios, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<UsuarioId, TitularIdentidade>>(
@@ -398,7 +402,17 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public Task<decimal> SomarComprasALancarAsync(CartaoId cartaoId, CancellationToken cancellationToken) =>
         Task.FromResult(ALancar().Where(c => c.CartaoId == cartaoId).Sum(c => c.Valor));
 
-    public void Adicionar(Cobranca cobranca) => _pendentes.Add(() => Cobrancas.Add(cobranca));
+    public void Adicionar(Cobranca cobranca) => _pendentes.Add(() =>
+    {
+        Cobrancas.Add(cobranca);
+        if (cobranca.Emissao is { } emissao)
+        {
+            Emissoes.Add(emissao); // cobranca.emitida (specs/028-notificacoes-clientes)
+        }
+    });
+
+    /// <summary>Eventos de emissão confirmados (specs/028-notificacoes-clientes, R8).</summary>
+    public List<CobrancaEmitida> Emissoes { get; } = [];
 
     public Task<Cobranca?> BloquearAsync(CobrancaId cobrancaId, CancellationToken cancellationToken) => Bloquear(cobrancaId.Valor, Cobrancas.Find(c => c.Id == cobrancaId));
 
@@ -693,7 +707,9 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     {
         var lojista = Usuarios.Find(u => u.Id == c.LojistaUsuarioId)!;
         return new DadosCobranca(c.Id, c.Codigo, c.LojistaUsuarioId, lojista.NomeCompleto, lojista.Documento, c.Valor, c.Descricao, c.Status, c.CriadoEm, c.PagaEm, c.CanceladaEm,
-            c.PagadorUsuarioId, c.CodigoBandeira, c.UltimosDigitosCartao, c.CodigoAutorizacao, c.UltimaRecusaMotivo, c.UltimaRecusaEm);
+            c.PagadorUsuarioId, c.CodigoBandeira, c.UltimosDigitosCartao, c.CodigoAutorizacao, c.UltimaRecusaMotivo, c.UltimaRecusaEm,
+            c.DestinatarioUsuarioId,
+            Usuarios.Find(u => u.Id == c.DestinatarioUsuarioId) is { } d ? new DestinatarioCobranca(d.Id, d.NomeCompleto, Documento.Ocultar(d.Documento)) : null);
     }
 
     private static DadosRecebivel Projetar(Recebivel r) =>

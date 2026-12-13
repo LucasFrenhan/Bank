@@ -11,11 +11,14 @@ using Microsoft.Extensions.Logging;
 
 namespace Bank.Modulos.Cobrancas.Application.Cobrancas;
 
-internal sealed record EmitirCobrancaComando(UsuarioId LojistaUsuarioId, decimal? Valor, string? Descricao);
+/// <param name="DestinatarioDocumento">CPF da PF da cobrança direcionada; ausente, a cobrança é por link (specs/028-notificacoes-clientes).</param>
+internal sealed record EmitirCobrancaComando(UsuarioId LojistaUsuarioId, decimal? Valor, string? Descricao, string? DestinatarioDocumento = null);
 
 /// <summary>
 /// Emite uma cobrança na carteira do lojista (specs/014-cartao-credito-cobrancas, US2; FR-009). O código sorteado que já
-/// existir é trocado (specs/015-frontend-cartao-credito, research R1).
+/// existir é trocado (specs/015-frontend-cartao-credito, research R1). Com <see cref="EmitirCobrancaComando.DestinatarioDocumento"/>,
+/// a cobrança é direcionada a uma PF com cartão ativo, e os erros desse campo somam-se aos outros
+/// (specs/028-notificacoes-clientes, FR-025, FR-026; research R5). Toda emissão grava <c>cobranca.emitida</c> (R8).
 /// </summary>
 internal sealed partial class EmitirCobranca(
     ICobrancaRepositorio cobrancas,
@@ -23,6 +26,7 @@ internal sealed partial class EmitirCobranca(
     IConsultasCartoes catalogo,
     InformacoesEstorno informacoes,
     IConsultasContas carteiras,
+    IConsultasIdentidade identidade,
     IUnidadeDeCobrancas unidade,
     TimeProvider relogio,
     MetricasCobrancas metricas,
@@ -30,19 +34,23 @@ internal sealed partial class EmitirCobranca(
 {
     public const int MaximoTentativas = 5;
 
+    public const string CampoDestinatario = "destinatarioDocumento";
+
     public async Task<Resultado<DetalheCobranca>> ExecutarAsync(EmitirCobrancaComando comando, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(comando);
 
         var valor = ValorMonetario.Criar(comando.Valor);
         var descricao = Cobranca.ValidarDescricao(comando.Descricao);
-        if (!valor.Sucesso || !descricao.Sucesso)
+        var destinatario = await ValidarDestinatarioAsync(comando.DestinatarioDocumento, cancellationToken);
+        if (!valor.Sucesso || !descricao.Sucesso || !destinatario.Sucesso)
         {
-            return Resultado.Falha<DetalheCobranca>([.. valor.Erros, .. descricao.Erros]);
+            return Resultado.Falha<DetalheCobranca>([.. valor.Erros, .. descricao.Erros, .. destinatario.Erros]);
         }
 
         var carteira = await carteiras.ObterCarteiraDoUsuarioAsync(comando.LojistaUsuarioId, cancellationToken);
-        if (carteira is null)
+        var lojista = await identidade.ObterTitularAsync(comando.LojistaUsuarioId, cancellationToken);
+        if (carteira is null || lojista is null)
         {
             return Resultado.Falha<DetalheCobranca>(ErrosIdentidade.UsuarioNaoEncontrado);
         }
@@ -50,7 +58,8 @@ internal sealed partial class EmitirCobranca(
         for (var tentativa = 1; tentativa <= MaximoTentativas; tentativa++)
         {
             var cobranca = Cobranca.Emitir(
-                comando.LojistaUsuarioId, carteira.CarteiraId, valor.Valor, descricao.Valor, CodigoCobranca.Novo(), relogio.AgoraEmMicrossegundos());
+                comando.LojistaUsuarioId, carteira.CarteiraId, valor.Valor, descricao.Valor, CodigoCobranca.Novo(), relogio.AgoraEmMicrossegundos(),
+                lojista.NomeCompleto, destinatario.Valor);
             if (!await GravarAsync(cobranca, cancellationToken))
             {
                 continue;
@@ -65,6 +74,39 @@ internal sealed partial class EmitirCobranca(
         }
 
         throw new InvalidOperationException("Não foi possível gerar um código de cobrança inédito.");
+    }
+
+    /// <summary>
+    /// Ausente: por link (nulo). Presente: documento válido de uma PF cadastrada e com cartão ativo (R5), com a mensagem de
+    /// cada caso no campo <see cref="CampoDestinatario"/>.
+    /// </summary>
+    private async Task<Resultado<UsuarioId?>> ValidarDestinatarioAsync(string? documento, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(documento))
+        {
+            return Resultado.Ok<UsuarioId?>(null);
+        }
+
+        var normalizado = identidade.NormalizarDocumento(documento, CampoDestinatario);
+        if (!normalizado.Sucesso)
+        {
+            return Resultado.Falha<UsuarioId?>(normalizado.Erros);
+        }
+
+        var usuario = await identidade.ObterPorDocumentoAsync(normalizado.Valor, cancellationToken);
+        if (usuario is null)
+        {
+            return Resultado.Falha<UsuarioId?>(Erro.Validacao(CampoDestinatario, "Nenhum cliente encontrado com este CPF."));
+        }
+
+        if (usuario.TipoConta != TipoConta.PessoaFisica)
+        {
+            return Resultado.Falha<UsuarioId?>(Erro.Validacao(CampoDestinatario, "A cobrança direcionada só pode ser emitida para pessoa física."));
+        }
+
+        return await catalogo.PossuiCartaoAtivoAsync(usuario.UsuarioId, cancellationToken)
+            ? Resultado.Ok<UsuarioId?>(usuario.UsuarioId)
+            : Resultado.Falha<UsuarioId?>(Erro.Validacao(CampoDestinatario, "Este cliente não tem cartão de crédito ativo."));
     }
 
     /// <summary>Falso se o código sorteado já existe.</summary>

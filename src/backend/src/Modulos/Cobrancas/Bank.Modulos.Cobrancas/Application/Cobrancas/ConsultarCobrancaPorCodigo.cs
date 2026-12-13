@@ -23,7 +23,8 @@ internal sealed class ConsultarCobrancaPorCodigo(ICobrancaConsultas consultas, I
         var dados = CodigoCobranca.Criar(consulta.Codigo) is { } codigo
             ? await consultas.ObterPorCodigoAsync(codigo, cancellationToken)
             : null;
-        return dados is null
+        // Direcionada vista por um terceiro: a mesma resposta de uma inexistente (specs/028-notificacoes-clientes, FR-030; R6).
+        return dados is null || !dados.PodeSerVistaPor(consulta.UsuarioId)
             ? Resultado.Falha<DetalheCobranca>(ErrosCobranca.NaoEncontrada)
             : Resultado.Ok(await informacoes.CompletarAsync(consulta.UsuarioId, DetalheCobranca.Para(consulta.UsuarioId, dados, catalogo), cancellationToken));
     }

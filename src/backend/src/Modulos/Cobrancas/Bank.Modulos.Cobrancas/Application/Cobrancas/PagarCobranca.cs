@@ -64,10 +64,18 @@ internal sealed partial class PagarCobranca(
         try
         {
             var cobranca = await cobrancas.BloquearAsync(entrada.CobrancaId, cancellationToken);
-            if (cobranca is null)
+            // Direcionada: terceiros não a veem (404) e a destinatária a aprova pelo cartão dela (409;
+            // specs/028-notificacoes-clientes, FR-030, FR-032; R6).
+            if (cobranca is null || !cobranca.PodeSerVistaPor(pagador))
             {
                 await unidade.DesfazerAsync(cancellationToken);
                 return Resultado.Falha<CobrancaPagaComCartao>(ErrosCobranca.NaoEncontrada);
+            }
+
+            if (cobranca.Direcionada)
+            {
+                await unidade.DesfazerAsync(cancellationToken);
+                return Resultado.Falha<CobrancaPagaComCartao>(ErrosCobranca.Direcionada);
             }
 
             // Requisições simultâneas com a mesma cobrança esperam no bloqueio; com a mesma chave e cobranças
@@ -157,7 +165,7 @@ internal sealed partial class PagarCobranca(
 
         List<Erro> erros = [.. chave.Erros, .. id.Erros, .. dados.Erros];
         var parcelas = comando.Parcelas ?? 1;
-        if (id.Sucesso && await consultas.ObterAsync(CobrancaId.De(id.Valor), cancellationToken) is { } cobranca)
+        if (id.Sucesso && await consultas.ObterAsync(CobrancaId.De(id.Valor), cancellationToken) is { } cobranca && cobranca.PodeSerVistaPor(comando.PagadorUsuarioId))
         {
             var validacao = pagamentos.ValidarParcelas(cobranca.Valor, comando.Parcelas);
             erros.AddRange(validacao.Erros);

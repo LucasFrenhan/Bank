@@ -22,4 +22,8 @@ internal static class AssinaturasNotificacoes
     /// <summary>Fatura perto do vencimento para o titular (specs/028-notificacoes-clientes, contracts/eventos.md §5).</summary>
     public static readonly AssinaturaDeEventos LembretesVencimento = new(
         NomesConsumidores.LembretesVencimento, "notificacoes.lembretes-vencimento.fila", "cartoes.lembrete-vencimento-gerado", ComFilasEspera: true);
+
+    /// <summary>Nova cobrança direcionada para a destinatária (specs/028-notificacoes-clientes, contracts/eventos.md §5).</summary>
+    public static readonly AssinaturaDeEventos CobrancasEmitidas = new(
+        NomesConsumidores.CobrancasEmitidas, "notificacoes.cobrancas-emitidas.fila", "cobranca.emitida", ComFilasEspera: true);
 }

@@ -85,11 +85,13 @@ public static class ModuloNotificacoes
         servicos.AddScoped<INotificadorCobranca, NotificarCobrancaPaga>();
         servicos.AddScoped<INotificadorFaturaLiberada, NotificarFaturaLiberada>();
         servicos.AddScoped<INotificadorLembreteVencimento, NotificarFaturaAVencer>();
+        servicos.AddScoped<INotificadorCobrancaEmitida, NotificarCobrancaEmitida>();
 
         servicos.AddEntradaDeEventos<ManipuladorTransferenciaConcluida>(AssinaturasNotificacoes.Transferencias);
         servicos.AddEntradaDeEventos<ManipuladorCobrancaPaga>(AssinaturasNotificacoes.Cobrancas);
         servicos.AddEntradaDeEventos<ManipuladorFaturaLiberada>(AssinaturasNotificacoes.FaturasLiberadas);
         servicos.AddEntradaDeEventos<ManipuladorLembreteVencimento>(AssinaturasNotificacoes.LembretesVencimento);
+        servicos.AddEntradaDeEventos<ManipuladorCobrancaEmitida>(AssinaturasNotificacoes.CobrancasEmitidas);
 
         return servicos;
     }

@@ -346,8 +346,8 @@ public sealed class PagamentosCartoesTests : IDisposable
     [InlineData("001", "Visa")]
     [InlineData("002", "Mastercard")]
     public void ConsultasCartoes_BandeiraDoCatalogo(string codigo, string nome) =>
-        Assert.Equal(new BandeiraResposta(codigo, nome), new ConsultasCartoes().ObterBandeira(codigo));
+        Assert.Equal(new BandeiraResposta(codigo, nome), _banco.Bandeiras.ObterBandeira(codigo));
 
     [Fact]
-    public void ConsultasCartoes_CodigoInexistente_Nulo() => Assert.Null(new ConsultasCartoes().ObterBandeira("999"));
+    public void ConsultasCartoes_CodigoInexistente_Nulo() => Assert.Null(_banco.Bandeiras.ObterBandeira("999"));
 }

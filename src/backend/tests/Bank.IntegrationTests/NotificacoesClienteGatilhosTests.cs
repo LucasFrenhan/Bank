@@ -67,6 +67,47 @@ public class NotificacoesClienteGatilhosTests(AmbienteMensageria ambiente) : ICl
         }
     }
 
+    /// <summary>Nova cobrança direcionada (specs/028-notificacoes-clientes, US5; FR-027; T052).</summary>
+    [Fact]
+    public async Task CobrancaDirecionada_DestinatariaNotificadaUmaVez_PorLinkIgnorada()
+    {
+        await ambiente.Worker.IniciarProntoAsync();
+        using var client = ambiente.Api.CreateClient();
+        var pj = await CriarPjAsync(client);
+        var pf = (await EmitirCartaoAsync(client, await CriarPfAsync(client))).Conta;
+
+        var direcionada = (await PostOkAsync(client, pj.Token, Cobrancas,
+            new { valor = 250m, descricao = "Pedido 1234", destinatarioDocumento = pf.Documento }, status: HttpStatusCode.Created)).GetProperty("cobrancaId").GetGuid();
+
+        JsonElement itens = default;
+        Assert.True(await BankWorkerFactory.AguardarAsync(async () =>
+        {
+            itens = (await GetOkAsync(client, pf.Token, Notificacoes)).GetProperty("itens");
+            return itens.GetArrayLength() == 1;
+        }, UmMinuto), "A notificação da destinatária não apareceu em até 1 minuto (SC-003).");
+
+        var notificacao = itens[0];
+        Assert.Equal(("NovaCobranca", "Nova cobrança", "Empresa Exemplo Ltda enviou uma cobrança de R$ 250,00 para você aprovar."),
+            (notificacao.GetProperty("tipo").GetString(), notificacao.GetProperty("titulo").GetString(), notificacao.GetProperty("mensagem").GetString()));
+        Assert.Equal(("cobranca", direcionada),
+            (notificacao.GetProperty("recurso").GetProperty("tipo").GetString(), notificacao.GetProperty("recurso").GetProperty("id").GetGuid()));
+
+        // Reentrega do mesmo evento: barrada no registro de processados, nada novo (SC-001).
+        var evento = await EventoDoOutboxAsync("cobranca.emitida", direcionada);
+        var duplicadosAntes = ambiente.Worker.Medicoes.Count(m => m.Nome == "banco.eventos.processados" && m.Tags["status"] == "duplicado");
+        await RepublicarAsync(evento, "cobranca.emitida");
+        Assert.True(await BankWorkerFactory.AguardarAsync(() => ambiente.Worker.Medicoes.Count(m =>
+            m.Nome == "banco.eventos.processados" && m.Tags["status"] == "duplicado") > duplicadosAntes));
+        Assert.Equal(1, (await GetOkAsync(client, pf.Token, Notificacoes)).GetProperty("totalItens").GetInt32());
+
+        // Por link: consumida sem notificação.
+        var porLink = await EmitirAsync(client, pj, 10m);
+        Assert.True(await BankWorkerFactory.AguardarAsync(() => ambiente.Worker.Medicoes.Any(m =>
+            m.Nome == "bank.notificacoes.cliente.ignoradas" && m.Tags["motivo"] == "sem-destinatario")), "A cobrança por link não foi consumida.");
+        await using var contexto = ambiente.Api.CriarContextoNotificacoes();
+        Assert.False(await contexto.NotificacoesCliente.AnyAsync(n => n.RecursoId == RecursoNotificacaoId.De(porLink), Ct));
+    }
+
     internal async Task<(Guid Id, string Payload)> EventoDoOutboxAsync(string tipo, Guid recursoId)
     {
         await using var contexto = ambiente.Api.CriarContexto();

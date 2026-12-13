@@ -13,10 +13,15 @@ internal static class ErrosCobranca
     public static readonly Erro NaoPendente =
         new("cobranca-nao-pendente", "Esta cobrança já foi paga ou cancelada.", TipoErro.Conflito);
 
+    /// <summary>A destinatária tentou pagar pelo link uma cobrança direcionada (specs/028-notificacoes-clientes, R6).</summary>
+    public static readonly Erro Direcionada =
+        new("cobranca-direcionada", "Esta cobrança deve ser aprovada com o seu cartão, pela aprovação da compra.", TipoErro.Conflito);
+
     /// <summary>Títulos de ProblemDetails dos erros de cobrança (specs/022-modulo-cobrancas, research R9).</summary>
     public static readonly TitulosProblema Titulos = new(new Dictionary<string, string>
     {
         ["cobranca-nao-encontrada"] = "Cobrança não encontrada",
         ["cobranca-nao-pendente"] = "Cobrança já paga ou cancelada",
+        ["cobranca-direcionada"] = "Cobrança direcionada",
     });
 }

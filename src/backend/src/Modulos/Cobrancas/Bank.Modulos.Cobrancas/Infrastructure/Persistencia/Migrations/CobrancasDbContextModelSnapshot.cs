@@ -18,7 +18,7 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("cobrancas")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -60,6 +60,10 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("descricao");
+
+                    b.Property<Guid?>("DestinatarioUsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("destinatario_usuario_id");
 
                     b.Property<Guid>("LojistaUsuarioId")
                         .HasColumnType("uuid")
@@ -112,6 +116,11 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
                     b.HasIndex("PagadorUsuarioId")
                         .HasDatabaseName("ix_cobrancas_pagador_usuario_id");
 
+                    b.HasIndex("DestinatarioUsuarioId", "CriadoEm")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_cobrancas_destinatario")
+                        .HasFilter("destinatario_usuario_id IS NOT NULL");
+
                     b.HasIndex("LojistaUsuarioId", "CriadoEm", "Id")
                         .IsDescending(false, true, true)
                         .HasDatabaseName("ix_cobrancas_lojista");
@@ -126,7 +135,7 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
 
                             t.HasCheckConstraint("ck_cobrancas_recusa_coerente", "(ultima_recusa_motivo IS NULL) = (ultima_recusa_em IS NULL)");
 
-                            t.HasCheckConstraint("ck_cobrancas_recusa_motivo", "ultima_recusa_motivo IN ('CartaoNaoAutorizado', 'FaturaVencida', 'LimiteInsuficiente', 'CartaoPendenteRegistro', 'ServicoPagamentoIndisponivel', 'CartaoBloqueado', 'RecusadaPelaBandeira')");
+                            t.HasCheckConstraint("ck_cobrancas_recusa_motivo", "ultima_recusa_motivo IN ('CartaoNaoAutorizado', 'FaturaVencida', 'LimiteInsuficiente', 'CartaoPendenteRegistro', 'ServicoPagamentoIndisponivel', 'CartaoBloqueado', 'RecusadaPelaBandeira', 'SemCartao', 'CartaoVencido')");
 
                             t.HasCheckConstraint("ck_cobrancas_status", "status IN ('Pendente', 'Paga', 'Cancelada')");
 

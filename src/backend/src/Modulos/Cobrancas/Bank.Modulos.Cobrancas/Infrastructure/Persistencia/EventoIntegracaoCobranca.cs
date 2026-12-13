@@ -28,4 +28,22 @@ internal static class EventoIntegracaoCobranca
 
     public static EventoDeIntegracao De(CobrancaPaga evento) =>
         new(evento.EventoId, CobrancaPagaV1.Tipo, CobrancaPagaV1.VersaoAtual, Mensagem(evento).Serializar(), evento.OcorridoEm);
+
+    /// <summary><c>cobranca.emitida</c> v1 (specs/028-notificacoes-clientes, contracts/eventos.md §1).</summary>
+    public static CobrancaEmitidaV1 Mensagem(CobrancaEmitida evento)
+    {
+        ArgumentNullException.ThrowIfNull(evento);
+
+        return new CobrancaEmitidaV1(
+            evento.EventoId.Valor,
+            evento.CobrancaId.Valor,
+            evento.LojistaUsuarioId.Valor,
+            evento.LojistaNome,
+            evento.DestinatarioUsuarioId?.Valor,
+            evento.Valor,
+            evento.OcorridoEm);
+    }
+
+    public static EventoDeIntegracao De(CobrancaEmitida evento) =>
+        new(evento.EventoId, CobrancaEmitidaV1.Tipo, CobrancaEmitidaV1.VersaoAtual, Mensagem(evento).Serializar(), evento.OcorridoEm);
 }

@@ -5,7 +5,16 @@ using Bank.Modulos.Identidade.Contratos;
 
 namespace Bank.Modulos.Cobrancas.Application.Abstracoes;
 
-/// <summary>Cobrança com o lojista; a Application decide o que cada pessoa pode ver (FR-011).</summary>
+/// <summary>
+/// Destinatária da cobrança direcionada, com o documento já mascarado (specs/028-notificacoes-clientes, FR-029; R6).
+/// </summary>
+internal sealed record DestinatarioCobranca(UsuarioId UsuarioId, string Nome, string DocumentoMascarado);
+
+/// <summary>
+/// Cobrança com o lojista; a Application decide o que cada pessoa pode ver (FR-011). Na direcionada,
+/// <see cref="DestinatarioUsuarioId"/> decide o acesso e <see cref="Destinatario"/> traz o que aparece na resposta
+/// (specs/028-notificacoes-clientes, R6).
+/// </summary>
 internal sealed record DadosCobranca(
     CobrancaId CobrancaId,
     CodigoCobranca Codigo,
@@ -23,7 +32,13 @@ internal sealed record DadosCobranca(
     string? UltimosDigitosCartao,
     string? CodigoAutorizacao,
     MotivoRecusa? UltimaRecusaMotivo,
-    DateTimeOffset? UltimaRecusaEm);
+    DateTimeOffset? UltimaRecusaEm,
+    UsuarioId? DestinatarioUsuarioId = null,
+    DestinatarioCobranca? Destinatario = null)
+{
+    /// <summary>Mesma regra de <see cref="Cobranca.PodeSerVistaPor"/> (R6).</summary>
+    public bool PodeSerVistaPor(UsuarioId usuario) => Cobranca.PodeSerVista(LojistaUsuarioId, DestinatarioUsuarioId, usuario);
+}
 
 /// <summary>
 /// O que o cobrador recebeu pela cobrança e o que cada estorno debitou (specs/027-pagamento-parcial-estorno, R8): base

@@ -4,6 +4,7 @@ using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.Modulos.Identidade.Domain.Usuarios;
+using Bank.SharedKernel;
 using Bank.UnitTests.Application.Cartoes;
 
 namespace Bank.UnitTests.Domain.Cobrancas;
@@ -111,5 +112,64 @@ public class CobrancaTests
         var resultado = PagamentoComCartao.Executar(cobranca, cartao, CartoesDeTeste.Fatura(cartao), "Loja", CartoesDeTeste.Hoje, Guid.NewGuid(), Agora);
 
         Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(resultado.Erros));
+    }
+
+    // Cobrança direcionada (specs/028-notificacoes-clientes, data-model §2; R5, R6, R8; T047).
+
+    [Fact]
+    public void Emitir_ComDestinatario_Direcionada_ComEventoDeEmissao()
+    {
+        var lojista = UsuarioId.Novo(Agora);
+        var destinatario = UsuarioId.Novo(Agora);
+
+        var cobranca = Cobranca.Emitir(lojista, CarteiraId.Novo(Agora), ValorMonetario.Criar(250m).Valor, "Pedido", CodigoCobranca.Novo(), Agora, "Loja Ltda", destinatario);
+
+        Assert.True(cobranca.Direcionada);
+        Assert.Equal(destinatario, cobranca.DestinatarioUsuarioId);
+        var evento = cobranca.Emissao!;
+        Assert.Equal((cobranca.Id, lojista, "Loja Ltda", (UsuarioId?)destinatario, 250m, Agora),
+            (evento.CobrancaId, evento.LojistaUsuarioId, evento.LojistaNome, evento.DestinatarioUsuarioId, evento.Valor, evento.OcorridoEm));
+    }
+
+    [Fact]
+    public void Emitir_SemDestinatario_PorLink_ComEventoSemDestinatario()
+    {
+        var cobranca = CartoesDeTeste.Cobranca();
+
+        Assert.False(cobranca.Direcionada);
+        Assert.Null(cobranca.Emissao!.DestinatarioUsuarioId);
+    }
+
+    [Fact]
+    public void Emitir_LojistaComoDestinatario_Recusado()
+    {
+        var lojista = UsuarioId.Novo(Agora);
+
+        Assert.Throws<ArgumentException>(() =>
+            Cobranca.Emitir(lojista, CarteiraId.Novo(Agora), ValorMonetario.Criar(1m).Valor, "x", CodigoCobranca.Novo(), Agora, "Loja", lojista));
+    }
+
+    [Fact]
+    public void PodeSerVistaPor_PorLinkQualquerUm_DirecionadaSoLojistaEDestinataria()
+    {
+        var lojista = UsuarioId.Novo(Agora);
+        var destinatario = UsuarioId.Novo(Agora);
+        var terceiro = UsuarioId.Novo(Agora);
+        var porLink = CartoesDeTeste.Cobranca(lojista: lojista);
+        var direcionada = Cobranca.Emitir(lojista, CarteiraId.Novo(Agora), ValorMonetario.Criar(1m).Valor, "x", CodigoCobranca.Novo(), Agora, "Loja", destinatario);
+
+        Assert.True(porLink.PodeSerVistaPor(terceiro));
+        Assert.Equal((true, true, false), (direcionada.PodeSerVistaPor(lojista), direcionada.PodeSerVistaPor(destinatario), direcionada.PodeSerVistaPor(terceiro)));
+    }
+
+    [Fact]
+    public void MarcarPaga_DirecionadaComOutroPagador_Recusado()
+    {
+        var cartao = CartoesDeTeste.Cartao();
+        var direcionada = Cobranca.Emitir(
+            UsuarioId.Novo(Agora), CarteiraId.Novo(Agora), ValorMonetario.Criar(10m).Valor, "x", CodigoCobranca.Novo(), Agora, "Loja", UsuarioId.Novo(Agora));
+
+        Assert.Throws<ArgumentException>(() => CartoesDeTeste.Pagar(direcionada, cartao, CartoesDeTeste.Fatura(cartao)));
+        Assert.Equal(StatusCobranca.Pendente, direcionada.Status);
     }
 }

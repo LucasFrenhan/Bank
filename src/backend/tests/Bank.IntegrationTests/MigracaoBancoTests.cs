@@ -78,6 +78,22 @@ public class MigracaoBancoTests
         Assert.Single(await ListarAsync(cs, "SELECT indexname FROM pg_indexes WHERE schemaname = 'cartoes' AND indexname = 'ix_faturas_inadimplencia_a_avisar'", Ct));
     }
 
+    /// <summary>Cobrança direcionada (specs/028-notificacoes-clientes, data-model §2; T056).</summary>
+    [Fact]
+    public async Task BancoVazio_CriaDestinatarioNasCobrancas()
+    {
+        var cs = await PostgresCompartilhado.CriarConnectionStringAsync();
+
+        await MigrarAsync(cs, Ct);
+
+        Assert.Equal(
+            ["uuid|YES"],
+            await ListarAsync(cs, "SELECT data_type || '|' || is_nullable FROM information_schema.columns WHERE table_schema = 'cobrancas' AND table_name = 'cobrancas' AND column_name = 'destinatario_usuario_id'", Ct));
+        Assert.Equal(
+            ["CREATE INDEX ix_cobrancas_destinatario ON cobrancas.cobrancas USING btree (destinatario_usuario_id, criado_em DESC) WHERE (destinatario_usuario_id IS NOT NULL)"],
+            await ListarAsync(cs, "SELECT indexdef FROM pg_indexes WHERE schemaname = 'cobrancas' AND indexname = 'ix_cobrancas_destinatario'", Ct));
+    }
+
     /// <summary>
     /// Migration BandeiraExterna sobre um banco existente (specs/025-bandeira-externa, FR-015; T050): todo cartão vira
     /// pendente, com a cópia igual ao disponível de antes e o consumo guardado; as autorizações aprovadas antigas ficam,
@@ -172,7 +188,7 @@ public class MigracaoBancoTests
     private static int MigracoesEsperadas(string schema) => schema switch
     {
         "cartoes" => 5, // + LembreteVencimento (specs/028-notificacoes-clientes)
-        "cobrancas" => 3,
+        "cobrancas" => 4, // + CobrancaDirecionada (specs/028-notificacoes-clientes)
         "contas" => 2, // + DividasCarteira (specs/027-pagamento-parcial-estorno)
         "notificacoes" => 2, // + NotificacoesCliente (specs/028-notificacoes-clientes)
         _ => 1,
@@ -193,7 +209,7 @@ public class MigracaoBancoTests
         // Cartões, autorizações e faturas ganham as colunas da bandeira externa (specs/025-bandeira-externa, T050); compras e
         // lançamentos, as do parcelamento (specs/026-parcelamento-compras, T022); recebíveis, a suspensão do estorno
         // (specs/027-pagamento-parcial-estorno); o resto fica igual, linha a linha.
-        string[] alteradas = ["cartoes.cartoes", "cartoes.autorizacoes_cartao", "cartoes.faturas", "cartoes.compras_cartao", "cartoes.lancamentos_fatura", "cobrancas.recebiveis"];
+        string[] alteradas = ["cartoes.cartoes", "cartoes.autorizacoes_cartao", "cartoes.faturas", "cartoes.compras_cartao", "cartoes.lancamentos_fatura", "cobrancas.recebiveis", "cobrancas.cobrancas"];
         var modulosDepois = await FotografarLinhasAsync(cs, tabelasDosModulos, Ct);
         modulosDepois["cartoes.registro_inicial_bandeira"] = (await FotografarLinhasAsync(cs, ["cartoes.registro_inicial_bandeira"], Ct))["cartoes.registro_inicial_bandeira"];
         Assert.Equal(
@@ -205,6 +221,11 @@ public class MigracaoBancoTests
         var recebiveis = modulosDepois["cobrancas.recebiveis"].Select(l => System.Text.Json.JsonDocument.Parse(l).RootElement).ToList();
         Assert.Equal(modulosAntes["cobrancas.recebiveis"].Count, recebiveis.Count);
         Assert.All(recebiveis, r => Assert.Equal(System.Text.Json.JsonValueKind.Null, r.GetProperty("suspenso_em").ValueKind));
+
+        // As cobranças existentes continuam por link (specs/028-notificacoes-clientes, T056): só a coluna nova, nula.
+        var cobrancasDepois = modulosDepois["cobrancas.cobrancas"].Select(l => System.Text.Json.JsonDocument.Parse(l).RootElement).ToList();
+        Assert.Equal(modulosAntes["cobrancas.cobrancas"].Count, cobrancasDepois.Count);
+        Assert.All(cobrancasDepois, c => Assert.Equal(System.Text.Json.JsonValueKind.Null, c.GetProperty("destinatario_usuario_id").ValueKind));
         Assert.Equal(
             outboxAntes.Values,
             (await FotografarLinhasAsync(cs, ["mensageria.outbox_eventos", "mensageria.eventos_processados"], Ct)).Values);

@@ -30,7 +30,7 @@ internal static class CartoesDeTeste
     }
 
     public static Cobranca Cobranca(decimal valor = 299.90m, string descricao = "Café Especial", UsuarioId? lojista = null) =>
-        Bank.Modulos.Cobrancas.Domain.Cobranca.Emitir(lojista ?? UsuarioId.Novo(Agora), CarteiraId.Novo(Agora), ValorMonetario.Criar(valor).Valor, descricao, CodigoCobranca.Novo(), Agora);
+        Bank.Modulos.Cobrancas.Domain.Cobranca.Emitir(lojista ?? UsuarioId.Novo(Agora), CarteiraId.Novo(Agora), ValorMonetario.Criar(valor).Valor, descricao, CodigoCobranca.Novo(), Agora, "Cafeteria Ltda");
 
     public static Fatura Fatura(Cartao cartao, DateOnly? dataCompra = null) =>
         Bank.Modulos.Cartoes.Domain.Fatura.Abrir(cartao.Id, CompetenciaFatura.De(dataCompra ?? Hoje), 1, Agora);

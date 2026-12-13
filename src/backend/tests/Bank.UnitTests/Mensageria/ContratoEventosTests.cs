@@ -304,3 +304,31 @@ public class ContratoEventosFaturaTests
     public void SoAceitaOsQuatroUltimosDigitos(string tipo, string digitos) =>
         Assert.Throws<ArgumentException>(() => Serializar(tipo, digitos));
 }
+
+/// <summary><c>cobranca.emitida</c> v1 (specs/028-notificacoes-clientes, contracts/eventos.md §1; T049).</summary>
+public class ContratoCobrancaEmitidaTests
+{
+    private static string Serializar(Guid? destinatario) => new CobrancaEmitidaV1(
+        Guid.Parse("0193a7c2-7b00-7000-8000-0000000000a1"), Guid.Parse("0193a7c2-7b00-7000-8000-0000000000c1"),
+        Guid.Parse("0193a7c2-7b00-7000-8000-0000000000b1"), "Loja Exemplo Ltda", destinatario, 250.00m,
+        new DateTimeOffset(2026, 12, 12, 15, 0, 0, TimeSpan.Zero)).Serializar();
+
+    [Fact]
+    public void Direcionada_CamposEOrdemDoContrato()
+    {
+        Assert.Equal(
+            """{"eventoId":"0193a7c2-7b00-7000-8000-0000000000a1","tipoEvento":"CobrancaEmitida","versao":1,"cobrancaId":"0193a7c2-7b00-7000-8000-0000000000c1","lojistaUsuarioId":"0193a7c2-7b00-7000-8000-0000000000b1","lojistaNome":"Loja Exemplo Ltda","destinatarioUsuarioId":"0193a7c2-7b00-7000-8000-0000000000d1","valor":250.00,"moeda":"BRL","ocorridoEm":"2026-12-12T15:00:00+00:00"}""",
+            Serializar(Guid.Parse("0193a7c2-7b00-7000-8000-0000000000d1")));
+        Assert.Equal(("cobranca.emitida", 1), (CobrancaEmitidaV1.Tipo, CobrancaEmitidaV1.VersaoAtual));
+    }
+
+    [Fact]
+    public void PorLink_OmiteODestinatario()
+    {
+        using var payload = JsonDocument.Parse(Serializar(null));
+
+        Assert.Equal(
+            ["eventoId", "tipoEvento", "versao", "cobrancaId", "lojistaUsuarioId", "lojistaNome", "valor", "moeda", "ocorridoEm"],
+            payload.RootElement.EnumerateObject().Select(p => p.Name));
+    }
+}

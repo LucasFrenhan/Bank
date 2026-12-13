@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Bank.Modulos.Notificacoes.Application.Abstracoes;
 using Bank.Modulos.Cartoes.Application.Abstracoes;
 using Bank.Modulos.Cobrancas.Application.Abstracoes;
@@ -25,8 +26,9 @@ public class CobrancasTests(CartoesApiFactory factory) : IClassFixture<CartoesAp
         var json = await PostOkAsync(client, pj.Token, Cobrancas, new { valor = 299.90m, descricao = "  Café Especial " }, status: HttpStatusCode.Created);
 
         Assert.Equal(
-            ["cobrancaId", "codigo", "lojista", "valor", "descricao", "status", "criadoEm", "pagaEm", "canceladaEm", "pagamento", "ultimaRecusa", "estorno", "estornoDisponivel"],
+            ["cobrancaId", "codigo", "lojista", "valor", "descricao", "status", "criadoEm", "pagaEm", "canceladaEm", "pagamento", "ultimaRecusa", "estorno", "estornoDisponivel", "tipo", "destinatario"],
             json.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(("link", JsonValueKind.Null), (json.GetProperty("tipo").GetString(), json.GetProperty("destinatario").ValueKind));
         Assert.Equal(("299.90", "Café Especial", "Pendente"), (json.GetProperty("valor").GetRawText(), json.GetProperty("descricao").GetString(), json.GetProperty("status").GetString()));
         var lojista = json.GetProperty("lojista");
         Assert.Equal((pj.UsuarioId, "Empresa Exemplo Ltda", pj.Documento), (lojista.GetProperty("usuarioId").GetGuid(), lojista.GetProperty("nome").GetString(), lojista.GetProperty("documento").GetString()));
@@ -101,7 +103,7 @@ public class CobrancasTests(CartoesApiFactory factory) : IClassFixture<CartoesAp
         {
             var ct = TestContext.Current.CancellationToken;
             await unidade.IniciarAsync(ct);
-            repositorio.Adicionar(Cobranca.Emitir(UsuarioId.De(pj.UsuarioId), CarteiraId.De(pj.CarteiraId), ValorMonetario.Criar(1m).Valor, "x", codigo, DateTimeOffset.UtcNow));
+            repositorio.Adicionar(Cobranca.Emitir(UsuarioId.De(pj.UsuarioId), CarteiraId.De(pj.CarteiraId), ValorMonetario.Criar(1m).Valor, "x", codigo, DateTimeOffset.UtcNow, "Loja"));
             return await unidade.ConfirmarAsync(ct);
         }
     }
@@ -276,5 +278,84 @@ public class CobrancasTests(CartoesApiFactory factory) : IClassFixture<CartoesAp
         using var alheia = await PostAsync(client, outra.Token, $"{Cobrancas}/{pendente}/cancelar");
         await ApiBank.AssertProblemaAsync(alheia, HttpStatusCode.NotFound, Tipo("cobranca-nao-encontrada"));
         Assert.Equal("Pendente", (await GetOkAsync(client, pj.Token, $"{Cobrancas}/{pendente}")).GetProperty("status").GetString());
+    }
+
+    // Cobrança direcionada (specs/028-notificacoes-clientes, US5, cenários 1 a 6; contracts/bank-api.md §2; T051).
+
+    private async Task<(ContaTeste Lojista, CartaoTeste Destinataria, JsonElement Cobranca)> EmitirDirecionadaAsync(HttpClient client)
+    {
+        var pj = await CriarLojistaAsync(factory, client);
+        var pf = await CriarPfComCartaoAsync(factory, client);
+        var json = await PostOkAsync(client, pj.Token, Cobrancas,
+            new { valor = 250m, descricao = "Pedido 1234", destinatarioDocumento = pf.Conta.Documento }, status: HttpStatusCode.Created);
+        return (pj, pf, json);
+    }
+
+    [Fact]
+    public async Task Direcionada_201_TipoEDestinatarioMascarado_TambemEmMinhas()
+    {
+        using var client = factory.CreateClient();
+
+        var (pj, pf, json) = await EmitirDirecionadaAsync(client);
+
+        Assert.Equal("direcionada", json.GetProperty("tipo").GetString());
+        var destinatario = json.GetProperty("destinatario");
+        Assert.Equal(["usuarioId", "nome", "documento"], destinatario.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(pf.Conta.UsuarioId, destinatario.GetProperty("usuarioId").GetGuid());
+        var documento = destinatario.GetProperty("documento").GetString()!;
+        Assert.DoesNotContain(pf.Conta.Documento, documento, StringComparison.Ordinal);
+        Assert.Contains('•', documento);
+
+        var item = (await GetOkAsync(client, pj.Token, MinhasCobrancas)).GetProperty("itens")[0];
+        Assert.Equal(("direcionada", pf.Conta.UsuarioId), (item.GetProperty("tipo").GetString(), item.GetProperty("destinatario").GetProperty("usuarioId").GetGuid()));
+    }
+
+    [Fact]
+    public async Task Direcionada_DestinatarioInvalido_400NoCampo_SemCriar()
+    {
+        using var client = factory.CreateClient();
+        var pj = await CriarLojistaAsync(factory, client);
+        var outraPj = await CriarPjAsync(client);
+        var pfSemCartao = await CriarPfAsync(client);
+
+        foreach (var documento in new[] { Dados.Cpf(), outraPj.Documento, pfSemCartao.Documento })
+        {
+            using var resposta = await PostAsync(client, pj.Token, Cobrancas, new { valor = 10m, descricao = "x", destinatarioDocumento = documento });
+
+            var problema = await ApiBank.AssertProblemaAsync(resposta, HttpStatusCode.BadRequest, Tipo("validacao"));
+            Assert.Equal(["destinatarioDocumento"], problema.GetProperty("errors").EnumerateObject().Select(p => p.Name));
+        }
+
+        Assert.Equal(0, (await GetOkAsync(client, pj.Token, MinhasCobrancas)).GetProperty("itens").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Direcionada_Terceiro404_Destinataria409NoPagar_LojistaEDestinatariaVeem()
+    {
+        using var client = factory.CreateClient();
+        var (pj, pf, json) = await EmitirDirecionadaAsync(client);
+        var terceiro = await CriarPfComCartaoAsync(factory, client);
+        var id = json.GetProperty("cobrancaId").GetGuid();
+        var codigo = json.GetProperty("codigo").GetString();
+
+        foreach (var caminho in new[] { $"{Cobrancas}/{id}", $"{Cobrancas}/codigo/{codigo}" })
+        {
+            using var consulta = await GetComTokenAsync(client, terceiro.Conta.Token, caminho);
+            await ApiBank.AssertProblemaAsync(consulta, HttpStatusCode.NotFound, Tipo("cobranca-nao-encontrada"));
+            await GetOkAsync(client, pj.Token, caminho);
+            await GetOkAsync(client, pf.Conta.Token, caminho);
+        }
+
+        using (var pagamento = await PagarAsync(client, terceiro, id))
+        {
+            await ApiBank.AssertProblemaAsync(pagamento, HttpStatusCode.NotFound, Tipo("cobranca-nao-encontrada"));
+        }
+
+        using (var pagamento = await PagarAsync(client, pf, id))
+        {
+            await ApiBank.AssertProblemaAsync(pagamento, HttpStatusCode.Conflict, Tipo("cobranca-direcionada"));
+        }
+
+        Assert.Equal("Pendente", (await GetOkAsync(client, pj.Token, $"{Cobrancas}/{id}")).GetProperty("status").GetString());
     }
 }
