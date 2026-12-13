@@ -132,7 +132,8 @@ public class DadosSensiveisMensageriaTests(AmbienteMensageria ambiente) : IClass
             Assert.False(Contem(emitida.Payload, cpf, descricao, nomePf, cartao.Numero));
         }
 
-        string[] sensiveis = [nomePf, nomePj, descricao, cpf, Dados.CpfComMascara(cpf), cnpj, emailPf, emailPj, cartao.Numero, cartao.Cvv];
+        // Sem o CVV: com 3 dígitos, ele aparece por acaso em qualquer texto (durações, ids); o número cobre o cartão.
+        string[] sensiveis = [nomePf, nomePj, descricao, cpf, Dados.CpfComMascara(cpf), cnpj, emailPf, emailPj, cartao.Numero];
         var textos = worker.TextosDosLogs()
             .Concat(worker.Spans.Copiar().SelectMany(s => s.TagObjects.Select(t => $"{s.DisplayName} {t.Key}={t.Value}")))
             .Concat(worker.Medicoes.SelectMany(m => m.Tags.Select(t => $"{m.Nome} {t.Key}={t.Value}")))

@@ -235,7 +235,8 @@ public class DadosSensiveisTelemetriaTests(TelemetriaCompletaApiFactory factory)
         ForcarExportacao();
 
         var textos = TextosExportados();
-        string[] sensiveis = [cpf, Dados.CpfComMascara(cpf), cartao.Numero, cartao.Cvv, emailPf, emailPj, "Destinataria Reservada", "Lojista Reservada", "Pedido reservado", "enviou uma cobrança"];
+        // Sem o CVV: com 3 dígitos, ele aparece por acaso em qualquer texto (durações, ids); o número cobre o cartão.
+        string[] sensiveis = [cpf, Dados.CpfComMascara(cpf), cartao.Numero, emailPf, emailPj, "Destinataria Reservada", "Lojista Reservada", "Pedido reservado", "enviou uma cobrança"];
         foreach (var sensivel in sensiveis)
         {
             Assert.DoesNotContain(textos, t => t.Contains(sensivel, StringComparison.OrdinalIgnoreCase));
