@@ -131,19 +131,19 @@ pela página e conferir o destino e o sino diminuindo.
 
 ### Tests for User Story 2
 
-- [ ] T031 [P] [US2] Criar `fs/notificacoes/ItemNotificacao.test.tsx`: um único link por item com nome que inclui título e "Não lida" (só nas não lidas); `<time dateTime>` com o texto relativo e `title` com a data completa (`formatarDataHora`); recurso desconhecido vira `<button>` que só marca como lida; não lida com selo visível na variante da página e texto só para leitor de tela na variante do painel
-- [ ] T032 [P] [US2] Criar `fs/notificacoes/PainelNotificacoes.test.tsx`: clicar no sino abre o painel "Notificações recentes" com as 5 mais recentes (consulta `pagina=1&tamanhoPagina=5` a cada abertura) e o foco no título; Tab percorre itens e "Ver todas"; Esc, clique fora e novo clique no sino fecham e devolvem o foco ao sino; abrir uma notificação não lida fecha o painel, navega ao destino e diminui o sino; "Ver todas" navega para `/notificacoes`; falha ao marcar como lida não impede a navegação (FR-015); clique duplo não gera contagem negativa; o sino tem `aria-expanded` falso, verdadeiro com o painel aberto e falso de novo ao fechar (FR-006); o painel não tem filtro, paginação nem "Marcar todas como lidas" (FR-028)
-- [ ] T033 [P] [US2] Criar `fs/paginas/cobrancas/CobrancaPorId.test.tsx`: `/cobrancas/id/{id}` mostra "Carregando a cobrança…", depois troca o endereço por `/c/{codigo}` com `replace` (voltar não passa pela rota); 404 mostra "Cobrança não encontrada"; erro inesperado mostra `AvisoErro` com "Tentar de novo"
-- [ ] T034 [P] [US2] Criar `fs/paginas/notificacoes/Notificacoes.test.tsx` (lista): título "Notificações"; lista das mais recentes para as mais antigas como a API devolve; 20 por página com Anterior/Próxima no desktop e "Carregar mais" no celular; abrir uma notificação da página marca como lida e navega como no painel
-- [ ] T035 [P] [US2] Acrescentar em `fs/telemetria/telemetria.test.ts` (teste de `padraoDaRota`) `/cobrancas/id/{uuid}` → `/cobrancas/id/:id`, e conferir que a instrumentação de `fetch` ignora `GET /api/v1/notificacoes/nao-lidas/contagem`
+- [X] T031 [P] [US2] Criar `fs/notificacoes/ItemNotificacao.test.tsx`: um único link por item com nome que inclui título e "Não lida" (só nas não lidas); `<time dateTime>` com o texto relativo e `title` com a data completa (`formatarDataHora`); recurso desconhecido vira `<button>` que só marca como lida; não lida com selo visível na variante da página e texto só para leitor de tela na variante do painel
+- [X] T032 [P] [US2] Criar `fs/notificacoes/PainelNotificacoes.test.tsx`: clicar no sino abre o painel "Notificações recentes" com as 5 mais recentes (consulta `pagina=1&tamanhoPagina=5` a cada abertura) e o foco no título; Tab percorre itens e "Ver todas"; Esc, clique fora e novo clique no sino fecham e devolvem o foco ao sino; abrir uma notificação não lida fecha o painel, navega ao destino e diminui o sino; "Ver todas" navega para `/notificacoes`; falha ao marcar como lida não impede a navegação (FR-015); clique duplo não gera contagem negativa; o sino tem `aria-expanded` falso, verdadeiro com o painel aberto e falso de novo ao fechar (FR-006); o painel não tem filtro, paginação nem "Marcar todas como lidas" (FR-028)
+- [X] T033 [P] [US2] Criar `fs/paginas/cobrancas/CobrancaPorId.test.tsx`: `/cobrancas/id/{id}` mostra "Carregando a cobrança…", depois troca o endereço por `/c/{codigo}` com `replace` (voltar não passa pela rota); 404 mostra "Cobrança não encontrada"; erro inesperado mostra `AvisoErro` com "Tentar de novo"
+- [X] T034 [P] [US2] Criar `fs/paginas/notificacoes/Notificacoes.test.tsx` (lista): título "Notificações"; lista das mais recentes para as mais antigas como a API devolve; 20 por página com Anterior/Próxima no desktop e "Carregar mais" no celular; abrir uma notificação da página marca como lida e navega como no painel
+- [X] T035 [P] [US2] Acrescentar em `fs/telemetria/telemetria.test.ts` (teste de `padraoDaRota`) `/cobrancas/id/{uuid}` → `/cobrancas/id/:id`, e conferir que a instrumentação de `fetch` ignora `GET /api/v1/notificacoes/nao-lidas/contagem`
 
 ### Implementation for User Story 2
 
-- [ ] T036 [P] [US2] Criar `fs/notificacoes/ItemNotificacao.tsx` (variantes `painel` e `pagina`): ícone por recurso (transferência, cobrança, fatura; decorativo), título, mensagem, tempo relativo; não lida com fundo `--cor-primaria-suave`, ponto azul e título 600; `<Link to={destino}>` com `onClick` que chama `abrir`, ou `<button>` sem destino (R5) (T031 verde)
-- [ ] T037 [US2] Criar `fs/notificacoes/PainelNotificacoes.tsx` e o CSS: padrão de divulgação, `section` rotulada, consulta a cada abertura, foco no título (`tabIndex=-1`), Esc no painel, `pointerdown` fora, posição à direita do sino no desktop (400 px, sobre o conteúdo) e na largura da tela abaixo da barra superior no celular, com altura máxima e rolagem própria; ligar ao `Sino` (R6) (T032 verde)
-- [ ] T038 [US2] Criar `fs/paginas/cobrancas/CobrancaPorId.tsx` e a rota `/cobrancas/id/:cobrancaId` em `fs/App.tsx` (`RotaProtegida`, PF e PJ), reaproveitando a moldura e o "não encontrada" de `Cobranca.tsx` (R3) (T033 verde)
-- [ ] T039 [US2] Criar `fs/paginas/notificacoes/Notificacoes.tsx` com `ListaPaginada` (rótulo "Lista de notificações", 20 por página) e `ItemNotificacao` variante `pagina`, e a rota `/notificacoes` em `fs/App.tsx` dentro do `Layout` (nenhum item de menu ativo); `useTitulo('Notificações')` (T034 verde)
-- [ ] T040 [US2] Em `fs/telemetria/ponte.ts` e `fs/telemetria/telemetria.ts`: padrão `/cobrancas/id/:id` e a contagem em `ignoreUrls` da instrumentação de `fetch` (R11) (T035 verde)
+- [X] T036 [P] [US2] Criar `fs/notificacoes/ItemNotificacao.tsx` (variantes `painel` e `pagina`): ícone por recurso (transferência, cobrança, fatura; decorativo), título, mensagem, tempo relativo; não lida com fundo `--cor-primaria-suave`, ponto azul e título 600; `<Link to={destino}>` com `onClick` que chama `abrir`, ou `<button>` sem destino (R5) (T031 verde)
+- [X] T037 [US2] Criar `fs/notificacoes/PainelNotificacoes.tsx` e o CSS: padrão de divulgação, `section` rotulada, consulta a cada abertura, foco no título (`tabIndex=-1`), Esc no painel, `pointerdown` fora, posição à direita do sino no desktop (400 px, sobre o conteúdo) e na largura da tela abaixo da barra superior no celular, com altura máxima e rolagem própria; ligar ao `Sino` (R6) (T032 verde)
+- [X] T038 [US2] Criar `fs/paginas/cobrancas/CobrancaPorId.tsx` e a rota `/cobrancas/id/:cobrancaId` em `fs/App.tsx` (`RotaProtegida`, PF e PJ), reaproveitando a moldura e o "não encontrada" de `Cobranca.tsx` (R3) (T033 verde)
+- [X] T039 [US2] Criar `fs/paginas/notificacoes/Notificacoes.tsx` com `ListaPaginada` (rótulo "Lista de notificações", 20 por página) e `ItemNotificacao` variante `pagina`, e a rota `/notificacoes` em `fs/App.tsx` dentro do `Layout` (nenhum item de menu ativo); `useTitulo('Notificações')` (T034 verde)
+- [X] T040 [US2] Em `fs/telemetria/ponte.ts` e `fs/telemetria/telemetria.ts`: padrão `/cobrancas/id/:id` e a contagem em `ignoreUrls` da instrumentação de `fetch` (R11) (T035 verde)
 
 **Checkpoint**: MVP — sino, painel, abertura dos três recursos e histórico paginado.
 
@@ -158,11 +158,11 @@ confirmação e o sino zerado.
 
 ### Tests for User Story 3
 
-- [ ] T041 [P] [US3] Ampliar `fs/paginas/notificacoes/Notificacoes.test.tsx`: `Filtros` "Mostrar" com "Todas" e "Não lidas (N)"; escolher "Não lidas" põe `?situacao=nao-lidas` e chama a API com `somenteNaoLidas=true`; o filtro continua ao recarregar; valor desconhecido em `situacao` é ignorado; "Marcar todas como lidas" só com não lidas, na linha dos filtros no desktop e ao lado do título no celular; ao concluir, "5 notificações marcadas como lidas." (ou "1 notificação marcada como lida.") em `role="status"`, lista recarregada, sino zerado e botão escondido; cliques repetidos não geram erro; se a próxima contagem devolve 1 (notificação que chegou durante a marcação), o sino volta a mostrar 1 e o botão reaparece
+- [X] T041 [P] [US3] Ampliar `fs/paginas/notificacoes/Notificacoes.test.tsx`: `Filtros` "Mostrar" com "Todas" e "Não lidas (N)"; escolher "Não lidas" põe `?situacao=nao-lidas` e chama a API com `somenteNaoLidas=true`; o filtro continua ao recarregar; valor desconhecido em `situacao` é ignorado; "Marcar todas como lidas" só com não lidas, na linha dos filtros no desktop e ao lado do título no celular; ao concluir, "5 notificações marcadas como lidas." (ou "1 notificação marcada como lida.") em `role="status"`, lista recarregada, sino zerado e botão escondido; cliques repetidos não geram erro; se a próxima contagem devolve 1 (notificação que chegou durante a marcação), o sino volta a mostrar 1 e o botão reaparece
 
 ### Implementation for User Story 3
 
-- [ ] T042 [US3] Em `fs/paginas/notificacoes/Notificacoes.tsx`: `useFiltroPagina(['nao-lidas'])` e `Filtros`; botão "Marcar todas como lidas" (secundário) com a regra de exibição do data-model ("contagem > 0 ou, com a contagem desconhecida, quando a página mostra alguma não lida"); confirmação, `recarregar()` da lista e `atualizarContagem()` (R8) (T041 verde)
+- [X] T042 [US3] Em `fs/paginas/notificacoes/Notificacoes.tsx`: `useFiltroPagina(['nao-lidas'])` e `Filtros`; botão "Marcar todas como lidas" (secundário) com a regra de exibição do data-model ("contagem > 0 ou, com a contagem desconhecida, quando a página mostra alguma não lida"); confirmação, `recarregar()` da lista e `atualizarContagem()` (R8) (T041 verde)
 
 **Checkpoint**: histórico completo com filtro e marcação em lote.
 
@@ -196,12 +196,12 @@ interromper a página.
 
 ### Tests for User Story 5
 
-- [ ] T045 [P] [US5] Ampliar `fs/notificacoes/PainelNotificacoes.test.tsx`: "Carregando notificações…"; vazio "Nenhuma notificação por aqui" com "Avisos de transferências, cobranças e faturas aparecem aqui."; erro "Não foi possível carregar as notificações" com "Tentar de novo" que consulta de novo, sem afetar a página por trás
-- [ ] T046 [P] [US5] Ampliar `fs/paginas/notificacoes/Notificacoes.test.tsx`: vazio de "Todas" ("Ainda não há notificações" e o texto dos 90 dias); vazio de "Não lidas" ("Nenhuma notificação não lida", "Você já viu tudo o que chegou." e botão "Ver todas", que tira o filtro); erro com `AvisoErro` e "Tentar de novo"; marcação de notificação que sumiu (404) abre o recurso mesmo assim e, ao voltar a `/notificacoes`, a lista é consultada de novo e não traz mais a notificação
+- [X] T045 [P] [US5] Ampliar `fs/notificacoes/PainelNotificacoes.test.tsx`: "Carregando notificações…"; vazio "Nenhuma notificação por aqui" com "Avisos de transferências, cobranças e faturas aparecem aqui."; erro "Não foi possível carregar as notificações" com "Tentar de novo" que consulta de novo, sem afetar a página por trás
+- [X] T046 [P] [US5] Ampliar `fs/paginas/notificacoes/Notificacoes.test.tsx`: vazio de "Todas" ("Ainda não há notificações" e o texto dos 90 dias); vazio de "Não lidas" ("Nenhuma notificação não lida", "Você já viu tudo o que chegou." e botão "Ver todas", que tira o filtro); erro com `AvisoErro` e "Tentar de novo"; marcação de notificação que sumiu (404) abre o recurso mesmo assim e, ao voltar a `/notificacoes`, a lista é consultada de novo e não traz mais a notificação
 
 ### Implementation for User Story 5
 
-- [ ] T047 [US5] Completar os estados em `fs/notificacoes/PainelNotificacoes.tsx` e `fs/paginas/notificacoes/Notificacoes.tsx` (vazio por filtro com a ação "Ver todas" via `vazio.acao` da `ListaPaginada`), com os textos do contrato (T045 e T046 verdes)
+- [X] T047 [US5] Completar os estados em `fs/notificacoes/PainelNotificacoes.tsx` e `fs/paginas/notificacoes/Notificacoes.tsx` (vazio por filtro com a ação "Ver todas" via `vazio.acao` da `ListaPaginada`), com os textos do contrato (T045 e T046 verdes)
 
 **Checkpoint**: todas as histórias funcionando; nenhum estado em branco.
 

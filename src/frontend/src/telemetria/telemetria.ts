@@ -13,7 +13,7 @@ import { MeterProvider, PeriodicExportingMetricReader } from '@opentelemetry/sdk
 import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-base';
 import { WebTracerProvider } from '@opentelemetry/sdk-trace-web';
 import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
-import { apenasCaminho, atributosFalhaApi, urlSemConsulta, NOME_SERVICO, urlBaseOtlp, type AmbienteTelemetria } from './config';
+import { apenasCaminho, atributosFalhaApi, urlSemConsulta, NOME_SERVICO, urlBaseOtlp, urlsIgnoradasNoFetch, type AmbienteTelemetria } from './config';
 import { definirTelemetria } from './ponte';
 
 /**
@@ -35,8 +35,8 @@ export function iniciarTelemetria(ambiente: AmbienteTelemetria): void {
     instrumentations: [
       new DocumentLoadInstrumentation(),
       new FetchInstrumentation({
-        // O próprio envio de telemetria não gera spans.
-        ignoreUrls: [new RegExp(`^${window.location.origin}${base}/`)],
+        // O próprio envio de telemetria e a contagem do sino não geram spans (specs/029, R11).
+        ignoreUrls: urlsIgnoradasNoFetch(window.location.origin, base),
         ignoreNetworkEvents: true,
         // Sem corpo nem cabeçalhos; URL reduzida ao caminho (FR-019c).
         applyCustomAttributesOnSpan: (span, requisicao) => {

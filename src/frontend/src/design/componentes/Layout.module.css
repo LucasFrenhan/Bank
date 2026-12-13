@@ -100,6 +100,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--espaco-6);
+    z-index: 20; /* o painel de notificações abre sobre o conteúdo (specs/029) */
     height: 100vh;
     padding: var(--espaco-6) var(--espaco-4);
     border-right: 1px solid var(--cor-borda);

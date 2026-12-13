@@ -29,7 +29,8 @@ export function Cobranca() {
   return codigo ? <CobrancaPorCodigo key={codigo} codigo={codigo} /> : <NaoEncontrada />;
 }
 
-function NaoEncontrada() {
+/** "Cobrança não encontrada", também na abertura pelo id (specs/029-notificacoes-frontend, R3). */
+export function NaoEncontrada() {
   useTitulo('Cobrança');
   return (
     <Moldura>
@@ -42,7 +43,7 @@ function NaoEncontrada() {
 }
 
 /** PJ com o menu; PF sem menu, como no pagamento do protótipo. */
-function Moldura({ children }: { children: ReactNode }) {
+export function Moldura({ children }: { children: ReactNode }) {
   const pj = useSessaoAtiva().tipoConta === 'PessoaJuridica';
   return pj ? <Layout>{children}</Layout> : <LayoutEtapas voltar={{ rotulo: 'Voltar ao cartão', para: '/cartao' }}>{children}</LayoutEtapas>;
 }

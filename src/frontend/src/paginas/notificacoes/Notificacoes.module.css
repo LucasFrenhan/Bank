@@ -1,0 +1,48 @@
+/* Histórico de notificações (specs/029-notificacoes-frontend; protótipo "Notificacoes"). */
+.pagina {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-5);
+}
+
+.topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+}
+
+.topo h1 {
+  margin: 0;
+}
+
+.linhaFiltros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+}
+
+.filtros {
+  flex: 1 1 280px;
+  max-width: 360px;
+}
+
+.confirmacao:empty {
+  display: none;
+}
+
+.confirmacao {
+  margin: 0;
+  color: var(--cor-entrada);
+  font: var(--texto-corpo-m);
+  font-weight: 500;
+}
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

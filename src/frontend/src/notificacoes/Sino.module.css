@@ -1,8 +1,14 @@
 /* Sino e contador (specs/029-notificacoes-frontend; protótipo "Sino"). */
 
 .sino {
-  position: relative;
   flex: none;
+}
+
+/* No celular, o painel se posiciona pela barra superior e ocupa a largura da tela. */
+@media (min-width: 1024px) {
+  .sino {
+    position: relative;
+  }
 }
 
 .botao {

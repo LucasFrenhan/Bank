@@ -1,0 +1,110 @@
+/* Item de notificação (specs/029-notificacoes-frontend; protótipo "Sino" e "Notificacoes"). */
+
+.linha {
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+.linha:last-child {
+  border-bottom: 0;
+}
+
+.item {
+  display: flex;
+  gap: var(--espaco-3);
+  width: 100%;
+  padding: var(--espaco-3) var(--espaco-4);
+  border: 0;
+  background: var(--cor-superficie);
+  color: var(--cor-texto);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.item:hover {
+  background: var(--cor-fundo);
+}
+
+.naoLida,
+.naoLida:hover {
+  background: var(--cor-primaria-suave);
+}
+
+.pagina {
+  padding: var(--espaco-4);
+}
+
+.icone {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--raio-pilula);
+  background: var(--cor-fundo);
+  color: var(--cor-texto-suave);
+}
+
+.naoLida .icone {
+  background: var(--cor-superficie);
+  color: var(--cor-primaria);
+}
+
+.texto {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.ponto {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--raio-pilula);
+  background: var(--cor-primaria);
+}
+
+.titulo {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: var(--texto-corpo-m);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.naoLida .titulo {
+  font-weight: 600;
+}
+
+.selo {
+  flex: none;
+  padding: 0 var(--espaco-2);
+  border-radius: var(--raio-pilula);
+  background: var(--cor-primaria);
+  color: #fff;
+  font: var(--texto-legenda);
+  font-weight: 600;
+}
+
+.quando {
+  flex: none;
+  margin-left: auto;
+  color: var(--cor-texto-suave);
+  font: var(--texto-legenda);
+}
+
+.mensagem {
+  color: var(--cor-texto-suave);
+  font: var(--texto-corpo-m);
+  overflow-wrap: anywhere;
+}

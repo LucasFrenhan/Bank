@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { IconeSino } from '../design/componentes/Icones';
 import { useAtualizacaoAutomatica } from '../paginas/cobrancas/useAtualizacaoAutomatica';
+import { PainelNotificacoes } from './PainelNotificacoes';
 import { useNotificacoes } from './ProvedorNotificacoes';
 import estilos from './Sino.module.css';
 
@@ -27,6 +28,32 @@ export function Sino() {
   const { contagem, atualizarContagem } = useNotificacoes();
   const idPainel = useId();
   const [aberto, definirAberto] = useState(false);
+  const conteiner = useRef<HTMLDivElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+
+  // Fecha por Esc, clique fora, novo clique no sino, "Ver todas" ou ao abrir uma notificação; sem navegar, o foco
+  // volta ao sino (R6).
+  const fechar = useCallback((devolverFoco: boolean) => {
+    definirAberto(false);
+    if (devolverFoco) botao.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!aberto) return undefined;
+    const aoTocar = (evento: PointerEvent) => {
+      if (evento.target instanceof Node && !conteiner.current?.contains(evento.target)) fechar(true);
+    };
+    // Esc com o foco no sino ou no painel (fora dele, o painel não tem o foco e o Esc é de quem tem).
+    const aoTeclar = (evento: KeyboardEvent) => {
+      if (evento.key === 'Escape' && evento.target instanceof Node && conteiner.current?.contains(evento.target)) fechar(true);
+    };
+    document.addEventListener('pointerdown', aoTocar);
+    document.addEventListener('keydown', aoTeclar);
+    return () => {
+      document.removeEventListener('pointerdown', aoTocar);
+      document.removeEventListener('keydown', aoTeclar);
+    };
+  }, [aberto, fechar]);
 
   useEffect(() => {
     if (document.visibilityState === 'visible') void atualizarContagem();
@@ -42,8 +69,9 @@ export function Sino() {
   }
 
   return (
-    <div className={estilos.sino}>
+    <div className={estilos.sino} ref={conteiner}>
       <button
+        ref={botao}
         type="button"
         className={estilos.botao}
         aria-label={nomeDoSino(contagem)}
@@ -61,6 +89,7 @@ export function Sino() {
       <span className="apenas-leitor-de-tela" role="status" aria-live="polite">
         {anuncio}
       </span>
+      {aberto ? <PainelNotificacoes id={idPainel} aoFechar={fechar} /> : null}
     </div>
   );
 }
