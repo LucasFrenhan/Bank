@@ -42,6 +42,19 @@ public sealed record PedidoAutorizacao(
     Guid ChaveIdempotencia,
     int Parcelas = 1);
 
+/// <summary>
+/// Pedido de autorização com o cartão do próprio titular, sem dados digitados: aprovação da cobrança direcionada
+/// (specs/028-notificacoes-clientes, R7; contrato 1.3.0). Igual a <see cref="PedidoAutorizacao"/>, sem os dados do cartão.
+/// </summary>
+public sealed record PedidoAutorizacaoTitular(
+    UsuarioId PagadorUsuarioId,
+    ReferenciaCobranca Cobranca,
+    decimal Valor,
+    string Descricao,
+    string Estabelecimento,
+    Guid ChaveIdempotencia,
+    int Parcelas = 1);
+
 /// <summary>Decisão da bandeira sobre um pedido de autorização (specs/021-modulo-cartoes, research R5).</summary>
 /// <param name="Motivo">Só na recusa.</param>
 /// <param name="CodigoBandeira">Nulo se o número não for de bandeira conhecida.</param>
@@ -119,4 +132,21 @@ public interface IPagamentosCartoes
     /// <see cref="InvalidOperationException"/> (FR-006).
     /// </summary>
     Task<DecisaoBandeira> AutorizarAsync(PedidoAutorizacao pedido, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Pagamento aprovado do titular com a chave, se houver; <see cref="PagamentoAprovadoCartao.DadosConferem"/> é sempre
+    /// verdadeiro. Leitura sem rastreamento, sem transação (contrato 1.3.0; specs/028-notificacoes-clientes, R7).
+    /// </summary>
+    Task<PagamentoAprovadoCartao?> ObterAprovadoDoTitularPorChaveAsync(UsuarioId pagador, Guid chaveIdempotencia, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Como <see cref="AutorizarAsync"/>, mas com o cartão do próprio titular (contrato 1.3.0; specs/028-notificacoes-clientes,
+    /// R7): sem cartão → recusa local <see cref="MotivoRecusa.SemCartao"/>; pendente de registro →
+    /// <see cref="MotivoRecusa.CartaoPendenteRegistro"/>; vencido no dia de Brasília → <see cref="MotivoRecusa.CartaoVencido"/>.
+    /// Recupera número e validade no módulo e segue o mesmo caminho de <see cref="AutorizarAsync"/> (bloqueio do cartão,
+    /// bandeira, compra, parcelas, <c>cartoes.compra-registrada</c>). As recusas sem cartão e de cartão vencido não gravam
+    /// autorização (não passam pela bandeira) e vêm com <see cref="DecisaoBandeira.UltimosDigitos"/> do cartão, ou vazio
+    /// sem cartão. Exige unidade de trabalho iniciada por quem chama.
+    /// </summary>
+    Task<DecisaoBandeira> AutorizarComCartaoDoTitularAsync(PedidoAutorizacaoTitular pedido, CancellationToken cancellationToken);
 }

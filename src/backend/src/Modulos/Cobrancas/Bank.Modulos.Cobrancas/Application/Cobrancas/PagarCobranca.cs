@@ -33,7 +33,7 @@ internal sealed record CobrancaPagaComCartao(PagamentoAprovado Pagamento, bool R
 /// (specs/021-modulo-cartoes, FR-006, FR-009; research R7), que também valida e lança as parcelas
 /// (specs/026-parcelamento-compras, R7).
 /// </summary>
-internal sealed partial class PagarCobranca(
+internal sealed class PagarCobranca(
     ICobrancaRepositorio cobrancas,
     ICobrancaConsultas consultas,
     IPagamentosCartoes pagamentos,
@@ -41,6 +41,8 @@ internal sealed partial class PagarCobranca(
     IUnidadeDeCobrancas unidade,
     ILogger<PagarCobranca> logger)
 {
+    private readonly ExecucaoPagamentoCobranca _execucao = new(cobrancas, usuarios, unidade, logger);
+
     public async Task<Resultado<CobrancaPagaComCartao>> ExecutarAsync(PagarCobrancaComando comando, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(comando);
@@ -54,104 +56,24 @@ internal sealed partial class PagarCobranca(
         var entrada = validacao.Valor;
         var pagador = comando.PagadorUsuarioId;
 
-        var existente = await pagamentos.ObterAprovadoPorChaveAsync(pagador, entrada.Chave, entrada.Dados, cancellationToken);
-        if (existente is not null)
-        {
-            return ResolverExistente(existente, entrada);
-        }
-
-        await unidade.IniciarAsync(cancellationToken);
-        try
-        {
-            var cobranca = await cobrancas.BloquearAsync(entrada.CobrancaId, cancellationToken);
-            // Direcionada: terceiros não a veem (404) e a destinatária a aprova pelo cartão dela (409;
-            // specs/028-notificacoes-clientes, FR-030, FR-032; R6).
-            if (cobranca is null || !cobranca.PodeSerVistaPor(pagador))
-            {
-                await unidade.DesfazerAsync(cancellationToken);
-                return Resultado.Falha<CobrancaPagaComCartao>(ErrosCobranca.NaoEncontrada);
-            }
-
-            if (cobranca.Direcionada)
-            {
-                await unidade.DesfazerAsync(cancellationToken);
-                return Resultado.Falha<CobrancaPagaComCartao>(ErrosCobranca.Direcionada);
-            }
-
-            // Requisições simultâneas com a mesma cobrança esperam no bloqueio; com a mesma chave e cobranças
-            // diferentes, encontram-se no índice do pagamento aprovado na confirmação (specs/021, research R5).
-            existente = await pagamentos.ObterAprovadoPorChaveAsync(pagador, entrada.Chave, entrada.Dados, cancellationToken);
-            if (existente is not null)
-            {
-                await unidade.DesfazerAsync(cancellationToken);
-                return ResolverExistente(existente, entrada);
-            }
-
-            if (cobranca.Status != StatusCobranca.Pendente)
-            {
-                await unidade.DesfazerAsync(cancellationToken);
-                return Resultado.Falha<CobrancaPagaComCartao>(ErrosCobranca.NaoPendente);
-            }
-
-            // O nome do lojista vai na compra como estabelecimento (specs/021, research R7).
-            var lojista = await usuarios.ObterTitularAsync(cobranca.LojistaUsuarioId, cancellationToken)
-                ?? throw new InvalidOperationException("O lojista da cobrança não foi encontrado.");
-
-            var decisao = await pagamentos.AutorizarAsync(
-                new PedidoAutorizacao(
-                    pagador, entrada.Dados, ReferenciaCobranca.De(cobranca.Id.Valor), cobranca.Valor, cobranca.Descricao,
-                    lojista.NomeCompleto, entrada.Chave, entrada.Parcelas),
-                cancellationToken);
-
-            if (decisao.Resultado == ResultadoDecisao.Recusada)
-            {
-                var motivo = decisao.Motivo!.Value;
-                cobranca.RegistrarRecusa(motivo, decisao.Em);
-                await unidade.ConfirmarAsync(cancellationToken);
-
-                LogRecusada(logger, cobranca.Id.Valor, motivo);
-                return Resultado.Falha<CobrancaPagaComCartao>(ErrosCartoes.De(motivo));
-            }
-
-            var execucao = PagamentoCobranca.Executar(cobranca, pagador, decisao, lojista.NomeCompleto);
-            if (!execucao.Sucesso)
-            {
-                throw new InvalidOperationException("A bandeira aprovou um pagamento que o domínio recusou.");
-            }
-
-            cobrancas.Adicionar(execucao.Valor);
-            if (await unidade.ConfirmarAsync(cancellationToken) == ResultadoGravacao.ChaveDuplicada)
-            {
-                existente = await pagamentos.ObterAprovadoPorChaveAsync(pagador, entrada.Chave, entrada.Dados, cancellationToken);
-                return existente is null
-                    ? throw new InvalidOperationException("Chave de idempotência duplicada sem pagamento correspondente.")
-                    : ResolverExistente(existente, entrada);
-            }
-
-            LogAprovada(logger, cobranca.Id.Valor, decisao.CartaoId!.Value, cobranca.Valor, decisao.Parcelas);
-
-            return Resultado.Ok(new CobrancaPagaComCartao(
-                new PagamentoAprovado(
-                    cobranca.Id, cobranca.Valor, decisao.CodigoBandeira!, decisao.UltimosDigitos,
-                    decisao.CodigoAutorizacao!, lojista.NomeCompleto, decisao.Em, decisao.Parcelas, decisao.Total),
-                Replay: false));
-        }
-        catch
-        {
-            await unidade.DesfazerAsync(CancellationToken.None);
-            throw;
-        }
+        return await _execucao.ExecutarAsync(
+            new PassosPagamentoCobranca(
+                pagador,
+                entrada.CobrancaId,
+                entrada.Parcelas,
+                // Direcionada: terceiros não a veem (404) e a destinatária a aprova pelo cartão dela (409;
+                // specs/028-notificacoes-clientes, FR-030, FR-032; R6).
+                cobranca => !cobranca.PodeSerVistaPor(pagador) ? ErrosCobranca.NaoEncontrada
+                    : cobranca.Direcionada ? ErrosCobranca.Direcionada
+                    : null,
+                ct => pagamentos.ObterAprovadoPorChaveAsync(pagador, entrada.Chave, entrada.Dados, ct),
+                (cobranca, lojistaNome, ct) => pagamentos.AutorizarAsync(
+                    new PedidoAutorizacao(
+                        pagador, entrada.Dados, ReferenciaCobranca.De(cobranca.Id.Valor), cobranca.Valor, cobranca.Descricao,
+                        lojistaNome, entrada.Chave, entrada.Parcelas),
+                    ct)),
+            cancellationToken);
     }
-
-    /// <summary>Mesma chave: o mesmo resultado só para a mesma cobrança, os mesmos dados e a mesma quantidade de parcelas.</summary>
-    private static Resultado<CobrancaPagaComCartao> ResolverExistente(PagamentoAprovadoCartao existente, Entrada entrada) =>
-        existente.Cobranca.Valor == entrada.CobrancaId.Valor && existente.DadosConferem && existente.Parcelas == entrada.Parcelas
-            ? Resultado.Ok(new CobrancaPagaComCartao(
-                new PagamentoAprovado(
-                    CobrancaId.De(existente.Cobranca.Valor), existente.Valor, existente.CodigoBandeira, existente.UltimosDigitos,
-                    existente.CodigoAutorizacao, existente.Estabelecimento, existente.Em, existente.Parcelas, existente.Total),
-                Replay: true))
-            : Resultado.Falha<CobrancaPagaComCartao>(ErrosIdempotencia.Divergente);
 
     /// <summary>
     /// Acumula os erros de todos os campos (FR-015): chave e identificador, os dados do cartão e, com a cobrança encontrada,
@@ -178,10 +100,4 @@ internal sealed partial class PagarCobranca(
     }
 
     private sealed record Entrada(Guid Chave, CobrancaId CobrancaId, DadosCartaoInformados Dados, int Parcelas);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Cobrança {CobrancaId} paga com o cartão {CartaoId}: valor {Valor} em {Parcelas} parcela(s)")]
-    private static partial void LogAprovada(ILogger logger, Guid cobrancaId, Guid cartaoId, decimal valor, int parcelas);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Pagamento da cobrança {CobrancaId} recusado pela bandeira: {Motivo}")]
-    private static partial void LogRecusada(ILogger logger, Guid cobrancaId, MotivoRecusa motivo);
 }

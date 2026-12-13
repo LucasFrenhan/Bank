@@ -9,6 +9,7 @@ using Bank.SharedKernel.Web;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Routing;
 
 namespace Bank.Modulos.Cobrancas.Endpoints;
@@ -99,6 +100,22 @@ internal static class CobrancasEndpoints
             .WithSummary("Paga uma cobrança com o cartão One Bank do próprio pagador (PF), com idempotência.")
             .WithDescription("A bandeira externa decide (specs/025-bandeira-externa). Recusas com 422: cartao-nao-autorizado, cartao-bloqueado-fatura-vencida, limite-cartao-insuficiente, cartao-pendente-registro, cartao-bloqueado ou recusada-pela-bandeira. Sem resposta da bandeira, 503 servico-pagamento-indisponivel com Retry-After: 5; repetir com a mesma chave consulta de novo. A recusa mantém a cobrança pendente e não consome a chave. Cobrança direcionada: 404 para terceiros e 409 cobranca-direcionada para a destinatária, que a aprova com o próprio cartão.")
             .ComChaveIdempotencia("UUID gerado pelo cliente; reenvios com a mesma chave devolvem o pagamento original.")
+            .Produces<PagamentoResposta>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        // Aprovação da cobrança direcionada com o cartão da destinatária (specs/028-notificacoes-clientes, R7).
+        grupo.MapPost("/{cobrancaId}/aprovar", AprovarAsync)
+            .RequireAuthorization(politicasPagador)
+            .WithName("AprovarCobranca")
+            .WithSummary("Aprova uma cobrança direcionada com o cartão One Bank da própria destinatária (PF), sem digitar os dados, com idempotência.")
+            .WithDescription("Só a destinatária: para os outros, e para a cobrança por link, 404. Corpo opcional { \"parcelas\" } (à vista quando ausente). Recusas com 422, como no /pagar, e também sem-cartao-credito e cartao-vencido. Sem resposta da bandeira, 503 servico-pagamento-indisponivel; repetir com a mesma chave consulta de novo. Mesma chave com outras parcelas: 409 idempotencia-divergente.")
+            .ComChaveIdempotencia("UUID gerado pelo cliente; reenvios com a mesma chave devolvem a aprovação original.")
             .Produces<PagamentoResposta>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -212,6 +229,28 @@ internal static class CobrancasEndpoints
             cancellationToken);
         return resultado.Sucesso ? TypedResults.Ok(PagamentoResposta.De(resultado.Valor.Pagamento, catalogo)) : resultado.ParaProblema();
     }
+
+    private static async Task<IResult> AprovarAsync(
+        string cobrancaId,
+        [FromHeader(Name = EndpointsIdempotentes.CabecalhoIdempotencia)] string? chaveIdempotencia,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] AprovarCobrancaRequisicao? requisicao,
+        ClaimsPrincipal usuario,
+        AprovarCobranca casoDeUso,
+        IConsultasCartoes catalogo,
+        CancellationToken cancellationToken)
+    {
+        if (!usuario.TentarObterUsuarioId(out var usuarioId))
+        {
+            return TypedResults.Forbid();
+        }
+
+        var resultado = await casoDeUso.ExecutarAsync(
+            new AprovarCobrancaComando(usuarioId, cobrancaId, chaveIdempotencia, requisicao?.Parcelas), cancellationToken);
+        return resultado.Sucesso ? TypedResults.Ok(PagamentoResposta.De(resultado.Valor.Pagamento, catalogo)) : resultado.ParaProblema();
+    }
+
+    /// <summary>Corpo opcional da aprovação: ausente, à vista (specs/028-notificacoes-clientes, R7).</summary>
+    public sealed record AprovarCobrancaRequisicao(int? Parcelas = null);
 
     /// <summary>
     /// Campos opcionais: ausências e valores inválidos viram erros por campo. <paramref name="DestinatarioDocumento"/>

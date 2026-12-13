@@ -177,9 +177,9 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         return (pf, cartao, dados);
     }
 
-    public Cobranca CriarCobranca(UsuarioComCarteira lojista, decimal valor = 299.90m)
+    public Cobranca CriarCobranca(UsuarioComCarteira lojista, decimal valor = 299.90m, UsuarioId? destinatario = null)
     {
-        var cobranca = Cobranca.Emitir(lojista.Id, lojista.Carteira.Id, ValorMonetario.Criar(valor).Valor, "Café", CodigoCobranca.Novo(), Relogio.Agora, lojista.NomeCompleto);
+        var cobranca = Cobranca.Emitir(lojista.Id, lojista.Carteira.Id, ValorMonetario.Criar(valor).Valor, "Café", CodigoCobranca.Novo(), Relogio.Agora, lojista.NomeCompleto, destinatario);
         Cobrancas.Add(cobranca);
         return cobranca;
     }

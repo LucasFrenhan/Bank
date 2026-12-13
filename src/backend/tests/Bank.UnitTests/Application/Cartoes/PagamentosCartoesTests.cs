@@ -350,4 +350,95 @@ public sealed class PagamentosCartoesTests : IDisposable
 
     [Fact]
     public void ConsultasCartoes_CodigoInexistente_Nulo() => Assert.Null(_banco.Bandeiras.ObterBandeira("999"));
+
+    // Aprovação com o cartão do titular (specs/028-notificacoes-clientes, US5; R7; contrato 1.3.0; T061).
+
+    private static PedidoAutorizacaoTitular PedidoTitular(UsuarioId pagador, decimal valor = 299.90m, Guid? chave = null, int parcelas = 1) =>
+        new(pagador, ReferenciaCobranca.Novo(CartoesDeTeste.Agora), valor, "Café", "Cafeteria Ltda", chave ?? Guid.NewGuid(), parcelas);
+
+    private async Task<DecisaoBandeira> AutorizarTitularAsync(PedidoAutorizacaoTitular pedido)
+    {
+        await _banco.IniciarAsync(Ct);
+        var decisao = await Pagamentos().AutorizarComCartaoDoTitularAsync(pedido, Ct);
+        await _banco.ConfirmarAsync(Ct);
+        return decisao;
+    }
+
+    [Fact]
+    public async Task Titular_SemUnidadeIniciada_Lanca()
+    {
+        var (pf, _, _) = _banco.CriarPfComCartao();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Pagamentos().AutorizarComCartaoDoTitularAsync(PedidoTitular(pf.Id), Ct));
+    }
+
+    [Fact]
+    public async Task Titular_SemCartao_RecusaLocal_SemBandeira()
+    {
+        var pf = _banco.CriarPf();
+
+        var decisao = await AutorizarTitularAsync(PedidoTitular(pf.Id));
+
+        Assert.Equal((ResultadoDecisao.Recusada, (MotivoRecusa?)MotivoRecusa.SemCartao, (Guid?)null), (decisao.Resultado, decisao.Motivo, decisao.CartaoId));
+        Assert.Empty(_banco.BandeiraExterna.Pedidos);
+        Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.cobrancas.autorizacoes" && m.Tags["resultado"] == "sem-cartao-credito" && m.Tags["origem"] == "aprovacao");
+    }
+
+    [Fact]
+    public async Task Titular_PendenteDeRegistro_RecusaLocal_SemBandeira()
+    {
+        var (pf, _, dados) = _banco.CriarPfComCartao(ativo: false);
+
+        var decisao = await AutorizarTitularAsync(PedidoTitular(pf.Id));
+
+        Assert.Equal((MotivoRecusa?)MotivoRecusa.CartaoPendenteRegistro, decisao.Motivo);
+        Assert.Equal(dados.Numero.UltimosDigitos, decisao.UltimosDigitos);
+        Assert.Empty(_banco.BandeiraExterna.Pedidos);
+        Assert.Equal(MotivoRecusa.CartaoPendenteRegistro, Assert.Single(_banco.Autorizacoes).Motivo);
+    }
+
+    [Fact]
+    public async Task Titular_Vencido_RecusaLocal_SemBandeira()
+    {
+        var (pf, cartao, _) = _banco.CriarPfComCartao();
+        _banco.Relogio.Agora = new DateTimeOffset(cartao.Validade.Ano, cartao.Validade.Mes, 1, 3, 0, 0, TimeSpan.Zero).AddMonths(1);
+
+        var decisao = await AutorizarTitularAsync(PedidoTitular(pf.Id));
+
+        Assert.Equal(((MotivoRecusa?)MotivoRecusa.CartaoVencido, (Guid?)null), (decisao.Motivo, decisao.CartaoId));
+        Assert.Empty(_banco.BandeiraExterna.Pedidos);
+    }
+
+    [Fact]
+    public async Task Titular_Ativo_MesmoPedidoABandeira_CompraEParcelas()
+    {
+        var (pf, cartao, dados) = _banco.CriarPfComCartao();
+        var chave = Guid.NewGuid();
+
+        var decisao = await AutorizarTitularAsync(PedidoTitular(pf.Id, 300m, chave, parcelas: 3));
+
+        Assert.Equal((ResultadoDecisao.Aprovada, cartao.Id.Valor, 3), (decisao.Resultado, decisao.CartaoId, decisao.Parcelas));
+        var pedido = Assert.IsType<PedidoAutorizacaoBandeira>(Assert.Single(_banco.BandeiraExterna.Pedidos));
+        Assert.Equal(
+            (PagamentosCartoes.ChaveNaBandeira(pf.Id, chave), dados.Numero.Valor, cartao.Validade.ToString(), decisao.Total, "Cafeteria Ltda", 3),
+            (pedido.ChaveIdempotencia, pedido.Numero.Valor, pedido.Validade, pedido.Valor, pedido.Estabelecimento, pedido.Parcelas));
+        Assert.Single(_banco.Compras);
+        Assert.Equal(3, _banco.LancamentosFatura.Count);
+        Assert.Contains(_banco.Saida.Eventos, e => e.Tipo == "cartoes.compra-registrada");
+        Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.cobrancas.autorizacoes" && m.Tags["resultado"] == "aprovada" && m.Tags["origem"] == "aprovacao");
+
+        var aprovado = await Pagamentos().ObterAprovadoDoTitularPorChaveAsync(pf.Id, chave, Ct);
+        Assert.Equal((true, 3, decisao.Total), (aprovado!.DadosConferem, aprovado.Parcelas, aprovado.Total));
+        Assert.Null(await Pagamentos().ObterAprovadoDoTitularPorChaveAsync(pf.Id, Guid.NewGuid(), Ct));
+    }
+
+    [Fact]
+    public async Task PorLink_MetricaComOrigemLink()
+    {
+        var (pf, cartao, dados) = _banco.CriarPfComCartao();
+
+        await AutorizarAsync(Pedido(pf.Id, Dados(cartao, dados)));
+
+        Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.cobrancas.autorizacoes" && m.Tags["origem"] == "link");
+    }
 }

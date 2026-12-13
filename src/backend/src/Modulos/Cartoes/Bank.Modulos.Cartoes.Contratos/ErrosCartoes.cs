@@ -33,6 +33,14 @@ public static class ErrosCartoes
     public static readonly Erro RecusadaPelaBandeira =
         new("recusada-pela-bandeira", "A bandeira recusou a compra.", TipoErro.RegraDeNegocio);
 
+    /// <summary>Aprovação da cobrança direcionada por quem não tem cartão (specs/028-notificacoes-clientes, R7).</summary>
+    public static readonly Erro SemCartao =
+        new("sem-cartao-credito", "Você não tem cartão de crédito.", TipoErro.RegraDeNegocio);
+
+    /// <summary>Aprovação da cobrança direcionada com o cartão vencido (specs/028-notificacoes-clientes, R7).</summary>
+    public static readonly Erro CartaoVencido =
+        new("cartao-vencido", "O seu cartão está vencido.", TipoErro.RegraDeNegocio);
+
     /// <summary>Já há estorno aprovado ou em andamento da compra (specs/027-pagamento-parcial-estorno, FR-014).</summary>
     public static readonly Erro EstornoJaExistente =
         new("estorno-ja-existente", "Esta cobrança já tem um estorno aprovado ou em andamento.", TipoErro.Conflito);
@@ -57,6 +65,8 @@ public static class ErrosCartoes
         ["estorno-ja-existente"] = "Estorno já existente",
         ["prazo-estorno-encerrado"] = "Prazo de estorno encerrado",
         ["cobranca-nao-estornavel"] = "Cobrança não estornável",
+        ["sem-cartao-credito"] = "Sem cartão de crédito",
+        ["cartao-vencido"] = "Cartão vencido",
     });
 
     /// <summary>O erro de cada motivo de recusa.</summary>
@@ -69,6 +79,8 @@ public static class ErrosCartoes
         MotivoRecusa.ServicoPagamentoIndisponivel => ServicoPagamentoIndisponivel,
         MotivoRecusa.CartaoBloqueado => Bloqueado,
         MotivoRecusa.RecusadaPelaBandeira => RecusadaPelaBandeira,
+        MotivoRecusa.SemCartao => SemCartao,
+        MotivoRecusa.CartaoVencido => CartaoVencido,
         _ => throw new ArgumentOutOfRangeException(nameof(motivo), motivo, "Motivo de recusa desconhecido."),
     };
 }

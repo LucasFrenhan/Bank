@@ -90,32 +90,72 @@ internal sealed partial class PagamentosCartoes(
             aprovado.Estabelecimento, aprovado.Em, Conferem(cartao, dados), aprovado.Parcelas, aprovado.Total);
     }
 
+    public async Task<PagamentoAprovadoCartao?> ObterAprovadoDoTitularPorChaveAsync(
+        UsuarioId pagador, Guid chaveIdempotencia, CancellationToken cancellationToken)
+    {
+        var aprovado = await cartoes.ObterAprovadoPorChaveAsync(pagador, chaveIdempotencia, cancellationToken);
+        return aprovado is null
+            ? null
+            : new PagamentoAprovadoCartao(
+                aprovado.Cobranca, aprovado.Valor, aprovado.CodigoBandeira, aprovado.UltimosDigitos, aprovado.CodigoAutorizacao,
+                aprovado.Estabelecimento, aprovado.Em, DadosConferem: true, aprovado.Parcelas, aprovado.Total);
+    }
+
     public async Task<DecisaoBandeira> AutorizarAsync(PedidoAutorizacao pedido, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pedido);
-        if (!cartoes.EmTransacao)
-        {
-            throw new InvalidOperationException("A autorização exige a unidade de trabalho iniciada por quem chama.");
-        }
+        ExigirUnidadeDeTrabalho();
 
         var numero = NumeroCartao.Criar(pedido.Dados.Numero).Valor;
-        var criacao = PlanoParcelamento.Criar(pedido.Valor, pedido.Parcelas);
-        if (!criacao.Sucesso)
-        {
-            throw new ArgumentException("Quantidade de parcelas inválida para o valor: valide antes com ValidarParcelas.", nameof(pedido));
-        }
-
-        var plano = criacao.Valor;
+        var plano = Plano(pedido.Valor, pedido.Parcelas, nameof(pedido));
+        var interno = new PedidoInterno(
+            pedido.PagadorUsuarioId, pedido.Cobranca, pedido.Descricao, pedido.Estabelecimento, pedido.ChaveIdempotencia, MetricasCartoes.OrigemLink);
 
         // 1. Os dados do cartão não mudam depois da emissão: a conferência fica antes do bloqueio e não chama a bandeira.
         var cartaoDoPagador = await cartoes.ObterDoUsuarioAsync(pedido.PagadorUsuarioId, cancellationToken);
         if (!Conferem(cartaoDoPagador, pedido.Dados))
         {
-            return Recusar(pedido, plano, numero, null, MotivoRecusa.CartaoNaoAutorizado);
+            return Recusar(interno, plano, numero, null, MotivoRecusa.CartaoNaoAutorizado);
         }
 
+        return await AutorizarComCartaoAsync(interno, plano, cartaoDoPagador!, numero, pedido.Dados.Validade, cancellationToken);
+    }
+
+    public async Task<DecisaoBandeira> AutorizarComCartaoDoTitularAsync(PedidoAutorizacaoTitular pedido, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pedido);
+        ExigirUnidadeDeTrabalho();
+
+        var plano = Plano(pedido.Valor, pedido.Parcelas, nameof(pedido));
+        var interno = new PedidoInterno(
+            pedido.PagadorUsuarioId, pedido.Cobranca, pedido.Descricao, pedido.Estabelecimento, pedido.ChaveIdempotencia, MetricasCartoes.OrigemAprovacao);
+
+        // Recusas locais da aprovação (specs/028-notificacoes-clientes, R7): sem cartão e vencido não passam pela bandeira
+        // nem gravam autorização; o motivo fica na última recusa da cobrança.
+        var cartao = await cartoes.ObterDoUsuarioAsync(pedido.PagadorUsuarioId, cancellationToken);
+        if (cartao is null)
+        {
+            return RecusarSemAutorizacao(interno, plano, null, MotivoRecusa.SemCartao);
+        }
+
+        var numero = dadosCartao.Recuperar(cartao).Numero;
+        if (cartao.Estado != EstadoCartao.PendenteRegistro && cartao.Validade.EstaVencida(calendario.Hoje(relogio.GetUtcNow()).Data))
+        {
+            return RecusarSemAutorizacao(interno, plano, cartao, MotivoRecusa.CartaoVencido);
+        }
+
+        return await AutorizarComCartaoAsync(interno, plano, cartao, numero, cartao.Validade.ToString(), cancellationToken);
+    }
+
+    /// <summary>
+    /// Caminho único das duas autorizações, com número e validade já conferidos (specs/028-notificacoes-clientes, R7;
+    /// FR-032): recusa do cartão pendente de registro, bloqueio do cartão e decisão da bandeira.
+    /// </summary>
+    private async Task<DecisaoBandeira> AutorizarComCartaoAsync(
+        PedidoInterno pedido, PlanoParcelamento plano, Cartao cartaoDoPagador, NumeroCartao numero, string validade, CancellationToken cancellationToken)
+    {
         // 2. Recusa local: o cartão ainda não foi registrado na bandeira (FR-017).
-        if (cartaoDoPagador!.Estado == EstadoCartao.PendenteRegistro)
+        if (cartaoDoPagador.Estado == EstadoCartao.PendenteRegistro)
         {
             return Recusar(pedido, plano, numero, cartaoDoPagador.Id, MotivoRecusa.CartaoPendenteRegistro);
         }
@@ -126,7 +166,7 @@ internal sealed partial class PagamentosCartoes(
 
         // 4. A bandeira decide (R4). Nenhuma falha dela vira exceção nem aprovação (FR-019).
         var pedidoBandeira = new PedidoAutorizacaoBandeira(
-            ChaveNaBandeira(pedido.PagadorUsuarioId, pedido.ChaveIdempotencia), numero, pedido.Dados.Validade, plano.Total,
+            ChaveNaBandeira(pedido.Pagador, pedido.ChaveIdempotencia), numero, validade, plano.Total,
             EstabelecimentoNaBandeira(pedido.Estabelecimento), plano.Parcelas);
         switch (await bandeira.AutorizarAsync(pedidoBandeira, cancellationToken))
         {
@@ -153,6 +193,26 @@ internal sealed partial class PagamentosCartoes(
         }
     }
 
+    private void ExigirUnidadeDeTrabalho()
+    {
+        if (!cartoes.EmTransacao)
+        {
+            throw new InvalidOperationException("A autorização exige a unidade de trabalho iniciada por quem chama.");
+        }
+    }
+
+    private static PlanoParcelamento Plano(decimal valor, int parcelas, string parametro)
+    {
+        var criacao = PlanoParcelamento.Criar(valor, parcelas);
+        return criacao.Sucesso
+            ? criacao.Valor
+            : throw new ArgumentException("Quantidade de parcelas inválida para o valor: valide antes com ValidarParcelas.", parametro);
+    }
+
+    /// <summary>O que as duas autorizações têm em comum depois de conferir o cartão.</summary>
+    private sealed record PedidoInterno(
+        UsuarioId Pagador, ReferenciaCobranca Cobranca, string Descricao, string Estabelecimento, Guid ChaveIdempotencia, string Origem);
+
     /// <summary>
     /// Chave enviada à bandeira: UUIDv5 de (pagador, chave do pagamento) em <see cref="NamespaceChaves"/>. A mesma chave
     /// do cliente gera a mesma chave na bandeira, e chaves de clientes diferentes nunca colidem (specs/025-bandeira-externa, R4).
@@ -165,7 +225,7 @@ internal sealed partial class PagamentosCartoes(
     /// (specs/026-parcelamento-compras, R1), cópia do limite e o evento para a confirmação.
     /// </summary>
     private async Task<DecisaoBandeira> AprovarAsync(
-        PedidoAutorizacao pedido, PlanoParcelamento plano, Cartao cartao, CompraAprovadaNaBandeira aprovada, CancellationToken cancellationToken)
+        PedidoInterno pedido, PlanoParcelamento plano, Cartao cartao, CompraAprovadaNaBandeira aprovada, CancellationToken cancellationToken)
     {
         // Relógio lido com o cartão bloqueado: a compra fica no dia certo mesmo na virada (spec 014, research R6).
         var agora = relogio.AgoraEmMicrossegundos();
@@ -180,7 +240,7 @@ internal sealed partial class PagamentosCartoes(
         cartoes.Adicionar(compra);
         await LancarParcelasAsync(compra, plano, fatura, agora, cancellationToken);
         saida.Adicionar(CompraRegistradaV1.Criar(cartao, aprovada.AutorizacaoBandeiraId, plano.Total, agora));
-        metricas.RegistrarAutorizacao(autorizacao);
+        metricas.RegistrarAutorizacao(autorizacao, pedido.Origem);
         metricas.RegistrarCompra(plano);
         LogParcelasLancadas(logger, compra.Id.Valor, plano.Parcelas, plano.Total);
 
@@ -203,16 +263,26 @@ internal sealed partial class PagamentosCartoes(
     }
 
     private DecisaoBandeira Recusar(
-        PedidoAutorizacao pedido, PlanoParcelamento plano, NumeroCartao numero, CartaoId? cartaoId, MotivoRecusa motivo, string? codigoBandeira = null)
+        PedidoInterno pedido, PlanoParcelamento plano, NumeroCartao numero, CartaoId? cartaoId, MotivoRecusa motivo, string? codigoBandeira = null)
     {
         var agora = relogio.AgoraEmMicrossegundos();
         var recusa = AutorizacaoCartao.Recusar(
-            pedido.Cobranca, plano, pedido.PagadorUsuarioId, cartaoId, numero, motivo, pedido.ChaveIdempotencia, agora, codigoBandeira);
+            pedido.Cobranca, plano, pedido.Pagador, cartaoId, numero, motivo, pedido.ChaveIdempotencia, agora, codigoBandeira);
         cartoes.Adicionar(recusa);
-        metricas.RegistrarAutorizacao(recusa);
+        metricas.RegistrarAutorizacao(recusa, pedido.Origem);
         return new DecisaoBandeira(
             ResultadoDecisao.Recusada, motivo, recusa.CodigoBandeira, recusa.UltimosDigitos, null, null, calendario.Hoje(agora).Data, agora,
             plano.Parcelas, plano.Total);
+    }
+
+    /// <summary>Recusa local da aprovação sem autorização gravada: sem cartão ou cartão vencido (specs/028-notificacoes-clientes, R7).</summary>
+    private DecisaoBandeira RecusarSemAutorizacao(PedidoInterno pedido, PlanoParcelamento plano, Cartao? cartao, MotivoRecusa motivo)
+    {
+        var agora = relogio.AgoraEmMicrossegundos();
+        metricas.RegistrarAutorizacao(motivo, cartao?.CodigoBandeira, pedido.Origem);
+        return new DecisaoBandeira(
+            ResultadoDecisao.Recusada, motivo, cartao?.CodigoBandeira, cartao?.UltimosDigitos ?? string.Empty, null, null,
+            calendario.Hoje(agora).Data, agora, plano.Parcelas, plano.Total);
     }
 
     /// <summary>Os dados informados são do cartão do pagador (comparação em tempo constante no <see cref="IDadosCartao"/>).</summary>
