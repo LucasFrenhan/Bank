@@ -71,7 +71,7 @@ describe('Início (US3; FR-014 a FR-016)', () => {
     );
     renderizarApp('/', { sessao: 'PessoaFisica' });
 
-    expect(screen.getByRole('status')).toHaveTextContent('Carregando sua carteira…');
+    expect(screen.getByText('Carregando sua carteira…').closest('[role="status"]')).toBeInTheDocument();
     expect(screen.queryByText(/R\$/)).not.toBeInTheDocument();
     await screen.findByRole('heading', { name: 'Olá, Lucas' });
   });
@@ -327,7 +327,7 @@ describe('Início — dados da conta (specs/013, US1)', () => {
     servidor.use(http.get('*/api/v1/carteiras/minha', () => problema('qualquer', 500)));
     renderizarApp('/', { sessao: 'PessoaFisica' });
 
-    expect(screen.getByRole('status')).toHaveTextContent('Carregando sua carteira…');
+    expect(screen.getByText('Carregando sua carteira…').closest('[role="status"]')).toBeInTheDocument();
     expect(screen.queryByText('Dados da conta')).not.toBeInTheDocument();
     await screen.findByRole('alert');
     expect(screen.queryByText('Dados da conta')).not.toBeInTheDocument();

@@ -1,0 +1,47 @@
+/* Sino e contador (specs/029-notificacoes-frontend; protótipo "Sino"). */
+
+.sino {
+  position: relative;
+  flex: none;
+}
+
+.botao {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--altura-alvo-minimo);
+  height: var(--altura-alvo-minimo);
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio-controle);
+  background: transparent;
+  color: var(--cor-texto);
+  cursor: pointer;
+}
+
+.botao:hover {
+  background: var(--cor-fundo);
+}
+
+.botao[aria-expanded='true'] {
+  background: var(--cor-primaria-suave);
+}
+
+.numero {
+  position: absolute;
+  top: 3px;
+  right: 1px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: var(--raio-pilula);
+  background: var(--cor-erro);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

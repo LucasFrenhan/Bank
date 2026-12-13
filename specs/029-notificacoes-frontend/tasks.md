@@ -108,14 +108,14 @@ número e nome "Notificações, nenhuma não lida"; com 134, "99+".
 
 ### Tests for User Story 1
 
-- [ ] T026 [P] [US1] Criar `fs/notificacoes/Sino.test.tsx` (MSW e temporizadores falsos): nome acessível "Notificações, 3 não lidas", "Notificações, 1 não lida", "Notificações, nenhuma não lida" e "Notificações" (contagem desconhecida); número visível `aria-hidden` com "3", "99+" para 134 e nenhum com 0 ou falha; consulta ao montar e a cada 30 s; nenhuma com `document.visibilityState = 'hidden'`; uma ao voltar; a região `role="status"` fica vazia no primeiro valor e anuncia "4 notificações não lidas" quando muda de 3 para 4, uma vez só; falha na contagem não mostra mensagem de erro
-- [ ] T027 [P] [US1] Ampliar `fs/App.test.tsx`: PF e PJ veem o sino no menu lateral no desktop e na barra superior (`header`) no celular, com a barra inferior ainda com 4 itens; `LayoutEtapas` (transferir) não tem sino
+- [X] T026 [P] [US1] Criar `fs/notificacoes/Sino.test.tsx` (MSW e temporizadores falsos): nome acessível "Notificações, 3 não lidas", "Notificações, 1 não lida", "Notificações, nenhuma não lida" e "Notificações" (contagem desconhecida); número visível `aria-hidden` com "3", "99+" para 134 e nenhum com 0 ou falha; consulta ao montar e a cada 30 s; nenhuma com `document.visibilityState = 'hidden'`; uma ao voltar; a região `role="status"` fica vazia no primeiro valor e anuncia "4 notificações não lidas" quando muda de 3 para 4, uma vez só; falha na contagem não mostra mensagem de erro
+- [X] T027 [P] [US1] Ampliar `fs/App.test.tsx`: PF e PJ veem o sino no menu lateral no desktop e na barra superior (`header`) no celular, com a barra inferior ainda com 4 itens; `LayoutEtapas` (transferir) não tem sino
 
 ### Implementation for User Story 1
 
-- [ ] T028 [P] [US1] Acrescentar `IconeSino` em `fs/design/componentes/Icones.tsx` (traço, `aria-hidden`), no estilo dos ícones existentes
-- [ ] T029 [US1] Criar `fs/notificacoes/Sino.tsx` e `fs/notificacoes/Sino.module.css`: botão de 44 × 44 px com `aria-expanded` e `aria-controls`, número sobre o sino (cor `--cor-erro`, borda branca de 2 px, "99+" acima de 99), região `role="status"` educada, e `useAtualizacaoAutomatica(true, atualizarContagem, 30_000)` mais a consulta ao montar (R4, R7) (T026 verde)
-- [ ] T030 [US1] Em `fs/design/componentes/Layout.tsx` e `Layout.module.css`: no desktop, o sino à direita da marca no topo do menu lateral; no celular, barra superior nova (`header`, 64 px, fundo `--cor-superficie`, borda inferior) com `Marca` e o sino, visível só abaixo de 1024 px; conteúdo sem sobreposição e "Pular para o conteúdo" ainda primeiro (R1) (T027 verde)
+- [X] T028 [P] [US1] Acrescentar `IconeSino` em `fs/design/componentes/Icones.tsx` (traço, `aria-hidden`), no estilo dos ícones existentes
+- [X] T029 [US1] Criar `fs/notificacoes/Sino.tsx` e `fs/notificacoes/Sino.module.css`: botão de 44 × 44 px com `aria-expanded` e `aria-controls`, número sobre o sino (cor `--cor-erro`, borda branca de 2 px, "99+" acima de 99), região `role="status"` educada, e `useAtualizacaoAutomatica(true, atualizarContagem, 30_000)` mais a consulta ao montar (R4, R7) (T026 verde)
+- [X] T030 [US1] Em `fs/design/componentes/Layout.tsx` e `Layout.module.css`: no desktop, o sino à direita da marca no topo do menu lateral; no celular, barra superior nova (`header`, 64 px, fundo `--cor-superficie`, borda inferior) com `Marca` e o sino, visível só abaixo de 1024 px; conteúdo sem sobreposição e "Pular para o conteúdo" ainda primeiro (R1) (T027 verde)
 
 **Checkpoint**: sino visível e atualizado sozinho em PF e PJ.
 

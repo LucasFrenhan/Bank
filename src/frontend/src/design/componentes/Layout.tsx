@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
+import { Sino } from '../../notificacoes/Sino';
+import { useLarguraDesktop } from '../../paginas/useLarguraDesktop';
 import { useSessaoAtiva, useSessao } from '../../sessao/ContextoSessao';
 import type { TipoConta } from '../../sessao/claims';
 import { Marca } from './Feedback';
@@ -67,10 +69,14 @@ function ItemMenu({ item, className }: { item: ItemNavegacao; className: string 
   );
 }
 
-/** Estrutura das telas autenticadas: menu lateral (desktop) e barra inferior (mobile). */
+/**
+ * Estrutura das telas autenticadas: menu lateral (desktop) e barra inferior (mobile). O sino fica no topo do menu
+ * lateral no desktop e numa barra superior no celular (specs/029-notificacoes-frontend, R1): um só por vez.
+ */
 export function Layout({ children }: { children: ReactNode }) {
   const sessao = useSessaoAtiva();
   const { sair } = useSessao();
+  const desktop = useLarguraDesktop();
   const itens = ITENS_NAVEGACAO[sessao.tipoConta];
 
   return (
@@ -79,9 +85,17 @@ export function Layout({ children }: { children: ReactNode }) {
         Pular para o conteúdo
       </a>
 
+      {desktop ? null : (
+        <header className={estilos.barraSuperior}>
+          <Marca />
+          <Sino />
+        </header>
+      )}
+
       <nav className={estilos.menuLateral} aria-label="Menu principal">
         <div className={estilos.marcaLateral}>
           <Marca />
+          {desktop ? <Sino /> : null}
         </div>
         <ul className={estilos.listaLateral}>
           {itens.map((item) => (

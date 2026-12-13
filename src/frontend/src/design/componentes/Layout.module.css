@@ -30,6 +30,21 @@
   display: none;
 }
 
+/* Barra superior do celular: marca e sino (specs/029-notificacoes-frontend, R1). */
+.barraSuperior {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  height: 64px;
+  padding: 0 var(--espaco-4);
+  border-bottom: 1px solid var(--cor-borda);
+  background: var(--cor-superficie);
+}
+
 .barraInferior {
   position: fixed;
   right: 0;
@@ -74,7 +89,8 @@
     grid-template-columns: var(--largura-menu-lateral) minmax(0, 1fr);
   }
 
-  .barraInferior {
+  .barraInferior,
+  .barraSuperior {
     display: none;
   }
 
@@ -91,7 +107,11 @@
   }
 
   .marcaLateral {
-    padding: 0 var(--espaco-2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espaco-2);
+    padding: 0 0 0 var(--espaco-2);
   }
 
   .listaLateral {
