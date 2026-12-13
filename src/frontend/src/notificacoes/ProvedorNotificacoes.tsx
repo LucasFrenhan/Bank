@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, type Notificacao } from '../api/cliente';
 import { useSessao } from '../sessao/ContextoSessao';
 
@@ -31,6 +31,14 @@ export function ProvedorNotificacoes({ children }: { children: ReactNode }) {
   const [versao, definirVersao] = useState(0);
   // A resposta mais recente vence: uma consulta lenta não sobrescreve outra que já voltou.
   const sequencia = useRef(0);
+
+  // Desmontado (saída do app ou fim de um teste), nenhuma resposta pendente muda o estado.
+  useEffect(
+    () => () => {
+      sequencia.current++;
+    },
+    [],
+  );
 
   const atualizarContagem = useCallback(async () => {
     if (!ativa) return;
