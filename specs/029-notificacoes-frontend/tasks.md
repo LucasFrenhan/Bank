@@ -216,7 +216,7 @@ interromper a página.
 - [X] T052 Verificação por mutação: quebrar, um de cada vez, a pausa com a aba oculta, o "99+", a navegação quando a marcação falha, o `replace` de `/cobrancas/id`, a sequência da fatura no destino e a ausência do botão de pagar na direcionada, e confirmar que algum teste falha
 - [X] T053 Executar `dotnet test --solution src/backend/Bank.slnx` e, em `front/`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` e `npm run e2e`; tudo verde (SC-008)
 - [X] T054 Executar o [quickstart.md](quickstart.md) (cenários 2 a 7) com `docker compose up -d --build --wait` e atualizar os artefatos da spec que divergirem do código; a leitura com NVDA fica para o responsável se não puder ser feita aqui
-- [ ] T055 Abrir o PR para `main` com `--assignee @me` e `Closes #72` na descrição; ao finalizar, marcar `[x]` na issue #72 os itens executados
+- [X] T055 Abrir o PR para `main` com `--assignee @me` e `Closes #72` na descrição; ao finalizar, marcar `[x]` na issue #72 os itens executados
 
 ---
 
