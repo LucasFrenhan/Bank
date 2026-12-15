@@ -97,6 +97,8 @@ describe('Sino (US1)', () => {
   });
 
   it('consulta ao montar e a cada 30 s', async () => {
+    // Sem shouldAdvanceTime: o tempo real gasto até aqui não pode contar para os 30 s.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const estado = contagens(3, 4);
     renderizar();
     await screen.findByRole('button', { name: 'Notificações, 3 não lidas' });

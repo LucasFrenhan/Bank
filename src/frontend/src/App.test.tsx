@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { restaurarLargura, simularLargura } from './testes/largura';
 import { renderizarApp } from './testes/renderizar';
 
@@ -71,7 +71,7 @@ describe('rotas (contracts/frontend.md; FR-010)', () => {
     renderizarApp('/criar-conta');
 
     await screen.findByRole('heading', { name: 'Criar conta' });
-    expect(document.title).toBe('Criar conta · One Bank');
+    await waitFor(() => expect(document.title).toBe('Criar conta · One Bank'));
   });
 });
 
