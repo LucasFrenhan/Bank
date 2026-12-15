@@ -189,6 +189,9 @@ public sealed class BankWorkerFactory(
         builder.UseSetting("Cartoes:Bandeira:IntervalosNovaTentativaMs:3", "2000");
         builder.UseSetting("Cartoes:Bandeira:IntervalosNovaTentativaMs:4", "2000");
         builder.UseSetting("Cartoes:Bandeira:IntervalosNovaTentativaMs:5", "2000");
+        // A pausa do circuito precisa caber nas novas tentativas (7,7 s no total), como em produção (15 s em ~24 h): com a
+        // pausa padrão, um circuito aberto esgotaria todas e o aviso iria para a DLQ antes de ele fechar.
+        builder.UseSetting("Cartoes:Bandeira:CircuitoPausa", "00:00:01");
         builder.ConfigureTestServices(services =>
         {
             services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(Spans));

@@ -12,8 +12,6 @@ namespace Bank.IntegrationTests;
 [Collection(nameof(AvisosBandeiraEmSequencia))]
 public class AvisosBandeiraTests(AmbienteMensageria ambiente) : IClassFixture<AmbienteMensageria>, IDisposable
 {
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
     public void Dispose()
     {
         ambiente.Api.Bandeira.Normalizar();
@@ -45,35 +43,29 @@ public class AvisosBandeiraTests(AmbienteMensageria ambiente) : IClassFixture<Am
         Assert.Equal(300m, naBandeira.Utilizado);
     }
 
+    /// <summary>
+    /// A bandeira recusa as 5 primeiras confirmações: o bastante para esgotar a nova tentativa HTTP de duas entregas, passar
+    /// pelas filas de espera e atingir o mínimo de chamadas do circuito. O aviso chega na entrega seguinte à volta dela.
+    /// </summary>
     [Fact]
     public async Task BandeiraForaDoArNaConfirmacao_OAvisoChegaQuandoElaVolta()
     {
-        ambiente.Api.Bandeira.Normalizar();
-        await ambiente.Worker.IniciarProntoAsync();
-        using var client = ambiente.Api.CreateClient();
-        var pf = await CriarPfAsync(client);
-        var cartao = await EmitirCartaoAsync(client, pf);
-        var lojista = await CriarPjAsync(client);
-        var cobranca = await EmitirAsync(client, lojista, 50m);
-        using (var resposta = await PagarAsync(client, cartao, cobranca))
-        {
-            Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
-        }
+        var bandeira = ambiente.Api.Bandeira;
+        bandeira.Normalizar();
+        bandeira.FalhasNaConfirmacao = 5; // antes da compra: o Worker não tem como confirmar primeiro
+        var (client, cartao) = await CompraAprovadaAsync(50m);
+        using var _ = client;
+        var naBandeira = bandeira.CartaoPorNumero(cartao.Numero)!;
 
-        // O Worker pode ter confirmado já; a regra é: confirmações chegam mesmo depois de uma falha.
-        var naBandeira = ambiente.Api.Bandeira.CartaoPorNumero(cartao.Numero)!;
-        ambiente.Api.Bandeira.StatusForcado = HttpStatusCode.ServiceUnavailable;
-        await Task.Delay(TimeSpan.FromMilliseconds(500), Ct);
-        ambiente.Api.Bandeira.Normalizar();
-
-        Assert.True(await BankWorkerFactory.AguardarAsync(() => Task.FromResult(
-            ambiente.Api.Bandeira.Autorizacoes().Any(a => a.CartaoId == naBandeira.Id && a.Confirmada))));
+        Assert.True(await BankWorkerFactory.AguardarAsync(
+            () => bandeira.Autorizacoes().Any(a => a.CartaoId == naBandeira.Id && a.Confirmada), TimeSpan.FromSeconds(30)));
+        Assert.Equal(0, bandeira.FalhasNaConfirmacao);
     }
 }
 
 /// <summary>
-/// As classes de avisos com o Worker rodam uma depois da outra: em paralelo, a carga estica a janela de falha forçada de
-/// <see cref="AvisosBandeiraTests"/> e abre o circuito da bandeira (specs/026-parcelamento-compras, T061).
+/// As classes de avisos com o Worker rodam uma depois da outra, para não somar a carga de vários Workers
+/// (specs/026-parcelamento-compras, T061).
 /// </summary>
 [CollectionDefinition(nameof(AvisosBandeiraEmSequencia))]
 public sealed class AvisosBandeiraEmSequencia;
