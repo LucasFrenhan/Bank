@@ -26,6 +26,7 @@ public sealed class BandeiraSimulada : HttpMessageHandler
     private readonly Dictionary<Guid, Guid> _estornosPorChave = [];
     private readonly List<JsonObject> _avisos = [];
     private readonly Dictionary<Guid, decimal> _liberacoes = [];
+    private int _falhasNaConfirmacao;
 
     public sealed class CartaoSimulado
     {
@@ -72,6 +73,16 @@ public sealed class BandeiraSimulada : HttpMessageHandler
 
     /// <summary>Responde só este status, sem efeito.</summary>
     public HttpStatusCode? StatusForcado { get; set; }
+
+    /// <summary>
+    /// Quantas das próximas confirmações respondem 503, sem efeito; depois a bandeira volta sozinha. Conta chamadas, não
+    /// tempo: a falha acontece sempre, qualquer que seja a velocidade da máquina.
+    /// </summary>
+    public int FalhasNaConfirmacao
+    {
+        get => Volatile.Read(ref _falhasNaConfirmacao);
+        set => Volatile.Write(ref _falhasNaConfirmacao, value);
+    }
 
     public bool JsonInvalido { get; set; }
 
@@ -177,6 +188,7 @@ public sealed class BandeiraSimulada : HttpMessageHandler
     {
         (ForaDoAr, Atraso, StatusForcado, JsonInvalido, MotivoForcado, AprovarDepoisDoTempo, PerderRespostaDoRegistro) =
             (false, TimeSpan.Zero, null, false, null, null, false);
+        FalhasNaConfirmacao = 0;
     }
 
 #pragma warning disable CA2215 // de propósito: o IHttpClientFactory recicla handlers, e esta simulada não pode perder o estado
@@ -343,6 +355,12 @@ public sealed class BandeiraSimulada : HttpMessageHandler
 
     private HttpResponseMessage Confirmar(Guid id)
     {
+        if (FalhasNaConfirmacao > 0)
+        {
+            FalhasNaConfirmacao--; // sob a trava de SendAsync
+            return Problema(HttpStatusCode.ServiceUnavailable, "forcado");
+        }
+
         if (!_autorizacoes.TryGetValue(id, out var autorizacao))
         {
             return Problema(HttpStatusCode.NotFound, "autorizacao-nao-encontrada");
