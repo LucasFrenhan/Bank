@@ -249,4 +249,50 @@ public class CobrancaTests
         Assert.Equal((StatusCobranca.Pendente, (DateTimeOffset?)null), (cobranca.Status, cobranca.CanceladaEm));
         Assert.Equal("Esta cobrança não está mais pendente.", ErrosCobranca.NaoPendente.Mensagem);
     }
+
+    // Recusa pela destinatária (specs/030-cobrancas-recebidas, US3; FR-018 a FR-021; T032).
+
+    [Fact]
+    public void Recusar_NoUltimoDia_Recusada_ComDataEEvento()
+    {
+        var cobranca = Direcionada();
+
+        Assert.True(cobranca.Recusar(Agora, Dia17, "Ana Souza").Sucesso);
+
+        Assert.Equal((StatusCobranca.Recusada, (DateTimeOffset?)Agora), (cobranca.Status, cobranca.RecusadaEm));
+        var evento = Assert.IsType<CobrancaRecusada>(cobranca.Encerramento);
+        Assert.Equal(
+            (cobranca.Id, cobranca.LojistaUsuarioId, cobranca.DestinatarioUsuarioId!.Value, "Ana Souza", cobranca.Valor, Agora),
+            (evento.CobrancaId, evento.LojistaUsuarioId, evento.DestinatarioUsuarioId, evento.DestinatarioNome, evento.Valor, evento.OcorridoEm));
+        Assert.Equal(7, evento.EventoId.Valor.Version);
+    }
+
+    [Fact]
+    public void Recusar_VencidaOuJaEncerrada_NaoPendente_SemEvento()
+    {
+        var vencida = Direcionada();
+        var cancelada = Direcionada();
+        cancelada.Cancelar(Agora, Dia17);
+
+        Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(vencida.Recusar(Agora, Dia18, "Ana Souza").Erros));
+        Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(cancelada.Recusar(Agora, Dia17, "Ana Souza").Erros));
+        Assert.Equal(((DateTimeOffset?)null, (DateTimeOffset?)null), (vencida.RecusadaEm, cancelada.RecusadaEm));
+        Assert.Null(vencida.Encerramento);
+    }
+
+    [Fact]
+    public void Recusar_PorLink_NaoSeAplica()
+    {
+        Assert.Throws<InvalidOperationException>(() => CartoesDeTeste.Cobranca().Recusar(Agora, Dia17, "Ana Souza"));
+    }
+
+    [Fact]
+    public void Recusada_NaoMudaDepoisDoPrazo_NemPodeSerCancelada()
+    {
+        var cobranca = Direcionada();
+        cobranca.Recusar(Agora, Dia17, "Ana Souza");
+
+        Assert.Equal(StatusCobranca.Recusada, cobranca.StatusEm(Dia18));
+        Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(cobranca.Cancelar(Agora, Dia17).Erros));
+    }
 }

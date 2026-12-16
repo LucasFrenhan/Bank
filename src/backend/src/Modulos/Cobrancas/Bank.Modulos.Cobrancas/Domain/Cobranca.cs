@@ -91,6 +91,9 @@ internal sealed class Cobranca
     /// <summary>Evento da emissão, para a saída de eventos; não é persistido na cobrança (R8).</summary>
     public CobrancaEmitida? Emissao { get; private set; }
 
+    /// <summary>Evento do encerramento sem pagamento, para a saída de eventos; não é persistido (specs/030-cobrancas-recebidas).</summary>
+    public EncerramentoCobranca? Encerramento { get; private set; }
+
     /// <summary>Por link: qualquer usuário; direcionada: só o lojista e a destinatária (R6).</summary>
     public bool PodeSerVistaPor(UsuarioId usuario) => PodeSerVista(LojistaUsuarioId, DestinatarioUsuarioId, usuario);
 
@@ -179,6 +182,28 @@ internal sealed class Cobranca
 
         Status = StatusCobranca.Cancelada;
         CanceladaEm = agora;
+        return Resultado.Ok();
+    }
+
+    /// <summary>Recusa definitiva pela destinatária (specs/030-cobrancas-recebidas, FR-018 a FR-020); só a direcionada.</summary>
+    /// <param name="hoje">Dia em Brasília: a vencida já não pode ser recusada.</param>
+    /// <param name="destinatarioNome">Nome da destinatária para o evento <c>cobranca.recusada</c>.</param>
+    public Resultado Recusar(DateTimeOffset agora, DateOnly hoje, string destinatarioNome)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinatarioNome);
+        if (DestinatarioUsuarioId is not { } destinatario)
+        {
+            throw new InvalidOperationException("A cobrança por link não pode ser recusada.");
+        }
+
+        if (StatusEm(hoje) != StatusCobranca.Pendente)
+        {
+            return Resultado.Falha(ErrosCobranca.NaoPendente);
+        }
+
+        Status = StatusCobranca.Recusada;
+        RecusadaEm = agora;
+        Encerramento = new CobrancaRecusada(EventoId.Novo(agora), Id, LojistaUsuarioId, destinatario, destinatarioNome, Valor, agora);
         return Resultado.Ok();
     }
 

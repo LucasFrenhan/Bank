@@ -138,6 +138,19 @@ internal static class CobrancasEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
+        // Recusa da cobrança direcionada (specs/030-cobrancas-recebidas, R5).
+        grupo.MapPost("/{cobrancaId}/recusar", RecusarAsync)
+            .RequireAuthorization(politicasPagador)
+            .WithName("RecusarCobranca")
+            .WithSummary("Recusa uma cobrança direcionada pendente, em definitivo, pela própria destinatária (PF).")
+            .WithDescription("Sem corpo. O lojista é avisado na caixa de notificações. Para os outros, e para a cobrança por link, 404. Paga, recusada, cancelada ou com o prazo encerrado: 409 cobranca-nao-pendente.")
+            .Produces<CobrancaResposta>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         return app;
     }
 
@@ -277,6 +290,17 @@ internal static class CobrancasEndpoints
         var resultado = await casoDeUso.ExecutarAsync(
             new AprovarCobrancaComando(usuarioId, cobrancaId, chaveIdempotencia, requisicao?.Parcelas), cancellationToken);
         return resultado.Sucesso ? TypedResults.Ok(PagamentoResposta.De(resultado.Valor.Pagamento, catalogo)) : resultado.ParaProblema();
+    }
+
+    private static async Task<IResult> RecusarAsync(string cobrancaId, ClaimsPrincipal usuario, RecusarCobranca casoDeUso, CancellationToken cancellationToken)
+    {
+        if (!usuario.TentarObterUsuarioId(out var usuarioId))
+        {
+            return TypedResults.Forbid();
+        }
+
+        var resultado = await casoDeUso.ExecutarAsync(new RecusarCobrancaComando(usuarioId, cobrancaId), cancellationToken);
+        return resultado.Sucesso ? TypedResults.Ok(CobrancaResposta.De(resultado.Valor)) : resultado.ParaProblema();
     }
 
     /// <summary>Corpo opcional da aprovação: ausente, à vista (specs/028-notificacoes-clientes, R7).</summary>

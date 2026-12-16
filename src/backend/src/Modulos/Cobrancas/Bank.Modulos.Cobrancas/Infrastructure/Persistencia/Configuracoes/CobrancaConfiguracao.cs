@@ -65,6 +65,7 @@ internal sealed class CobrancaConfiguracao : IEntityTypeConfiguration<Cobranca>
         builder.Property(c => c.RecusadaEm).HasColumnName("recusada_em");
         builder.Property(c => c.ExpiradaEm).HasColumnName("expirada_em");
         builder.Ignore(c => c.Emissao);
+        builder.Ignore(c => c.Encerramento);
 
         builder.HasIndex(c => new { c.LojistaUsuarioId, c.CriadoEm, c.Id })
             .IsDescending(false, true, true)

@@ -35,6 +35,14 @@ internal sealed class CobrancaRepositorio(CobrancasDbContext contexto, ISaidaDeE
         return cobrancas.SingleOrDefault();
     }
 
+    public void PublicarEncerramento(Cobranca cobranca)
+    {
+        ArgumentNullException.ThrowIfNull(cobranca);
+
+        saida.Adicionar(EventoIntegracaoCobranca.De(
+            cobranca.Encerramento ?? throw new InvalidOperationException("A cobrança não foi encerrada.")));
+    }
+
     public void Adicionar(ExecucaoPagamento execucao)
     {
         ArgumentNullException.ThrowIfNull(execucao);

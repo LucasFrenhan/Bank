@@ -383,6 +383,13 @@ export const api = {
       { contexto: 'pagamento', esperados: ['cobranca-nao-pendente', 'limite-cartao-insuficiente', 'cartao-vencido', 'sem-cartao-credito'] },
     ),
 
+  /** Recusa definitiva da cobrança direcionada, só pela destinatária (specs/030-cobrancas-recebidas, R5). */
+  recusarCobranca: (cobrancaId: string) =>
+    chamar<Cobranca>(() => cliente.POST('/api/v1/cobrancas/{cobrancaId}/recusar', { params: { path: { cobrancaId } } }), {
+      contexto: 'cobranca',
+      esperados: ['cobranca-nao-pendente'],
+    }),
+
   /* ---------- Faturas (PF) ---------- */
 
   listarFaturas: (pagina: ConsultaPagina = {}) =>

@@ -20,4 +20,7 @@ internal enum TipoNotificacaoCliente
 
     /// <summary>Titular de uma fatura perto do vencimento.</summary>
     FaturaAVencer = 5,
+
+    /// <summary>Lojista de uma cobrança recusada pela destinatária (specs/030-cobrancas-recebidas).</summary>
+    CobrancaRecusada = 6,
 }

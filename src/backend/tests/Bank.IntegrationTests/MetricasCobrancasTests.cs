@@ -29,6 +29,11 @@ public sealed class MetricasCobrancasTests(CartoesApiFactory factory) : IClassFi
         var cancelada = await EmitirAsync(client, lojista);
         await PostOkAsync(client, lojista.Token, $"{Cobrancas}/{cancelada}/cancelar");
 
+        // specs/030-cobrancas-recebidas
+        var recusada = (await PostOkAsync(client, lojista.Token, Cobrancas,
+            new { valor = 10m, descricao = "Pedido", destinatarioDocumento = cartao.Conta.Documento }, status: HttpStatusCode.Created)).GetProperty("cobrancaId").GetGuid();
+        await PostOkAsync(client, cartao.Conta.Token, $"{Cobrancas}/{recusada}/recusar");
+
         factory.Relogio.Agora = Brasilia(2031, 3, 3, 10);
         var antecipada = await ComprarAsync(client, cartao, lojista);
         var liquidada = await ComprarAsync(client, cartao, lojista);
@@ -44,6 +49,7 @@ public sealed class MetricasCobrancasTests(CartoesApiFactory factory) : IClassFi
 
         Assert.Equal(("{cobranca}", "Cobranças emitidas."), _instrumentos[("Bank.Cartoes", "bank.cobrancas.emitidas")]);
         Assert.Equal(("{cobranca}", "Cobranças canceladas."), _instrumentos[("Bank.Cartoes", "bank.cobrancas.canceladas")]);
+        Assert.Equal(("{cobranca}", "Cobranças recusadas pela destinatária (specs/030-cobrancas-recebidas)."), _instrumentos[("Bank.Cartoes", "bank.cobrancas.recusadas")]);
         Assert.Equal(("{recebivel}", "Recebíveis antecipados."), _instrumentos[("Bank.Cartoes", "bank.recebiveis.antecipados")]);
         Assert.Equal(("{execucao}", "Rodadas com trabalho, por resultado."), _instrumentos[("Bank.Processamento", "bank.processamento.execucoes")]);
         Assert.Equal(("{recebivel}", "Recebíveis creditados ao lojista."), _instrumentos[("Bank.Processamento", "bank.processamento.recebiveis_liquidados")]);
@@ -52,6 +58,7 @@ public sealed class MetricasCobrancasTests(CartoesApiFactory factory) : IClassFi
 
         Assert.Contains(_medicoes, m => m.Nome == "bank.cobrancas.emitidas" && m.Tags.Count == 0);
         Assert.Contains(_medicoes, m => m.Nome == "bank.cobrancas.canceladas" && m.Tags.Count == 0);
+        Assert.Single(_medicoes, m => m.Nome == "bank.cobrancas.recusadas" && m.Tags.Count == 0);
         Assert.Contains(_medicoes, m => m.Nome == "bank.recebiveis.antecipados" && m.Tags.Count == 0);
         Assert.Contains(_medicoes, m => m.Nome == "bank.processamento.recebiveis_liquidados" && m.Tags.Count == 0);
         Assert.Contains(_medicoes, m => m.Nome == "bank.processamento.execucoes" && m.Tags.GetValueOrDefault("resultado") == "concluida");

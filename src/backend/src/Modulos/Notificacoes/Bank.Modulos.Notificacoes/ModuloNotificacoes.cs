@@ -88,12 +88,14 @@ public static class ModuloNotificacoes
         servicos.AddScoped<INotificadorFaturaLiberada, NotificarFaturaLiberada>();
         servicos.AddScoped<INotificadorLembreteVencimento, NotificarFaturaAVencer>();
         servicos.AddScoped<INotificadorCobrancaEmitida, NotificarCobrancaEmitida>();
+        servicos.AddScoped<INotificadorCobrancaRecusada, NotificarCobrancaRecusada>();
 
         servicos.AddEntradaDeEventos<ManipuladorTransferenciaConcluida>(AssinaturasNotificacoes.Transferencias);
         servicos.AddEntradaDeEventos<ManipuladorCobrancaPaga>(AssinaturasNotificacoes.Cobrancas);
         servicos.AddEntradaDeEventos<ManipuladorFaturaLiberada>(AssinaturasNotificacoes.FaturasLiberadas);
         servicos.AddEntradaDeEventos<ManipuladorLembreteVencimento>(AssinaturasNotificacoes.LembretesVencimento);
         servicos.AddEntradaDeEventos<ManipuladorCobrancaEmitida>(AssinaturasNotificacoes.CobrancasEmitidas);
+        servicos.AddEntradaDeEventos<ManipuladorCobrancaRecusada>(AssinaturasNotificacoes.CobrancasRecusadas);
 
         // Retenção da caixa de notificações (specs/028-notificacoes-clientes, FR-022; research R11).
         servicos.AddScoped<LimpezaNotificacoes>();

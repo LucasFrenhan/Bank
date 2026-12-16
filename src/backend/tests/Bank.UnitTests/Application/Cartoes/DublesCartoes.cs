@@ -411,6 +411,11 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
         }
     });
 
+    public void PublicarEncerramento(Cobranca cobranca) => _pendentes.Add(() => Encerramentos.Add(cobranca.Encerramento!));
+
+    /// <summary>Eventos de encerramento sem pagamento confirmados (specs/030-cobrancas-recebidas, R7).</summary>
+    public List<EncerramentoCobranca> Encerramentos { get; } = [];
+
     /// <summary>Eventos de emissão confirmados (specs/028-notificacoes-clientes, R8).</summary>
     public List<CobrancaEmitida> Emissoes { get; } = [];
 

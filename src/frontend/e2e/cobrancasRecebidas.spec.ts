@@ -46,6 +46,30 @@ test.describe('Cobranças recebidas', () => {
     await expect(page.getByText('Paga', { exact: true })).toBeVisible();
   });
 
+  test('a PF recusa pela notificação e a PJ é avisada', async ({ page }) => {
+    const pj = await criarPj(page, 'Torrefação do Porto Ltda');
+    const { pf } = await criarPfComCartao(page, 'Rita Recusa');
+    const cobranca = await emitirCobrancaDirecionada(page, pj, pf.documento, 80);
+    await esperarNotificacoes(page, pf, 1);
+
+    await entrar(page, pf);
+    await abrirNotificacao(page, /Nova cobrança/);
+    await page.getByRole('button', { name: 'Recusar cobrança' }).click();
+    await expect(page.getByRole('heading', { name: 'Recusar esta cobrança?' })).toBeFocused();
+    await conferirTela(page);
+    await page.getByRole('button', { name: 'Recusar', exact: true }).click();
+    await expect(page.getByText(/^Você recusou esta cobrança em/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Cobrança', level: 1 })).toBeFocused();
+    await conferirTela(page);
+    await encerrarSessaoDoNavegador(page);
+
+    await esperarNotificacoes(page, pj, 1);
+    await entrar(page, pj);
+    await abrirNotificacao(page, /Cobrança recusada/);
+    await expect(page).toHaveURL(new RegExp(`/c/${cobranca.codigo}$`));
+    await expect(page.getByText('Recusada', { exact: true })).toBeVisible();
+  });
+
   test('a PF vai do Início à lista e à cobrança, e volta com o filtro', async ({ page, isMobile }) => {
     const pj = await criarPj(page, 'Escola de Baristas Ltda');
     const { pf } = await criarPfComCartao(page, 'Lia Lista');

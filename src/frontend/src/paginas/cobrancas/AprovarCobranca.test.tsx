@@ -7,6 +7,7 @@ import {
   CODIGO,
   COBRANCA_CANCELADA,
   COBRANCA_PAGA,
+  COBRANCA_RECUSADA,
   cobrancaDirecionada,
   pagamento,
   problema,
@@ -148,6 +149,104 @@ describe('Aprovar cobrança direcionada', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Cobrança' })).toHaveFocus());
     expect(screen.getByRole('status')).toHaveTextContent('Cobrança cancelada');
     expect(screen.queryByRole('button', { name: /^Aprovar/ })).not.toBeInTheDocument();
+  });
+
+  describe('recusar', () => {
+    function recusaDe(resposta: Resposta = () => HttpResponse.json(cobrancaDirecionada(COBRANCA_RECUSADA))) {
+      const pedidos: string[] = [];
+      servidor.use(
+        http.post('*/api/v1/cobrancas/:cobrancaId/recusar', async ({ params }) => {
+          pedidos.push(params.cobrancaId as string);
+          await delay(10);
+          return resposta();
+        }),
+      );
+      return pedidos;
+    }
+    const botaoRecusar = () => screen.findByRole('button', { name: 'Recusar cobrança' });
+
+    it.each(['Voltar', 'Esc'])('%s não chama a API e devolve o foco', async (saida) => {
+      api();
+      const pedidos = recusaDe();
+      const { usuario } = abrir();
+      await usuario.click(await botaoRecusar());
+
+      const confirmacao = screen.getByRole('region', { name: 'Recusar esta cobrança?' });
+      expect(confirmacao).toHaveTextContent('A loja será avisada e não dá para desfazer.');
+      expect(within(confirmacao).getByRole('heading')).toHaveFocus();
+      if (saida === 'Esc') await usuario.keyboard('{Escape}');
+      else await usuario.click(within(confirmacao).getByRole('button', { name: 'Voltar' }));
+
+      expect(await botaoRecusar()).toHaveFocus();
+      expect(pedidos).toEqual([]);
+    });
+
+    it('confirma uma vez e mostra a situação com o foco no título', async () => {
+      api();
+      const pedidos = recusaDe();
+      const { usuario } = abrir();
+      await usuario.click(await botaoRecusar());
+      await usuario.dblClick(screen.getByRole('button', { name: 'Recusar' }));
+
+      expect(await screen.findByText(/^Você recusou esta cobrança em/)).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Cobrança' })).toHaveFocus());
+      expect(screen.getByRole('status')).toHaveTextContent('Cobrança recusada');
+      expect(screen.queryByRole('button', { name: /Aprovar|Recusar/ })).not.toBeInTheDocument();
+      expect(pedidos).toEqual([cobrancaDirecionada().cobrancaId]);
+    });
+
+    it('409: recarrega e mostra a situação atual', async () => {
+      const { estado } = api();
+      recusaDe(() => problema('cobranca-nao-pendente', 409));
+      const { usuario } = abrir();
+      await usuario.click(await botaoRecusar());
+      estado.cobranca = cobrancaDirecionada(COBRANCA_CANCELADA);
+      await usuario.click(screen.getByRole('button', { name: 'Recusar' }));
+
+      expect(await screen.findByText(/^A loja cancelou esta cobrança em/)).toBeInTheDocument();
+    });
+
+    it('falha: avisa na confirmação e "Tentar de novo" recusa', async () => {
+      api();
+      let tentativas = 0;
+      recusaDe(() => (++tentativas === 1 ? problema('qualquer', 500) : HttpResponse.json(cobrancaDirecionada(COBRANCA_RECUSADA))));
+      const { usuario } = abrir();
+      await usuario.click(await botaoRecusar());
+      await usuario.click(screen.getByRole('button', { name: 'Recusar' }));
+
+      await usuario.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Tentar de novo' }));
+      expect(await screen.findByText(/^Você recusou esta cobrança em/)).toBeInTheDocument();
+    });
+
+    it.each([
+      ['sem cartão', () => problema('cartao-nao-encontrado', 404), 'Você precisa de um cartão ativo para aprovar'],
+      ['cartão pendente', () => HttpResponse.json(cartaoCredito({ estado: 'pendente-registro' })), 'O seu cartão ainda está sendo registrado'],
+      ['falha do cartão', () => problema('qualquer', 500), 'Tentar de novo'],
+    ] as const)('%s: dá para recusar', async (_caso, cartao, texto) => {
+      api([], cartao);
+      recusaDe();
+      const { usuario } = abrir();
+      await screen.findByText(texto);
+      await usuario.click(await botaoRecusar());
+      await usuario.click(screen.getByRole('button', { name: 'Recusar' }));
+
+      expect(await screen.findByText(/^Você recusou esta cobrança em/)).toBeInTheDocument();
+    });
+
+    it('fica desabilitado durante a aprovação', async () => {
+      api();
+      servidor.use(
+        http.post('*/api/v1/cobrancas/:cobrancaId/aprovar', async () => {
+          await delay(100);
+          return HttpResponse.json(pagamento());
+        }),
+      );
+      const { usuario } = abrir();
+      await usuario.click(await botaoAprovar());
+
+      expect(await botaoRecusar()).toBeDisabled();
+      expect(await screen.findByRole('heading', { level: 1, name: 'Pagamento aprovado' })).toBeInTheDocument();
+    });
   });
 
   it('chave já usada com outras parcelas: mostra a cobrança como ela está', async () => {

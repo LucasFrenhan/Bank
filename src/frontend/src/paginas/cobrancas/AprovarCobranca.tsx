@@ -3,8 +3,10 @@ import { Link } from 'react-router';
 import { api } from '../../api/cliente';
 import type { MensagemErro } from '../../api/erros';
 import { Botao } from '../../design/componentes/Botao';
+import { AcoesConfirmacao, Confirmacao } from '../../design/componentes/Confirmacao';
 import { Aviso, AvisoErro, Carregando, Cartao } from '../../design/componentes/Feedback';
 import { SeloSituacao } from '../../design/componentes/SeloSituacao';
+import { useConfirmacao } from '../../design/componentes/useConfirmacao';
 import { formatarDataHora } from '../../formatacao/data';
 import { formatarDia } from '../../formatacao/dia';
 import { formatarCentavos, saldoEmCentavos } from '../../formatacao/valor';
@@ -19,8 +21,8 @@ import { comLimiteDisponivel } from './PagarCobranca';
 import { ResumoCobranca } from './ResumoCobranca';
 
 /**
- * Cobrança direcionada à pessoa, pendente: confere e aprova com o próprio cartão, sem digitar os dados dele
- * (specs/030-cobrancas-recebidas, US1; R12). Quem decide sobre validade, limite e bloqueio é a API.
+ * Cobrança direcionada à pessoa, pendente: confere e aprova com o próprio cartão, sem digitar os dados dele, ou recusa
+ * (specs/030-cobrancas-recebidas, US1 e US3; R12). Quem decide sobre validade, limite e bloqueio é a API.
  */
 export function AprovarCobranca({
   consulta,
@@ -40,6 +42,7 @@ export function AprovarCobranca({
   const [parcelas, definirParcelas] = useState(1);
   const { enviando, erro, definirErro, executar } = useOperacao(`aprovacao:${cobranca.codigo}`);
   const formulario = useRef<HTMLFormElement>(null);
+  const [recusando, definirRecusando] = useState(false);
 
   async function aprovar(evento: FormEvent) {
     evento.preventDefault();
@@ -118,13 +121,83 @@ export function AprovarCobranca({
                 }}
               />
             ) : null}
-            <Botao type="submit" largo carregando={enviando}>
+            <Botao type="submit" largo carregando={enviando} disabled={recusando}>
               Aprovar {valor}
             </Botao>
           </Cartao>
         </form>
       ) : null}
+      <Recusa consulta={consulta} bloqueada={enviando} recusando={recusando} aoRecusar={definirRecusando} aoResponder={aoResponder} />
     </div>
+  );
+}
+
+/** Recusa com confirmação, disponível mesmo sem cartão (US3; FR-018). */
+function Recusa({
+  consulta,
+  bloqueada,
+  recusando,
+  aoRecusar,
+  aoResponder,
+}: {
+  consulta: CobrancaPronta;
+  /** Há uma aprovação em andamento. */
+  bloqueada: boolean;
+  recusando: boolean;
+  aoRecusar: (recusando: boolean) => void;
+  aoResponder: () => void;
+}) {
+  const { aberta, abrir, fechar, gatilho } = useConfirmacao();
+  const [erro, definirErro] = useState<MensagemErro | null>(null);
+  const emAndamento = useRef(false);
+
+  function voltar() {
+    if (emAndamento.current) return;
+    definirErro(null);
+    fechar();
+  }
+
+  async function recusar() {
+    if (emAndamento.current) return;
+    emAndamento.current = true;
+    aoRecusar(true);
+    definirErro(null);
+    const resultado = await api.recusarCobranca(consulta.dados.cobrancaId);
+    emAndamento.current = false;
+    aoRecusar(false);
+
+    if (resultado.ok) {
+      aoResponder();
+      consulta.definir(resultado.dados);
+    } else if (resultado.erro.codigo === 'cobranca-nao-pendente' || resultado.erro.codigo === 'cobranca-nao-encontrada') {
+      aoResponder();
+      consulta.recarregar();
+    } else if (!resultado.erro.encerrarSessao) {
+      definirErro(resultado.erro);
+    }
+  }
+
+  if (!aberta) {
+    return (
+      <Botao variante="secundario" largo ref={gatilho} disabled={bloqueada} onClick={abrir}>
+        Recusar cobrança
+      </Botao>
+    );
+  }
+
+  return (
+    <Confirmacao titulo="Recusar esta cobrança?" aoFechar={voltar}>
+      <p className={estilos.apoio}>A loja será avisada e não dá para desfazer.</p>
+      {erro ? <AvisoErro erro={erro} aoTentarDeNovo={() => void recusar()} /> : null}
+      <AcoesConfirmacao>
+        <Botao carregando={recusando} disabled={bloqueada} onClick={() => void recusar()}>
+          Recusar
+        </Botao>
+        <Botao variante="secundario" disabled={recusando} onClick={voltar}>
+          Voltar
+        </Botao>
+      </AcoesConfirmacao>
+    </Confirmacao>
   );
 }
 

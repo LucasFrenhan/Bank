@@ -22,6 +22,7 @@ public class ContratoHttpCobrancasTests(BankApiFactory factory) : IClassFixture<
         "/api/v1/cobrancas/{cobrancaId}/pagar",
         "/api/v1/cobrancas/{cobrancaId}/estorno", // specs/027-pagamento-parcial-estorno
         "/api/v1/cobrancas/{cobrancaId}/aprovar", // specs/028-notificacoes-clientes
+        "/api/v1/cobrancas/{cobrancaId}/recusar", // specs/030-cobrancas-recebidas
         "/api/v1/recebiveis",
         "/api/v1/recebiveis/{recebivelId}",
         "/api/v1/recebiveis/{recebivelId}/antecipar",

@@ -19,4 +19,7 @@ internal static class NomesConsumidores
 
     /// <summary>specs/028-notificacoes-clientes, research R3.</summary>
     public const string LembretesVencimento = "notificacoes-lembretes-vencimento";
+
+    /// <summary>specs/030-cobrancas-recebidas, R7.</summary>
+    public const string CobrancasRecusadas = "notificacoes-cobrancas-recusadas";
 }
