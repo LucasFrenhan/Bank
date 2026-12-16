@@ -7,7 +7,18 @@ import { useSessaoAtiva } from '../sessao/ContextoSessao';
 import estilos from './Autenticado.module.css';
 
 /** Área de um só tipo de conta (specs/015-frontend-cartao-credito, FR-002); a API também recusa. */
-export function SomentePerfil({ tipo, titulo, children }: { tipo: TipoConta; titulo: string; children: ReactNode }) {
+export function SomentePerfil({
+  tipo,
+  titulo,
+  descricao = tipo === 'PessoaFisica' ? MENSAGENS.areaSoPf : MENSAGENS.areaSoPj,
+  children,
+}: {
+  tipo: TipoConta;
+  titulo: string;
+  /** Para quem é a área, quando o texto padrão (cartão ou cobranças da PJ) não serve. */
+  descricao?: string;
+  children: ReactNode;
+}) {
   const sessao = useSessaoAtiva();
   if (sessao.tipoConta === tipo) {
     return children;
@@ -17,7 +28,7 @@ export function SomentePerfil({ tipo, titulo, children }: { tipo: TipoConta; tit
     <div className={estilos.pagina}>
       <h1>{titulo}</h1>
       <Aviso variante="neutro" titulo={MENSAGENS.areaIndisponivel}>
-        <p>{tipo === 'PessoaFisica' ? MENSAGENS.areaSoPf : MENSAGENS.areaSoPj}</p>
+        <p>{descricao}</p>
         <p>
           <Link to="/">Ir para o início</Link>
         </p>

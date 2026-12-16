@@ -15,6 +15,7 @@ public class ContratoHttpCobrancasTests(BankApiFactory factory) : IClassFixture<
     [
         "/api/v1/cobrancas",
         "/api/v1/cobrancas/minhas",
+        "/api/v1/cobrancas/recebidas", // specs/030-cobrancas-recebidas
         "/api/v1/cobrancas/codigo/{codigo}",
         "/api/v1/cobrancas/{cobrancaId}",
         "/api/v1/cobrancas/{cobrancaId}/cancelar",

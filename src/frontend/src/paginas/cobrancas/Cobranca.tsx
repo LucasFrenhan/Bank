@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 import { api, type Cobranca as DadosCobranca } from '../../api/cliente';
 import { traduzirErro } from '../../api/erros';
 import { extrairCodigo } from '../../cobrancas/codigo';
@@ -46,7 +46,13 @@ export function NaoEncontrada() {
 }
 
 const VOLTAR_AO_CARTAO = { rotulo: 'Voltar ao cartão', para: '/cartao' };
-const VOLTAR_AO_INICIO = { rotulo: 'Voltar ao início', para: '/' };
+const LISTA_RECEBIDAS = '/cobrancas/recebidas';
+
+/** A lista passa o próprio endereço, com filtro e página; quem chega pela notificação volta à lista inteira (specs/030, R13). */
+function origemNaLista(estado: unknown): string {
+  const { voltarPara } = (estado ?? {}) as { voltarPara?: unknown };
+  return typeof voltarPara === 'string' && voltarPara.startsWith(LISTA_RECEBIDAS) ? voltarPara : LISTA_RECEBIDAS;
+}
 
 /** PJ com o menu; PF sem menu, como no pagamento do protótipo. */
 export function Moldura({ voltar = VOLTAR_AO_CARTAO, children }: { voltar?: typeof VOLTAR_AO_CARTAO; children: ReactNode }) {
@@ -63,6 +69,7 @@ const ANUNCIOS: Record<string, string> = {
 
 function CobrancaPorCodigo({ codigo }: { codigo: string }) {
   const sessao = useSessaoAtiva();
+  const local = useLocation();
   const consulta = useConsulta(codigo, () => api.consultarCobranca(codigo));
   // Parcelas e total do pagamento feito nesta tela (a cobrança não os guarda; specs/026-parcelamento-compras, R12).
   const [parcelamento, definirParcelamento] = useState<Parcelamento | null>(null);
@@ -95,7 +102,7 @@ function CobrancaPorCodigo({ codigo }: { codigo: string }) {
 
   if (!pj && cobranca.tipo === 'direcionada' && cobranca.destinatario?.usuarioId === sessao.usuarioId) {
     return (
-      <Moldura voltar={VOLTAR_AO_INICIO}>
+      <Moldura voltar={{ rotulo: 'Voltar às cobranças', para: origemNaLista(local.state) }}>
         <p className="apenas-leitor-de-tela" role="status">
           {respondeu ? ANUNCIOS[cobranca.status] : null}
         </p>

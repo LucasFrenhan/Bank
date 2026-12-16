@@ -443,9 +443,15 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public Task<DadosCobranca?> ObterPorCodigoAsync(CodigoCobranca codigo, CancellationToken cancellationToken) =>
         Task.FromResult(Cobrancas.Where(c => c.Codigo == codigo).Select(Projetar).SingleOrDefault());
 
-    public Task<Pagina<DadosCobranca>> ListarDoLojistaAsync(UsuarioId lojista, StatusCobranca? status, int deslocamento, int quantidade, CancellationToken cancellationToken)
+    public Task<Pagina<DadosCobranca>> ListarDoLojistaAsync(UsuarioId lojista, StatusCobranca? status, int deslocamento, int quantidade, CancellationToken cancellationToken) =>
+        Listar(c => c.LojistaUsuarioId == lojista, status, deslocamento, quantidade);
+
+    public Task<Pagina<DadosCobranca>> ListarDaDestinatariaAsync(UsuarioId destinataria, StatusCobranca? status, int deslocamento, int quantidade, CancellationToken cancellationToken) =>
+        Listar(c => c.DestinatarioUsuarioId == destinataria, status, deslocamento, quantidade);
+
+    private Task<Pagina<DadosCobranca>> Listar(Func<Cobranca, bool> filtro, StatusCobranca? status, int deslocamento, int quantidade)
     {
-        var todas = Cobrancas.Where(c => c.LojistaUsuarioId == lojista).Select(Projetar).Where(c => status is null || c.Status == status).ToList();
+        var todas = Cobrancas.Where(filtro).Select(Projetar).Where(c => status is null || c.Status == status).ToList();
         return Task.FromResult(new Pagina<DadosCobranca>([.. todas.Skip(deslocamento).Take(quantidade)], todas.Count));
     }
 

@@ -26,6 +26,9 @@ internal sealed class CobrancaConsultas(
     public Task<Pagina<DadosCobranca>> ListarDoLojistaAsync(UsuarioId lojista, StatusCobranca? status, int deslocamento, int quantidade, CancellationToken cancellationToken) =>
         ListarAsync(contexto.Cobrancas.Where(c => c.LojistaUsuarioId == lojista), status, deslocamento, quantidade, cancellationToken);
 
+    public Task<Pagina<DadosCobranca>> ListarDaDestinatariaAsync(UsuarioId destinataria, StatusCobranca? status, int deslocamento, int quantidade, CancellationToken cancellationToken) =>
+        ListarAsync(contexto.Cobrancas.Where(c => c.DestinatarioUsuarioId == destinataria), status, deslocamento, quantidade, cancellationToken);
+
     private async Task<Pagina<DadosCobranca>> ListarAsync(
         IQueryable<Cobranca> cobrancas, StatusCobranca? status, int deslocamento, int quantidade, CancellationToken cancellationToken)
     {

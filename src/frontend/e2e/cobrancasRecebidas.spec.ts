@@ -45,4 +45,31 @@ test.describe('Cobranças recebidas', () => {
     await abrirNotificacao(page, /Pagamento de cobrança aprovado/);
     await expect(page.getByText('Paga', { exact: true })).toBeVisible();
   });
+
+  test('a PF vai do Início à lista e à cobrança, e volta com o filtro', async ({ page, isMobile }) => {
+    const pj = await criarPj(page, 'Escola de Baristas Ltda');
+    const { pf } = await criarPfComCartao(page, 'Lia Lista');
+    await emitirCobrancaDirecionada(page, pj, pf.documento, 30, 'Aula de dezembro');
+    const segunda = await emitirCobrancaDirecionada(page, pj, pf.documento, 45, 'Aula de janeiro');
+
+    await entrar(page, pf);
+    const bloco = page.getByRole('region', { name: 'Cobranças', exact: true });
+    await expect(bloco).toContainText('2 cobranças aguardando a sua resposta');
+    await conferirTela(page);
+    const doMenu = page.getByRole('navigation', { name: 'Menu principal', exact: true }).getByRole('link', { name: 'Cobranças' });
+    await expect(doMenu).toHaveCount(isMobile ? 0 : 1);
+
+    await bloco.getByRole('link', { name: 'Ver cobranças' }).click();
+    await expect(page).toHaveURL(/\/cobrancas\/recebidas\?situacao=pendentes$/);
+    const lista = page.getByRole('region', { name: 'Lista de cobranças recebidas' });
+    await expect(lista.getByRole('listitem')).toHaveCount(2);
+    await expect(lista.getByRole('listitem').first()).toContainText('Aula de janeiro');
+    await conferirTela(page);
+
+    await lista.getByRole('link', { name: /Aula de janeiro/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/c/${segunda.codigo}$`));
+    await page.getByRole('link', { name: 'Voltar às cobranças' }).click();
+    await expect(page).toHaveURL(/\/cobrancas\/recebidas\?situacao=pendentes$/);
+    await expect(lista.getByRole('listitem')).toHaveCount(2);
+  });
 });

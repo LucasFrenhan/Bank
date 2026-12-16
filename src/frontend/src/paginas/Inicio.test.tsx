@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import type { ContaBancaria } from '../api/cliente';
 import type { TipoConta } from '../sessao/claims';
-import { carteira, contaBancaria, extratoDe, fatura, itemExtrato, paginado, problema, titular, TRACE_ID } from '../testes/handlers';
+import { carteira, cobrancaDirecionada, contaBancaria, extratoDe, fatura, itemExtrato, paginado, problema, titular, TRACE_ID } from '../testes/handlers';
 import { renderizarApp } from '../testes/renderizar';
 import { servidor } from '../testes/setup';
 
@@ -116,6 +116,62 @@ describe('Início (US3; FR-014 a FR-016)', () => {
     renderizarApp('/', { sessao: 'PessoaFisica' });
 
     expect(await screen.findByText(/R\$\s123,45/)).toBeInTheDocument();
+  });
+});
+
+describe('Início da PF — bloco "Cobranças" (specs/030-cobrancas-recebidas, US2; FR-016, FR-017)', () => {
+  const ROTA = '*/api/v1/cobrancas/recebidas';
+  const bloco = () => screen.findByRole('region', { name: 'Cobranças' });
+  const abrir = () => renderizarApp('/', { sessao: 'PessoaFisica' });
+
+  it.each([
+    [2, '2 cobranças aguardando a sua resposta', '/cobrancas/recebidas?situacao=pendentes'],
+    [1, '1 cobrança aguardando a sua resposta', '/cobrancas/recebidas?situacao=pendentes'],
+    [0, 'Nenhuma cobrança pendente', '/cobrancas/recebidas'],
+  ])('%i pendentes', async (quantidade, texto, destino) => {
+    const consultas: string[] = [];
+    servidor.use(
+      http.get(ROTA, ({ request }) => {
+        consultas.push(new URL(request.url).search);
+        return HttpResponse.json({ itens: quantidade ? [cobrancaDirecionada()] : [], paginaAtual: 1, tamanhoPagina: 1, totalItens: quantidade });
+      }),
+    );
+    abrir();
+
+    const regiao = await bloco();
+    expect(await within(regiao).findByText(texto)).toBeInTheDocument();
+    expect(within(regiao).getByRole('heading', { level: 2, name: 'Cobranças' })).toBeInTheDocument();
+    expect(within(regiao).getByRole('link', { name: 'Ver cobranças' })).toHaveAttribute('href', destino);
+    expect(new Set(consultas)).toEqual(new Set(['?pagina=1&tamanhoPagina=1&status=Pendente']));
+  });
+
+  it('carregando: o link já funciona', async () => {
+    servidor.use(http.get(ROTA, () => new Promise<never>(() => undefined)));
+    abrir();
+
+    const regiao = await bloco();
+    expect(within(regiao).getByText('Consultando as cobranças…')).toBeInTheDocument();
+    expect(within(regiao).getByRole('link', { name: 'Ver cobranças' })).toHaveAttribute('href', '/cobrancas/recebidas');
+  });
+
+  it('com erro: mantém o link, o saldo e as movimentações', async () => {
+    servidor.use(http.get(ROTA, () => problema('x', 500)));
+    abrir();
+
+    const regiao = await bloco();
+    expect(await within(regiao).findByText('Não foi possível consultar as pendentes.')).toBeInTheDocument();
+    expect(within(regiao).getByRole('link', { name: 'Ver cobranças' })).toHaveAttribute('href', '/cobrancas/recebidas');
+    expect(screen.getByRole('region', { name: 'Saldo disponível' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Últimas movimentações' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('a PJ não tem o bloco', async () => {
+    servidor.use(http.get('*/api/v1/carteiras/minha', () => HttpResponse.json(carteira('PessoaJuridica'))));
+    renderizarApp('/', { sessao: 'PessoaJuridica' });
+
+    await screen.findByRole('heading', { name: 'Empresa Exemplo Ltda' });
+    expect(screen.queryByRole('region', { name: 'Cobranças' })).not.toBeInTheDocument();
   });
 });
 

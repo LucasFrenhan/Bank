@@ -315,6 +315,13 @@ export const api = {
       { contexto: 'cobranca' },
     ),
 
+  /** Direcionadas à PF da sessão (specs/030-cobrancas-recebidas, US2). */
+  listarCobrancasRecebidas: ({ status, ...pagina }: ConsultaPagina & { status?: string }) =>
+    chamar<PaginaCobrancas>(
+      () => cliente.GET('/api/v1/cobrancas/recebidas', { params: { query: { ...paginacao(pagina), ...(status ? { status } : {}) } } }),
+      { contexto: 'pagamento' },
+    ),
+
   /** `silenciosa`: atualização automática, cujas falhas não geram log. */
   consultarCobranca: (codigo: string, opcoes: { silenciosa?: boolean } = {}) =>
     chamar<Cobranca>(() => cliente.GET('/api/v1/cobrancas/codigo/{codigo}', { params: { path: { codigo } } }), {

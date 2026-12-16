@@ -78,6 +78,7 @@ public static class ModuloCobrancas
         servicos.AddScoped<ConsultarCobranca>();
         servicos.AddScoped<ConsultarCobrancaPorCodigo>();
         servicos.AddScoped<ListarMinhasCobrancas>();
+        servicos.AddScoped<ListarCobrancasRecebidas>(); // specs/030-cobrancas-recebidas
         servicos.AddScoped<CancelarCobranca>();
         servicos.AddScoped<PagarCobranca>();
         servicos.AddScoped<AprovarCobranca>(); // specs/028-notificacoes-clientes (R7)

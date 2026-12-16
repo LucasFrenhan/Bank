@@ -6,6 +6,7 @@ import { Cartao } from './paginas/cartao/Cartao';
 import { Cobranca } from './paginas/cobrancas/Cobranca';
 import { CobrancaPorId } from './paginas/cobrancas/CobrancaPorId';
 import { Cobrancas } from './paginas/cobrancas/Cobrancas';
+import { CobrancasRecebidas } from './paginas/cobrancas/CobrancasRecebidas';
 import { NovaCobranca } from './paginas/cobrancas/NovaCobranca';
 import { Comprovante } from './paginas/Comprovante';
 import { ConfirmarTransferencia } from './paginas/ConfirmarTransferencia';
@@ -46,6 +47,7 @@ export function Rotas() {
         <Route path="/cartao/faturas/:competencia" element={<RotaProtegida><Layout><Fatura /></Layout></RotaProtegida>} />
         <Route path="/cobrancas/recebiveis" element={<RotaProtegida><Layout><Recebiveis /></Layout></RotaProtegida>} />
         <Route path="/cobrancas" element={<RotaProtegida><Layout><Cobrancas /></Layout></RotaProtegida>} />
+        <Route path="/cobrancas/recebidas" element={<RotaProtegida><Layout><CobrancasRecebidas /></Layout></RotaProtegida>} />
         <Route path="/cobrancas/nova" element={<RotaProtegida><NovaCobranca /></RotaProtegida>} />
         {/* Cobrança aberta pela notificação: troca o endereço por /c/:codigo (specs/029, R3). */}
         <Route path="/cobrancas/id/:cobrancaId" element={<RotaProtegida><CobrancaPorId /></RotaProtegida>} />

@@ -5,6 +5,8 @@ using Bank.Modulos.Cobrancas.Application.Cobrancas;
 using Bank.Modulos.Cobrancas.Application.Estornos;
 using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.SharedKernel;
+using Bank.SharedKernel.Aplicacao;
 using Bank.SharedKernel.Web;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -43,6 +45,17 @@ internal static class CobrancasEndpoints
             .RequireAuthorization(politicasLojista)
             .WithName("ListarMinhasCobrancas")
             .WithSummary("Cobranças emitidas pelo lojista, das mais novas para as mais antigas.")
+            .Produces<PaginaCobrancasResposta>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        // Rota literal, como /minhas (specs/030-cobrancas-recebidas, R6).
+        grupo.MapGet("/recebidas", ListarRecebidasAsync)
+            .RequireAuthorization(politicasPagador)
+            .WithName("ListarCobrancasRecebidas")
+            .WithSummary("Cobranças direcionadas à pessoa física do token, das mais novas para as mais antigas.")
+            .WithDescription("status: Pendente, Paga, Cancelada, Recusada ou Expirada; ausente, todas. A pendente com o prazo encerrado aparece como Expirada. A cobrança por link não aparece, mesmo paga pela pessoa.")
             .Produces<PaginaCobrancasResposta>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -154,12 +167,29 @@ internal static class CobrancasEndpoints
             return TypedResults.Forbid();
         }
 
-        var resultado = await casoDeUso.ExecutarAsync(new ListarMinhasCobrancasConsulta(usuarioId, status, pagina, tamanhoPagina), cancellationToken);
-        return resultado.Sucesso
-            ? TypedResults.Ok(new PaginaCobrancasResposta(
-                [.. resultado.Valor.Itens.Select(CobrancaResposta.De)], resultado.Valor.PaginaAtual, resultado.Valor.TamanhoPagina, resultado.Valor.TotalItens))
-            : resultado.ParaProblema();
+        return Pagina(await casoDeUso.ExecutarAsync(new ListarMinhasCobrancasConsulta(usuarioId, status, pagina, tamanhoPagina), cancellationToken));
     }
+
+    private static async Task<IResult> ListarRecebidasAsync(
+        [FromQuery] string? status,
+        [FromQuery] string? pagina,
+        [FromQuery] string? tamanhoPagina,
+        ClaimsPrincipal usuario,
+        ListarCobrancasRecebidas casoDeUso,
+        CancellationToken cancellationToken)
+    {
+        if (!usuario.TentarObterUsuarioId(out var usuarioId))
+        {
+            return TypedResults.Forbid();
+        }
+
+        return Pagina(await casoDeUso.ExecutarAsync(new ListarCobrancasRecebidasConsulta(usuarioId, status, pagina, tamanhoPagina), cancellationToken));
+    }
+
+    private static IResult Pagina(Resultado<PaginaDe<DetalheCobranca>> resultado) => resultado.Sucesso
+        ? TypedResults.Ok(new PaginaCobrancasResposta(
+            [.. resultado.Valor.Itens.Select(CobrancaResposta.De)], resultado.Valor.PaginaAtual, resultado.Valor.TamanhoPagina, resultado.Valor.TotalItens))
+        : resultado.ParaProblema();
 
     private static async Task<IResult> ConsultarAsync(string cobrancaId, ClaimsPrincipal usuario, ConsultarCobranca casoDeUso, CancellationToken cancellationToken)
     {

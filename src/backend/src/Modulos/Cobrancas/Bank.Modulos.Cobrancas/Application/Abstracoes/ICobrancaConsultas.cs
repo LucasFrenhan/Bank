@@ -62,6 +62,9 @@ internal interface ICobrancaConsultas
     /// <summary>Emitidas pelo lojista, das mais novas para as mais antigas; <paramref name="status"/> é o efetivo.</summary>
     Task<Pagina<DadosCobranca>> ListarDoLojistaAsync(UsuarioId lojista, StatusCobranca? status, int deslocamento, int quantidade, CancellationToken cancellationToken);
 
+    /// <summary>Direcionadas a esta PF, das mais novas para as mais antigas (specs/030-cobrancas-recebidas, FR-012).</summary>
+    Task<Pagina<DadosCobranca>> ListarDaDestinatariaAsync(UsuarioId destinataria, StatusCobranca? status, int deslocamento, int quantidade, CancellationToken cancellationToken);
+
     /// <summary>Das cobranças que têm recebível (pagas com cartão).</summary>
     Task<IReadOnlyDictionary<CobrancaId, DadosEstornoCobrador>> ObterDadosEstornoAsync(IReadOnlyCollection<CobrancaId> cobrancas, CancellationToken cancellationToken);
 }

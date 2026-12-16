@@ -480,7 +480,7 @@ export function caixaDe(itens: Notificacao[]) {
 export function cobrancaPorIdDe(cobrancas: Record<string, object>) {
   return http.get('*/api/v1/cobrancas/:cobrancaId', ({ params }) => {
     const id = String(params.cobrancaId);
-    if (id === 'minhas') return undefined; // rota literal: segue para os handlers dela
+    if (id === 'minhas' || id === 'recebidas') return undefined; // rota literal: segue para os handlers dela
     return cobrancas[id] ? HttpResponse.json(cobrancas[id]) : problema('cobranca-nao-encontrada', 404);
   });
 }
@@ -527,7 +527,9 @@ export const handlersPadrao = [
   consultaDe({ [ID_TRANSFERENCIA]: comprovante() }),
   // Caixa vazia por padrão: o sino fica sem número nas telas das specs anteriores (specs/029).
   ...caixaDe([]).handlers,
-  // Depois das rotas literais de /cobrancas (minhas, codigo): a cobrança pelo id.
+  // Nenhuma cobrança recebida por padrão: o bloco do Início fica sem pendentes (specs/030-cobrancas-recebidas).
+  paginado('/api/v1/cobrancas/recebidas', [], { parametro: 'status', campo: 'status' }),
+  // Depois das rotas literais de /cobrancas (minhas, recebidas, codigo): a cobrança pelo id.
   cobrancaPorIdDe({ [ID_COBRANCA]: cobranca() }),
 ];
 

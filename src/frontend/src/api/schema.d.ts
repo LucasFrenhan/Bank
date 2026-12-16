@@ -430,6 +430,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cobrancas/recebidas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cobranças direcionadas à pessoa física do token, das mais novas para as mais antigas.
+         * @description status: Pendente, Paga, Cancelada, Recusada ou Expirada; ausente, todas. A pendente com o prazo encerrado aparece como Expirada. A cobrança por link não aparece, mesmo paga pela pessoa.
+         */
+        get: operations["ListarCobrancasRecebidas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cobrancas/codigo/{codigo}": {
         parameters: {
             query?: never;
@@ -2359,6 +2379,57 @@ export interface operations {
         };
     };
     ListarMinhasCobrancas: {
+        parameters: {
+            query?: {
+                status?: string;
+                pagina?: string;
+                tamanhoPagina?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaCobrancasResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListarCobrancasRecebidas: {
         parameters: {
             query?: {
                 status?: string;

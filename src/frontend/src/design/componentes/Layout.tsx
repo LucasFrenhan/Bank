@@ -34,6 +34,8 @@ export const ITENS_NAVEGACAO: Record<TipoConta, ItemNavegacao[]> = {
     { rotulo: 'Transferir', icone: IconeTransferir, para: '/transferir', somenteDesktop: true },
     { rotulo: 'Extrato', icone: IconeExtrato, para: '/extrato' },
     { rotulo: 'Cartão', icone: IconeCartao, para: '/cartao', areas: ['/cartao'] },
+    // No celular, o acesso é pelo bloco do Início (specs/030-cobrancas-recebidas, R13).
+    { rotulo: 'Cobranças', icone: IconeCobrancas, para: '/cobrancas/recebidas', areas: ['/cobrancas/recebidas'], somenteDesktop: true },
     { rotulo: 'Perfil', icone: IconePerfil, para: '/perfil' },
   ],
   PessoaJuridica: [
