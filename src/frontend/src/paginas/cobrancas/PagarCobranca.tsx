@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, type CartaoDigitado, type OpcaoParcelamento } from '../../api/cliente';
+import { api, type CartaoDigitado } from '../../api/cliente';
 import type { MensagemErro } from '../../api/erros';
 import {
   CARTAO_VAZIO,
@@ -13,13 +13,14 @@ import {
   type ErrosCartao,
 } from '../../cartao/validacao';
 import { Botao } from '../../design/componentes/Botao';
-import { CampoSelecao, CampoTexto } from '../../design/componentes/Campos';
+import { CampoTexto } from '../../design/componentes/Campos';
 import { AvisoErro, Carregando, Cartao } from '../../design/componentes/Feedback';
 import { formatarCentavos, saldoEmCentavos } from '../../formatacao/valor';
 import { useOperacao } from '../../operacoes/useOperacao';
 import { focarPrimeiroErro } from '../avisosTransferencia';
 import { useTitulo } from '../comum';
 import { useConsulta } from '../useConsulta';
+import { CampoParcelas } from './CampoParcelas';
 import type { CobrancaPronta } from './Cobranca';
 import estilos from './Cobrancas.module.css';
 import type { Parcelamento } from './ComprovanteCartao';
@@ -61,22 +62,11 @@ const MASCARAS: Partial<Record<CampoCartao, (texto: string) => string>> = {
   cvv: mascararCvv,
 };
 
-const formatar = (valor: number | string) => formatarCentavos(saldoEmCentavos(valor));
-
-/**
- * "3x de R$ 100,00 sem juros" ou "14x de R$ 74,28 (1ª R$ 74,36), juros de 4% (total R$ 1.040,00)"; a marca de acima do
- * limite é informativa: a opção continua selecionável (specs/026-parcelamento-compras, FR-007a; research R12).
- */
-export function rotuloOpcao(opcao: OpcaoParcelamento): string {
-  const parcelas = Number(opcao.parcelas);
-  const acima = opcao.acimaDoLimiteDisponivel ? ' · acima do limite disponível' : '';
-  if (parcelas === 1) return `À vista, ${formatar(opcao.total)}${acima}`;
-
-  const demais = formatar(opcao.valorDemaisParcelas);
-  const primeira = formatar(opcao.valorPrimeiraParcela);
-  const valores = primeira === demais ? `${parcelas}x de ${demais}` : `${parcelas}x de ${demais} (1ª ${primeira})`;
-  const juros = Number(opcao.jurosPercentual) > 0 ? `, juros de ${Number(opcao.jurosPercentual)}% (total ${formatar(opcao.total)})` : ' sem juros';
-  return `${valores}${juros}${acima}`;
+/** Recusa por limite com o disponível de agora; sem a consulta, a própria recusa. */
+export async function comLimiteDisponivel(recusa: MensagemErro): Promise<MensagemErro> {
+  const atual = await api.obterMeuCartao();
+  if (!atual.ok) return recusa;
+  return { ...recusa, detalhe: `Você tem ${formatarCentavos(saldoEmCentavos(atual.dados.limiteDisponivel))} de limite disponível.` };
 }
 
 /** Os dados digitados vivem só neste componente (FR-008). */
@@ -192,11 +182,7 @@ function Formulario({
     }
 
     if (recusa.codigo === 'limite-cartao-insuficiente') {
-      const atual = await api.obterMeuCartao();
-      if (atual.ok) {
-        const disponivel = formatarCentavos(saldoEmCentavos(atual.dados.limiteDisponivel));
-        definirErro({ ...recusa, detalhe: `Você tem ${disponivel} de limite disponível.` });
-      }
+      definirErro(await comLimiteDisponivel(recusa));
     }
   }
 
@@ -258,24 +244,16 @@ function Formulario({
             placeholder="3 dígitos"
           />
         </div>
-        <CampoSelecao
-          rotulo="Parcelas"
-          value={parcelas}
-          onChange={(e) => {
-            definirParcelas(Number(e.target.value));
+        <CampoParcelas
+          valor={cobranca.valor}
+          opcoes={lista}
+          parcelas={parcelas}
+          aoEscolher={(escolhidas) => {
+            definirParcelas(escolhidas);
             definirErrosParcelas(undefined);
           }}
           erros={errosParcelas}
-          disabled={lista.length <= 1}
-          dica={lista.length === 1 && Number(cobranca.valor) < 60 ? 'Parcelas de pelo menos R$ 30,00: este valor é só à vista.' : undefined}
-        >
-          {lista.length === 0 ? <option value={1}>À vista, {valor}</option> : null}
-          {lista.map((o) => (
-            <option key={o.parcelas} value={Number(o.parcelas)}>
-              {rotuloOpcao(o)}
-            </option>
-          ))}
-        </CampoSelecao>
+        />
         <Botao type="submit" largo carregando={enviando}>
           Pagar {valor}
         </Botao>

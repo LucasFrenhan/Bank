@@ -365,6 +365,17 @@ export const api = {
       { contexto: 'pagamento' },
     ),
 
+  /** Aprovação pela destinatária com o próprio cartão, sem os dados dele (specs/030-cobrancas-recebidas, US1). */
+  aprovarCobranca: (cobrancaId: string, parcelas: number, chave: string) =>
+    chamar<PagamentoCobranca>(
+      () =>
+        cliente.POST('/api/v1/cobrancas/{cobrancaId}/aprovar', {
+          params: { path: { cobrancaId }, header: { 'Idempotency-Key': chave } },
+          body: { parcelas },
+        }),
+      { contexto: 'pagamento', esperados: ['cobranca-nao-pendente', 'limite-cartao-insuficiente', 'cartao-vencido', 'sem-cartao-credito'] },
+    ),
+
   /* ---------- Faturas (PF) ---------- */
 
   listarFaturas: (pagina: ConsultaPagina = {}) =>

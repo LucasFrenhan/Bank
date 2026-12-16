@@ -96,15 +96,15 @@ confirmar e conferir comprovante, compra na fatura e notificação ao lojista.
 
 ### Tests for User Story 1
 
-- [ ] T020 [P] [US1] Criar `fs/paginas/cobrancas/AprovarCobranca.test.tsx`: mostra lojista, valor, descrição, "Vale até", bandeira e final do cartão e as parcelas; aprova em 3x enviando `parcelas` e `Idempotency-Key` e mostra o comprovante; clique duplo faz um envio; 503 e nova tentativa usam a mesma chave; 422 `limite-cartao-insuficiente` e `cartao-vencido` mostram o motivo e mantêm a ação; 404 do cartão e cartão `pendente-registro` trocam "Aprovar" pelo aviso; falha ao consultar o cartão dá "Tentar de novo"; 409 recarrega e mostra a situação atual
-- [ ] T021 [P] [US1] Criar `fs/paginas/cobrancas/CobrancaEncerrada.test.tsx` (textos de recusada, expirada e cancelada, sem ações) e, em `fs/paginas/cobrancas/CobrancaPorId.test.tsx`, o caso da destinatária chegar à aprovação pela notificação
+- [X] T020 [P] [US1] Criar `fs/paginas/cobrancas/AprovarCobranca.test.tsx`: mostra lojista, valor, descrição, "Vale até", bandeira e final do cartão e as parcelas; aprova em 3x enviando `parcelas` e `Idempotency-Key` e mostra o comprovante; clique duplo faz um envio; 503 e nova tentativa usam a mesma chave; 422 `limite-cartao-insuficiente` e `cartao-vencido` mostram o motivo e mantêm a ação; 404 do cartão e cartão `pendente-registro` trocam "Aprovar" pelo aviso; falha ao consultar o cartão dá "Tentar de novo"; 409 recarrega e mostra a situação atual
+- [X] T021 [P] [US1] Criar `fs/paginas/cobrancas/CobrancaEncerrada.test.tsx` (textos de recusada, expirada e cancelada, sem ações) e, em `fs/paginas/cobrancas/CobrancaPorId.test.tsx`, o caso da destinatária chegar à aprovação pela notificação
 
 ### Implementation for User Story 1
 
-- [ ] T022 [US1] Em `fs/api/cliente.ts`: `aprovarCobranca(cobrancaId, parcelas, chave)`, com os erros esperados do contrato
-- [ ] T023 [US1] Criar `fs/paginas/cobrancas/AprovarCobranca.tsx` com `useOperacao`, `useConsulta` do cartão e das opções e `rotuloOpcao` de `PagarCobranca.tsx`; criar `fs/paginas/cobrancas/CobrancaEncerrada.tsx` (T020 e T021 verdes)
-- [ ] T024 [US1] Em `fs/paginas/cobrancas/Cobranca.tsx`: destinatária com pendente → `AprovarCobranca`; com recusada, expirada ou cancelada → `CobrancaEncerrada`; `Moldura` da direcionada com "Voltar ao início" → `/` (T030 troca pela lista, que ainda não existe aqui); remover `CobrancaAguardandoAprovacao.tsx` e o teste dele
-- [ ] T025 [US1] Criar `e2e/cobrancasRecebidas.spec.ts` com o fluxo de aprovação (desktop e mobile, `semViolacoesA11y`, `semRolagemHorizontal`): `emitirCobrancaDirecionada`, notificação da PF, aprovação em parcelas, comprovante e notificação à PJ; ajustar `e2e/telasNotificacoes.spec.ts`, que espera o aviso antigo
+- [X] T022 [US1] Em `fs/api/cliente.ts`: `aprovarCobranca(cobrancaId, parcelas, chave)`, com os erros esperados do contrato
+- [X] T023 [US1] Criar `fs/paginas/cobrancas/AprovarCobranca.tsx` com `useOperacao`, `useConsulta` do cartão e das opções e `rotuloOpcao` de `PagarCobranca.tsx`; criar `fs/paginas/cobrancas/CobrancaEncerrada.tsx` (T020 e T021 verdes)
+- [X] T024 [US1] Em `fs/paginas/cobrancas/Cobranca.tsx`: destinatária com pendente → `AprovarCobranca`; com recusada, expirada ou cancelada → `CobrancaEncerrada`; `Moldura` da direcionada com "Voltar ao início" → `/` (T030 troca pela lista, que ainda não existe aqui); remover `CobrancaAguardandoAprovacao.tsx` e o teste dele
+- [X] T025 [US1] Criar `e2e/cobrancasRecebidas.spec.ts` com o fluxo de aprovação (desktop e mobile, `semViolacoesA11y`, `semRolagemHorizontal`): `emitirCobrancaDirecionada`, notificação da PF, aprovação em parcelas, comprovante e notificação à PJ; ajustar `e2e/telasNotificacoes.spec.ts`, que espera o aviso antigo
 
 **Checkpoint**: a cobrança direcionada pode ser paga pela interface.
 

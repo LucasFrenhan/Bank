@@ -67,7 +67,7 @@ test.describe('Telas de notificações — larguras e acessibilidade', () => {
 
     // PF: cobrança direcionada.
     await page.goto(`/c/${direcionada.codigo}`);
-    await expect(page.getByRole('note')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Aprovar R\$/ })).toBeVisible();
     await verificar(page);
     await capturar(page, '24-cobranca-direcionada');
     await encerrarSessaoDoNavegador(page);

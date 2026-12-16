@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
-import { CODIGO, cobranca, cobrancaPorIdDe, ID_COBRANCA, problema, TRACE_ID } from '../../testes/handlers';
+import { cartaoCredito, CODIGO, cobranca, cobrancaDirecionada, cobrancaPorIdDe, ID_COBRANCA, problema, TRACE_ID } from '../../testes/handlers';
 import { renderizarApp, voltarNoHistorico } from '../../testes/renderizar';
 import { servidor } from '../../testes/setup';
 
@@ -28,6 +28,18 @@ describe('/cobrancas/id/:cobrancaId', () => {
 
     act(() => voltarNoHistorico());
     await waitFor(() => expect(screen.getByTestId('rota-atual')).toHaveTextContent(/^\/perfil$/));
+  });
+
+  it('destinatária, pela notificação: chega à aprovação (specs/030-cobrancas-recebidas, US1)', async () => {
+    servidor.use(
+      cobrancaPorIdDe({ [ID_COBRANCA]: cobrancaDirecionada() }),
+      http.get('*/api/v1/cobrancas/codigo/:codigo', () => HttpResponse.json(cobrancaDirecionada())),
+      http.get('*/api/v1/cartoes/meu', () => HttpResponse.json(cartaoCredito())),
+    );
+    renderizarApp(`/cobrancas/id/${ID_COBRANCA}`, { sessao: 'PessoaFisica' });
+
+    expect(await screen.findByRole('button', { name: /^Aprovar R\$/ })).toBeInTheDocument();
+    expect(screen.getByTestId('rota-atual')).toHaveTextContent(`/c/${CODIGO}`);
   });
 
   it('404: "Cobrança não encontrada"', async () => {
