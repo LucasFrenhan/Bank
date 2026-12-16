@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { CODIGO, COBRANCA_PAGA, cartaoCredito, cobranca, DADOS_CARTAO } from '../../testes/handlers';
 import { renderizarApp } from '../../testes/renderizar';
@@ -22,7 +22,7 @@ describe('Cobrança direcionada para a PF (US4)', () => {
     renderizarApp(`/c/${CODIGO}`, { sessao: 'PessoaFisica' });
 
     expect(await screen.findByRole('heading', { name: 'Cobrança', level: 1 })).toBeInTheDocument();
-    expect(document.title).toBe('Cobrança · One Bank');
+    await waitFor(() => expect(document.title).toBe('Cobrança · One Bank'));
     expect(screen.getByText('Pendente')).toBeInTheDocument();
     expect(screen.getByText('Cafeteria Grão Especial LTDA cobra de você')).toBeInTheDocument();
     expect(screen.getByText(/R\$\s299,90/)).toBeInTheDocument();

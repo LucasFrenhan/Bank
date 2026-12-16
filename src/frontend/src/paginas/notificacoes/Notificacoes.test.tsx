@@ -24,7 +24,7 @@ describe('Notificações — lista (US2)', () => {
     renderizarApp('/notificacoes', { sessao: 'PessoaFisica' });
 
     expect(await screen.findByRole('heading', { name: 'Notificações', level: 1 })).toBeInTheDocument();
-    expect(document.title).toBe('Notificações · One Bank');
+    await waitFor(() => expect(document.title).toBe('Notificações · One Bank'));
     const itens = within(await lista()).getAllByRole('listitem');
     const titulos = ['Nova cobrança', 'Transferência recebida', 'Fatura fechada', 'Pagamento de cobrança aprovado', 'Fatura perto do vencimento', 'Novidade'];
     expect(itens).toHaveLength(titulos.length);
