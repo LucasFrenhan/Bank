@@ -35,6 +35,13 @@ internal sealed class CobrancaRepositorio(CobrancasDbContext contexto, ISaidaDeE
         return cobrancas.SingleOrDefault();
     }
 
+    public async Task<IReadOnlyList<CobrancaId>> ListarVencidasAsync(DateOnly hoje, CancellationToken cancellationToken) =>
+        await contexto.Cobrancas.AsNoTracking()
+            .Where(c => c.Status == StatusCobranca.Pendente && c.ValidaAte != null && c.ValidaAte < hoje)
+            .OrderBy(c => c.ValidaAte)
+            .Select(c => c.Id)
+            .ToListAsync(cancellationToken);
+
     public void PublicarEncerramento(Cobranca cobranca)
     {
         ArgumentNullException.ThrowIfNull(cobranca);

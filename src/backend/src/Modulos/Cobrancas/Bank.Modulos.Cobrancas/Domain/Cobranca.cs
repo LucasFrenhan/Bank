@@ -211,6 +211,27 @@ internal sealed class Cobranca
         return Resultado.Ok();
     }
 
+    /// <summary>
+    /// Registra a expiração da direcionada vencida e ainda pendente (specs/030-cobrancas-recebidas, FR-004); nos outros casos
+    /// não faz nada e devolve falso.
+    /// </summary>
+    /// <param name="hoje">Dia em Brasília.</param>
+    /// <param name="destinatarioNome">Nome da destinatária para o evento <c>cobranca.expirada</c>.</param>
+    public bool Expirar(DateTimeOffset agora, DateOnly hoje, string destinatarioNome)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinatarioNome);
+        if (Status != StatusCobranca.Pendente || StatusEm(hoje) != StatusCobranca.Expirada)
+        {
+            return false;
+        }
+
+        Status = StatusCobranca.Expirada;
+        ExpiradaEm = agora;
+        Encerramento = new CobrancaExpirada(
+            EventoId.Novo(agora), Id, LojistaUsuarioId, DestinatarioUsuarioId!.Value, destinatarioNome, Valor, ValidaAte!.Value, agora);
+        return true;
+    }
+
     /// <summary>Registra a recusa da bandeira; a cobrança continua pendente.</summary>
     public void RegistrarRecusa(MotivoRecusa motivo, DateTimeOffset em)
     {

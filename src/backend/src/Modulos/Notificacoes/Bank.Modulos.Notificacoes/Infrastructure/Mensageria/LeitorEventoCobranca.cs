@@ -17,9 +17,11 @@ internal static class LeitorEventoCobranca
 {
     /// <summary>O que muda de um evento para o outro.</summary>
     /// <param name="DoLojista">O evento leva o nome da loja, e a destinatária é opcional; nos outros, o contrário.</param>
-    internal sealed record Formato(string Tipo, int Versao, bool DoLojista = false);
+    /// <param name="ComPrazo">O evento leva <c>validaAte</c>.</param>
+    internal sealed record Formato(string Tipo, int Versao, bool DoLojista = false, bool ComPrazo = false);
 
     public static readonly Formato Recusada = new(CobrancaRecusadaV1.Tipo, CobrancaRecusadaV1.VersaoAtual);
+    public static readonly Formato Expirada = new(CobrancaExpiradaV1.Tipo, CobrancaExpiradaV1.VersaoAtual, ComPrazo: true);
     public static readonly Formato Cancelada = new(CobrancaCanceladaV1.Tipo, CobrancaCanceladaV1.VersaoAtual, DoLojista: true);
 
     public static LeituraMensagem<NotificacaoEncerramentoCobranca> Ler(MensagemDeEvento mensagem, Formato formato)
@@ -73,6 +75,11 @@ internal static class LeitorEventoCobranca
 
         Exigir(lido.Valor, "valor", ausentes);
         Exigir(lido.Moeda, "moeda", ausentes);
+        if (formato.ComPrazo)
+        {
+            Exigir(lido.ValidaAte, "validaAte", ausentes);
+        }
+
         Exigir(lido.OcorridoEm, "ocorridoEm", ausentes);
         if (ausentes.Count > 0)
         {
@@ -131,5 +138,6 @@ internal static class LeitorEventoCobranca
         string? DestinatarioNome,
         decimal? Valor,
         string? Moeda,
+        DateOnly? ValidaAte,
         DateTimeOffset? OcorridoEm);
 }

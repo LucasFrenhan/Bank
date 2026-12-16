@@ -24,6 +24,12 @@ internal interface ICobrancaRepositorio
     Task<Cobranca?> BloquearAsync(CobrancaId cobrancaId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Direcionadas pendentes com o prazo encerrado antes de <paramref name="hoje"/>, das mais antigas para as mais novas
+    /// (specs/030-cobrancas-recebidas, R8).
+    /// </summary>
+    Task<IReadOnlyList<CobrancaId>> ListarVencidasAsync(DateOnly hoje, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Grava na saída de eventos o encerramento de uma cobrança já bloqueada, na mesma transação da mudança de situação
     /// (specs/030-cobrancas-recebidas, R7).
     /// </summary>

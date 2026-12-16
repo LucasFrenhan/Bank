@@ -316,6 +316,9 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public ProcessarRecebiveisDoDia ProcessarRecebiveisDoDia(LoggerCapturado<ProcessarRecebiveisDoDia>? logger = null) =>
         new(this, Movimentacao, this, Calendario, Relogio, MetricasProcessamentoRecebiveis, logger ?? new LoggerCapturado<ProcessarRecebiveisDoDia>());
 
+    public ExpirarCobrancas ExpirarCobrancas(LoggerCapturado<ExpirarCobrancas>? logger = null) =>
+        new(this, this, this, Calendario, Relogio, MetricasProcessamentoRecebiveis, logger ?? new LoggerCapturado<ExpirarCobrancas>());
+
     public ProcessarCartoesDoDia ProcessarCartoesDoDia(LoggerCapturado<ProcessarCartoesDoDia>? logger = null) =>
         new(this, this, this, Saida, ApuracaoNoFechamento(), new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio, MetricasProcessamentoCartoes, logger ?? new LoggerCapturado<ProcessarCartoesDoDia>());
 
@@ -410,6 +413,9 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
             Emissoes.Add(emissao); // cobranca.emitida (specs/028-notificacoes-clientes)
         }
     });
+
+    public Task<IReadOnlyList<CobrancaId>> ListarVencidasAsync(DateOnly hoje, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<CobrancaId>>([.. Cobrancas.Where(c => c.Status == StatusCobranca.Pendente && c.ValidaAte < hoje).Select(c => c.Id)]);
 
     public void PublicarEncerramento(Cobranca cobranca) => _pendentes.Add(() => Encerramentos.Add(cobranca.Encerramento!));
 

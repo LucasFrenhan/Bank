@@ -352,6 +352,15 @@ public class ContratoEncerramentoCobrancaTests
     }
 
     [Fact]
+    public void Expirada_CamposEOrdemDoContrato()
+    {
+        Assert.Equal(
+            """{"eventoId":"0193c700-0000-7000-8000-0000000000a1","tipoEvento":"CobrancaExpirada","versao":1,"cobrancaId":"0193c700-0000-7000-8000-0000000000c1","lojistaUsuarioId":"0193c700-0000-7000-8000-0000000000b1","destinatarioUsuarioId":"0193c700-0000-7000-8000-0000000000d1","destinatarioNome":"Ana Souza","valor":250.00,"moeda":"BRL","validaAte":"2026-12-22","ocorridoEm":"2026-12-16T15:00:00+00:00"}""",
+            new CobrancaExpiradaV1(Evento, Cobranca, Lojista, Destinataria, "Ana Souza", 250.00m, new DateOnly(2026, 12, 22), Em).Serializar());
+        Assert.Equal(("cobranca.expirada", 1), (CobrancaExpiradaV1.Tipo, CobrancaExpiradaV1.VersaoAtual));
+    }
+
+    [Fact]
     public void Cancelada_CamposEOrdemDoContrato()
     {
         Assert.Equal(

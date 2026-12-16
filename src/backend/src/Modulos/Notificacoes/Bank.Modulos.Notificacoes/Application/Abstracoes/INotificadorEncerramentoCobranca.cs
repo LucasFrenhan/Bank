@@ -24,6 +24,12 @@ internal interface INotificadorCobrancaCancelada
     Task NotificarAsync(NotificacaoEncerramentoCobranca notificacao, CancellationToken cancellationToken);
 }
 
+/// <summary>Efeito do consumo de <c>cobranca.expirada</c>.</summary>
+internal interface INotificadorCobrancaExpirada
+{
+    Task NotificarAsync(NotificacaoEncerramentoCobranca notificacao, CancellationToken cancellationToken);
+}
+
 /// <summary>Efeito do consumo de <c>cobranca.recusada</c>.</summary>
 internal interface INotificadorCobrancaRecusada
 {

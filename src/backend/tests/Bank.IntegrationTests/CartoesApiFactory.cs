@@ -53,6 +53,7 @@ public class CartoesApiFactory : BankApiFactory
             // specs/022-modulo-cobrancas, research R11).
             servicos.AddSingleton<MetricasProcessamentoRecebiveis>();
             servicos.AddScoped<ProcessarRecebiveisDoDia>();
+            servicos.AddScoped<ExpirarCobrancas>(); // specs/030-cobrancas-recebidas
             servicos.AddSingleton<MetricasProcessamentoCartoes>();
             servicos.AddScoped<ProcessarCartoesDoDia>();
             // Decisões e expiração dos estornos, que no Worker rodam nos serviços hospedados (specs/027-pagamento-parcial-estorno).

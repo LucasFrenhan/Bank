@@ -25,6 +25,19 @@ public sealed class NotificarEncerramentoCobrancaTests : IDisposable
 
     private NotificarCobrancaRecusada Recusada() => new(Caixa, _identidade, new RelogioFixo(CartoesDeTeste.Agora));
 
+    [Fact]
+    public async Task Expirada_AvisaSoOLojista_UmaVez()
+    {
+        var notificacao = Notificacao();
+        var casoDeUso = new NotificarCobrancaExpirada(Caixa, _identidade, new RelogioFixo(CartoesDeTeste.Agora));
+
+        await casoDeUso.NotificarAsync(notificacao, Ct);
+        await casoDeUso.NotificarAsync(notificacao, Ct);
+
+        var gravada = Assert.Single(_cliente.Gravadas);
+        Assert.Equal((TipoNotificacaoCliente.CobrancaExpirada, notificacao.LojistaUsuarioId), (gravada.Tipo, gravada.UsuarioId));
+    }
+
     private NotificarCobrancaCancelada Cancelada() => new(Caixa, _identidade, new RelogioFixo(CartoesDeTeste.Agora));
 
     [Fact]

@@ -286,6 +286,38 @@ public class CobrancaTests
         Assert.Throws<InvalidOperationException>(() => CartoesDeTeste.Cobranca().Recusar(Agora, Dia17, "Ana Souza"));
     }
 
+    // Expiração registrada pela rotina (specs/030-cobrancas-recebidas, US5; FR-004; T049).
+
+    [Fact]
+    public void Expirar_SoAPendenteVencida_UmaVez()
+    {
+        var cobranca = Direcionada();
+
+        Assert.False(cobranca.Expirar(Agora, Dia17, "Ana Souza")); // último dia
+        Assert.Equal((StatusCobranca.Pendente, (DateTimeOffset?)null), (cobranca.Status, cobranca.ExpiradaEm));
+        Assert.Null(cobranca.Encerramento);
+
+        Assert.True(cobranca.Expirar(Agora, Dia18, "Ana Souza"));
+        Assert.Equal((StatusCobranca.Expirada, (DateTimeOffset?)Agora), (cobranca.Status, cobranca.ExpiradaEm));
+        var evento = Assert.IsType<CobrancaExpirada>(cobranca.Encerramento);
+        Assert.Equal((cobranca.Id, "Ana Souza", Dia17, Agora), (evento.CobrancaId, evento.DestinatarioNome, evento.ValidaAte, evento.OcorridoEm));
+
+        Assert.False(cobranca.Expirar(Agora, Dia18, "Ana Souza"));
+        Assert.Same(evento, cobranca.Encerramento);
+    }
+
+    [Fact]
+    public void Expirar_EncerradaOuPorLink_NaoMuda()
+    {
+        var recusada = Direcionada();
+        recusada.Recusar(Agora, Dia17, "Ana Souza");
+        var porLink = CartoesDeTeste.Cobranca();
+
+        Assert.False(recusada.Expirar(Agora, Dia18, "Ana Souza"));
+        Assert.False(porLink.Expirar(Agora, Dia18.AddYears(5), "Ana Souza"));
+        Assert.Equal((StatusCobranca.Recusada, StatusCobranca.Pendente), (recusada.Status, porLink.Status));
+    }
+
     [Fact]
     public void Recusada_NaoMudaDepoisDoPrazo_NemPodeSerCancelada()
     {

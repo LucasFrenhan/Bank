@@ -24,5 +24,8 @@ internal static class NomesConsumidores
     public const string CobrancasRecusadas = "notificacoes-cobrancas-recusadas";
 
     /// <summary>specs/030-cobrancas-recebidas, R7.</summary>
+    public const string CobrancasExpiradas = "notificacoes-cobrancas-expiradas";
+
+    /// <summary>specs/030-cobrancas-recebidas, R7.</summary>
     public const string CobrancasCanceladas = "notificacoes-cobrancas-canceladas";
 }

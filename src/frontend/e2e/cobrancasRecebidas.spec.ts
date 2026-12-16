@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { encerrarSessaoDoNavegador, entrar, esperarNotificacoes, semRolagemHorizontal, semViolacoesA11y } from './apoio';
-import { aprovarCobranca, criarPfComCartao, criarPj, emitirCobrancaDirecionada } from './apoioCartao';
+import { aprovarCobranca, criarPfComCartao, criarPj, emitirCobrancaDirecionada, expirarCobranca } from './apoioCartao';
 
 /** Cobranças recebidas pela PF (specs/030-cobrancas-recebidas; quickstart, cenários 2 a 6). */
 
@@ -107,6 +107,28 @@ test.describe('Cobranças recebidas', () => {
     await abrirNotificacao(page, /Cobrança cancelada/);
     await expect(page.getByText(/^A loja cancelou esta cobrança em/)).toBeVisible();
     await expect(page.getByRole('button', { name: /Aprovar|Recusar/ })).toHaveCount(0);
+  });
+
+  test('vencida sem resposta: a PF vê "Expirada" sem ações e a PJ é avisada uma vez', async ({ page }) => {
+    test.setTimeout(150_000); // a rotina do Worker roda a cada 60 s
+    const pj = await criarPj(page, 'Moinho Central Ltda');
+    const { pf } = await criarPfComCartao(page, 'Vera Vencida');
+    const cobranca = await emitirCobrancaDirecionada(page, pj, pf.documento, 35);
+    expirarCobranca(cobranca.cobrancaId);
+
+    // Para a pessoa, expira na hora, sem esperar a rotina (FR-003).
+    await entrar(page, pf);
+    await page.goto(`/c/${cobranca.codigo}`);
+    await expect(page.getByText(/^O prazo para responder terminou em/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Aprovar|Recusar/ })).toHaveCount(0);
+    await conferirTela(page);
+    await encerrarSessaoDoNavegador(page);
+
+    await esperarNotificacoes(page, pj, 1, 90_000);
+    await entrar(page, pj);
+    await abrirNotificacao(page, /Cobrança expirada/);
+    await expect(page).toHaveURL(new RegExp(`/c/${cobranca.codigo}$`));
+    await expect(page.getByText('Expirada', { exact: true })).toBeVisible();
   });
 
   test('a PF vai do Início à lista e à cobrança, e volta com o filtro', async ({ page, isMobile }) => {

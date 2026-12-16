@@ -17,6 +17,7 @@ public class LeitorEventoCobrancaTests
     private static readonly Dictionary<string, LeitorEventoCobranca.Formato> Formatos = new[]
     {
         LeitorEventoCobranca.Recusada,
+        LeitorEventoCobranca.Expirada,
         LeitorEventoCobranca.Cancelada,
     }.ToDictionary(f => f.Tipo);
 
@@ -34,6 +35,11 @@ public class LeitorEventoCobrancaTests
             ["moeda"] = "BRL",
             ["ocorridoEm"] = "2026-12-16T15:00:00+00:00",
         };
+        if (tipo == "cobranca.expirada")
+        {
+            corpo["validaAte"] = "2026-12-22";
+        }
+
         if (tipo == "cobranca.cancelada")
         {
             corpo.Remove("destinatarioNome");
@@ -55,6 +61,7 @@ public class LeitorEventoCobrancaTests
 
     [Theory]
     [InlineData("cobranca.recusada", "Ana Souza")]
+    [InlineData("cobranca.expirada", "Ana Souza")]
     [InlineData("cobranca.cancelada", "Loja Exemplo Ltda")]
     public void Completo_Valido(string tipo, string contraparte)
     {
@@ -75,6 +82,8 @@ public class LeitorEventoCobrancaTests
     [InlineData("cobranca.recusada", "valor")]
     [InlineData("cobranca.recusada", "moeda")]
     [InlineData("cobranca.recusada", "ocorridoEm")]
+    [InlineData("cobranca.expirada", "destinatarioNome")]
+    [InlineData("cobranca.expirada", "validaAte")]
     [InlineData("cobranca.cancelada", "lojistaUsuarioId")]
     [InlineData("cobranca.cancelada", "lojistaNome")]
     public void CampoObrigatorioAusente_Invalida(string tipo, string campo)

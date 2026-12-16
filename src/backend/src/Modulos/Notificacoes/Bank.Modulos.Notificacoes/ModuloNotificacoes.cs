@@ -89,6 +89,7 @@ public static class ModuloNotificacoes
         servicos.AddScoped<INotificadorLembreteVencimento, NotificarFaturaAVencer>();
         servicos.AddScoped<INotificadorCobrancaEmitida, NotificarCobrancaEmitida>();
         servicos.AddScoped<INotificadorCobrancaRecusada, NotificarCobrancaRecusada>();
+        servicos.AddScoped<INotificadorCobrancaExpirada, NotificarCobrancaExpirada>();
         servicos.AddScoped<INotificadorCobrancaCancelada, NotificarCobrancaCancelada>();
 
         servicos.AddEntradaDeEventos<ManipuladorTransferenciaConcluida>(AssinaturasNotificacoes.Transferencias);
@@ -97,6 +98,7 @@ public static class ModuloNotificacoes
         servicos.AddEntradaDeEventos<ManipuladorLembreteVencimento>(AssinaturasNotificacoes.LembretesVencimento);
         servicos.AddEntradaDeEventos<ManipuladorCobrancaEmitida>(AssinaturasNotificacoes.CobrancasEmitidas);
         servicos.AddEntradaDeEventos<ManipuladorCobrancaRecusada>(AssinaturasNotificacoes.CobrancasRecusadas);
+        servicos.AddEntradaDeEventos<ManipuladorCobrancaExpirada>(AssinaturasNotificacoes.CobrancasExpiradas);
         servicos.AddEntradaDeEventos<ManipuladorCobrancaCancelada>(AssinaturasNotificacoes.CobrancasCanceladas);
 
         // Retenção da caixa de notificações (specs/028-notificacoes-clientes, FR-022; research R11).

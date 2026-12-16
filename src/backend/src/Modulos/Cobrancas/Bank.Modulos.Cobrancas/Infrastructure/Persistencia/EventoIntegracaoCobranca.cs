@@ -62,6 +62,22 @@ internal static class EventoIntegracaoCobranca
             evento.OcorridoEm);
     }
 
+    /// <summary><c>cobranca.expirada</c> v1 (specs/030-cobrancas-recebidas, contracts/eventos.md §2).</summary>
+    public static CobrancaExpiradaV1 Mensagem(CobrancaExpirada evento)
+    {
+        ArgumentNullException.ThrowIfNull(evento);
+
+        return new CobrancaExpiradaV1(
+            evento.EventoId.Valor,
+            evento.CobrancaId.Valor,
+            evento.LojistaUsuarioId.Valor,
+            evento.DestinatarioUsuarioId.Valor,
+            evento.DestinatarioNome,
+            evento.Valor,
+            evento.ValidaAte,
+            evento.OcorridoEm);
+    }
+
     /// <summary><c>cobranca.cancelada</c> v1 (specs/030-cobrancas-recebidas, contracts/eventos.md §3).</summary>
     public static CobrancaCanceladaV1 Mensagem(CobrancaCancelada evento)
     {
@@ -81,6 +97,7 @@ internal static class EventoIntegracaoCobranca
     public static EventoDeIntegracao De(EncerramentoCobranca evento) => evento switch
     {
         CobrancaRecusada recusada => new(recusada.EventoId, CobrancaRecusadaV1.Tipo, CobrancaRecusadaV1.VersaoAtual, Mensagem(recusada).Serializar(), recusada.OcorridoEm),
+        CobrancaExpirada expirada => new(expirada.EventoId, CobrancaExpiradaV1.Tipo, CobrancaExpiradaV1.VersaoAtual, Mensagem(expirada).Serializar(), expirada.OcorridoEm),
         CobrancaCancelada cancelada => new(cancelada.EventoId, CobrancaCanceladaV1.Tipo, CobrancaCanceladaV1.VersaoAtual, Mensagem(cancelada).Serializar(), cancelada.OcorridoEm),
         _ => throw new ArgumentException("Encerramento sem contrato de mensageria.", nameof(evento)),
     };

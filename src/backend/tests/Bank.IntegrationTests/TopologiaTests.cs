@@ -49,7 +49,7 @@ public class TopologiaTests(AmbienteMensageria ambiente) : IClassFixture<Ambient
         foreach (var intervalo in new[] { 100, 200, 400 })
         {
             // cobranças: specs/014; faturas, lembretes e cobranças emitidas: specs/028-notificacoes-clientes (T042, T052).
-            foreach (var consumidor in new[] { "transferencias", "cobrancas", "faturas-liberadas", "lembretes-vencimento", "cobrancas-emitidas", "cobrancas-recusadas", "cobrancas-canceladas" })
+            foreach (var consumidor in new[] { "transferencias", "cobrancas", "faturas-liberadas", "lembretes-vencimento", "cobrancas-emitidas", "cobrancas-recusadas", "cobrancas-expiradas", "cobrancas-canceladas" })
             {
                 var espera = await broker.ObterFilaAsync($"notificacoes.{consumidor}.espera.{intervalo}", Ct);
                 Assert.True(espera.GetProperty("durable").GetBoolean());
@@ -66,7 +66,7 @@ public class TopologiaTests(AmbienteMensageria ambiente) : IClassFixture<Ambient
         Assert.True((await broker.ObterFilaAsync("notificacoes.cobrancas.dlq", Ct)).GetProperty("durable").GetBoolean());
 
         // Eventos de fatura e de cobrança emitida (specs/028-notificacoes-clientes, contracts/eventos.md §5; T042, T052).
-        foreach (var (consumidor, chave) in new[] { ("faturas-liberadas", "cartoes.fatura-liberada"), ("lembretes-vencimento", "cartoes.lembrete-vencimento-gerado"), ("cobrancas-emitidas", "cobranca.emitida"), ("cobrancas-recusadas", "cobranca.recusada"), ("cobrancas-canceladas", "cobranca.cancelada") })
+        foreach (var (consumidor, chave) in new[] { ("faturas-liberadas", "cartoes.fatura-liberada"), ("lembretes-vencimento", "cartoes.lembrete-vencimento-gerado"), ("cobrancas-emitidas", "cobranca.emitida"), ("cobrancas-recusadas", "cobranca.recusada"), ("cobrancas-expiradas", "cobranca.expirada"), ("cobrancas-canceladas", "cobranca.cancelada") })
         {
             var fila = await broker.ObterFilaAsync($"notificacoes.{consumidor}.fila", Ct);
             Assert.True(fila.GetProperty("durable").GetBoolean());

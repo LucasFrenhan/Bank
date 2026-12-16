@@ -193,16 +193,16 @@ dois lados e o lojista tem uma única notificação.
 
 ### Tests for User Story 5
 
-- [ ] T049 [P] [US5] Em `ut/Domain/Cobrancas/CobrancaTests.cs` e novo `ut/Application/Cobrancas/ExpirarCobrancasTests.cs`: expira só a pendente vencida; no último dia não expira; encerrada e por link não mudam; roda em sábado, domingo e feriado; a falha de um item não impede os outros e conta em `bank.processamento.falhas` com `etapa=expiracao`; a segunda rodada não faz nada
-- [ ] T050 [P] [US5] Em `ut/Mensageria/ContratoEventosTests.cs`, `ut/Modulos/Notificacoes/LeitorEventoCobrancaTests.cs` e `ut/Domain/Notificacoes/NotificacaoClienteTests.cs`: `cobranca.expirada` com `validaAte` obrigatório e a mensagem "A sua cobrança de R$ {valor} para {pessoa} expirou sem resposta."
-- [ ] T051 [P] [US5] Criar `it/ExpiracaoCobrancasTests.cs`, com relógio falso: duas execuções simultâneas geram um evento e uma notificação; a PF não é notificada; cobrança vencida com a rotina parada expira na partida seguinte; paga, recusada e cancelada não mudam; `bank.cobrancas.expiradas` conta uma vez; com o intervalo padrão de `ProcessamentoDiario` (60 s), a próxima rodada depois da meia-noite de Brasília e a entrega cabem nos 15 minutos de SC-002
+- [X] T049 [P] [US5] Em `ut/Domain/Cobrancas/CobrancaTests.cs` e novo `ut/Application/Cobrancas/ExpirarCobrancasTests.cs`: expira só a pendente vencida; no último dia não expira; encerrada e por link não mudam; roda em sábado, domingo e feriado; a falha de um item não impede os outros e conta em `bank.processamento.falhas` com `etapa=expiracao`; a segunda rodada não faz nada
+- [X] T050 [P] [US5] Em `ut/Mensageria/ContratoEventosTests.cs`, `ut/Modulos/Notificacoes/LeitorEventoCobrancaTests.cs` e `ut/Domain/Notificacoes/NotificacaoClienteTests.cs`: `cobranca.expirada` com `validaAte` obrigatório e a mensagem "A sua cobrança de R$ {valor} para {pessoa} expirou sem resposta."
+- [X] T051 [P] [US5] Criar `it/ExpiracaoCobrancasTests.cs`, com relógio falso: duas execuções simultâneas geram um evento e uma notificação; a PF não é notificada; cobrança vencida com a rotina parada expira na partida seguinte; paga, recusada e cancelada não mudam; `bank.cobrancas.expiradas` conta uma vez; com o intervalo padrão de `ProcessamentoDiario` (60 s), a próxima rodada depois da meia-noite de Brasília e a entrega cabem nos 15 minutos de SC-002
 
 ### Implementation for User Story 5
 
-- [ ] T052 [US5] Criar `mcoc/CobrancaExpiradaV1.cs`, `mco/Domain/CobrancaExpirada.cs`, `Cobranca.Expirar`, a seleção das vencidas em `CobrancaRepositorio.cs`, `mco/Application/Processamento/ExpirarCobrancas.cs` (uma transação por item, conferindo de novo com o bloqueio) e os contadores em `MetricasProcessamentoRecebiveis.cs`
-- [ ] T053 [US5] Criar `mco/Infrastructure/Processamento/ExpiracaoCobrancasHospedada.cs`, sobre `RotinaDiariaHospedada`, e registrá-la em `AddModuloCobrancasWorker` com `AddRotinaDiaria` (T049 verde)
-- [ ] T054 [US5] Em `mno/`: tipo `CobrancaExpirada = 7`, fábrica, `NotificarCobrancaExpirada`, manipulador, consumidor `notificacoes-cobrancas-expiradas`, fila `notificacoes.cobrancas-expiradas.fila`, registro e testes de topologia (T050 e T051 verdes)
-- [ ] T055 [US5] Em `e2e/apoioCartao.ts`: `expirarCobranca(cobrancaId)`, que antedata `valida_ate` em um dia no PostgreSQL do Compose, no molde de `prepararFatura`; no `e2e/cobrancasRecebidas.spec.ts`, a PF vê "Expirada" sem ações e a PJ recebe uma notificação
+- [X] T052 [US5] Criar `mcoc/CobrancaExpiradaV1.cs`, `mco/Domain/CobrancaExpirada.cs`, `Cobranca.Expirar`, a seleção das vencidas em `CobrancaRepositorio.cs`, `mco/Application/Processamento/ExpirarCobrancas.cs` (uma transação por item, conferindo de novo com o bloqueio) e os contadores em `MetricasProcessamentoRecebiveis.cs`
+- [X] T053 [US5] Criar `mco/Infrastructure/Processamento/ExpiracaoCobrancasHospedada.cs`, sobre `RotinaDiariaHospedada`, e registrá-la em `AddModuloCobrancasWorker` com `AddRotinaDiaria` (T049 verde)
+- [X] T054 [US5] Em `mno/`: tipo `CobrancaExpirada = 7`, fábrica, `NotificarCobrancaExpirada`, manipulador, consumidor `notificacoes-cobrancas-expiradas`, fila `notificacoes.cobrancas-expiradas.fila`, registro e testes de topologia (T050 e T051 verdes)
+- [X] T055 [US5] Em `e2e/apoioCartao.ts`: `expirarCobranca(cobrancaId)`, que antedata `valida_ate` em um dia no PostgreSQL do Compose, no molde de `prepararFatura`; no `e2e/cobrancasRecebidas.spec.ts`, a PF vê "Expirada" sem ações e a PJ recebe uma notificação
 
 **Checkpoint**: todas as histórias funcionando.
 
