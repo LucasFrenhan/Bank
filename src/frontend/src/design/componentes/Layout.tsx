@@ -12,6 +12,7 @@ import {
   IconeInicio,
   IconePerfil,
   IconeRecebimentos,
+  IconeRecibo,
   IconeSair,
   IconeTransferir,
 } from './Icones';
@@ -35,7 +36,7 @@ export const ITENS_NAVEGACAO: Record<TipoConta, ItemNavegacao[]> = {
     { rotulo: 'Extrato', icone: IconeExtrato, para: '/extrato' },
     { rotulo: 'Cartão', icone: IconeCartao, para: '/cartao', areas: ['/cartao'] },
     // No celular, o acesso é pelo bloco do Início (specs/030-cobrancas-recebidas, R13).
-    { rotulo: 'Cobranças', icone: IconeCobrancas, para: '/cobrancas/recebidas', areas: ['/cobrancas/recebidas'], somenteDesktop: true },
+    { rotulo: 'Cobranças', icone: IconeRecibo, para: '/cobrancas/recebidas', areas: ['/cobrancas/recebidas'], somenteDesktop: true },
     { rotulo: 'Perfil', icone: IconePerfil, para: '/perfil' },
   ],
   PessoaJuridica: [

@@ -12,10 +12,11 @@ Lista só o que muda em relação à v1.5.0.
 | `/cobrancas/recebidas?situacao=&pagina=` | PF | Cobranças recebidas | Cobranças recebidas |
 
 `situacao`: `pendentes`, `pagas`, `recusadas`, `canceladas`, `expiradas`; ausente = todas. PJ vê o aviso de área de
-Pessoa Física (`SomentePerfil`).
+Pessoa Física (`SomentePerfil`): "As cobranças recebidas são para contas Pessoa Física."
 
-Menu da PF: "Cobranças" depois de "Cartão", só no desktop, ativo em `/cobrancas/recebidas`. A barra do celular
-continua com Início, Extrato, Cartão e Perfil.
+Menu da PF: "Cobranças" depois de "Cartão", só no desktop, ativo em `/cobrancas/recebidas`, com o ícone de recibo das
+notificações (o do menu da PJ é quase igual ao do cartão). A barra do celular continua com Início, Extrato, Cartão e
+Perfil.
 
 ## Início da PF: bloco "Cobranças"
 
@@ -55,7 +56,7 @@ link continua com "Voltar ao cartão".
 
 | Situação | Tela |
 | --- | --- |
-| sem cartão | aviso "Você precisa de um cartão ativo para aprovar", link para `/cartao`; sem "Aprovar", com "Recusar" |
+| sem cartão | aviso "Você precisa de um cartão ativo para aprovar" · "Peça o seu para aprovar esta cobrança.", link "Ir para o cartão" → `/cartao`; sem "Aprovar", com "Recusar" |
 | cartão pendente de registro | aviso "O seu cartão ainda está sendo registrado"; sem "Aprovar", com "Recusar" |
 | falha ao consultar o cartão | `AvisoErro` com "Tentar de novo"; "Recusar" disponível |
 | 422 da bandeira, `sem-cartao-credito` ou `cartao-vencido` | motivo no aviso; pode tentar de novo ou recusar |
@@ -78,8 +79,8 @@ Grupo "Como você quer cobrar?", com "Gerar um link" (marcado) e "Enviar para um
 
 | Campo | Contrato |
 | --- | --- |
-| CPF de quem vai pagar | máscara de CPF; erros locais e da API (`destinatarioDocumento`) no campo |
-| Prazo (dias) | número inteiro, inicial 7, de 1 a 30; dica "Vale até 22 dez 2026"; erros (`prazoDias`) no campo |
+| CPF de quem vai pagar | máscara de CPF; erros locais ("Informe o CPF de quem vai pagar", "Confira o CPF") e da API (`destinatarioDocumento`) no campo |
+| Prazo (dias) | número inteiro, inicial 7, de 1 a 30; dica "Vale até 22 dez 2026" ou, se inválido, "De 1 a 30 dias."; erros ("Informe um prazo de 1 a 30 dias" e `prazoDias`) no campo |
 
 Trocar de opção preserva valor e descrição. Com "Gerar um link", CPF e prazo não são enviados.
 
@@ -87,15 +88,16 @@ Trocar de opção preserva valor e descrição. Com "Gerar um link", CPF e prazo
 
 - Filtros: ganham "Recusadas" e "Expiradas".
 - Linha da direcionada: "para {nome}" e o prazo: "vale até {dia}" se pendente, "expirou em {dia}" se expirada.
-- Detalhe da direcionada: "Enviada para" (nome e CPF mascarado), "Vale até" e, se houver, "Recusada em". Sem cartão
-  "Link de pagamento".
+- Detalhe da direcionada: "Enviada para" (nome e CPF, que a API já devolve mascarado), "Vale até" e, se houver,
+  "Recusada em". Sem cartão "Link de pagamento".
 - Confirmação do cancelamento da direcionada: "A pessoa será avisada e não dá para desfazer."
 - 409 ao cancelar: "Esta cobrança foi recusada" ou "Esta cobrança expirou", com a situação atualizada.
 
 ## Layout por tela
 
-Desktop: 1024 px ou mais, como no resto do sistema. Entre 320 e 1023 px vale a coluna "Celular". Nenhum componente
-visual novo: cartões, botões, filtros e listas do design system.
+Desktop: 1024 px ou mais, como no resto do sistema. Entre 320 e 1023 px vale a coluna "Celular", salvo onde o
+componente já muda antes: os filtros ficam numa linha a partir de 560 px. Nenhum visual novo: cartões, botões, filtros
+e listas do design system. A escolha do modo usa `GrupoOpcoes`, extraído da escolha de bandeira de "Solicitar cartão".
 
 | Tela | Desktop | Celular |
 | --- | --- | --- |
@@ -106,7 +108,7 @@ visual novo: cartões, botões, filtros e listas do design system.
 | Cobrança da PF, encerrada | `LayoutEtapas`, uma coluna central: título com o selo, texto da situação e dados | a mesma ordem, na largura da tela |
 | Nova cobrança (PJ) | `LayoutEtapas`, uma coluna central: escolha do modo com as opções lado a lado; CPF e prazo lado a lado; valor; descrição | opções, CPF e prazo empilhados |
 | Lista da PJ | como hoje, com 6 filtros numa linha; "para {nome}" e o prazo sob a descrição | filtros em duas colunas |
-| Detalhe da direcionada (PJ) | como hoje, sem o cartão do link: "Detalhes" ocupa a largura da grade | uma coluna |
+| Detalhe da direcionada (PJ) | como hoje, sem o cartão do link: "Detalhes" ocupa a coluna, até 640 px | uma coluna |
 
 ## Situações e erros
 
@@ -116,7 +118,7 @@ Selos novos: `Recusada` (tom de erro) e `Expirada` (neutro).
 | --- | --- |
 | `cobranca-nao-pendente` | "Esta cobrança não está mais disponível" · "Ela já foi paga, recusada, cancelada ou expirou." |
 | `sem-cartao-credito` | "Você não tem cartão de crédito" · link para `/cartao` |
-| `cartao-vencido` | "O seu cartão está vencido" |
+| `cartao-vencido` | "O seu cartão está vencido" · "A compra não foi feita." |
 
 ## Acessibilidade e larguras
 

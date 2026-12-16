@@ -92,6 +92,9 @@ Sem migration: `tipo` é texto de até 30 caracteres, sem restrição de valores
 | `CobrancaExpirada = 7` | lojista | Cobrança expirada | A sua cobrança de R$ {valor} para {pessoa} expirou sem resposta. |
 | `CobrancaCancelada = 8` | destinatária | Cobrança cancelada | {loja} cancelou a cobrança de R$ {valor}. |
 
+Sem nome utilizável: "A sua cobrança de R$ {valor} foi recusada.", "A sua cobrança de R$ {valor} expirou sem
+resposta." e "A cobrança de R$ {valor} foi cancelada."
+
 Recurso: `cobranca`, com o id. Idempotência existente: índice único por evento, destinatário e tipo, além de
 `eventos_processados`.
 

@@ -96,9 +96,25 @@ Decisões do protótipo:
 - **Página:** "Marcar todas como lidas" fica na linha dos filtros "Todas / Não lidas" no desktop e ao lado do título
   no celular; a paginação segue a do extrato (Anterior / Próxima).
 - **Cobrança direcionada:** a PF vê lojista, valor e descrição, com um aviso de que a aprovação ainda não está
-  disponível pela interface, e nenhuma ação de pagar.
+  disponível pela interface, e nenhuma ação de pagar. A [spec 030](#cobranças-recebidas-spec-030) trocou o aviso pelas
+  ações; a captura 24 mostra a tela atual, e a fonte do protótipo, a anterior.
 
 Títulos e mensagens seguem os textos gerados pelo backend (spec 028). Nomes e valores são fictícios.
+
+## Cobranças recebidas (spec 030)
+
+A [spec 030](../../specs/030-cobrancas-recebidas/spec.md) (issue #70) não teve protótipo próprio: as telas usam os
+componentes e os padrões já aprovados, com a disposição e os textos de
+[contracts/frontend.md](../../specs/030-cobrancas-recebidas/contracts/frontend.md). Capturas das telas prontas, com
+nomes e valores fictícios (`e2e/telasCobrancasRecebidas.spec.ts`; a 24, `e2e/telasNotificacoes.spec.ts`):
+
+| Tela | Perfil | Desktop | Celular |
+| --- | --- | --- | --- |
+| Início com o bloco "Cobranças" | PF | [captura](telas/desktop-25-inicio-cobrancas.png) | [captura](telas/mobile-25-inicio-cobrancas.png) |
+| Cobranças recebidas | PF | [captura](telas/desktop-26-cobrancas-recebidas.png) | [captura](telas/mobile-26-cobrancas-recebidas.png) |
+| Cobrança pendente (aprovar ou recusar) | PF | [captura](telas/desktop-24-cobranca-direcionada.png) | [captura](telas/mobile-24-cobranca-direcionada.png) |
+| Cobrança encerrada | PF | [captura](telas/desktop-27-cobranca-encerrada.png) | [captura](telas/mobile-27-cobranca-encerrada.png) |
+| Nova cobrança para uma pessoa | PJ | [captura](telas/desktop-28-nova-cobranca-pessoa.png) | [captura](telas/mobile-28-nova-cobranca-pessoa.png) |
 
 ## Design system
 

@@ -654,3 +654,20 @@ branch `<tipo>/<issue>-nome-curto`, por exemplo `docs/1-constituicao`.
 - **e2e:** a geração das notificações é assíncrona; `esperarNotificacoes` (`e2e/apoio.ts`) espera pela API antes de
   abrir a tela. Capturas de `docs/design/telas/*-2[1-4]-*` com
   `CAPTURAR_TELAS=1 npx playwright test e2e/telasNotificacoes.spec.ts --project=desktop`.
+
+## Cobranças recebidas (spec 030)
+
+- **Rotas:** `/cobrancas/recebidas` (PF; `?situacao=pendentes|pagas|recusadas|canceladas|expiradas` e `?pagina=N`). A PF
+  aprova ou recusa em `/c/XXXX-XXXX`; a PJ envia para uma pessoa em `/cobrancas/nova`.
+- **API:** `GET /api/v1/cobrancas/recebidas`, `POST /api/v1/cobrancas/{id}/recusar` e `prazoDias` (1 a 30, padrão 7) na
+  emissão. Contrato em [bank-api.md](../specs/030-cobrancas-recebidas/contracts/bank-api.md).
+- **Prazo:** `valida_ate` é o último dia, em Brasília. A partir do dia seguinte a API já responde `Expirada`; a rotina
+  `ExpiracaoCobrancasHospedada` do Worker grava a situação, todos os dias, e publica `cobranca.expirada`. Usa a mesma
+  seção `ProcessamentoDiario`.
+- **Eventos:** `cobranca.recusada`, `cobranca.expirada` e `cobranca.cancelada` (v1), cada um com a própria fila em
+  Notificações. Formatos em [eventos.md](../specs/030-cobrancas-recebidas/contracts/eventos.md).
+- **Métricas:** `bank.cobrancas.recusadas` (API), `bank.cobrancas.expiradas` (Worker) e `bank.processamento.falhas` com
+  `etapa=expiracao`.
+- **e2e:** `expirarCobranca` (`e2e/apoioCartao.ts`) antedata o prazo pelo `psql` do Compose. Capturas
+  `docs/design/telas/*-2[5-8]-*` com
+  `CAPTURAR_TELAS=1 npx playwright test e2e/telasCobrancasRecebidas.spec.ts --project=desktop`.
