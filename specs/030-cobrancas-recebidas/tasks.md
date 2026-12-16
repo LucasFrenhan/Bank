@@ -219,7 +219,7 @@ dois lados e o lojista tem uma única notificação.
 - [X] T062 Verificação por mutação: quebrar, um de cada vez, o limite do último dia em `StatusEm`, o filtro `Expirada`, o dia lido no início da aprovação, o 404 da recusa por outra PF, a conferência com bloqueio na expiração, a chave reaproveitada no 503 e o acesso à lista com erro no bloco do Início, e confirmar que algum teste falha em cada caso
 - [X] T063 Executar `dotnet test --solution src/backend/Bank.slnx` e, em `front/`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` e `npm run e2e`; tudo verde (SC-007, SC-008)
 - [X] T064 Executar o [quickstart.md](quickstart.md) (cenários 2 a 8) com `docker compose up -d --build --wait` e atualizar os artefatos de `specs/030-cobrancas-recebidas/` que divergirem do código
-- [ ] T065 Abrir o PR da branch `030-cobrancas-recebidas` para `main` com `--assignee @me`, corpo por `--body-file` em UTF-8 e `Closes #70`; marcar `[x]` na issue #70 só os itens executados
+- [X] T065 Abrir o PR da branch `030-cobrancas-recebidas` para `main` com `--assignee @me`, corpo por `--body-file` em UTF-8 e `Closes #70`; marcar `[x]` na issue #70 só os itens executados
 
 ---
 
