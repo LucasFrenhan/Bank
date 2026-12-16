@@ -18,6 +18,12 @@ internal sealed record NotificacaoEncerramentoCobranca(
     string ContraparteNome,
     decimal Valor);
 
+/// <summary>Efeito do consumo de <c>cobranca.cancelada</c>.</summary>
+internal interface INotificadorCobrancaCancelada
+{
+    Task NotificarAsync(NotificacaoEncerramentoCobranca notificacao, CancellationToken cancellationToken);
+}
+
 /// <summary>Efeito do consumo de <c>cobranca.recusada</c>.</summary>
 internal interface INotificadorCobrancaRecusada
 {

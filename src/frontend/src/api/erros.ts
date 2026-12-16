@@ -90,6 +90,8 @@ export const MENSAGENS = {
   cobrancaAcabouDeSerPaga: 'Esta cobrança acabou de ser paga',
   cobrancaAcabouDeSerPagaDetalhe: 'Não é mais possível cancelar.',
   cobrancaJaCancelada: 'Esta cobrança já foi cancelada',
+  cobrancaFoiRecusada: 'Esta cobrança foi recusada',
+  cobrancaExpirou: 'Esta cobrança expirou',
   situacaoAtualizada: 'Veja a situação atualizada abaixo.',
   previstoParaHoje: 'O valor integral já está previsto para hoje.',
 } as const;

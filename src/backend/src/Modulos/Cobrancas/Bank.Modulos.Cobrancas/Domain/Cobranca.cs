@@ -173,8 +173,11 @@ internal sealed class Cobranca
     }
 
     /// <param name="hoje">Dia em Brasília: a vencida já não pode ser cancelada.</param>
-    public Resultado Cancelar(DateTimeOffset agora, DateOnly hoje)
+    /// <param name="lojistaNome">Nome da loja para o evento <c>cobranca.cancelada</c>.</param>
+    public Resultado Cancelar(DateTimeOffset agora, DateOnly hoje, string lojistaNome)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(lojistaNome);
+
         if (StatusEm(hoje) != StatusCobranca.Pendente)
         {
             return Resultado.Falha(ErrosCobranca.NaoPendente);
@@ -182,6 +185,7 @@ internal sealed class Cobranca
 
         Status = StatusCobranca.Cancelada;
         CanceladaEm = agora;
+        Encerramento = new CobrancaCancelada(EventoId.Novo(agora), Id, LojistaUsuarioId, lojistaNome, DestinatarioUsuarioId, Valor, agora);
         return Resultado.Ok();
     }
 

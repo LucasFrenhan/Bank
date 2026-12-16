@@ -25,6 +25,29 @@ public sealed class NotificarEncerramentoCobrancaTests : IDisposable
 
     private NotificarCobrancaRecusada Recusada() => new(Caixa, _identidade, new RelogioFixo(CartoesDeTeste.Agora));
 
+    private NotificarCobrancaCancelada Cancelada() => new(Caixa, _identidade, new RelogioFixo(CartoesDeTeste.Agora));
+
+    [Fact]
+    public async Task Cancelada_AvisaSoADestinataria_UmaVez()
+    {
+        var notificacao = Notificacao("Loja Exemplo Ltda");
+
+        await Cancelada().NotificarAsync(notificacao, Ct);
+        await Cancelada().NotificarAsync(notificacao, Ct);
+
+        var gravada = Assert.Single(_cliente.Gravadas);
+        Assert.Equal((TipoNotificacaoCliente.CobrancaCancelada, notificacao.DestinatarioUsuarioId!.Value), (gravada.Tipo, gravada.UsuarioId));
+    }
+
+    [Fact]
+    public async Task Cancelada_PorLink_SoAMetrica()
+    {
+        await Cancelada().NotificarAsync(Notificacao("Loja Exemplo Ltda") with { DestinatarioUsuarioId = null }, Ct);
+
+        Assert.Empty(_cliente.Gravadas);
+        Assert.Equal(["sem-destinatario"], _metricas.Medicoes.Where(m => m.Nome == "bank.notificacoes.cliente.ignoradas").Select(m => m.Tags["motivo"]));
+    }
+
     private static NotificacaoEncerramentoCobranca Notificacao(string contraparte = "Ana Souza") => new(
         EventoId.De(Guid.CreateVersion7()), CobrancaId.De(Guid.CreateVersion7()), UsuarioId.De(Guid.CreateVersion7()),
         UsuarioId.De(Guid.CreateVersion7()), contraparte, 250m);

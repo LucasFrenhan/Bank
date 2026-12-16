@@ -45,9 +45,9 @@ public class CobrancaTests
     {
         var cobranca = CartoesDeTeste.Cobranca();
 
-        Assert.True(cobranca.Cancelar(Agora.AddMinutes(1), Hoje).Sucesso);
+        Assert.True(cobranca.Cancelar(Agora.AddMinutes(1), Hoje, "Cafeteria Ltda").Sucesso);
         Assert.Equal((StatusCobranca.Cancelada, Agora.AddMinutes(1)), (cobranca.Status, cobranca.CanceladaEm));
-        Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(cobranca.Cancelar(Agora, Hoje).Erros));
+        Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(cobranca.Cancelar(Agora, Hoje, "Cafeteria Ltda").Erros));
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class CobrancaTests
         var cobranca = CartoesDeTeste.Cobranca();
         CartoesDeTeste.Pagar(cobranca, cartao, CartoesDeTeste.Fatura(cartao));
 
-        Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(cobranca.Cancelar(Agora, Hoje).Erros));
+        Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(cobranca.Cancelar(Agora, Hoje, "Cafeteria Ltda").Erros));
         Assert.Equal(StatusCobranca.Paga, cobranca.Status);
     }
 
@@ -108,7 +108,7 @@ public class CobrancaTests
     {
         var cartao = CartoesDeTeste.Cartao();
         var cobranca = CartoesDeTeste.Cobranca();
-        cobranca.Cancelar(Agora, Hoje);
+        cobranca.Cancelar(Agora, Hoje, "Cafeteria Ltda");
 
         var resultado = PagamentoComCartao.Executar(cobranca, cartao, CartoesDeTeste.Fatura(cartao), "Loja", CartoesDeTeste.Hoje, Guid.NewGuid(), Agora);
 
@@ -232,7 +232,7 @@ public class CobrancaTests
     public void StatusEm_PagaECancelada_NaoMudamDepoisDoPrazo()
     {
         var cancelada = Direcionada();
-        cancelada.Cancelar(Agora, Dia17);
+        cancelada.Cancelar(Agora, Dia17, "Cafeteria Ltda");
         var cartao = CartoesDeTeste.Cartao();
         var paga = Direcionada(destinatario: cartao.UsuarioId);
         CartoesDeTeste.Pagar(paga, cartao, CartoesDeTeste.Fatura(cartao));
@@ -245,7 +245,7 @@ public class CobrancaTests
     {
         var cobranca = Direcionada();
 
-        Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(cobranca.Cancelar(Agora, Dia18).Erros));
+        Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(cobranca.Cancelar(Agora, Dia18, "Cafeteria Ltda").Erros));
         Assert.Equal((StatusCobranca.Pendente, (DateTimeOffset?)null), (cobranca.Status, cobranca.CanceladaEm));
         Assert.Equal("Esta cobrança não está mais pendente.", ErrosCobranca.NaoPendente.Mensagem);
     }
@@ -272,7 +272,7 @@ public class CobrancaTests
     {
         var vencida = Direcionada();
         var cancelada = Direcionada();
-        cancelada.Cancelar(Agora, Dia17);
+        cancelada.Cancelar(Agora, Dia17, "Cafeteria Ltda");
 
         Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(vencida.Recusar(Agora, Dia18, "Ana Souza").Erros));
         Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(cancelada.Recusar(Agora, Dia17, "Ana Souza").Erros));
@@ -293,6 +293,6 @@ public class CobrancaTests
         cobranca.Recusar(Agora, Dia17, "Ana Souza");
 
         Assert.Equal(StatusCobranca.Recusada, cobranca.StatusEm(Dia18));
-        Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(cobranca.Cancelar(Agora, Dia17).Erros));
+        Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single(cobranca.Cancelar(Agora, Dia17, "Cafeteria Ltda").Erros));
     }
 }

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { encerrarSessaoDoNavegador, entrar, esperarNotificacoes, semRolagemHorizontal, semViolacoesA11y } from './apoio';
-import { criarPfComCartao, criarPj, emitirCobrancaDirecionada } from './apoioCartao';
+import { aprovarCobranca, criarPfComCartao, criarPj, emitirCobrancaDirecionada } from './apoioCartao';
 
 /** Cobranças recebidas pela PF (specs/030-cobrancas-recebidas; quickstart, cenários 2 a 6). */
 
@@ -68,6 +68,45 @@ test.describe('Cobranças recebidas', () => {
     await abrirNotificacao(page, /Cobrança recusada/);
     await expect(page).toHaveURL(new RegExp(`/c/${cobranca.codigo}$`));
     await expect(page.getByText('Recusada', { exact: true })).toBeVisible();
+  });
+
+  test('a PJ emite pela tela para a PF e acompanha até "Paga"; em outra, cancela e a PF é avisada', async ({ page }) => {
+    const pj = await criarPj(page, 'Grãos da Serra Ltda');
+    const { pf } = await criarPfComCartao(page, 'Nina Direta');
+
+    async function emitirPelaTela(valor: string, descricao: string): Promise<void> {
+      await page.goto('/cobrancas/nova');
+      await page.getByRole('radio', { name: 'Enviar para uma pessoa' }).check();
+      await page.getByLabel('CPF de quem vai pagar').fill(pf.documento);
+      await page.getByLabel('Prazo (dias)').fill('10');
+      await expect(page.getByText(/^Vale até \d{1,2} [a-z]{3} \d{4}$/)).toBeVisible();
+      await page.getByLabel('Valor').fill(valor);
+      await page.getByLabel('Descrição').fill(descricao);
+      await conferirTela(page);
+      await page.getByRole('button', { name: 'Emitir cobrança' }).click();
+      await expect(page.getByRole('region', { name: 'Detalhes' })).toContainText('Nina Direta · CPF •••.');
+    }
+
+    await entrar(page, pj);
+    await emitirPelaTela('60,00', 'Assinatura de janeiro');
+    const codigo = new URL(page.url()).pathname.split('/').pop()!;
+    await expect(page.getByRole('region', { name: 'Link de pagamento' })).toHaveCount(0);
+    await conferirTela(page);
+    await aprovarCobranca(page, pf, codigo);
+    await expect(page.getByText('Paga', { exact: true })).toBeVisible(); // atualização automática
+
+    await emitirPelaTela('70,00', 'Assinatura de fevereiro');
+    await page.getByRole('button', { name: 'Cancelar cobrança' }).click();
+    await expect(page.getByText('A pessoa será avisada e não dá para desfazer.')).toBeVisible();
+    await page.getByRole('region', { name: 'Cancelar esta cobrança?' }).getByRole('button', { name: 'Cancelar cobrança' }).click();
+    await expect(page.getByText('Cancelada', { exact: true })).toBeVisible();
+    await encerrarSessaoDoNavegador(page);
+
+    await esperarNotificacoes(page, pf, 3); // duas emissões e o cancelamento
+    await entrar(page, pf);
+    await abrirNotificacao(page, /Cobrança cancelada/);
+    await expect(page.getByText(/^A loja cancelou esta cobrança em/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Aprovar|Recusar/ })).toHaveCount(0);
   });
 
   test('a PF vai do Início à lista e à cobrança, e volta com o filtro', async ({ page, isMobile }) => {

@@ -16,9 +16,11 @@ namespace Bank.Modulos.Notificacoes.Infrastructure.Mensageria;
 internal static class LeitorEventoCobranca
 {
     /// <summary>O que muda de um evento para o outro.</summary>
-    internal sealed record Formato(string Tipo, int Versao);
+    /// <param name="DoLojista">O evento leva o nome da loja, e a destinatária é opcional; nos outros, o contrário.</param>
+    internal sealed record Formato(string Tipo, int Versao, bool DoLojista = false);
 
     public static readonly Formato Recusada = new(CobrancaRecusadaV1.Tipo, CobrancaRecusadaV1.VersaoAtual);
+    public static readonly Formato Cancelada = new(CobrancaCanceladaV1.Tipo, CobrancaCanceladaV1.VersaoAtual, DoLojista: true);
 
     public static LeituraMensagem<NotificacaoEncerramentoCobranca> Ler(MensagemDeEvento mensagem, Formato formato)
     {
@@ -59,8 +61,16 @@ internal static class LeitorEventoCobranca
         Exigir(lido.EventoId, "eventoId", ausentes);
         Exigir(lido.CobrancaId, "cobrancaId", ausentes);
         Exigir(lido.LojistaUsuarioId, "lojistaUsuarioId", ausentes);
-        Exigir(lido.DestinatarioUsuarioId, "destinatarioUsuarioId", ausentes);
-        Exigir(lido.DestinatarioNome, "destinatarioNome", ausentes);
+        if (formato.DoLojista)
+        {
+            Exigir(lido.LojistaNome, "lojistaNome", ausentes);
+        }
+        else
+        {
+            Exigir(lido.DestinatarioUsuarioId, "destinatarioUsuarioId", ausentes);
+            Exigir(lido.DestinatarioNome, "destinatarioNome", ausentes);
+        }
+
         Exigir(lido.Valor, "valor", ausentes);
         Exigir(lido.Moeda, "moeda", ausentes);
         Exigir(lido.OcorridoEm, "ocorridoEm", ausentes);
@@ -74,13 +84,18 @@ internal static class LeitorEventoCobranca
             return Invalida("Moeda não suportada.", eventoId);
         }
 
+        if (lido.DestinatarioUsuarioId == Guid.Empty)
+        {
+            return Invalida("destinatarioUsuarioId inválido.", eventoId);
+        }
+
         return LeituraMensagem<NotificacaoEncerramentoCobranca>.Ok(
             new NotificacaoEncerramentoCobranca(
                 EventoId.De(lido.EventoId!.Value),
                 CobrancaId.De(lido.CobrancaId!.Value),
                 UsuarioId.De(lido.LojistaUsuarioId!.Value),
-                UsuarioId.De(lido.DestinatarioUsuarioId!.Value),
-                lido.DestinatarioNome!,
+                lido.DestinatarioUsuarioId is { } destinatario ? UsuarioId.De(destinatario) : null,
+                (formato.DoLojista ? lido.LojistaNome : lido.DestinatarioNome)!,
                 lido.Valor!.Value),
             lido.EventoId.Value);
     }
@@ -111,6 +126,7 @@ internal static class LeitorEventoCobranca
         int? Versao,
         Guid? CobrancaId,
         Guid? LojistaUsuarioId,
+        string? LojistaNome,
         Guid? DestinatarioUsuarioId,
         string? DestinatarioNome,
         decimal? Valor,

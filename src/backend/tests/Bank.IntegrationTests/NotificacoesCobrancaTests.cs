@@ -114,6 +114,50 @@ public class NotificacoesCobrancaTests(AmbienteMensageria ambiente) : IClassFixt
         Assert.Equal(("PagamentoCobrancaAprovado", "A sua cobrança de R$ 120,00 foi paga."), (itens[0].GetProperty("tipo").GetString(), itens[0].GetProperty("mensagem").GetString()));
     }
 
+    /// <summary>Cancelamento da direcionada: só a destinatária é avisada, uma vez (specs/030-cobrancas-recebidas, US4; FR-028; T043).</summary>
+    [Fact]
+    public async Task DirecionadaCancelada_UmaNotificacaoADestinataria_NenhumaAPj()
+    {
+        await ambiente.Worker.IniciarProntoAsync();
+        using var client = ambiente.Api.CreateClient();
+        var pj = await CriarPjAsync(client);
+        var cartao = await EmitirCartaoAsync(client, await CriarPfAsync(client));
+        var cobranca = await RecusaCobrancaTests.EmitirParaAsync(client, pj, cartao.Conta);
+
+        await PostOkAsync(client, pj.Token, $"{Cobrancas}/{cobranca}/cancelar");
+        using (var repetido = await PostAsync(client, pj.Token, $"{Cobrancas}/{cobranca}/cancelar"))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, repetido.StatusCode);
+        }
+
+        var notificacao = await AvisoDeRecusaTests.AguardarUnicaAsync(client, cartao.Conta, "CobrancaCancelada");
+        Assert.Equal("Empresa Exemplo Ltda cancelou a cobrança de R$ 250,00.", notificacao.GetProperty("mensagem").GetString());
+        Assert.Equal(cobranca, notificacao.GetProperty("recurso").GetProperty("id").GetGuid());
+
+        await AvisoDeRecusaTests.ReentregarAsync(ambiente, "cobranca.cancelada", cobranca); // confere também que há um evento só
+        await AvisoDeRecusaTests.AguardarUnicaAsync(client, cartao.Conta, "CobrancaCancelada");
+        Assert.Equal(0, (await GetOkAsync(client, pj.Token, ApiNotificacoes.Notificacoes)).GetProperty("totalItens").GetInt32());
+    }
+
+    [Fact]
+    public async Task PorLinkCancelada_PublicaOEvento_SemNotificar()
+    {
+        await ambiente.Worker.IniciarProntoAsync();
+        using var client = ambiente.Api.CreateClient();
+        var pj = await CriarPjAsync(client);
+        var cobranca = await EmitirAsync(client, pj, 60m);
+
+        await PostOkAsync(client, pj.Token, $"{Cobrancas}/{cobranca}/cancelar");
+
+        await using var contexto = ambiente.Api.CriarContexto();
+        var evento = contexto.EventosOutbox.AsNoTracking().AsEnumerable().Single(e => e.Tipo == "cobranca.cancelada" && e.Payload.Contains(cobranca.ToString(), StringComparison.Ordinal));
+        Assert.DoesNotContain("destinatarioUsuarioId", evento.Payload, StringComparison.Ordinal);
+        var id = evento.Id.Valor.ToString();
+        Assert.True(await BankWorkerFactory.AguardarAsync(() => SpansMensageria.DoEvento(ambiente.Worker, "notificacoes.cobrancas-canceladas.fila process", id) is not null), "O evento não foi consumido.");
+        await using var notificacoes = ambiente.Api.CriarContextoNotificacoes();
+        Assert.False(await notificacoes.NotificacoesCliente.AnyAsync(n => n.EventoId == evento.Id, Ct));
+    }
+
     [Fact]
     public async Task EventoReentregue_NadaNovo()
     {

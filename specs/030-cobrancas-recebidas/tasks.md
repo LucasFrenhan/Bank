@@ -167,18 +167,18 @@ mudança de situação.
 
 ### Tests for User Story 4
 
-- [ ] T040 [P] [US4] Em `fs/paginas/cobrancas/NovaCobranca.test.tsx`: "Gerar um link" marcado e envio sem CPF nem prazo; "Enviar para uma pessoa" com CPF mascarado, prazo 7 e "Vale até" que acompanha o prazo; erros locais e da API (`destinatarioDocumento`, `prazoDias`) no campo, com foco no primeiro e os outros valores mantidos; trocar de opção preserva valor e descrição
-- [ ] T041 [P] [US4] Em `fs/paginas/cobrancas/Cobrancas.test.tsx` e `DetalheCobranca.test.tsx`: filtros "Recusadas" e "Expiradas"; linha com "para {nome}" e "vale até"; detalhe com destinatária, CPF mascarado, prazo e "Recusada em", sem "Link de pagamento"; texto próprio na confirmação do cancelamento; 409 com a cobrança recusada ou expirada; a cobrança por link continua igual
-- [ ] T042 [P] [US4] Em `ut/Mensageria/ContratoEventosTests.cs`, `ut/Modulos/Notificacoes/LeitorEventoCobrancaTests.cs` e `ut/Domain/Notificacoes/NotificacaoClienteTests.cs`: `cobranca.cancelada` com e sem `destinatarioUsuarioId` (omitido, não nulo) e a mensagem "{loja} cancelou a cobrança de R$ {valor}."
-- [ ] T043 [P] [US4] Em `it/NotificacoesCobrancaTests.cs`: cancelar a direcionada gera uma única `CobrancaCancelada` para a destinatária e nenhuma para a PJ; cancelar a por link publica o evento e não gera notificação; cancelamento rejeitado não publica
+- [X] T040 [P] [US4] Em `fs/paginas/cobrancas/NovaCobranca.test.tsx`: "Gerar um link" marcado e envio sem CPF nem prazo; "Enviar para uma pessoa" com CPF mascarado, prazo 7 e "Vale até" que acompanha o prazo; erros locais e da API (`destinatarioDocumento`, `prazoDias`) no campo, com foco no primeiro e os outros valores mantidos; trocar de opção preserva valor e descrição
+- [X] T041 [P] [US4] Em `fs/paginas/cobrancas/Cobrancas.test.tsx` e `DetalheCobranca.test.tsx`: filtros "Recusadas" e "Expiradas"; linha com "para {nome}" e "vale até"; detalhe com destinatária, CPF mascarado, prazo e "Recusada em", sem "Link de pagamento"; texto próprio na confirmação do cancelamento; 409 com a cobrança recusada ou expirada; a cobrança por link continua igual
+- [X] T042 [P] [US4] Em `ut/Mensageria/ContratoEventosTests.cs`, `ut/Modulos/Notificacoes/LeitorEventoCobrancaTests.cs` e `ut/Domain/Notificacoes/NotificacaoClienteTests.cs`: `cobranca.cancelada` com e sem `destinatarioUsuarioId` (omitido, não nulo) e a mensagem "{loja} cancelou a cobrança de R$ {valor}."
+- [X] T043 [P] [US4] Em `it/NotificacoesCobrancaTests.cs`: cancelar a direcionada gera uma única `CobrancaCancelada` para a destinatária e nenhuma para a PJ; cancelar a por link publica o evento e não gera notificação; cancelamento rejeitado não publica
 
 ### Implementation for User Story 4
 
-- [ ] T044 [US4] Criar `mcoc/CobrancaCanceladaV1.cs` e `mco/Domain/CobrancaCancelada.cs`; `Cancelar` gera o evento; `mco/Application/Cobrancas/CancelarCobranca.cs` o publica na mesma transação, com o nome do lojista; conversão em `EventoIntegracaoCobranca.cs`
-- [ ] T045 [US4] Em `mno/`: tipo `CobrancaCancelada = 8`, fábrica, `NotificarCobrancaCancelada` (sem destinatária, `IgnorarSemDestinatario`), manipulador, consumidor `notificacoes-cobrancas-canceladas`, fila `notificacoes.cobrancas-canceladas.fila`, registro e testes de topologia (T042 e T043 verdes)
-- [ ] T046 [US4] Em `fs/paginas/cobrancas/NovaCobranca.tsx` e `fs/api/cliente.ts`: grupo "Como você quer cobrar?", campos de CPF e prazo e `emitirCobranca` com os campos opcionais; soma de dias sobre `hojeBrasilia()` em `fs/formatacao/dia.ts`, com teste de virada de mês e de ano (T040 verde)
-- [ ] T047 [US4] Em `fs/paginas/cobrancas/Cobrancas.tsx` e `DetalheCobranca.tsx`: filtros, linha, destinatária, prazo, anúncios, textos do cancelamento e os motivos de recusa da bandeira que faltam (T041 verde)
-- [ ] T048 [US4] No `e2e/cobrancasRecebidas.spec.ts`: PJ emite pela tela para o CPF da PF, acompanha até "Paga" e, em outra, cancela e a PF recebe "Cobrança cancelada"
+- [X] T044 [US4] Criar `mcoc/CobrancaCanceladaV1.cs` e `mco/Domain/CobrancaCancelada.cs`; `Cancelar` gera o evento; `mco/Application/Cobrancas/CancelarCobranca.cs` o publica na mesma transação, com o nome do lojista; conversão em `EventoIntegracaoCobranca.cs`
+- [X] T045 [US4] Em `mno/`: tipo `CobrancaCancelada = 8`, fábrica, `NotificarCobrancaCancelada` (sem destinatária, `IgnorarSemDestinatario`), manipulador, consumidor `notificacoes-cobrancas-canceladas`, fila `notificacoes.cobrancas-canceladas.fila`, registro e testes de topologia (T042 e T043 verdes)
+- [X] T046 [US4] Em `fs/paginas/cobrancas/NovaCobranca.tsx` e `fs/api/cliente.ts`: grupo "Como você quer cobrar?", campos de CPF e prazo e `emitirCobranca` com os campos opcionais; soma de dias sobre `hojeBrasilia()` em `fs/formatacao/dia.ts`, com teste de virada de mês e de ano (T040 verde)
+- [X] T047 [US4] Em `fs/paginas/cobrancas/Cobrancas.tsx` e `DetalheCobranca.tsx`: filtros, linha, destinatária, prazo, anúncios, textos do cancelamento e os motivos de recusa da bandeira que faltam (T041 verde)
+- [X] T048 [US4] No `e2e/cobrancasRecebidas.spec.ts`: PJ emite pela tela para o CPF da PF, acompanha até "Paga" e, em outra, cancela e a PF recebe "Cobrança cancelada"
 
 **Checkpoint**: o fluxo inteiro funciona pela interface.
 

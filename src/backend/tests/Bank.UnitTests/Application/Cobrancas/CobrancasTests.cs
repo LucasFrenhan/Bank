@@ -25,7 +25,7 @@ public sealed class CobrancasTests : IDisposable
 
     private EmitirCobranca Emitir() => new(_banco, _banco, _banco.Bandeiras, _banco.InformacoesEstorno(), _banco, _banco, _banco, _banco.Calendario, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<EmitirCobranca>());
 
-    private CancelarCobranca Cancelar() => new(_banco, _banco, _banco.Bandeiras, _banco.InformacoesEstorno(), _banco, _banco.Calendario, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<CancelarCobranca>());
+    private CancelarCobranca Cancelar() => new(_banco, _banco, _banco.Bandeiras, _banco, _banco.InformacoesEstorno(), _banco, _banco.Calendario, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<CancelarCobranca>());
 
     [Fact]
     public async Task Emitir_GravaNaCarteiraDoLojista()
@@ -140,7 +140,7 @@ public sealed class CobrancasTests : IDisposable
     {
         var pj = _banco.CriarPj();
         _banco.CriarCobranca(pj);
-        _banco.CriarCobranca(pj).Cancelar(CartoesDeTeste.Agora, CartoesDeTeste.Hoje);
+        _banco.CriarCobranca(pj).Cancelar(CartoesDeTeste.Agora, CartoesDeTeste.Hoje, "Cafeteria Ltda");
         _banco.CriarCobranca(_banco.CriarPj());
         var casoDeUso = new ListarMinhasCobrancas(_banco, _banco.Bandeiras, _banco.InformacoesEstorno());
 
@@ -163,6 +163,23 @@ public sealed class CobrancasTests : IDisposable
         Assert.Equal(StatusCobranca.Cancelada, (await Cancelar().ExecutarAsync(new CancelarCobrancaComando(pj.Id, cobranca.Id.ToString()), Ct)).Valor.Dados.Status);
         Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single((await Cancelar().ExecutarAsync(new CancelarCobrancaComando(pj.Id, cobranca.Id.ToString()), Ct)).Erros));
         Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.cobrancas.canceladas");
+    }
+
+    [Fact]
+    public async Task Cancelar_PublicaOEncerramento_ComALojaEADestinataria()
+    {
+        var pj = _banco.CriarPj();
+        var pf = _banco.CriarPf();
+        var direcionada = _banco.CriarCobranca(pj, 250m, pf.Id);
+        var porLink = _banco.CriarCobranca(pj);
+
+        await Cancelar().ExecutarAsync(new CancelarCobrancaComando(pj.Id, direcionada.Id.ToString()), Ct);
+        await Cancelar().ExecutarAsync(new CancelarCobrancaComando(pj.Id, porLink.Id.ToString()), Ct);
+        await Cancelar().ExecutarAsync(new CancelarCobrancaComando(pj.Id, porLink.Id.ToString()), Ct);
+
+        Assert.Equal(
+            [(direcionada.Id, pj.NomeCompleto, (UsuarioId?)pf.Id), (porLink.Id, pj.NomeCompleto, null)],
+            _banco.Encerramentos.Cast<CobrancaCancelada>().Select(e => (e.CobrancaId, e.LojistaNome, e.DestinatarioUsuarioId)));
     }
 
     [Fact]

@@ -86,7 +86,7 @@ public sealed class AprovarCobrancaTests : IDisposable
     public async Task NaoPendente_NaoPendente()
     {
         var (pf, cobranca) = Direcionada();
-        cobranca.Cancelar(_banco.Relogio.Agora, CartoesDeTeste.Hoje);
+        cobranca.Cancelar(_banco.Relogio.Agora, CartoesDeTeste.Hoje, "Cafeteria Ltda");
 
         Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single((await AprovarAsync(pf.Id, cobranca.Id.ToString())).Erros));
     }

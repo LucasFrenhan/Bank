@@ -23,4 +23,7 @@ internal enum TipoNotificacaoCliente
 
     /// <summary>Lojista de uma cobrança recusada pela destinatária (specs/030-cobrancas-recebidas).</summary>
     CobrancaRecusada = 6,
+
+    /// <summary>PF destinatária de uma cobrança cancelada pela loja (specs/030-cobrancas-recebidas).</summary>
+    CobrancaCancelada = 8,
 }

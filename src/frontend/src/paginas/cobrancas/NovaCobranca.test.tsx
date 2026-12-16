@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
+import { formatarDia, hojeBrasilia, somarDias } from '../../formatacao/dia';
 import { CODIGO, cobranca, problema, TRACE_ID } from '../../testes/handlers';
 import { renderizarApp } from '../../testes/renderizar';
 import { servidor } from '../../testes/setup';
@@ -53,6 +54,88 @@ describe('Nova cobrança', () => {
     await usuario.type(screen.getByLabelText('Valor'), '{Backspace}');
     expect(screen.getByLabelText('Valor')).not.toHaveAttribute('aria-invalid');
     expect(screen.getByLabelText('Descrição')).toHaveAttribute('aria-invalid');
+  });
+
+  describe('enviar para uma pessoa (specs/030-cobrancas-recebidas, US4)', () => {
+    const CPF = 'CPF de quem vai pagar';
+    const PRAZO = 'Prazo (dias)';
+    const valeAte = (dias: number) => `Vale até ${formatarDia(somarDias(hojeBrasilia(), dias))}`;
+
+    async function preencher(cpf: string) {
+      const { usuario } = abrir();
+      expect(await screen.findByRole('radio', { name: 'Gerar um link' })).toBeChecked();
+      expect(screen.queryByLabelText(CPF)).not.toBeInTheDocument();
+      await usuario.type(screen.getByLabelText('Valor'), '250');
+      await usuario.type(screen.getByLabelText('Descrição'), 'Pedido 1234');
+      await usuario.click(screen.getByRole('radio', { name: 'Enviar para uma pessoa' }));
+      if (cpf) await usuario.type(screen.getByLabelText(CPF), cpf);
+      return usuario;
+    }
+
+    it('envia CPF e prazo, com "Vale até" acompanhando o prazo', async () => {
+      const corpos = emitir(() => HttpResponse.json(minha(), { status: 201 }));
+      const usuario = await preencher('52998224725');
+      expect(screen.getByLabelText(CPF)).toHaveValue('529.982.247-25');
+      const prazo = screen.getByLabelText(PRAZO);
+      expect(prazo).toHaveValue('7');
+      expect(prazo).toHaveAccessibleDescription(valeAte(7));
+
+      await usuario.clear(prazo);
+      expect(prazo).toHaveAccessibleDescription('De 1 a 30 dias.');
+      await usuario.type(prazo, '30');
+      expect(prazo).toHaveAccessibleDescription(valeAte(30));
+      await usuario.click(screen.getByRole('button', { name: 'Emitir cobrança' }));
+
+      await waitFor(() => expect(screen.getByTestId('rota-atual')).toHaveTextContent(`/c/${CODIGO}`));
+      expect(corpos).toEqual([{ valor: 250, descricao: 'Pedido 1234', destinatarioDocumento: '52998224725', prazoDias: 30 }]);
+    });
+
+    it.each(['0', '31', '1.5', 'abc'])('CPF errado e prazo "%s": erro em cada campo, foco no CPF, nada enviado', async (dias) => {
+      const corpos = emitir(() => HttpResponse.json(minha(), { status: 201 }));
+      const usuario = await preencher('52998224724');
+      await usuario.clear(screen.getByLabelText(PRAZO));
+      await usuario.type(screen.getByLabelText(PRAZO), dias);
+      await usuario.click(screen.getByRole('button', { name: 'Emitir cobrança' }));
+
+      expect(screen.getByLabelText(CPF)).toHaveAccessibleDescription(/Confira o CPF/);
+      expect(screen.getByLabelText(PRAZO)).toHaveAccessibleDescription(/Informe um prazo de 1 a 30 dias/);
+      await waitFor(() => expect(screen.getByLabelText(CPF)).toHaveFocus());
+      expect(corpos).toEqual([]);
+    });
+
+    it('sem CPF: pede o CPF', async () => {
+      const usuario = await preencher('');
+      await usuario.click(screen.getByRole('button', { name: 'Emitir cobrança' }));
+      expect(screen.getByLabelText(CPF)).toHaveAccessibleDescription(/Informe o CPF de quem vai pagar/);
+    });
+
+    it('erros da API no CPF e no prazo, com o foco no primeiro e os valores mantidos', async () => {
+      emitir(() =>
+        problema('validacao', 400, {
+          errors: { prazoDias: ['Informe um prazo de 1 a 30 dias.'], destinatarioDocumento: ['Este cliente não tem cartão de crédito ativo.'] },
+        }),
+      );
+      const usuario = await preencher('52998224725');
+      await usuario.click(screen.getByRole('button', { name: 'Emitir cobrança' }));
+
+      await waitFor(() => expect(screen.getByLabelText(CPF)).toHaveAccessibleDescription('Este cliente não tem cartão de crédito ativo.'));
+      expect(screen.getByLabelText(PRAZO)).toHaveAccessibleDescription(/Informe um prazo de 1 a 30 dias\./);
+      await waitFor(() => expect(screen.getByLabelText(CPF)).toHaveFocus());
+      expect(screen.getByLabelText(CPF)).toHaveValue('529.982.247-25');
+      expect(screen.getByLabelText('Valor')).toHaveValue('250');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('voltar para o link preserva valor e descrição, e não envia CPF nem prazo', async () => {
+      const corpos = emitir(() => HttpResponse.json(minha(), { status: 201 }));
+      const usuario = await preencher('52998224725');
+      await usuario.click(screen.getByRole('radio', { name: 'Gerar um link' }));
+      expect(screen.getByLabelText('Valor')).toHaveValue('250');
+      expect(screen.getByLabelText('Descrição')).toHaveValue('Pedido 1234');
+      await usuario.click(screen.getByRole('button', { name: 'Emitir cobrança' }));
+
+      await waitFor(() => expect(corpos).toEqual([{ valor: 250, descricao: 'Pedido 1234' }]));
+    });
   });
 
   it('contador e limite de 200 caracteres', async () => {

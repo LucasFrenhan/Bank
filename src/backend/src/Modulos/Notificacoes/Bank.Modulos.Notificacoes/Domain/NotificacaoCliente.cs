@@ -112,6 +112,18 @@ internal sealed class NotificacaoCliente
             RecursoCobranca, RecursoNotificacaoId.De(cobrancaId), agora);
     }
 
+    /// <summary>"{loja} cancelou a cobrança de R$ {valor}." para a PF destinatária (specs/030-cobrancas-recebidas).</summary>
+    public static NotificacaoCliente CobrancaCancelada(
+        EventoId eventoId, UsuarioId destinatario, Guid cobrancaId, decimal valor, string? lojistaNome, DateTimeOffset agora)
+    {
+        var nome = FormatoTexto.Nome(lojistaNome, TitularIdentidade.TamanhoMaximoNome);
+        var mensagem = nome is null
+            ? $"A cobrança de R$ {FormatoTexto.Reais(valor)} foi cancelada."
+            : $"{nome} cancelou a cobrança de R$ {FormatoTexto.Reais(valor)}.";
+        return new(eventoId, destinatario, TipoNotificacaoCliente.CobrancaCancelada, "Cobrança cancelada", mensagem,
+            RecursoCobranca, RecursoNotificacaoId.De(cobrancaId), agora);
+    }
+
     /// <summary>Fatura liberada com valor, para o titular.</summary>
     public static NotificacaoCliente FaturaFechada(
         EventoId eventoId,

@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { definirTelemetria } from '../../telemetria/ponte';
-import { CODIGO, COBRANCA_PAGA, cobranca, problema, TRACE_ID } from '../../testes/handlers';
+import { CODIGO, COBRANCA_EXPIRADA, COBRANCA_PAGA, COBRANCA_RECUSADA, cobranca, cobrancaDirecionada, problema, TRACE_ID } from '../../testes/handlers';
 import { renderizarApp } from '../../testes/renderizar';
 import { servidor } from '../../testes/setup';
 import { INTERVALO_ATUALIZACAO_MS } from './useAtualizacaoAutomatica';
@@ -10,6 +10,8 @@ import { INTERVALO_ATUALIZACAO_MS } from './useAtualizacaoAutomatica';
 
 const LOJA = { usuarioId: 'usuario-1', nome: 'Cafeteria', documento: '98765432000199' };
 const minha = (extra: object = {}) => cobranca({ lojista: LOJA, ...extra });
+const enviada = (extra: object = {}) =>
+  cobrancaDirecionada({ lojista: LOJA, destinatario: { usuarioId: 'pf-1', nome: 'Ana Souza', documento: '•••.982.247-••' }, ...extra });
 const LINK = `${window.location.origin}/c/${CODIGO}`;
 
 /** A resposta da consulta pode mudar durante o teste. */
@@ -44,6 +46,26 @@ describe('Detalhe da cobrança', () => {
     expect(detalhes).toHaveTextContent('Última recusaLimite insuficiente ·');
     expect(screen.getByText('Kit 3 Pacotes')).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe('Cobrança · One Bank'));
+  });
+
+  it('enviada a uma pessoa: nome, CPF oculto e prazo, sem o link (specs/030)', async () => {
+    responder(enviada({ ultimaRecusa: { motivo: 'CartaoVencido', em: '2026-11-24T16:33:00Z' } }));
+    abrir();
+
+    const detalhes = await screen.findByRole('region', { name: 'Detalhes' });
+    expect(detalhes).toHaveTextContent('Enviada paraAna Souza · CPF •••.982.247-••');
+    expect(detalhes).toHaveTextContent('Vale até22 dez 2099');
+    expect(detalhes).toHaveTextContent('Última recusaCartão vencido ·');
+    expect(screen.queryByRole('region', { name: 'Link de pagamento' })).not.toBeInTheDocument();
+  });
+
+  it('recusada pela pessoa: data, sem cancelar (specs/030)', async () => {
+    responder(enviada(COBRANCA_RECUSADA));
+    abrir();
+
+    expect(await screen.findByRole('region', { name: 'Detalhes' })).toHaveTextContent('Recusada em25 nov 2026, 07:00');
+    expect(screen.getByText('Recusada')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancelar cobrança' })).not.toBeInTheDocument();
   });
 
   it('motivo de recusa e situação desconhecidos não quebram a tela', async () => {
@@ -143,6 +165,8 @@ describe('Cancelar', () => {
   it.each([
     ['Paga', COBRANCA_PAGA, 'Esta cobrança acabou de ser paga', 'Não é mais possível cancelar.'],
     ['Cancelada', { status: 'Cancelada', canceladaEm: '2026-11-24T17:02:00Z' }, 'Esta cobrança já foi cancelada', 'Veja a situação atualizada abaixo.'],
+    ['Recusada', COBRANCA_RECUSADA, 'Esta cobrança foi recusada', 'Veja a situação atualizada abaixo.'],
+    ['Expirada', COBRANCA_EXPIRADA, 'Esta cobrança expirou', 'Veja a situação atualizada abaixo.'],
   ])('já %s: explica e atualiza', async (situacao, atual, titulo, detalhe) => {
     const estado = responder(minha());
     servidor.use(
@@ -164,6 +188,13 @@ describe('Cancelar', () => {
     } else {
       expect(screen.getByRole('link', { name: 'Ver cobranças' })).toHaveAttribute('href', '/cobrancas');
     }
+  });
+
+  it('enviada a uma pessoa: avisa que ela será notificada (specs/030)', async () => {
+    responder(enviada());
+    const { usuario } = abrir();
+    await usuario.click(await screen.findByRole('button', { name: 'Cancelar cobrança' }));
+    expect(screen.getByRole('region', { name: 'Cancelar esta cobrança?' })).toHaveTextContent('A pessoa será avisada e não dá para desfazer.');
   });
 
   it('Voltar e Esc não cancelam e devolvem o foco', async () => {

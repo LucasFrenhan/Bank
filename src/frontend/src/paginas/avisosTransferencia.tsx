@@ -53,9 +53,14 @@ export function IndisponivelPj() {
   );
 }
 
-/** Foca o primeiro campo inválido ou aviso após uma recusa (WCAG 3.3.1). */
-export function focarPrimeiroErro(raiz: HTMLElement | null): void {
+/**
+ * Foca o primeiro campo inválido ou aviso após uma recusa (WCAG 3.3.1). Com a resposta da API, o React pode pintar o erro
+ * só depois do primeiro `setTimeout`: enquanto ele não aparece, tenta de novo algumas vezes.
+ */
+export function focarPrimeiroErro(raiz: HTMLElement | null, tentativas = 10): void {
   setTimeout(() => {
-    raiz?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"], [role="status"][tabindex="-1"]')?.focus();
+    const alvo = raiz?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"], [role="status"][tabindex="-1"]');
+    if (alvo) alvo.focus();
+    else if (raiz?.isConnected && tentativas > 1) focarPrimeiroErro(raiz, tentativas - 1);
   });
 }

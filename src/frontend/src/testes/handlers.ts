@@ -204,7 +204,7 @@ export const COBRANCA_PAGA = {
 export function cobrancaDirecionada(extra: object = {}) {
   return cobranca({
     tipo: 'direcionada',
-    destinatario: { usuarioId: 'usuario-1', nome: 'Lucas Silva', documento: '52998224725' },
+    destinatario: { usuarioId: 'usuario-1', nome: 'Lucas Silva', documento: '•••.982.247-••' },
     validaAte: '2099-12-22',
     recusadaEm: null,
     ...extra,

@@ -306,8 +306,9 @@ export const api = {
 
   /* ---------- Cobranças ---------- */
 
-  emitirCobranca: (valor: number, descricao: string) =>
-    chamar<Cobranca>(() => cliente.POST('/api/v1/cobrancas', { body: { valor, descricao } }), { contexto: 'emissao' }),
+  /** Com `destinatario`, a cobrança é direcionada a uma PF e tem prazo; sem ele, é por link (specs/030-cobrancas-recebidas, US4). */
+  emitirCobranca: (valor: number, descricao: string, destinatario?: { destinatarioDocumento: string; prazoDias: number }) =>
+    chamar<Cobranca>(() => cliente.POST('/api/v1/cobrancas', { body: { valor, descricao, ...destinatario } }), { contexto: 'emissao' }),
 
   listarCobrancas: ({ status, ...pagina }: ConsultaPagina & { status?: string }) =>
     chamar<PaginaCobrancas>(

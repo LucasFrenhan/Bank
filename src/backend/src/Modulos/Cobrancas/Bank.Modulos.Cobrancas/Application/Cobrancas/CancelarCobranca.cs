@@ -16,12 +16,14 @@ internal sealed record CancelarCobrancaComando(UsuarioId LojistaUsuarioId, strin
 
 /// <summary>
 /// Cancela a própria cobrança pendente, com ela bloqueada (specs/014-cartao-credito-cobrancas, FR-013). A direcionada com
-/// o prazo encerrado já não está pendente (specs/030-cobrancas-recebidas, FR-003).
+/// o prazo encerrado já não está pendente (specs/030-cobrancas-recebidas, FR-003). O evento <c>cobranca.cancelada</c> vai na
+/// mesma transação (specs/030-cobrancas-recebidas, R7).
 /// </summary>
 internal sealed partial class CancelarCobranca(
     ICobrancaRepositorio cobrancas,
     ICobrancaConsultas consultas,
     IConsultasCartoes catalogo,
+    IConsultasIdentidade identidade,
     InformacoesEstorno informacoes,
     IUnidadeDeCobrancas unidade,
     CalendarioBrasilia calendario,
@@ -39,6 +41,12 @@ internal sealed partial class CancelarCobranca(
             return Resultado.Falha<DetalheCobranca>(identificador.Erros);
         }
 
+        var lojista = await identidade.ObterTitularAsync(comando.LojistaUsuarioId, cancellationToken);
+        if (lojista is null)
+        {
+            return Resultado.Falha<DetalheCobranca>(ErrosIdentidade.UsuarioNaoEncontrado);
+        }
+
         var id = CobrancaId.De(identificador.Valor);
         await unidade.IniciarAsync(cancellationToken);
         try
@@ -47,13 +55,14 @@ internal sealed partial class CancelarCobranca(
             var agora = relogio.AgoraEmMicrossegundos();
             var resultado = cobranca is null || cobranca.LojistaUsuarioId != comando.LojistaUsuarioId
                 ? Resultado.Falha(ErrosCobranca.NaoEncontrada)
-                : cobranca.Cancelar(agora, calendario.Hoje(agora).Data);
+                : cobranca.Cancelar(agora, calendario.Hoje(agora).Data, lojista.NomeCompleto);
             if (!resultado.Sucesso)
             {
                 await unidade.DesfazerAsync(cancellationToken);
                 return Resultado.Falha<DetalheCobranca>(resultado.Erros);
             }
 
+            cobrancas.PublicarEncerramento(cobranca!);
             await unidade.ConfirmarAsync(cancellationToken);
         }
         catch

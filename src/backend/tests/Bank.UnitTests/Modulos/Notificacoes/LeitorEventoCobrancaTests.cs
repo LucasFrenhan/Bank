@@ -17,6 +17,7 @@ public class LeitorEventoCobrancaTests
     private static readonly Dictionary<string, LeitorEventoCobranca.Formato> Formatos = new[]
     {
         LeitorEventoCobranca.Recusada,
+        LeitorEventoCobranca.Cancelada,
     }.ToDictionary(f => f.Tipo);
 
     private static JsonObject Completo(string tipo)
@@ -33,6 +34,12 @@ public class LeitorEventoCobrancaTests
             ["moeda"] = "BRL",
             ["ocorridoEm"] = "2026-12-16T15:00:00+00:00",
         };
+        if (tipo == "cobranca.cancelada")
+        {
+            corpo.Remove("destinatarioNome");
+            corpo["lojistaNome"] = "Loja Exemplo Ltda";
+        }
+
         return corpo;
     }
 
@@ -48,6 +55,7 @@ public class LeitorEventoCobrancaTests
 
     [Theory]
     [InlineData("cobranca.recusada", "Ana Souza")]
+    [InlineData("cobranca.cancelada", "Loja Exemplo Ltda")]
     public void Completo_Valido(string tipo, string contraparte)
     {
         var leitura = Ler(tipo, Completo(tipo).ToJsonString());
@@ -67,6 +75,8 @@ public class LeitorEventoCobrancaTests
     [InlineData("cobranca.recusada", "valor")]
     [InlineData("cobranca.recusada", "moeda")]
     [InlineData("cobranca.recusada", "ocorridoEm")]
+    [InlineData("cobranca.cancelada", "lojistaUsuarioId")]
+    [InlineData("cobranca.cancelada", "lojistaNome")]
     public void CampoObrigatorioAusente_Invalida(string tipo, string campo)
     {
         var corpo = Completo(tipo);
@@ -76,6 +86,21 @@ public class LeitorEventoCobrancaTests
 
         Assert.False(leitura.Valida);
         Assert.Contains(campo, leitura.Erro, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Cancelada_PorLink_ValidaSemDestinataria()
+    {
+        var corpo = Completo("cobranca.cancelada");
+        corpo.Remove("destinatarioUsuarioId");
+
+        var leitura = Ler("cobranca.cancelada", corpo.ToJsonString());
+
+        Assert.True(leitura.Valida);
+        Assert.Null(leitura.Conteudo!.DestinatarioUsuarioId);
+
+        corpo["destinatarioUsuarioId"] = Guid.Empty;
+        Assert.False(Ler("cobranca.cancelada", corpo.ToJsonString()).Valida);
     }
 
     [Fact]

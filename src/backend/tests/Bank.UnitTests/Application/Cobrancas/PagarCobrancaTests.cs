@@ -143,7 +143,7 @@ public sealed class PagarCobrancaTests : IDisposable
     {
         var pf = _banco.CriarPf();
         var cancelada = _banco.CriarCobranca(_banco.CriarPj());
-        cancelada.Cancelar(CartoesDeTeste.Agora, CartoesDeTeste.Hoje);
+        cancelada.Cancelar(CartoesDeTeste.Agora, CartoesDeTeste.Hoje, "Cafeteria Ltda");
 
         Assert.Equal(ErrosCobranca.NaoEncontrada, Assert.Single((await PagarAsync(Comando(pf.Id, cancelada) with { CobrancaId = Guid.NewGuid().ToString() })).Erros));
         Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single((await PagarAsync(Comando(pf.Id, cancelada))).Erros));

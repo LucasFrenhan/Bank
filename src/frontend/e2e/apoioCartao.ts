@@ -79,6 +79,12 @@ export function emitirCobrancaDirecionada(
   return chamar(page, 'post', '/cobrancas', pj.token, { valor, descricao, destinatarioDocumento: documentoDestinatario });
 }
 
+/** A destinatária aprova com o próprio cartão, à vista (specs/030-cobrancas-recebidas). */
+export async function aprovarCobranca(page: Page, pf: ContaComToken, codigo: string): Promise<void> {
+  const { cobrancaId } = await chamar<CobrancaEmitida>(page, 'get', `/cobrancas/codigo/${codigo}`, pf.token);
+  await chamar(page, 'post', `/cobrancas/${cobrancaId}/aprovar`, pf.token, undefined, randomUUID());
+}
+
 /** Sem `parcelas`, à vista (specs/026-parcelamento-compras). */
 export async function pagarCobranca(page: Page, { pf, dados }: CartaoPf, cobranca: CobrancaEmitida, parcelas?: number): Promise<void> {
   await chamar(
