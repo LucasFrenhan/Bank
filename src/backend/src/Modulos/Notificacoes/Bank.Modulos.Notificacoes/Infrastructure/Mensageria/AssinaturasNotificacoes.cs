@@ -26,4 +26,16 @@ internal static class AssinaturasNotificacoes
     /// <summary>Nova cobrança direcionada para a destinatária (specs/028-notificacoes-clientes, contracts/eventos.md §5).</summary>
     public static readonly AssinaturaDeEventos CobrancasEmitidas = new(
         NomesConsumidores.CobrancasEmitidas, "notificacoes.cobrancas-emitidas.fila", "cobranca.emitida", ComFilasEspera: true);
+
+    /// <summary>Recusa pela destinatária, para o lojista (specs/030-cobrancas-recebidas, contracts/eventos.md §4).</summary>
+    public static readonly AssinaturaDeEventos CobrancasRecusadas = new(
+        NomesConsumidores.CobrancasRecusadas, "notificacoes.cobrancas-recusadas.fila", "cobranca.recusada", ComFilasEspera: true);
+
+    /// <summary>Expiração sem resposta, para o lojista (specs/030-cobrancas-recebidas, contracts/eventos.md §4).</summary>
+    public static readonly AssinaturaDeEventos CobrancasExpiradas = new(
+        NomesConsumidores.CobrancasExpiradas, "notificacoes.cobrancas-expiradas.fila", "cobranca.expirada", ComFilasEspera: true);
+
+    /// <summary>Cancelamento pela loja, para a destinatária (specs/030-cobrancas-recebidas, contracts/eventos.md §4).</summary>
+    public static readonly AssinaturaDeEventos CobrancasCanceladas = new(
+        NomesConsumidores.CobrancasCanceladas, "notificacoes.cobrancas-canceladas.fila", "cobranca.cancelada", ComFilasEspera: true);
 }

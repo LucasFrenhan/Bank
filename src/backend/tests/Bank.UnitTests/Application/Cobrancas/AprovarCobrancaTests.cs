@@ -24,7 +24,7 @@ public sealed class AprovarCobrancaTests : IDisposable
     public void Dispose() => _banco.Dispose();
 
     private Task<Resultado<CobrancaPagaComCartao>> AprovarAsync(UsuarioId quem, string? cobrancaId, string? chave = null, int? parcelas = null) =>
-        new AprovarCobranca(_banco, _banco, _cartoes, _banco, _banco, new LoggerCapturado<AprovarCobranca>())
+        new AprovarCobranca(_banco, _banco, _cartoes, _banco, _banco, _banco.Calendario, _banco.Relogio, new LoggerCapturado<AprovarCobranca>())
             .ExecutarAsync(new AprovarCobrancaComando(quem, cobrancaId, chave ?? Guid.NewGuid().ToString(), parcelas), Ct);
 
     private (UsuarioComCarteira Pf, Cobranca Cobranca) Direcionada(decimal valor = 299.90m)
@@ -86,7 +86,7 @@ public sealed class AprovarCobrancaTests : IDisposable
     public async Task NaoPendente_NaoPendente()
     {
         var (pf, cobranca) = Direcionada();
-        cobranca.Cancelar(_banco.Relogio.Agora);
+        cobranca.Cancelar(_banco.Relogio.Agora, CartoesDeTeste.Hoje, "Cafeteria Ltda");
 
         Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single((await AprovarAsync(pf.Id, cobranca.Id.ToString())).Erros));
     }
@@ -119,5 +119,47 @@ public sealed class AprovarCobrancaTests : IDisposable
         Assert.Single(_cartoes.PedidosTitular);
         Assert.Equal(ErrosIdempotencia.Divergente, Assert.Single((await AprovarAsync(pf.Id, cobranca.Id.ToString(), chave, parcelas: 3)).Erros));
         Assert.Equal(ErrosIdempotencia.Divergente, Assert.Single((await AprovarAsync(pf.Id, outra.Id.ToString(), chave, parcelas: 2)).Erros));
+    }
+
+    // Prazo (specs/030-cobrancas-recebidas, US5, cenários 1 e 2; R3; T005). Emitida em 24/11 com 7 dias: vale até 01/12.
+
+    private static readonly DateTimeOffset UltimoDiaAs23 = new(2026, 12, 2, 2, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset DiaSeguinte = new(2026, 12, 2, 3, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task UltimoDiaAs23_Aprova_DiaSeguinte_NaoPendenteSemChamarCartoes()
+    {
+        var (pf, cobranca) = Direcionada();
+        var outra = _banco.CriarCobranca(_banco.CriarPj(), 10m, pf.Id);
+
+        _banco.Relogio.Agora = UltimoDiaAs23;
+        Assert.True((await AprovarAsync(pf.Id, cobranca.Id.ToString())).Sucesso);
+
+        _banco.Relogio.Agora = DiaSeguinte;
+        Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single((await AprovarAsync(pf.Id, outra.Id.ToString())).Erros));
+        Assert.Single(_cartoes.PedidosTitular);
+        Assert.Equal(StatusCobranca.Pendente, outra.Status);
+    }
+
+    [Fact]
+    public async Task PedidoAntesDaMeiaNoite_BloqueioDepois_Aprova()
+    {
+        var (pf, cobranca) = Direcionada();
+        _banco.Relogio.Agora = UltimoDiaAs23;
+        _banco.AoBloquear = () => _banco.Relogio.Agora = DiaSeguinte;
+
+        Assert.True((await AprovarAsync(pf.Id, cobranca.Id.ToString())).Sucesso);
+        Assert.Equal(StatusCobranca.Paga, cobranca.Status);
+    }
+
+    [Fact]
+    public async Task ReenvioDepoisDoPrazo_DevolveOPagamentoOriginal()
+    {
+        var (pf, cobranca) = Direcionada();
+        var chave = Guid.NewGuid().ToString();
+        await AprovarAsync(pf.Id, cobranca.Id.ToString(), chave);
+        _banco.Relogio.Agora = DiaSeguinte;
+
+        Assert.True((await AprovarAsync(pf.Id, cobranca.Id.ToString(), chave)).Valor.Replay);
     }
 }

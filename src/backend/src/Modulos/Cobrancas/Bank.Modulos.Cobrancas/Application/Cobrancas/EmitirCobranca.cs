@@ -6,19 +6,23 @@ using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Contas.Contratos;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel.Aplicacao;
+using Bank.SharedKernel.Calendario;
 using Bank.SharedKernel;
 using Microsoft.Extensions.Logging;
 
 namespace Bank.Modulos.Cobrancas.Application.Cobrancas;
 
 /// <param name="DestinatarioDocumento">CPF da PF da cobrança direcionada; ausente, a cobrança é por link (specs/028-notificacoes-clientes).</param>
-internal sealed record EmitirCobrancaComando(UsuarioId LojistaUsuarioId, decimal? Valor, string? Descricao, string? DestinatarioDocumento = null);
+/// <param name="PrazoDias">Prazo da direcionada, em dias corridos; ausente, 7 (specs/030-cobrancas-recebidas, R10).</param>
+internal sealed record EmitirCobrancaComando(
+    UsuarioId LojistaUsuarioId, decimal? Valor, string? Descricao, string? DestinatarioDocumento = null, int? PrazoDias = null);
 
 /// <summary>
 /// Emite uma cobrança na carteira do lojista (specs/014-cartao-credito-cobrancas, US2; FR-009). O código sorteado que já
 /// existir é trocado (specs/015-frontend-cartao-credito, research R1). Com <see cref="EmitirCobrancaComando.DestinatarioDocumento"/>,
 /// a cobrança é direcionada a uma PF com cartão ativo, e os erros desse campo somam-se aos outros
-/// (specs/028-notificacoes-clientes, FR-025, FR-026; research R5). Toda emissão grava <c>cobranca.emitida</c> (R8).
+/// (specs/028-notificacoes-clientes, FR-025, FR-026; research R5). Toda emissão grava <c>cobranca.emitida</c> (R8). A
+/// direcionada tem prazo, contado do dia da emissão em Brasília (specs/030-cobrancas-recebidas, FR-001, FR-002).
 /// </summary>
 internal sealed partial class EmitirCobranca(
     ICobrancaRepositorio cobrancas,
@@ -28,6 +32,7 @@ internal sealed partial class EmitirCobranca(
     IConsultasContas carteiras,
     IConsultasIdentidade identidade,
     IUnidadeDeCobrancas unidade,
+    CalendarioBrasilia calendario,
     TimeProvider relogio,
     MetricasCobrancas metricas,
     ILogger<EmitirCobranca> logger)
@@ -43,9 +48,10 @@ internal sealed partial class EmitirCobranca(
         var valor = ValorMonetario.Criar(comando.Valor);
         var descricao = Cobranca.ValidarDescricao(comando.Descricao);
         var destinatario = await ValidarDestinatarioAsync(comando.DestinatarioDocumento, cancellationToken);
-        if (!valor.Sucesso || !descricao.Sucesso || !destinatario.Sucesso)
+        var prazo = ValidarPrazo(comando);
+        if (!valor.Sucesso || !descricao.Sucesso || !destinatario.Sucesso || !prazo.Sucesso)
         {
-            return Resultado.Falha<DetalheCobranca>([.. valor.Erros, .. descricao.Erros, .. destinatario.Erros]);
+            return Resultado.Falha<DetalheCobranca>([.. valor.Erros, .. descricao.Erros, .. destinatario.Erros, .. prazo.Erros]);
         }
 
         var carteira = await carteiras.ObterCarteiraDoUsuarioAsync(comando.LojistaUsuarioId, cancellationToken);
@@ -57,9 +63,10 @@ internal sealed partial class EmitirCobranca(
 
         for (var tentativa = 1; tentativa <= MaximoTentativas; tentativa++)
         {
+            var agora = relogio.AgoraEmMicrossegundos();
             var cobranca = Cobranca.Emitir(
-                comando.LojistaUsuarioId, carteira.CarteiraId, valor.Valor, descricao.Valor, CodigoCobranca.Novo(), relogio.AgoraEmMicrossegundos(),
-                lojista.NomeCompleto, destinatario.Valor);
+                comando.LojistaUsuarioId, carteira.CarteiraId, valor.Valor, descricao.Valor, CodigoCobranca.Novo(), agora, calendario.Hoje(agora).Data,
+                lojista.NomeCompleto, destinatario.Valor, prazo.Valor);
             if (!await GravarAsync(cobranca, cancellationToken))
             {
                 continue;
@@ -75,6 +82,12 @@ internal sealed partial class EmitirCobranca(
 
         throw new InvalidOperationException("Não foi possível gerar um código de cobrança inédito.");
     }
+
+    /// <summary>Com destinatário, de 1 a 30 dias ou o padrão; a cobrança por link não aceita prazo (specs/030-cobrancas-recebidas, FR-006).</summary>
+    private static Resultado<int> ValidarPrazo(EmitirCobrancaComando comando) =>
+        comando.PrazoDias is not null && string.IsNullOrWhiteSpace(comando.DestinatarioDocumento)
+            ? Resultado.Falha<int>(Erro.Validacao(Cobranca.CampoPrazo, "O prazo só vale para cobrança enviada a uma pessoa."))
+            : Cobranca.ValidarPrazo(comando.PrazoDias);
 
     /// <summary>
     /// Ausente: por link (nulo). Presente: documento válido de uma PF cadastrada e com cartão ativo (R5), com a mensagem de

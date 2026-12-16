@@ -1,0 +1,43 @@
+/* Faixa "Cobranças" do início da PF (specs/030-cobrancas-recebidas); no celular, o link fica abaixo da quantidade. */
+.bloco {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+  padding: var(--espaco-5) var(--espaco-6);
+}
+
+.bloco h2 {
+  font: var(--texto-h3);
+  font-weight: 600;
+}
+
+.apoio,
+.pendentes {
+  font: var(--texto-corpo-m);
+}
+
+.apoio {
+  color: var(--cor-texto-suave);
+}
+
+.pendentes {
+  font-weight: 600;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--altura-alvo-minimo);
+  font: var(--texto-rotulo);
+  font-weight: 600;
+}
+
+@media (min-width: 1024px) {
+  .bloco {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--espaco-4);
+  }
+}

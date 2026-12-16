@@ -178,15 +178,19 @@ export async function extratoPelaApi(page: Page, conta: Pick<Conta, 'email'>, di
 }
 
 /** Espera o backend gerar as notificações da conta (specs/029): a geração é assíncrona, pelos eventos dos módulos. */
-export async function esperarNotificacoes(page: Page, conta: Pick<Conta, 'email'>, naoLidas: number): Promise<void> {
-  const token = await tokenPelaApi(page, conta);
+export async function esperarNotificacoes(page: Page, conta: Pick<Conta, 'email'>, naoLidas: number, timeout = 30_000): Promise<void> {
+  let token = await tokenPelaApi(page, conta);
   await expect
     .poll(
       async () => {
         const resposta = await page.request.get('/api/v1/notificacoes/nao-lidas/contagem', { headers: { Authorization: `Bearer ${token}` } });
+        if (resposta.status() === 401) {
+          token = await tokenPelaApi(page, conta); // o token do e2e dura 10 s
+        }
+
         return ((await resposta.json()) as { naoLidas: number }).naoLidas;
       },
-      { timeout: 30_000 },
+      { timeout },
     )
     .toBe(naoLidas);
 }

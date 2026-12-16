@@ -75,6 +75,39 @@ public partial class NotificacaoClienteTests
         Assert.Equal("Você recebeu uma cobrança de R$ 250,00 para aprovar.", n.Mensagem);
     }
 
+    [Theory]
+    [InlineData("Ana Souza", "Ana Souza recusou a sua cobrança de R$ 250,00.")]
+    [InlineData(null, "A sua cobrança de R$ 250,00 foi recusada.")]
+    public void CobrancaRecusada_ParaOLojista(string? nome, string mensagem)
+    {
+        var n = NotificacaoCliente.CobrancaRecusada(Evento, Usuario, Recurso, 250m, nome, Agora);
+
+        Assert.Equal((TipoNotificacaoCliente.CobrancaRecusada, "Cobrança recusada", mensagem), (n.Tipo, n.Titulo, n.Mensagem));
+        Assert.Equal((NotificacaoCliente.RecursoCobranca, Recurso), (n.RecursoTipo, n.RecursoId.Valor));
+    }
+
+    [Theory]
+    [InlineData("Loja Exemplo", "Loja Exemplo cancelou a cobrança de R$ 250,00.")]
+    [InlineData(null, "A cobrança de R$ 250,00 foi cancelada.")]
+    public void CobrancaCancelada_ParaADestinataria(string? nome, string mensagem)
+    {
+        var n = NotificacaoCliente.CobrancaCancelada(Evento, Usuario, Recurso, 250m, nome, Agora);
+
+        Assert.Equal((TipoNotificacaoCliente.CobrancaCancelada, "Cobrança cancelada", mensagem), (n.Tipo, n.Titulo, n.Mensagem));
+        Assert.Equal((NotificacaoCliente.RecursoCobranca, Recurso), (n.RecursoTipo, n.RecursoId.Valor));
+    }
+
+    [Theory]
+    [InlineData("Ana Souza", "A sua cobrança de R$ 250,00 para Ana Souza expirou sem resposta.")]
+    [InlineData(null, "A sua cobrança de R$ 250,00 expirou sem resposta.")]
+    public void CobrancaExpirada_ParaOLojista(string? nome, string mensagem)
+    {
+        var n = NotificacaoCliente.CobrancaExpirada(Evento, Usuario, Recurso, 250m, nome, Agora);
+
+        Assert.Equal((TipoNotificacaoCliente.CobrancaExpirada, "Cobrança expirada", mensagem), (n.Tipo, n.Titulo, n.Mensagem));
+        Assert.Equal((NotificacaoCliente.RecursoCobranca, Recurso), (n.RecursoTipo, n.RecursoId.Valor));
+    }
+
     [Fact]
     public void FaturaFechada()
     {
@@ -155,6 +188,9 @@ public partial class NotificacaoClienteTests
             NotificacaoCliente.NovaCobranca(Evento, Usuario, Recurso, 1m, "Loja", Agora),
             NotificacaoCliente.FaturaFechada(Evento, Usuario, Recurso, "1234", new DateOnly(2026, 12, 1), 1m, new DateOnly(2027, 1, 10), Agora),
             NotificacaoCliente.FaturaAVencer(Evento, Usuario, Recurso, "1234", 1m, new DateOnly(2027, 1, 10), Agora),
+            NotificacaoCliente.CobrancaRecusada(Evento, Usuario, Recurso, 1m, "Ana", Agora),
+            NotificacaoCliente.CobrancaExpirada(Evento, Usuario, Recurso, 1m, "Ana", Agora),
+            NotificacaoCliente.CobrancaCancelada(Evento, Usuario, Recurso, 1m, "Loja", Agora),
         };
 
         Assert.Equal(Enum.GetValues<TipoNotificacaoCliente>().Length, todas.Select(n => n.Tipo).Distinct().Count());

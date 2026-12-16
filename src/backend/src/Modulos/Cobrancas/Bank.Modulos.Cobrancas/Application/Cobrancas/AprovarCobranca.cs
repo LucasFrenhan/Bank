@@ -5,6 +5,7 @@ using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel;
 using Bank.SharedKernel.Aplicacao;
+using Bank.SharedKernel.Calendario;
 using Microsoft.Extensions.Logging;
 
 namespace Bank.Modulos.Cobrancas.Application.Cobrancas;
@@ -16,7 +17,8 @@ internal sealed record AprovarCobrancaComando(UsuarioId PagadorUsuarioId, string
 /// Aprovação da cobrança direcionada (specs/028-notificacoes-clientes, US5; FR-031, FR-032; R7): só a destinatária, com o
 /// cartão dela (<see cref="IPagamentosCartoes.AutorizarComCartaoDoTitularAsync"/>), pelo mesmo trecho do pagamento por
 /// link (<see cref="ExecucaoPagamentoCobranca"/>): idempotência, bloqueio, recusa, <c>cobranca.paga</c> e gravação atômica.
-/// Para qualquer outro usuário, e para a cobrança por link, a cobrança não existe.
+/// Para qualquer outro usuário, e para a cobrança por link, a cobrança não existe. Vale o prazo no momento do pedido
+/// (specs/030-cobrancas-recebidas, R3).
 /// </summary>
 internal sealed class AprovarCobranca(
     ICobrancaRepositorio cobrancas,
@@ -24,6 +26,8 @@ internal sealed class AprovarCobranca(
     IPagamentosCartoes pagamentos,
     IConsultasIdentidade usuarios,
     IUnidadeDeCobrancas unidade,
+    CalendarioBrasilia calendario,
+    TimeProvider relogio,
     ILogger<AprovarCobranca> logger)
 {
     private readonly ExecucaoPagamentoCobranca _execucao = new(cobrancas, usuarios, unidade, logger);
@@ -32,6 +36,7 @@ internal sealed class AprovarCobranca(
     {
         ArgumentNullException.ThrowIfNull(comando);
 
+        var dia = calendario.Hoje(relogio.GetUtcNow()).Data;
         var validacao = await ValidarAsync(comando, cancellationToken);
         if (!validacao.Sucesso)
         {
@@ -44,6 +49,7 @@ internal sealed class AprovarCobranca(
         return await _execucao.ExecutarAsync(
             new PassosPagamentoCobranca(
                 pagador,
+                dia,
                 cobrancaId,
                 parcelas,
                 cobranca => cobranca.DestinatarioUsuarioId == pagador ? null : ErrosCobranca.NaoEncontrada,

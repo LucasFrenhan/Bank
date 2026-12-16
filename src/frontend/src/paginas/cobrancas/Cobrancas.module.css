@@ -161,6 +161,19 @@
   gap: var(--espaco-4);
 }
 
+/* CPF e prazo da cobrança enviada a uma pessoa: lado a lado quando cabem (specs/030-cobrancas-recebidas). */
+.destinatario {
+  display: grid;
+  gap: var(--espaco-5) var(--espaco-4);
+}
+
+@media (min-width: 480px) {
+  .destinatario {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
 .caixaCodigo {
   display: flex;
   flex-direction: column;

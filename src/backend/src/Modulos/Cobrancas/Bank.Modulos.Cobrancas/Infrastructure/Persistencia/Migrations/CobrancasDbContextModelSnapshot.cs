@@ -65,6 +65,10 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("destinatario_usuario_id");
 
+                    b.Property<DateTimeOffset?>("ExpiradaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expirada_em");
+
                     b.Property<Guid>("LojistaUsuarioId")
                         .HasColumnType("uuid")
                         .HasColumnName("lojista_usuario_id");
@@ -76,6 +80,10 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
                     b.Property<Guid?>("PagadorUsuarioId")
                         .HasColumnType("uuid")
                         .HasColumnName("pagador_usuario_id");
+
+                    b.Property<DateTimeOffset?>("RecusadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recusada_em");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -95,6 +103,10 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
                     b.Property<string>("UltimosDigitosCartao")
                         .HasColumnType("char(4)")
                         .HasColumnName("ultimos_digitos_cartao");
+
+                    b.Property<DateOnly?>("ValidaAte")
+                        .HasColumnType("date")
+                        .HasColumnName("valida_ate");
 
                     b.Property<decimal>("Valor")
                         .HasColumnType("numeric(18,2)")
@@ -116,6 +128,10 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
                     b.HasIndex("PagadorUsuarioId")
                         .HasDatabaseName("ix_cobrancas_pagador_usuario_id");
 
+                    b.HasIndex("ValidaAte")
+                        .HasDatabaseName("ix_cobrancas_a_expirar")
+                        .HasFilter("status = 'Pendente' AND valida_ate IS NOT NULL");
+
                     b.HasIndex("DestinatarioUsuarioId", "CriadoEm")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_cobrancas_destinatario")
@@ -131,15 +147,21 @@ namespace Bank.Modulos.Cobrancas.Infrastructure.Persistencia.Migrations
 
                             t.HasCheckConstraint("ck_cobrancas_codigo", "codigo ~ '^[2-9A-HJKMNP-TV-Z]{8}$'");
 
+                            t.HasCheckConstraint("ck_cobrancas_expirada_coerente", "(status = 'Expirada') = (expirada_em IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_cobrancas_paga_coerente", "num_nonnulls(pagador_usuario_id, codigo_bandeira, ultimos_digitos_cartao, codigo_autorizacao, paga_em) = CASE status WHEN 'Paga' THEN 5 ELSE 0 END");
 
                             t.HasCheckConstraint("ck_cobrancas_recusa_coerente", "(ultima_recusa_motivo IS NULL) = (ultima_recusa_em IS NULL)");
 
                             t.HasCheckConstraint("ck_cobrancas_recusa_motivo", "ultima_recusa_motivo IN ('CartaoNaoAutorizado', 'FaturaVencida', 'LimiteInsuficiente', 'CartaoPendenteRegistro', 'ServicoPagamentoIndisponivel', 'CartaoBloqueado', 'RecusadaPelaBandeira', 'SemCartao', 'CartaoVencido')");
 
-                            t.HasCheckConstraint("ck_cobrancas_status", "status IN ('Pendente', 'Paga', 'Cancelada')");
+                            t.HasCheckConstraint("ck_cobrancas_recusada_coerente", "(status = 'Recusada') = (recusada_em IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_cobrancas_status", "status IN ('Pendente', 'Paga', 'Cancelada', 'Recusada', 'Expirada')");
 
                             t.HasCheckConstraint("ck_cobrancas_ultimos_digitos", "ultimos_digitos_cartao ~ '^[0-9]{4}$'");
+
+                            t.HasCheckConstraint("ck_cobrancas_validade", "CASE WHEN destinatario_usuario_id IS NULL THEN valida_ate IS NULL ELSE valida_ate IS NOT NULL OR status IN ('Paga', 'Cancelada') END");
 
                             t.HasCheckConstraint("ck_cobrancas_valor_positivo", "valor > 0");
                         });

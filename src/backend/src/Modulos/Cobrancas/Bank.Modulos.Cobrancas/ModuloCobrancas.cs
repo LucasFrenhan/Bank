@@ -78,6 +78,8 @@ public static class ModuloCobrancas
         servicos.AddScoped<ConsultarCobranca>();
         servicos.AddScoped<ConsultarCobrancaPorCodigo>();
         servicos.AddScoped<ListarMinhasCobrancas>();
+        servicos.AddScoped<ListarCobrancasRecebidas>(); // specs/030-cobrancas-recebidas
+        servicos.AddScoped<RecusarCobranca>(); // specs/030-cobrancas-recebidas
         servicos.AddScoped<CancelarCobranca>();
         servicos.AddScoped<PagarCobranca>();
         servicos.AddScoped<AprovarCobranca>(); // specs/028-notificacoes-clientes (R7)
@@ -92,7 +94,10 @@ public static class ModuloCobrancas
         return servicos;
     }
 
-    /// <summary>Só no Worker: a rotina diária de liquidação de recebíveis (research R11).</summary>
+    /// <summary>
+    /// Só no Worker: a rotina diária de liquidação de recebíveis (research R11) e a de expiração das cobranças direcionadas
+    /// (specs/030-cobrancas-recebidas, R8).
+    /// </summary>
     public static IServiceCollection AddModuloCobrancasWorker(this IServiceCollection servicos, IConfiguration configuracao)
     {
         ArgumentNullException.ThrowIfNull(servicos);
@@ -101,6 +106,8 @@ public static class ModuloCobrancas
         servicos.AddSingleton<MetricasProcessamentoRecebiveis>();
         servicos.AddScoped<ProcessarRecebiveisDoDia>();
         servicos.AddRotinaDiaria<ProcessamentoRecebiveisHospedado>();
+        servicos.AddScoped<ExpirarCobrancas>();
+        servicos.AddRotinaDiaria<ExpiracaoCobrancasHospedada>();
 
         return servicos;
     }

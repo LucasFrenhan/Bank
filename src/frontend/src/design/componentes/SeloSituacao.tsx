@@ -7,6 +7,9 @@ const SITUACOES: Record<string, { rotulo: string; tom: TomSituacao }> = {
   Pendente: { rotulo: 'Pendente', tom: 'atencao' },
   Paga: { rotulo: 'Paga', tom: 'entrada' },
   Cancelada: { rotulo: 'Cancelada', tom: 'neutro' },
+  // Cobrança direcionada (specs/030-cobrancas-recebidas).
+  Recusada: { rotulo: 'Recusada', tom: 'erro' },
+  Expirada: { rotulo: 'Expirada', tom: 'neutro' },
   Aberta: { rotulo: 'Aberta', tom: 'info' },
   Fechada: { rotulo: 'Fechada', tom: 'neutro' },
   Disponivel: { rotulo: 'Disponível', tom: 'info' },

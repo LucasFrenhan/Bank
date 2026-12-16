@@ -142,6 +142,11 @@
     width: 100%;
   }
 
+  .itemLateral > svg {
+    width: 20px;
+    height: 20px;
+  }
+
   .itemLateral[aria-current='page'] {
     background: var(--cor-primaria-suave);
     color: var(--cor-primaria);

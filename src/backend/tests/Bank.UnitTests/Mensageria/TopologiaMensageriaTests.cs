@@ -54,14 +54,17 @@ public class TopologiaMensageriaTests
     [Fact]
     public void AssinaturasDeNotificacoes_DerivamOsNomesDoContrato()
     {
-        AssinaturaDeEventos[] assinaturas = [AssinaturasNotificacoes.Transferencias, AssinaturasNotificacoes.Cobrancas];
+        AssinaturaDeEventos[] assinaturas = [AssinaturasNotificacoes.Transferencias, AssinaturasNotificacoes.Cobrancas, AssinaturasNotificacoes.CobrancasRecusadas, AssinaturasNotificacoes.CobrancasExpiradas, AssinaturasNotificacoes.CobrancasCanceladas];
 
         Assert.Equal(
             [("notificacoes.transferencias.fila", "transferencia.concluida", "notificacoes.transferencias.dlq", "transferencia.concluida.dlq", true),
-             ("notificacoes.cobrancas.fila", "cobranca.paga", "notificacoes.cobrancas.dlq", "cobranca.paga.dlq", true)],
+             ("notificacoes.cobrancas.fila", "cobranca.paga", "notificacoes.cobrancas.dlq", "cobranca.paga.dlq", true),
+             ("notificacoes.cobrancas-recusadas.fila", "cobranca.recusada", "notificacoes.cobrancas-recusadas.dlq", "cobranca.recusada.dlq", true),
+             ("notificacoes.cobrancas-expiradas.fila", "cobranca.expirada", "notificacoes.cobrancas-expiradas.dlq", "cobranca.expirada.dlq", true),
+             ("notificacoes.cobrancas-canceladas.fila", "cobranca.cancelada", "notificacoes.cobrancas-canceladas.dlq", "cobranca.cancelada.dlq", true)],
             assinaturas.Select(a => (a.Fila, a.RoutingKey, TopologiaMensageria.FilaDlq(a), TopologiaMensageria.RoutingKeyDlq(a), a.ComFilasEspera)));
         Assert.Equal(
-            ["notificacoes-transferencias", "notificacoes-cobrancas"],
+            ["notificacoes-transferencias", "notificacoes-cobrancas", "notificacoes-cobrancas-recusadas", "notificacoes-cobrancas-expiradas", "notificacoes-cobrancas-canceladas"],
             assinaturas.Select(a => a.NomeConsumidor));
         Assert.Equal(("banco.eventos.topic", "banco.eventos.dlx"), (TopologiaMensageria.ExchangeEventos, TopologiaMensageria.ExchangeDlx));
     }

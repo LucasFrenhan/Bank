@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, type CartaoCredito, type LimitesCartao } from '../../api/cliente';
 import type { MensagemErro } from '../../api/erros';
 import { Botao } from '../../design/componentes/Botao';
+import { GrupoOpcoes } from '../../design/componentes/GrupoOpcoes';
 import { CampoValor } from '../../design/componentes/CampoValor';
 import { Aviso, AvisoErro } from '../../design/componentes/Feedback';
 import { centavosParaNumero, formatarCentavos, interpretarValor, saldoEmCentavos } from '../../formatacao/valor';
@@ -123,32 +124,16 @@ export function SolicitarCartao({
         <p className={estilos.apoio}>Escolha a bandeira e o limite.</p>
       </div>
 
-      <fieldset className={estilos.bandeiras} aria-describedby={semBandeira ? 'erro-bandeira' : undefined}>
-        <legend>Escolha a bandeira</legend>
-        <div className={estilos.opcoes}>
-          {BANDEIRAS.map((opcao) => (
-            <label key={opcao.codigo} className={[estilos.opcao, bandeira === opcao.codigo ? estilos.opcaoMarcada : ''].join(' ')}>
-              <input
-                type="radio"
-                name="bandeira"
-                value={opcao.codigo}
-                checked={bandeira === opcao.codigo}
-                onChange={() => {
-                  definirBandeira(opcao.codigo);
-                  definirSemBandeira(false);
-                }}
-              />
-              <span className={estilos.circulo} aria-hidden="true" />
-              {opcao.nome}
-            </label>
-          ))}
-        </div>
-        {semBandeira ? (
-          <p id="erro-bandeira" className={estilos.erroBandeira} role="alert">
-            Escolha a bandeira
-          </p>
-        ) : null}
-      </fieldset>
+      <GrupoOpcoes
+        legenda="Escolha a bandeira"
+        opcoes={BANDEIRAS.map(({ codigo, nome }) => ({ valor: codigo, rotulo: nome }))}
+        atual={bandeira}
+        aoEscolher={(codigo) => {
+          definirBandeira(codigo);
+          definirSemBandeira(false);
+        }}
+        erro={semBandeira ? 'Escolha a bandeira' : undefined}
+      />
 
       {faixa ? (
         <CampoValor

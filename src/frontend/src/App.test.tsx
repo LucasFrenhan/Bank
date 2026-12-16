@@ -32,7 +32,7 @@ describe('rotas (contracts/frontend.md; FR-010)', () => {
     expect(within(marca).getByText('1B')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it.each(['/cartao', '/cartao/faturas', '/cartao/faturas/2026-12', '/cobrancas', '/cobrancas/nova', '/cobrancas/recebiveis', '/c/7K3F-9QXM'])(
+  it.each(['/cobrancas/recebidas', '/cartao', '/cartao/faturas', '/cartao/faturas/2026-12', '/cobrancas', '/cobrancas/nova', '/cobrancas/recebiveis', '/c/7K3F-9QXM'])(
     'sem sessão, %s leva ao login (specs/015)',
     async (rota) => {
       renderizarApp(rota);
@@ -41,7 +41,7 @@ describe('rotas (contracts/frontend.md; FR-010)', () => {
   );
 
   it.each([
-    ['PessoaFisica', ['Início', 'Transferir', 'Extrato', 'Cartão', 'Perfil'], ['Início', 'Extrato', 'Cartão', 'Perfil']],
+    ['PessoaFisica', ['Início', 'Transferir', 'Extrato', 'Cartão', 'Cobranças', 'Perfil'], ['Início', 'Extrato', 'Cartão', 'Perfil']],
     ['PessoaJuridica', ['Início', 'Recebimentos', 'Cobranças', 'Perfil'], ['Início', 'Recebimentos', 'Cobranças', 'Perfil']],
   ] as const)('menu de %s, com 4 itens na barra do celular (specs/015, FR-001)', async (perfil, menu, barra) => {
     renderizarApp('/perfil', { sessao: perfil });
@@ -53,6 +53,7 @@ describe('rotas (contracts/frontend.md; FR-010)', () => {
   });
 
   it.each([
+    ['PessoaFisica', '/cobrancas/recebidas', 'Cobranças'], // specs/030-cobrancas-recebidas
     ['PessoaFisica', '/cartao', 'Cartão'],
     ['PessoaFisica', '/cartao/faturas', 'Cartão'],
     ['PessoaFisica', '/cartao/faturas/2026-12', 'Cartão'],
@@ -82,8 +83,10 @@ describe('sino no layout (specs/029-notificacoes-frontend, US1; R1)', () => {
     simularLargura(true);
     renderizarApp('/perfil', { sessao: perfil });
 
-    const menu = await screen.findByRole('navigation', { name: 'Menu principal' });
-    expect(await within(menu).findByRole('button', { name: /^Notificações/ })).toBeInTheDocument();
+    // Consulta e verificação juntas: a tela pode ser remontada entre as duas.
+    await waitFor(() =>
+      expect(within(screen.getByRole('navigation', { name: 'Menu principal' })).getByRole('button', { name: /^Notificações/ })).toBeInTheDocument(),
+    );
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Notificações/ })).toHaveLength(1);
   });

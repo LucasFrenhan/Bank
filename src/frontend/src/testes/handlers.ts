@@ -200,6 +200,34 @@ export const COBRANCA_PAGA = {
   pagamento: { bandeira: VISA, ultimosDigitosCartao: '7899', codigoAutorizacao: 'AUT84K' },
 };
 
+/** Cobrança direcionada à pessoa da sessão de teste (`usuario-1`), pendente e no prazo (specs/030-cobrancas-recebidas). */
+export function cobrancaDirecionada(extra: object = {}) {
+  return cobranca({
+    tipo: 'direcionada',
+    destinatario: { usuarioId: 'usuario-1', nome: 'Lucas Silva', documento: '•••.982.247-••' },
+    validaAte: '2099-12-22',
+    recusadaEm: null,
+    ...extra,
+  });
+}
+
+/** Situação e data de cada encerramento da direcionada; a paga é `COBRANCA_PAGA`. */
+export const COBRANCA_RECUSADA = { status: 'Recusada', recusadaEm: '2026-11-25T10:00:00Z' };
+export const COBRANCA_EXPIRADA = { status: 'Expirada', validaAte: '2026-12-01' };
+export const COBRANCA_CANCELADA = { status: 'Cancelada', canceladaEm: '2026-11-25T11:30:00Z' };
+
+/** Aprovação com o cartão da destinatária (specs/030, US1): registra parcelas e chaves; `respostas` valem na ordem. */
+export function aprovacaoDe(...respostas: (() => Response)[]) {
+  const pedidos: { parcelas: unknown; chave: string | null }[] = [];
+  const handler = http.post('*/api/v1/cobrancas/:cobrancaId/aprovar', async ({ request }) => {
+    const corpo = (await request.json()) as { parcelas?: number };
+    pedidos.push({ parcelas: corpo.parcelas, chave: request.headers.get('Idempotency-Key') });
+    const parcelas = corpo.parcelas ?? 1;
+    return respostas[pedidos.length - 1]?.() ?? HttpResponse.json(pagamento({ parcelas }));
+  });
+  return { pedidos, handler };
+}
+
 export function pagamento(extra: object = {}) {
   return {
     cobrancaId: ID_COBRANCA,
@@ -452,7 +480,7 @@ export function caixaDe(itens: Notificacao[]) {
 export function cobrancaPorIdDe(cobrancas: Record<string, object>) {
   return http.get('*/api/v1/cobrancas/:cobrancaId', ({ params }) => {
     const id = String(params.cobrancaId);
-    if (id === 'minhas') return undefined; // rota literal: segue para os handlers dela
+    if (id === 'minhas' || id === 'recebidas') return undefined; // rota literal: segue para os handlers dela
     return cobrancas[id] ? HttpResponse.json(cobrancas[id]) : problema('cobranca-nao-encontrada', 404);
   });
 }
@@ -499,7 +527,9 @@ export const handlersPadrao = [
   consultaDe({ [ID_TRANSFERENCIA]: comprovante() }),
   // Caixa vazia por padrão: o sino fica sem número nas telas das specs anteriores (specs/029).
   ...caixaDe([]).handlers,
-  // Depois das rotas literais de /cobrancas (minhas, codigo): a cobrança pelo id.
+  // Nenhuma cobrança recebida por padrão: o bloco do Início fica sem pendentes (specs/030-cobrancas-recebidas).
+  paginado('/api/v1/cobrancas/recebidas', [], { parametro: 'status', campo: 'status' }),
+  // Depois das rotas literais de /cobrancas (minhas, recebidas, codigo): a cobrança pelo id.
   cobrancaPorIdDe({ [ID_COBRANCA]: cobranca() }),
 ];
 

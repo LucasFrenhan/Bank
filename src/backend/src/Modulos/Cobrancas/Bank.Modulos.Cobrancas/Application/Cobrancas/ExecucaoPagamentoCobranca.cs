@@ -10,11 +10,13 @@ using Microsoft.Extensions.Logging;
 namespace Bank.Modulos.Cobrancas.Application.Cobrancas;
 
 /// <summary>Pagamento validado, pronto para a execução comum.</summary>
+/// <param name="Dia">Dia de Brasília do pedido, lido antes de esperar o bloqueio e a bandeira: é o que vale para o prazo (specs/030-cobrancas-recebidas, R3).</param>
 /// <param name="Acesso">Regra de acesso de cada caminho, sobre a cobrança bloqueada: nulo permite.</param>
 /// <param name="ObterExistenteAsync">Pagamento aprovado com a mesma chave, se houver.</param>
 /// <param name="AutorizarAsync">Autorização em Cartões, com o nome do lojista como estabelecimento.</param>
 internal sealed record PassosPagamentoCobranca(
     UsuarioId Pagador,
+    DateOnly Dia,
     CobrancaId CobrancaId,
     int Parcelas,
     Func<Cobranca, Erro?> Acesso,
@@ -62,7 +64,7 @@ internal sealed partial class ExecucaoPagamentoCobranca(
                 return ResolverExistente(existente, passos);
             }
 
-            if (cobranca!.Status != StatusCobranca.Pendente)
+            if (cobranca!.StatusEm(passos.Dia) != StatusCobranca.Pendente)
             {
                 await unidade.DesfazerAsync(cancellationToken);
                 return Resultado.Falha<CobrancaPagaComCartao>(ErrosCobranca.NaoPendente);

@@ -24,6 +24,12 @@ export function formatarDia(dia: string): string {
   return `${formatarDiaCurto(dia)} ${partes(dia).ano}`;
 }
 
+/** Dias corridos depois de `AAAA-MM-DD`, na conta do calendário (em UTC, sem horário de verão). */
+export function somarDias(dia: string, dias: number): string {
+  const [ano = 0, mes = 1, d = 1] = dia.split('-').map(Number);
+  return new Date(Date.UTC(ano, mes - 1, d + dias)).toISOString().slice(0, 10);
+}
+
 /** `dezembro` de `2026-12`. */
 export function nomeMes(competencia: string): string {
   return partes(competencia).mes;

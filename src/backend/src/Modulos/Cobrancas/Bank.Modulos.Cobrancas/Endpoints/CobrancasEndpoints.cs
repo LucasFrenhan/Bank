@@ -5,6 +5,8 @@ using Bank.Modulos.Cobrancas.Application.Cobrancas;
 using Bank.Modulos.Cobrancas.Application.Estornos;
 using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Identidade.Contratos;
+using Bank.SharedKernel;
+using Bank.SharedKernel.Aplicacao;
 using Bank.SharedKernel.Web;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -32,7 +34,7 @@ internal static class CobrancasEndpoints
             .RequireAuthorization(politicasLojista)
             .WithName("EmitirCobranca")
             .WithSummary("Emite uma cobrança na carteira do lojista (PJ).")
-            .WithDescription("Com destinatarioDocumento (CPF de uma PF com cartão de crédito ativo), a cobrança é direcionada: só o lojista e a destinatária a veem, e ela é avisada na caixa de notificações (specs/028-notificacoes-clientes). Sem ele, a cobrança é por link.")
+            .WithDescription("Com destinatarioDocumento (CPF de uma PF com cartão de crédito ativo), a cobrança é direcionada: só o lojista e a destinatária a veem, e ela é avisada na caixa de notificações (specs/028-notificacoes-clientes). prazoDias (1 a 30, padrão 7) define até quando ela vale, no horário de Brasília; depois disso, ela aparece como Expirada. Sem destinatarioDocumento, a cobrança é por link, sem prazo: informar prazoDias é erro de validação.")
             .Produces<CobrancaResposta>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -43,6 +45,17 @@ internal static class CobrancasEndpoints
             .RequireAuthorization(politicasLojista)
             .WithName("ListarMinhasCobrancas")
             .WithSummary("Cobranças emitidas pelo lojista, das mais novas para as mais antigas.")
+            .Produces<PaginaCobrancasResposta>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        // Rota literal, como /minhas (specs/030-cobrancas-recebidas, R6).
+        grupo.MapGet("/recebidas", ListarRecebidasAsync)
+            .RequireAuthorization(politicasPagador)
+            .WithName("ListarCobrancasRecebidas")
+            .WithSummary("Cobranças direcionadas à pessoa física do token, das mais novas para as mais antigas.")
+            .WithDescription("status: Pendente, Paga, Cancelada, Recusada ou Expirada; ausente, todas. A pendente com o prazo encerrado aparece como Expirada. A cobrança por link não aparece, mesmo paga pela pessoa.")
             .Produces<PaginaCobrancasResposta>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -125,6 +138,19 @@ internal static class CobrancasEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
+        // Recusa da cobrança direcionada (specs/030-cobrancas-recebidas, R5).
+        grupo.MapPost("/{cobrancaId}/recusar", RecusarAsync)
+            .RequireAuthorization(politicasPagador)
+            .WithName("RecusarCobranca")
+            .WithSummary("Recusa uma cobrança direcionada pendente, em definitivo, pela própria destinatária (PF).")
+            .WithDescription("Sem corpo. O lojista é avisado na caixa de notificações. Para os outros, e para a cobrança por link, 404. Paga, recusada, cancelada ou com o prazo encerrado: 409 cobranca-nao-pendente.")
+            .Produces<CobrancaResposta>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         return app;
     }
 
@@ -135,7 +161,7 @@ internal static class CobrancasEndpoints
             return TypedResults.Forbid();
         }
 
-        var resultado = await casoDeUso.ExecutarAsync(new EmitirCobrancaComando(usuarioId, requisicao.Valor, requisicao.Descricao, requisicao.DestinatarioDocumento), cancellationToken);
+        var resultado = await casoDeUso.ExecutarAsync(new EmitirCobrancaComando(usuarioId, requisicao.Valor, requisicao.Descricao, requisicao.DestinatarioDocumento, requisicao.PrazoDias), cancellationToken);
         return resultado.Sucesso
             ? TypedResults.Created((string?)null, CobrancaResposta.De(resultado.Valor))
             : resultado.ParaProblema();
@@ -154,12 +180,29 @@ internal static class CobrancasEndpoints
             return TypedResults.Forbid();
         }
 
-        var resultado = await casoDeUso.ExecutarAsync(new ListarMinhasCobrancasConsulta(usuarioId, status, pagina, tamanhoPagina), cancellationToken);
-        return resultado.Sucesso
-            ? TypedResults.Ok(new PaginaCobrancasResposta(
-                [.. resultado.Valor.Itens.Select(CobrancaResposta.De)], resultado.Valor.PaginaAtual, resultado.Valor.TamanhoPagina, resultado.Valor.TotalItens))
-            : resultado.ParaProblema();
+        return Pagina(await casoDeUso.ExecutarAsync(new ListarMinhasCobrancasConsulta(usuarioId, status, pagina, tamanhoPagina), cancellationToken));
     }
+
+    private static async Task<IResult> ListarRecebidasAsync(
+        [FromQuery] string? status,
+        [FromQuery] string? pagina,
+        [FromQuery] string? tamanhoPagina,
+        ClaimsPrincipal usuario,
+        ListarCobrancasRecebidas casoDeUso,
+        CancellationToken cancellationToken)
+    {
+        if (!usuario.TentarObterUsuarioId(out var usuarioId))
+        {
+            return TypedResults.Forbid();
+        }
+
+        return Pagina(await casoDeUso.ExecutarAsync(new ListarCobrancasRecebidasConsulta(usuarioId, status, pagina, tamanhoPagina), cancellationToken));
+    }
+
+    private static IResult Pagina(Resultado<PaginaDe<DetalheCobranca>> resultado) => resultado.Sucesso
+        ? TypedResults.Ok(new PaginaCobrancasResposta(
+            [.. resultado.Valor.Itens.Select(CobrancaResposta.De)], resultado.Valor.PaginaAtual, resultado.Valor.TamanhoPagina, resultado.Valor.TotalItens))
+        : resultado.ParaProblema();
 
     private static async Task<IResult> ConsultarAsync(string cobrancaId, ClaimsPrincipal usuario, ConsultarCobranca casoDeUso, CancellationToken cancellationToken)
     {
@@ -249,14 +292,26 @@ internal static class CobrancasEndpoints
         return resultado.Sucesso ? TypedResults.Ok(PagamentoResposta.De(resultado.Valor.Pagamento, catalogo)) : resultado.ParaProblema();
     }
 
+    private static async Task<IResult> RecusarAsync(string cobrancaId, ClaimsPrincipal usuario, RecusarCobranca casoDeUso, CancellationToken cancellationToken)
+    {
+        if (!usuario.TentarObterUsuarioId(out var usuarioId))
+        {
+            return TypedResults.Forbid();
+        }
+
+        var resultado = await casoDeUso.ExecutarAsync(new RecusarCobrancaComando(usuarioId, cobrancaId), cancellationToken);
+        return resultado.Sucesso ? TypedResults.Ok(CobrancaResposta.De(resultado.Valor)) : resultado.ParaProblema();
+    }
+
     /// <summary>Corpo opcional da aprovação: ausente, à vista (specs/028-notificacoes-clientes, R7).</summary>
     public sealed record AprovarCobrancaRequisicao(int? Parcelas = null);
 
     /// <summary>
     /// Campos opcionais: ausências e valores inválidos viram erros por campo. <paramref name="DestinatarioDocumento"/>
-    /// ausente: cobrança por link (specs/028-notificacoes-clientes, FR-025).
+    /// ausente: cobrança por link (specs/028-notificacoes-clientes, FR-025). <paramref name="PrazoDias"/> só vale com o
+    /// destinatário; ausente, 7 dias (specs/030-cobrancas-recebidas, FR-001).
     /// </summary>
-    public sealed record EmitirCobrancaRequisicao(decimal? Valor, string? Descricao, string? DestinatarioDocumento = null);
+    public sealed record EmitirCobrancaRequisicao(decimal? Valor, string? Descricao, string? DestinatarioDocumento = null, int? PrazoDias = null);
 
     /// <summary>
     /// Dados do cartão, nunca gravados; o texto do registro não os mostra (research R2). <paramref name="Parcelas"/> é
@@ -287,6 +342,10 @@ internal static class CobrancasEndpoints
     /// <summary>Só para o emissor: se o estorno pode ser pedido agora e quanto seria debitado.</summary>
     public sealed record EstornoDisponivelResposta(bool Disponivel, string? Motivo, decimal? ValorADebitar);
 
+    /// <summary>
+    /// <paramref name="Status"/> já considera o prazo. <paramref name="ValidaAte"/> é o último dia da direcionada, em Brasília,
+    /// e <paramref name="RecusadaEm"/>, a recusa pela destinatária (specs/030-cobrancas-recebidas, contracts/bank-api.md).
+    /// </summary>
     public sealed record CobrancaResposta(
         Guid CobrancaId,
         string Codigo,
@@ -302,7 +361,9 @@ internal static class CobrancasEndpoints
         EstornoCobrancaResposta? Estorno = null,
         EstornoDisponivelResposta? EstornoDisponivel = null,
         string Tipo = CobrancaResposta.TipoLink,
-        DestinatarioCobrancaResposta? Destinatario = null)
+        DestinatarioCobrancaResposta? Destinatario = null,
+        DateOnly? ValidaAte = null,
+        DateTimeOffset? RecusadaEm = null)
     {
         /// <summary>Valores de <see cref="Tipo"/> (specs/028-notificacoes-clientes, contracts/bank-api.md §2).</summary>
         public const string TipoLink = "link";
@@ -333,7 +394,9 @@ internal static class CobrancasEndpoints
                 dados.DestinatarioUsuarioId is null ? TipoLink : TipoDirecionada,
                 dados.Destinatario is { } destinatario
                     ? new DestinatarioCobrancaResposta(destinatario.UsuarioId.Valor, destinatario.Nome, destinatario.DocumentoMascarado)
-                    : null);
+                    : null,
+                dados.ValidaAte,
+                dados.RecusadaEm);
         }
     }
 

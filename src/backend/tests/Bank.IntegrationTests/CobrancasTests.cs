@@ -15,8 +15,14 @@ using static Bank.IntegrationTests.ApiTransferencias;
 namespace Bank.IntegrationTests;
 
 /// <summary>Emissão, consulta, lista e cancelamento (specs/014-cartao-credito-cobrancas, US2; FR-009 a FR-013).</summary>
-public class CobrancasTests(CartoesApiFactory factory) : IClassFixture<CartoesApiFactory>
+public class CobrancasTests(CartoesApiFactory factory) : IClassFixture<CartoesApiFactory>, IDisposable
 {
+    public void Dispose()
+    {
+        factory.Relogio.Agora = null;
+        GC.SuppressFinalize(this);
+    }
+
     [Fact]
     public async Task Emitir_201_Pendente()
     {
@@ -26,7 +32,7 @@ public class CobrancasTests(CartoesApiFactory factory) : IClassFixture<CartoesAp
         var json = await PostOkAsync(client, pj.Token, Cobrancas, new { valor = 299.90m, descricao = "  Café Especial " }, status: HttpStatusCode.Created);
 
         Assert.Equal(
-            ["cobrancaId", "codigo", "lojista", "valor", "descricao", "status", "criadoEm", "pagaEm", "canceladaEm", "pagamento", "ultimaRecusa", "estorno", "estornoDisponivel", "tipo", "destinatario"],
+            ["cobrancaId", "codigo", "lojista", "valor", "descricao", "status", "criadoEm", "pagaEm", "canceladaEm", "pagamento", "ultimaRecusa", "estorno", "estornoDisponivel", "tipo", "destinatario", "validaAte", "recusadaEm"],
             json.EnumerateObject().Select(p => p.Name));
         Assert.Equal(("link", JsonValueKind.Null), (json.GetProperty("tipo").GetString(), json.GetProperty("destinatario").ValueKind));
         Assert.Equal(("299.90", "Café Especial", "Pendente"), (json.GetProperty("valor").GetRawText(), json.GetProperty("descricao").GetString(), json.GetProperty("status").GetString()));
@@ -103,7 +109,7 @@ public class CobrancasTests(CartoesApiFactory factory) : IClassFixture<CartoesAp
         {
             var ct = TestContext.Current.CancellationToken;
             await unidade.IniciarAsync(ct);
-            repositorio.Adicionar(Cobranca.Emitir(UsuarioId.De(pj.UsuarioId), CarteiraId.De(pj.CarteiraId), ValorMonetario.Criar(1m).Valor, "x", codigo, DateTimeOffset.UtcNow, "Loja"));
+            repositorio.Adicionar(Cobranca.Emitir(UsuarioId.De(pj.UsuarioId), CarteiraId.De(pj.CarteiraId), ValorMonetario.Criar(1m).Valor, "x", codigo, DateTimeOffset.UtcNow, DateOnly.FromDateTime(DateTime.UtcNow), "Loja"));
             return await unidade.ConfirmarAsync(ct);
         }
     }
@@ -357,5 +363,100 @@ public class CobrancasTests(CartoesApiFactory factory) : IClassFixture<CartoesAp
         }
 
         Assert.Equal("Pendente", (await GetOkAsync(client, pj.Token, $"{Cobrancas}/{id}")).GetProperty("status").GetString());
+    }
+
+    // Prazo (specs/030-cobrancas-recebidas, US5, cenários 1 e 2; FR-001 a FR-003, FR-006; R2, R10; T006).
+
+    [Fact]
+    public async Task Prazo_NaResposta_DirecionadaComValidaAte_PorLinkSem()
+    {
+        using var client = factory.CreateClient();
+        var pj = await CriarLojistaAsync(factory, client);
+        var pf = await CriarPfComCartaoAsync(factory, client);
+        factory.Relogio.Agora = Brasilia(2031, 3, 10, 22);
+
+        var padrao = await PostOkAsync(client, pj.Token, Cobrancas, new { valor = 1m, descricao = "x", destinatarioDocumento = pf.Conta.Documento }, status: HttpStatusCode.Created);
+        var trinta = await PostOkAsync(client, pj.Token, Cobrancas, new { valor = 1m, descricao = "x", destinatarioDocumento = pf.Conta.Documento, prazoDias = 30 }, status: HttpStatusCode.Created);
+        var porLink = await PostOkAsync(client, pj.Token, Cobrancas, new { valor = 1m, descricao = "x" }, status: HttpStatusCode.Created);
+
+        Assert.Equal(("2031-03-17", "2031-04-09"), (padrao.GetProperty("validaAte").GetString(), trinta.GetProperty("validaAte").GetString()));
+        Assert.Equal((JsonValueKind.Null, JsonValueKind.Null), (porLink.GetProperty("validaAte").ValueKind, padrao.GetProperty("recusadaEm").ValueKind));
+    }
+
+    [Fact]
+    public async Task Prazo_Invalido_400NoCampo_ENaoInteiro_400SemCampo()
+    {
+        using var client = factory.CreateClient();
+        var pj = await CriarLojistaAsync(factory, client);
+        var pf = await CriarPfComCartaoAsync(factory, client);
+        (object Corpo, string Mensagem)[] casos =
+        [
+            (new { valor = 1m, descricao = "x", destinatarioDocumento = pf.Conta.Documento, prazoDias = 31 }, "Informe um prazo de 1 a 30 dias."),
+            (new { valor = 1m, descricao = "x", destinatarioDocumento = pf.Conta.Documento, prazoDias = 0 }, "Informe um prazo de 1 a 30 dias."),
+            (new { valor = 1m, descricao = "x", prazoDias = 7 }, "O prazo só vale para cobrança enviada a uma pessoa."),
+        ];
+
+        foreach (var (corpo, mensagem) in casos)
+        {
+            using var resposta = await PostAsync(client, pj.Token, Cobrancas, corpo);
+            var erros = (await ApiBank.AssertProblemaAsync(resposta, HttpStatusCode.BadRequest, Tipo("validacao"))).GetProperty("errors");
+            Assert.Equal(["prazoDias"], erros.EnumerateObject().Select(p => p.Name));
+            Assert.Equal(mensagem, erros.GetProperty("prazoDias")[0].GetString());
+        }
+
+        foreach (var prazo in new object[] { 1.5m, "abc" })
+        {
+            using var resposta = await PostAsync(client, pj.Token, Cobrancas, new { valor = 1m, descricao = "x", destinatarioDocumento = pf.Conta.Documento, prazoDias = prazo });
+            Assert.Equal((HttpStatusCode.BadRequest, "application/problem+json"), (resposta.StatusCode, resposta.Content.Headers.ContentType?.MediaType));
+            Assert.False((await ApiBank.LerJsonAsync(resposta)).TryGetProperty("errors", out _));
+        }
+
+        Assert.Equal(0, (await GetOkAsync(client, pj.Token, MinhasCobrancas)).GetProperty("totalItens").GetInt32());
+    }
+
+    /// <summary>Sem nenhuma rotina: a leitura, os filtros e as ações já tratam a vencida como expirada (SC-003).</summary>
+    [Fact]
+    public async Task Prazo_UltimoDiaPendente_DiaSeguinteExpirada_EmTodaConsultaEAcao()
+    {
+        using var client = factory.CreateClient();
+        var pj = await CriarLojistaAsync(factory, client);
+        var pf = await CriarPfComCartaoAsync(factory, client);
+        factory.Relogio.Agora = Brasilia(2031, 3, 10, 10);
+        var json = await PostOkAsync(client, pj.Token, Cobrancas, new { valor = 1m, descricao = "x", destinatarioDocumento = pf.Conta.Documento, prazoDias = 7 }, status: HttpStatusCode.Created);
+        factory.Relogio.Agora = Brasilia(2031, 3, 10, 11);
+        var porLink = await EmitirAsync(client, pj, 1m);
+        var (id, codigo) = (json.GetProperty("cobrancaId").GetGuid(), json.GetProperty("codigo").GetString());
+
+        factory.Relogio.Agora = Brasilia(2031, 3, 17, 23, 59, 59);
+        await VerificarAsync("Pendente", [porLink, id], []);
+
+        factory.Relogio.Agora = Brasilia(2031, 3, 18, 0, 0, 0);
+        await VerificarAsync("Expirada", [porLink], [id]);
+
+        using var cancelamento = await PostAsync(client, pj.Token, $"{Cobrancas}/{id}/cancelar");
+        await ApiBank.AssertProblemaAsync(cancelamento, HttpStatusCode.Conflict, Tipo("cobranca-nao-pendente"));
+        using var aprovacao = await PostAsync(client, pf.Conta.Token, $"{Cobrancas}/{id}/aprovar", chave: Guid.NewGuid());
+        var problema = await ApiBank.AssertProblemaAsync(aprovacao, HttpStatusCode.Conflict, Tipo("cobranca-nao-pendente"));
+        Assert.Equal(("Cobrança não está mais pendente", "Esta cobrança não está mais pendente."), (problema.GetProperty("title").GetString(), problema.GetProperty("detail").GetString()));
+
+        async Task VerificarAsync(string situacao, Guid[] pendentes, Guid[] expiradas)
+        {
+            foreach (var caminho in new[] { $"{Cobrancas}/{id}", $"{Cobrancas}/codigo/{codigo}" })
+            {
+                Assert.Equal(situacao, (await GetOkAsync(client, pf.Conta.Token, caminho)).GetProperty("status").GetString());
+            }
+
+            var itens = (await GetOkAsync(client, pj.Token, MinhasCobrancas)).GetProperty("itens").EnumerateArray();
+            Assert.Equal(situacao, itens.Single(i => i.GetProperty("cobrancaId").GetGuid() == id).GetProperty("status").GetString());
+            await VerificarFiltroAsync("Pendente", pendentes);
+            await VerificarFiltroAsync("Expirada", expiradas);
+        }
+
+        async Task VerificarFiltroAsync(string status, Guid[] esperadas)
+        {
+            var pagina = await GetOkAsync(client, pj.Token, $"{MinhasCobrancas}?status={status}");
+            Assert.Equal(esperadas, pagina.GetProperty("itens").EnumerateArray().Select(i => i.GetProperty("cobrancaId").GetGuid()));
+            Assert.Equal(esperadas.Length, pagina.GetProperty("totalItens").GetInt32());
+        }
     }
 }

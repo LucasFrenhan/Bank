@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { criarContaPelaApi, encerrarSessaoDoNavegador, entrar, semRolagemHorizontal, semViolacoesA11y } from './apoio';
-import { comprar, criarPfComCartao, criarPj, emitirCobranca, prepararFatura } from './apoioCartao';
+import { comprar, criarPfComCartao, criarPj, emitirCobranca, emitirCobrancaDirecionada, prepararFatura } from './apoioCartao';
 
 // US5 — larguras de 320 a 1920 px sem rolagem horizontal e alvos ≥ 44 px (SC-002, SC-006).
 const LARGURAS = [320, 390, 768, 1440, 1920];
@@ -205,9 +205,98 @@ test.describe('Responsividade e acessibilidade — pagamento parcial e estorno',
   });
 });
 
-async function todasAsLarguras(page: Page): Promise<void> {
+// Spec 030 — cobranças recebidas e cobrança direcionada, de 320 a 1920 px, com a disposição de contracts/frontend.md.
+test.describe('Responsividade e acessibilidade — cobranças recebidas', () => {
+  test.skip(({ isMobile }) => isMobile, 'executado só no projeto desktop');
+  test.setTimeout(180_000);
+
+  test('início, lista, aprovação, recusa, encerrada, nova cobrança e detalhe da direcionada', async ({ page }) => {
+    const pj = await criarPj(page, 'Cafeteria '.repeat(15).trim().slice(0, 150));
+    const { pf } = await criarPfComCartao(page, 'Maria '.repeat(20).trim());
+    const { codigo } = await emitirCobrancaDirecionada(page, pj, pf.documento, 12345.67, 'Assinatura anual '.repeat(8).trim().slice(0, 140));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await entrar(page, pf);
+
+    const bloco = page.getByRole('region', { name: 'Cobranças', exact: true });
+    const verCobrancas = bloco.getByRole('link', { name: 'Ver cobranças' });
+    const quantidade = bloco.getByText('1 cobrança aguardando a sua resposta');
+    await expect(quantidade).toBeVisible();
+    await todasAsLarguras(page, async (desktop) => {
+      await alvosDeToqueAdequados(page);
+      expect(await abaixo(quantidade, verCobrancas), 'link ao lado no desktop e abaixo no celular').toBe(!desktop);
+    });
+
+    await page.goto('/cobrancas/recebidas');
+    await expect(page.getByRole('region', { name: 'Lista de cobranças recebidas' }).getByRole('listitem')).toHaveCount(1);
+    const filtros = page.getByRole('button', { name: /^(Todas|Pendentes|Pagas|Recusadas|Canceladas|Expiradas)$/ });
+    await expect(filtros).toHaveCount(6);
+    await todasAsLarguras(page, async (desktop, largura) => {
+      await alvosDeToqueAdequados(page);
+      if (desktop) expect(await naMesmaLinha(filtros.first(), filtros.last()), 'filtros numa linha').toBe(true);
+      if (largura <= 390) expect(await abaixo(filtros.first(), filtros.last()), 'filtros em duas colunas').toBe(true);
+    });
+
+    await page.goto(`/c/${codigo}`);
+    const aprovar = page.getByRole('button', { name: /^Aprovar R\$/ });
+    const recusar = page.getByRole('button', { name: 'Recusar cobrança' });
+    await expect(aprovar).toBeVisible();
+    await todasAsLarguras(page, async () => {
+      await alvosDeToqueAdequados(page);
+      expect(await abaixo(aprovar, recusar), '"Recusar" abaixo de "Aprovar"').toBe(true);
+    });
+
+    await recusar.click();
+    const confirmar = page.getByRole('button', { name: 'Recusar', exact: true });
+    const voltar = page.getByRole('button', { name: 'Voltar', exact: true });
+    await todasAsLarguras(page, async (desktop, largura) => {
+      if (desktop) expect(await naMesmaLinha(confirmar, voltar), 'botões lado a lado').toBe(true);
+      if (largura <= 390) expect(await naMesmaLinha(confirmar, voltar), 'botões empilhados').toBe(false);
+    });
+    await confirmar.click();
+    await expect(page.getByText(/^Você recusou esta cobrança em/)).toBeVisible();
+    await todasAsLarguras(page);
+    await encerrarSessaoDoNavegador(page);
+
+    await entrar(page, pj);
+    await page.goto('/cobrancas/nova');
+    await page.getByRole('radio', { name: 'Enviar para uma pessoa' }).check();
+    const campoCpf = page.getByLabel('CPF de quem vai pagar');
+    const campoPrazo = page.getByLabel('Prazo (dias)');
+    await todasAsLarguras(page, async (desktop, largura) => {
+      if (desktop) expect(await naMesmaLinha(campoCpf, campoPrazo), 'CPF e prazo lado a lado').toBe(true);
+      if (largura <= 390) expect(await naMesmaLinha(campoCpf, campoPrazo), 'CPF e prazo empilhados').toBe(false);
+    });
+
+    await page.goto('/cobrancas');
+    await expect(page.getByText(/^para Maria/)).toBeVisible();
+    await todasAsLarguras(page);
+    await page.goto(`/c/${codigo}`);
+    await expect(page.getByRole('region', { name: 'Detalhes' })).toContainText('Enviada para');
+    await todasAsLarguras(page);
+  });
+});
+
+async function caixa(alvo: Locator) {
+  const medida = await alvo.boundingBox();
+  if (!medida) throw new Error('Elemento fora da tela.');
+  return medida;
+}
+
+/** `segundo` começa depois do fim de `primeiro`. */
+async function abaixo(primeiro: Locator, segundo: Locator): Promise<boolean> {
+  const [a, b] = [await caixa(primeiro), await caixa(segundo)];
+  return b.y >= a.y + a.height - 1;
+}
+
+async function naMesmaLinha(primeiro: Locator, segundo: Locator): Promise<boolean> {
+  return Math.abs((await caixa(primeiro)).y - (await caixa(segundo)).y) <= 1;
+}
+
+/** `conferir` recebe se a largura é de desktop (1024 px ou mais) e a própria largura. */
+async function todasAsLarguras(page: Page, conferir?: (desktop: boolean, largura: number) => Promise<void>): Promise<void> {
   for (const largura of LARGURAS) {
     await page.setViewportSize({ width: largura, height: 900 });
+    await conferir?.(largura >= 1024, largura);
     await semRolagemHorizontal(page);
     await semViolacoesA11y(page);
   }

@@ -79,6 +79,12 @@ export function emitirCobrancaDirecionada(
   return chamar(page, 'post', '/cobrancas', pj.token, { valor, descricao, destinatarioDocumento: documentoDestinatario });
 }
 
+/** A destinatária aprova com o próprio cartão, à vista (specs/030-cobrancas-recebidas). */
+export async function aprovarCobranca(page: Page, pf: ContaComToken, codigo: string): Promise<void> {
+  const { cobrancaId } = await chamar<CobrancaEmitida>(page, 'get', `/cobrancas/codigo/${codigo}`, pf.token);
+  await chamar(page, 'post', `/cobrancas/${cobrancaId}/aprovar`, pf.token, undefined, randomUUID());
+}
+
 /** Sem `parcelas`, à vista (specs/026-parcelamento-compras). */
 export async function pagarCobranca(page: Page, { pf, dados }: CartaoPf, cobranca: CobrancaEmitida, parcelas?: number): Promise<void> {
   await chamar(
@@ -123,6 +129,26 @@ const DATAS = {
   Disponivel: { mes: 1, inicio: 35, fechamento: 4, vencimento: 5 },
 } as const;
 
+/** Executa no PostgreSQL do Compose e devolve a saída sem formatação. */
+function executarSql(sql: string): string {
+  return execFileSync('docker', ['compose', 'exec', '-T', 'postgres', 'sh', '-c', 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -Atq'], {
+    cwd: '../..',
+    input: sql,
+    encoding: 'utf8',
+  }).trim();
+}
+
+/**
+ * Antedata o prazo da cobrança direcionada: ontem foi o último dia. A expiração é registrada pela rotina do Worker, em
+ * até um minuto (specs/030-cobrancas-recebidas, R8).
+ */
+export function expirarCobranca(cobrancaId: string): void {
+  const saida = executarSql(`
+    UPDATE cobrancas.cobrancas SET valida_ate = (now() AT TIME ZONE 'America/Sao_Paulo')::date - 1
+      WHERE id = '${cobrancaId}' AND valida_ate IS NOT NULL RETURNING id;`);
+  expect(saida, 'uma cobrança com o prazo antedatado').toBe(cobrancaId);
+}
+
 /**
  * Antedata a fatura aberta mais antiga da pessoa e a deixa liberada. As compras já estão lançadas desde a aprovação
  * (specs/026-parcelamento-compras, R1); as parcelas seguintes ficam nas faturas futuras. Tudo numa transação e já com
@@ -144,11 +170,7 @@ export function prepararFatura(email: string, situacao: keyof typeof DATAS): str
     SELECT to_char(f.competencia, 'YYYY-MM') || '|' || c.cartao_bandeira_id || '|' || f.id
       FROM cartoes.faturas f JOIN cartoes.cartoes c ON c.id = f.cartao_id WHERE f.id IN (SELECT id FROM alvo);
     COMMIT;`;
-  const saida = execFileSync('docker', ['compose', 'exec', '-T', 'postgres', 'sh', '-c', 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -Atq'], {
-    cwd: '../..',
-    input: sql,
-    encoding: 'utf8',
-  }).trim();
+  const saida = executarSql(sql);
   expect(saida, 'uma fatura preparada').toMatch(/^\d{4}-\d{2}\|[0-9a-f-]{36}\|[0-9a-f-]{36}$/);
   const [competencia, cartaoBandeiraId, faturaId] = saida.split('|') as [string, string, string];
   if (situacao === 'Vencida') {

@@ -533,6 +533,8 @@ public sealed class AmbienteNotificacoesFatura : IAsyncLifetime
 
     public CartoesApiFactory Api { get; } = new();
 
+    public BankWorkerFactory Worker => _worker ?? throw new InvalidOperationException("Ambiente não inicializado.");
+
     public async ValueTask InitializeAsync()
     {
         await Api.InitializeAsync();

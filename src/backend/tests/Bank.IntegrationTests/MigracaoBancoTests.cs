@@ -188,7 +188,7 @@ public class MigracaoBancoTests
     private static int MigracoesEsperadas(string schema) => schema switch
     {
         "cartoes" => 5, // + LembreteVencimento (specs/028-notificacoes-clientes)
-        "cobrancas" => 4, // + CobrancaDirecionada (specs/028-notificacoes-clientes)
+        "cobrancas" => 5, // + CobrancasRecebidas (specs/030-cobrancas-recebidas)
         "contas" => 2, // + DividasCarteira (specs/027-pagamento-parcial-estorno)
         "notificacoes" => 2, // + NotificacoesCliente (specs/028-notificacoes-clientes)
         _ => 1,

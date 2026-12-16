@@ -9,6 +9,7 @@ import { Aviso, AvisoErro, Cartao } from '../../design/componentes/Feedback';
 import { SeloSituacao } from '../../design/componentes/SeloSituacao';
 import { useConfirmacao } from '../../design/componentes/useConfirmacao';
 import { formatarDataHora, formatarDataRelativa } from '../../formatacao/data';
+import { formatarDia } from '../../formatacao/dia';
 import { formatarCentavos, saldoEmCentavos } from '../../formatacao/valor';
 import { useTitulo } from '../comum';
 import { TextoAvisoCopia } from '../TextoAvisoCopia';
@@ -23,17 +24,30 @@ const MOTIVOS = new Map([
   ['CartaoNaoAutorizado', 'Cartão não autorizado'],
   ['FaturaVencida', 'Fatura vencida'],
   ['LimiteInsuficiente', 'Limite insuficiente'],
+  ['CartaoPendenteRegistro', 'Cartão ainda em registro'],
+  ['ServicoPagamentoIndisponivel', 'Serviço de pagamento indisponível'],
+  ['CartaoBloqueado', 'Cartão bloqueado'],
+  ['RecusadaPelaBandeira', 'Recusada pela bandeira'],
+  ['SemCartao', 'Sem cartão de crédito'],
+  ['CartaoVencido', 'Cartão vencido'],
 ]);
 
-const ANUNCIOS: Record<string, string> = { Paga: 'Cobrança paga', Cancelada: 'Cobrança cancelada' };
+const ANUNCIOS: Record<string, string> = {
+  Paga: 'Cobrança paga',
+  Recusada: 'Cobrança recusada',
+  Expirada: 'Cobrança expirada',
+  Cancelada: 'Cobrança cancelada',
+};
 
 /**
  * Cobrança vista por quem a emitiu (specs/015-frontend-cartao-credito, US2; FR-012), com o pedido e o acompanhamento do
- * estorno (specs/027-pagamento-parcial-estorno, US4).
+ * estorno (specs/027-pagamento-parcial-estorno, US4). A enviada a uma pessoa mostra para quem e até quando, no lugar do
+ * link (specs/030-cobrancas-recebidas, US4).
  */
 export function DetalheCobranca({ consulta }: { consulta: CobrancaPronta }) {
   useTitulo('Cobrança');
   const cobranca = consulta.dados;
+  const { destinatario } = cobranca;
   const pendente = cobranca.status === 'Pendente';
   const { aberta, abrir, fechar, gatilho } = useConfirmacao();
   const [aviso, definirAviso] = useState<MensagemErro | null>(null);
@@ -101,11 +115,14 @@ export function DetalheCobranca({ consulta }: { consulta: CobrancaPronta }) {
       {aviso ? <AvisoErro erro={aviso} aoAgir={() => titulo.current?.focus()} aoTentarDeNovo={() => void cancelar()} /> : null}
 
       <div className={estilos.grade}>
-        {pendente ? <LinkDePagamento cobranca={cobranca} /> : null}
+        {pendente && !destinatario ? <LinkDePagamento cobranca={cobranca} /> : null}
         <Cartao className={estilos.quadro} rotulo="Detalhes">
           <dl className={[estilos.linhas, estilos.semMargem].join(' ')}>
             <Linha rotulo="Emitida em" valor={formatarDataHora(cobranca.criadoEm)} />
+            {destinatario ? <Linha rotulo="Enviada para" valor={`${destinatario.nome} · CPF ${destinatario.documento}`} /> : null}
+            {cobranca.validaAte ? <Linha rotulo="Vale até" valor={formatarDia(cobranca.validaAte)} /> : null}
             {cobranca.pagaEm ? <Linha rotulo="Paga em" valor={formatarDataHora(cobranca.pagaEm)} /> : null}
+            {cobranca.recusadaEm ? <Linha rotulo="Recusada em" valor={formatarDataHora(cobranca.recusadaEm)} /> : null}
             {cobranca.canceladaEm ? <Linha rotulo="Cancelada em" valor={formatarDataHora(cobranca.canceladaEm)} /> : null}
             {cobranca.pagamento ? (
               <>
@@ -127,7 +144,9 @@ export function DetalheCobranca({ consulta }: { consulta: CobrancaPronta }) {
           ) : null}
           {confirmando ? (
             <Confirmacao titulo="Cancelar esta cobrança?" aoFechar={fechar}>
-              <p className={estilos.apoio}>O link para de funcionar e não dá para desfazer.</p>
+              <p className={estilos.apoio}>
+                {destinatario ? 'A pessoa será avisada e não dá para desfazer.' : 'O link para de funcionar e não dá para desfazer.'}
+              </p>
               <AcoesConfirmacao>
                 <Botao carregando={cancelando} onClick={() => void cancelar()}>
                   Cancelar cobrança
@@ -152,12 +171,20 @@ export function DetalheCobranca({ consulta }: { consulta: CobrancaPronta }) {
   );
 }
 
+/** Por que não deu para cancelar; qualquer outra situação é o pagamento. */
+const JA_ENCERRADA = new Map<string | undefined, string>([
+  ['Cancelada', MENSAGENS.cobrancaJaCancelada],
+  ['Recusada', MENSAGENS.cobrancaFoiRecusada],
+  ['Expirada', MENSAGENS.cobrancaExpirou],
+]);
+
 /** Texto próprio de quem tentou cancelar (contracts/frontend.md, "Tradução de erros"). */
 function avisoCancelamento(erro: MensagemErro, status: string | undefined): MensagemErro {
-  return status === 'Cancelada'
+  const encerrada = JA_ENCERRADA.get(status);
+  return encerrada
     ? {
         ...erro,
-        mensagem: MENSAGENS.cobrancaJaCancelada,
+        mensagem: encerrada,
         detalhe: MENSAGENS.situacaoAtualizada,
         proximaAcao: { rotulo: 'Ver cobranças', para: '/cobrancas' },
       }

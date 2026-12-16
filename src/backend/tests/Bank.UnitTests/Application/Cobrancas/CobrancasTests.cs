@@ -23,9 +23,9 @@ public sealed class CobrancasTests : IDisposable
 
     public void Dispose() => _banco.Dispose();
 
-    private EmitirCobranca Emitir() => new(_banco, _banco, _banco.Bandeiras, _banco.InformacoesEstorno(), _banco, _banco, _banco, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<EmitirCobranca>());
+    private EmitirCobranca Emitir() => new(_banco, _banco, _banco.Bandeiras, _banco.InformacoesEstorno(), _banco, _banco, _banco, _banco.Calendario, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<EmitirCobranca>());
 
-    private CancelarCobranca Cancelar() => new(_banco, _banco, _banco.Bandeiras, _banco.InformacoesEstorno(), _banco, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<CancelarCobranca>());
+    private CancelarCobranca Cancelar() => new(_banco, _banco, _banco.Bandeiras, _banco, _banco.InformacoesEstorno(), _banco, _banco.Calendario, _banco.Relogio, _banco.MetricasCobrancas, new LoggerCapturado<CancelarCobranca>());
 
     [Fact]
     public async Task Emitir_GravaNaCarteiraDoLojista()
@@ -140,7 +140,7 @@ public sealed class CobrancasTests : IDisposable
     {
         var pj = _banco.CriarPj();
         _banco.CriarCobranca(pj);
-        _banco.CriarCobranca(pj).Cancelar(CartoesDeTeste.Agora);
+        _banco.CriarCobranca(pj).Cancelar(CartoesDeTeste.Agora, CartoesDeTeste.Hoje, "Cafeteria Ltda");
         _banco.CriarCobranca(_banco.CriarPj());
         var casoDeUso = new ListarMinhasCobrancas(_banco, _banco.Bandeiras, _banco.InformacoesEstorno());
 
@@ -163,6 +163,23 @@ public sealed class CobrancasTests : IDisposable
         Assert.Equal(StatusCobranca.Cancelada, (await Cancelar().ExecutarAsync(new CancelarCobrancaComando(pj.Id, cobranca.Id.ToString()), Ct)).Valor.Dados.Status);
         Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single((await Cancelar().ExecutarAsync(new CancelarCobrancaComando(pj.Id, cobranca.Id.ToString()), Ct)).Erros));
         Assert.Contains(_banco.Medicoes, m => m.Nome == "bank.cobrancas.canceladas");
+    }
+
+    [Fact]
+    public async Task Cancelar_PublicaOEncerramento_ComALojaEADestinataria()
+    {
+        var pj = _banco.CriarPj();
+        var pf = _banco.CriarPf();
+        var direcionada = _banco.CriarCobranca(pj, 250m, pf.Id);
+        var porLink = _banco.CriarCobranca(pj);
+
+        await Cancelar().ExecutarAsync(new CancelarCobrancaComando(pj.Id, direcionada.Id.ToString()), Ct);
+        await Cancelar().ExecutarAsync(new CancelarCobrancaComando(pj.Id, porLink.Id.ToString()), Ct);
+        await Cancelar().ExecutarAsync(new CancelarCobrancaComando(pj.Id, porLink.Id.ToString()), Ct);
+
+        Assert.Equal(
+            [(direcionada.Id, pj.NomeCompleto, (UsuarioId?)pf.Id), (porLink.Id, pj.NomeCompleto, null)],
+            _banco.Encerramentos.Cast<CobrancaCancelada>().Select(e => (e.CobrancaId, e.LojistaNome, e.DestinatarioUsuarioId)));
     }
 
     [Fact]
@@ -255,6 +272,71 @@ public sealed class CobrancasTests : IDisposable
         Assert.Empty(_banco.Cobrancas);
     }
 
+    // Prazo da direcionada (specs/030-cobrancas-recebidas, FR-001, FR-002, FR-006; R10; T004).
+
+    [Theory]
+    [InlineData(null, 7)]
+    [InlineData(1, 1)]
+    [InlineData(30, 30)]
+    public async Task Emitir_Direcionada_PrazoInformadoOuSete(int? prazo, int dias)
+    {
+        _banco.CriarPfComCartao(documento: CpfDestinataria);
+
+        var resultado = await Emitir().ExecutarAsync(new EmitirCobrancaComando(_banco.CriarPj().Id, 250m, "Pedido", CpfDestinataria, prazo), Ct);
+
+        Assert.Equal(CartoesDeTeste.Hoje.AddDays(dias), resultado.Valor.Dados.ValidaAte);
+        Assert.Equal(CartoesDeTeste.Hoje.AddDays(dias), Assert.Single(_banco.Cobrancas).ValidaAte);
+    }
+
+    [Fact]
+    public async Task Emitir_PrazoForaDoIntervalo_SomadoAosOutrosErros()
+    {
+        var pj = _banco.CriarPj();
+        _banco.CriarPfComCartao(documento: CpfDestinataria);
+
+        var resultado = await Emitir().ExecutarAsync(new EmitirCobrancaComando(pj.Id, 0m, "", "11144477735", 31), Ct);
+        var soOPrazo = await Emitir().ExecutarAsync(new EmitirCobrancaComando(pj.Id, 10m, "x", CpfDestinataria, 0), Ct);
+
+        Assert.Equal(["valor", "descricao", "destinatarioDocumento", "prazoDias"], resultado.Erros.Select(e => e.Campo));
+        Assert.Equal("Informe um prazo de 1 a 30 dias.", resultado.Erros[^1].Mensagem);
+        Assert.Equal("prazoDias", Assert.Single(soOPrazo.Erros).Campo);
+        Assert.Empty(_banco.Cobrancas);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public async Task Emitir_PorLinkComPrazo_ErroNoCampo(string? documento)
+    {
+        var erro = Assert.Single((await Emitir().ExecutarAsync(new EmitirCobrancaComando(_banco.CriarPj().Id, 10m, "x", documento, 7), Ct)).Erros);
+
+        Assert.Equal(("prazoDias", "O prazo só vale para cobrança enviada a uma pessoa."), (erro.Campo, erro.Mensagem));
+        Assert.Empty(_banco.Cobrancas);
+    }
+
+    /// <summary>22h de Brasília já é o dia seguinte em UTC: o prazo conta do dia de Brasília.</summary>
+    [Fact]
+    public async Task Emitir_ANoite_ContaDoDiaDeBrasilia()
+    {
+        _banco.CriarPfComCartao(documento: CpfDestinataria);
+        _banco.Relogio.Agora = new DateTimeOffset(2026, 12, 11, 1, 0, 0, TimeSpan.Zero); // 10/12, 22h em Brasília
+
+        var resultado = await EmitirParaAsync(_banco.CriarPj(), CpfDestinataria);
+
+        Assert.Equal(new DateOnly(2026, 12, 17), resultado.Valor.Dados.ValidaAte);
+    }
+
+    [Fact]
+    public async Task Cancelar_Vencida_NaoPendente()
+    {
+        var pj = _banco.CriarPj();
+        var cobranca = _banco.CriarCobranca(pj, destinatario: _banco.CriarPf().Id);
+        _banco.Relogio.Agora = CartoesDeTeste.Agora.AddDays(Cobranca.PrazoPadraoDias + 1);
+
+        Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single((await Cancelar().ExecutarAsync(new CancelarCobrancaComando(pj.Id, cobranca.Id.ToString()), Ct)).Erros));
+        Assert.Null(cobranca.CanceladaEm);
+    }
+
     [Fact]
     public async Task Direcionada_TerceiroNaoVe_LojistaEDestinatariaVeem()
     {
@@ -282,7 +364,7 @@ public sealed class CobrancasTests : IDisposable
         var (pf, _, _) = _banco.CriarPfComCartao(documento: CpfDestinataria);
         var terceiro = _banco.CriarPf();
         var emitida = (await EmitirParaAsync(pj, CpfDestinataria)).Valor.Dados;
-        var pagar = new PagarCobranca(_banco, _banco, new PagamentosCartoesFalsos(), _banco, _banco, new LoggerCapturado<PagarCobranca>());
+        var pagar = new PagarCobranca(_banco, _banco, new PagamentosCartoesFalsos(), _banco, _banco, _banco.Calendario, _banco.Relogio, new LoggerCapturado<PagarCobranca>());
 
         Task<Resultado<CobrancaPagaComCartao>> PagarAsync(UsuarioId quem) => pagar.ExecutarAsync(
             new PagarCobrancaComando(quem, emitida.CobrancaId.ToString(), Guid.NewGuid().ToString(), "LUCAS", "4000001234567899", "11/31", "123"), Ct);

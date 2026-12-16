@@ -18,6 +18,7 @@ import { useSessaoAtiva } from '../sessao/ContextoSessao';
 import { NOME_TIPO_CONTA } from '../sessao/permissoes';
 import estilos from './Autenticado.module.css';
 import { DadosDaConta } from './DadosDaConta';
+import { BlocoCobrancas } from './cobrancas/BlocoCobrancas';
 import { AvisoFatura } from './faturas/AvisoFatura';
 import { primeiroNome, useTitulo } from './comum';
 import { TextoAvisoCopia } from './TextoAvisoCopia';
@@ -83,6 +84,7 @@ function InicioPf({ carteira }: { carteira: MinhaCarteira }) {
 
       <AvisoFatura />
       <AvisoDivida carteira={carteira} />
+      <BlocoCobrancas />
 
       <div className={estilos.resumo}>
         <Saldo carteira={carteira}>

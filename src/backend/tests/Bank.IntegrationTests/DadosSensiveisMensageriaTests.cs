@@ -2,6 +2,7 @@ using System.Net;
 using Bank.Modulos.Identidade.Domain.Usuarios;
 using Bank.Modulos.Identidade.Contratos;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using static Bank.IntegrationTests.ApiTransferencias;
 
 namespace Bank.IntegrationTests;
@@ -18,6 +19,8 @@ public class DadosSensiveisMensageriaTests(AmbienteMensageria ambiente) : IClass
 
     // "tipo": tipo da notificação ao cliente (specs/028-notificacoes-clientes, R12), um valor fixo, sem dado pessoal.
     private static readonly HashSet<string> TagsPermitidas = new(StringComparer.Ordinal) { "tipo_evento", "status", "motivo", "papel", "tipo" };
+
+    private static readonly string[] TiposDeEncerramento = ["cobranca.recusada", "cobranca.cancelada", "cobranca.expirada"];
 
     [Fact]
     public async Task PublicacaoConsumoEDlq_NaoExpoemDadosSensiveis()
@@ -120,16 +123,43 @@ public class DadosSensiveisMensageriaTests(AmbienteMensageria ambiente) : IClass
             new { valor = 75m, descricao, destinatarioDocumento = cpf }, status: HttpStatusCode.Created)).GetProperty("cobrancaId").GetGuid();
         await ApiCartoes.PostOkAsync(client, pf.Token, $"{ApiCartoes.Cobrancas}/{cobranca}/aprovar", chave: Guid.NewGuid());
 
-        // Notificações da destinatária (NovaCobranca) e do lojista (PagamentoCobrancaAprovado) gravadas.
+        // Os três encerramentos sem pagamento (specs/030-cobrancas-recebidas, T057): recusada, cancelada e expirada.
+        var encerradas = new List<Guid>();
+        for (var i = 0; i < 3; i++)
+        {
+            encerradas.Add((await ApiCartoes.PostOkAsync(client, pj.Token, ApiCartoes.Cobrancas,
+                new { valor = 20m + i, descricao, destinatarioDocumento = cpf }, status: HttpStatusCode.Created)).GetProperty("cobrancaId").GetGuid());
+        }
+
+        await ApiCartoes.PostOkAsync(client, pf.Token, $"{ApiCartoes.Cobrancas}/{encerradas[0]}/recusar");
+        await ApiCartoes.PostOkAsync(client, pj.Token, $"{ApiCartoes.Cobrancas}/{encerradas[1]}/cancelar");
+        await using (var contexto = ambiente.Api.CriarContextoCobrancas())
+        {
+            var vencida = Bank.Modulos.Cobrancas.Contratos.CobrancaId.De(encerradas[2]);
+            await contexto.Cobrancas.Where(c => c.Id == vencida).ExecuteUpdateAsync(c => c.SetProperty(x => x.ValidaAte, new DateOnly(2026, 1, 2)), Ct);
+        }
+
+        await using (var escopo = worker.Services.CreateAsyncScope())
+        {
+            var rodada = await escopo.ServiceProvider.GetRequiredService<Bank.Modulos.Cobrancas.Application.Processamento.ExpirarCobrancas>().ExecutarAsync(Ct);
+            Assert.Equal((1, 0), (rodada.Expiradas, rodada.Falhas));
+        }
+
+        // Destinatária: quatro emissões e o cancelamento. Lojista: o pagamento, a recusa e a expiração.
         Assert.True(await BankWorkerFactory.AguardarAsync(async () =>
-            (await ApiCartoes.GetOkAsync(client, pf.Token, ApiNotificacoes.Notificacoes)).GetProperty("totalItens").GetInt32() == 1
-            && (await ApiCartoes.GetOkAsync(client, pj.Token, ApiNotificacoes.Notificacoes)).GetProperty("totalItens").GetInt32() == 1, TimeSpan.FromMinutes(1)));
+            (await ApiCartoes.GetOkAsync(client, pf.Token, ApiNotificacoes.Notificacoes)).GetProperty("totalItens").GetInt32() == 5
+            && (await ApiCartoes.GetOkAsync(client, pj.Token, ApiNotificacoes.Notificacoes)).GetProperty("totalItens").GetInt32() == 3, TimeSpan.FromMinutes(1)));
 
         await using (var contexto = ambiente.Api.CriarContexto())
         {
-            var emitida = contexto.EventosOutbox.AsNoTracking().AsEnumerable()
-                .Single(e => e.Tipo == "cobranca.emitida" && e.Payload.Contains(cobranca.ToString(), StringComparison.Ordinal));
+            var eventos = contexto.EventosOutbox.AsNoTracking().AsEnumerable().ToList();
+            var emitida = eventos.Single(e => e.Tipo == "cobranca.emitida" && e.Payload.Contains(cobranca.ToString(), StringComparison.Ordinal));
             Assert.False(Contem(emitida.Payload, cpf, descricao, nomePf, cartao.Numero));
+            foreach (var (tipo, id) in TiposDeEncerramento.Zip(encerradas))
+            {
+                var encerramento = eventos.Single(e => e.Tipo == tipo && e.Payload.Contains(id.ToString(), StringComparison.Ordinal));
+                Assert.False(Contem(encerramento.Payload, cpf, cnpj, descricao, emailPf, emailPj, cartao.Numero));
+            }
         }
 
         // Sem o CVV: com 3 dígitos, ele aparece por acaso em qualquer texto (durações, ids); o número cobre o cartão.
@@ -139,7 +169,7 @@ public class DadosSensiveisMensageriaTests(AmbienteMensageria ambiente) : IClass
             .Concat(worker.Medicoes.SelectMany(m => m.Tags.Select(t => $"{m.Nome} {t.Key}={t.Value}")))
             .ToList();
         Assert.NotEmpty(textos);
-        Assert.DoesNotContain(textos, t => t.Contains("enviou uma cobrança", StringComparison.Ordinal) || t.Contains("foi paga", StringComparison.Ordinal));
+        Assert.DoesNotContain(textos, t => Contem(t, "enviou uma cobrança", "foi paga", "recusou a sua cobrança", "expirou sem resposta", "cancelou a cobrança"));
         foreach (var sensivel in sensiveis)
         {
             Assert.DoesNotContain(textos, t => t.Contains(sensivel, StringComparison.OrdinalIgnoreCase));

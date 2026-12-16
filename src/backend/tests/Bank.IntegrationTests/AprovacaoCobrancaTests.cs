@@ -114,9 +114,12 @@ public class AprovacaoCobrancaTests(SemCircuitoApiFactory factory) : IClassFixtu
     {
         using var client = factory.CreateClient();
         var cartao = await ApiBandeiraExterna.CriarPfComCartaoAsync(factory, client, 1000m);
-        var (lojista, cobranca) = await EmitirParaAsync(client, cartao.Conta, 10m);
+        // Emitida no último dia do cartão: no dia seguinte ele venceu e a cobrança ainda está no prazo (specs/030-cobrancas-recebidas).
         var validade = DateTime.ParseExact(cartao.Validade, "MM/yy", CultureInfo.InvariantCulture);
-        factory.Relogio.Agora = Brasilia(validade.Year, validade.Month, 1, 0, 0, 0).AddMonths(1);
+        var vencimento = Brasilia(validade.Year, validade.Month, 1, 0, 0, 0).AddMonths(1);
+        factory.Relogio.Agora = vencimento.AddHours(-1);
+        var (lojista, cobranca) = await EmitirParaAsync(client, cartao.Conta, 10m);
+        factory.Relogio.Agora = vencimento;
         var antes = ApiBandeiraExterna.Autorizacoes(factory.Bandeira);
 
         using var resposta = await PostAsync(client, cartao.Conta.Token, Aprovar(cobranca), chave: Guid.NewGuid());

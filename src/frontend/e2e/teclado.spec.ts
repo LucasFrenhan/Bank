@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { cpf, criarContaPelaApi, email, entrar, SENHA, esperarNotificacoes, tokenPelaApi, transferirPelaApi } from './apoio';
+import { criarPfComCartao, criarPj, emitirCobrancaDirecionada } from './apoioCartao';
 
 /** Avança com Tab até o elemento receber o foco (no máximo `limite` paradas). */
 async function tabAte(page: Page, alvo: Locator, limite = 25): Promise<void> {
@@ -170,5 +171,78 @@ test.describe('Teclado — notificações', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByText('20 notificações marcadas como lidas.')).toBeVisible();
     await expect(sino).toHaveAccessibleName('Notificações, nenhuma não lida');
+  });
+});
+
+// Spec 030 — cobranças recebidas e nova cobrança para uma pessoa só pelo teclado.
+test.describe('Teclado — cobranças recebidas', () => {
+  test.skip(({ isMobile }) => isMobile, 'navegação por teclado verificada no desktop');
+  test.setTimeout(90_000);
+
+  test('lista, filtro, aprovação e recusa', async ({ page }) => {
+    const pj = await criarPj(page, 'Padaria Teclado Ltda');
+    const { pf } = await criarPfComCartao(page, 'Ana Teclado');
+    await emitirCobrancaDirecionada(page, pj, pf.documento, 150, 'Para aprovar');
+    await emitirCobrancaDirecionada(page, pj, pf.documento, 13, 'Para recusar');
+    await entrar(page, pf);
+
+    const lista = page.getByRole('region', { name: 'Lista de cobranças recebidas' });
+    await tabAte(page, page.getByRole('region', { name: 'Cobranças', exact: true }).getByRole('link', { name: 'Ver cobranças' }));
+    await page.keyboard.press('Enter');
+    await expect(lista.getByRole('listitem')).toHaveCount(2);
+
+    await tabAte(page, lista.getByRole('link', { name: /Para aprovar/ }));
+    await page.keyboard.press('Enter');
+    const parcelas = page.getByLabel('Parcelas');
+    await expect(parcelas).toBeVisible();
+    await tabAte(page, parcelas);
+    await page.keyboard.press('ArrowDown');
+    await expect(parcelas).toHaveValue('2');
+    await tabAte(page, page.getByRole('button', { name: /^Aprovar R\$/ }));
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Pagamento aprovado', level: 1 })).toBeFocused();
+
+    await page.goto('/cobrancas/recebidas');
+    await expect(lista.getByRole('listitem')).toHaveCount(2);
+    await tabAte(page, page.getByRole('button', { name: 'Pendentes' }));
+    await page.keyboard.press('Enter');
+    await expect(lista.getByRole('listitem')).toHaveCount(1);
+    await tabAte(page, lista.getByRole('link', { name: /Para recusar/ }));
+    await page.keyboard.press('Enter');
+
+    const recusar = page.getByRole('button', { name: 'Recusar cobrança' });
+    await expect(recusar).toBeVisible();
+    await tabAte(page, recusar);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Recusar esta cobrança?' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(recusar).toBeFocused();
+    await page.keyboard.press('Enter');
+    await tabAte(page, page.getByRole('button', { name: 'Recusar', exact: true }));
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/^Você recusou esta cobrança em/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Cobrança', level: 1 })).toBeFocused();
+  });
+
+  test('nova cobrança para uma pessoa', async ({ page }) => {
+    const pj = await criarPj(page, 'Padaria Teclado Ltda');
+    const { pf } = await criarPfComCartao(page, 'Bia Teclado');
+    await entrar(page, pj);
+    await page.goto('/cobrancas/nova');
+    const porLink = page.getByRole('radio', { name: 'Gerar um link' });
+    await expect(porLink).toBeChecked();
+    for (let i = 0; i < 25 && !(await porLink.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('radio', { name: 'Enviar para uma pessoa' })).toBeChecked();
+
+    await tabAte(page, page.getByLabel('CPF de quem vai pagar'));
+    await page.keyboard.type(pf.documento);
+    await tabAte(page, page.getByLabel('Valor'));
+    await page.keyboard.type('1500');
+    await tabAte(page, page.getByLabel('Descrição'));
+    await page.keyboard.type('Assinatura');
+    await tabAte(page, page.getByRole('button', { name: 'Emitir cobrança' }));
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('region', { name: 'Detalhes' })).toContainText('Bia Teclado');
   });
 });

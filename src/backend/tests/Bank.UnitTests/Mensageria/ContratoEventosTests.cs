@@ -332,3 +332,50 @@ public class ContratoCobrancaEmitidaTests
             payload.RootElement.EnumerateObject().Select(p => p.Name));
     }
 }
+
+/// <summary>Contratos do encerramento de cobrança sem pagamento (specs/030-cobrancas-recebidas, contracts/eventos.md).</summary>
+public class ContratoEncerramentoCobrancaTests
+{
+    private static readonly Guid Evento = Guid.Parse("0193c700-0000-7000-8000-0000000000a1");
+    private static readonly Guid Cobranca = Guid.Parse("0193c700-0000-7000-8000-0000000000c1");
+    private static readonly Guid Lojista = Guid.Parse("0193c700-0000-7000-8000-0000000000b1");
+    private static readonly Guid Destinataria = Guid.Parse("0193c700-0000-7000-8000-0000000000d1");
+    private static readonly DateTimeOffset Em = new(2026, 12, 16, 15, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Recusada_CamposEOrdemDoContrato()
+    {
+        Assert.Equal(
+            """{"eventoId":"0193c700-0000-7000-8000-0000000000a1","tipoEvento":"CobrancaRecusada","versao":1,"cobrancaId":"0193c700-0000-7000-8000-0000000000c1","lojistaUsuarioId":"0193c700-0000-7000-8000-0000000000b1","destinatarioUsuarioId":"0193c700-0000-7000-8000-0000000000d1","destinatarioNome":"Ana Souza","valor":250.00,"moeda":"BRL","ocorridoEm":"2026-12-16T15:00:00+00:00"}""",
+            new CobrancaRecusadaV1(Evento, Cobranca, Lojista, Destinataria, "Ana Souza", 250.00m, Em).Serializar());
+        Assert.Equal(("cobranca.recusada", 1), (CobrancaRecusadaV1.Tipo, CobrancaRecusadaV1.VersaoAtual));
+    }
+
+    [Fact]
+    public void Expirada_CamposEOrdemDoContrato()
+    {
+        Assert.Equal(
+            """{"eventoId":"0193c700-0000-7000-8000-0000000000a1","tipoEvento":"CobrancaExpirada","versao":1,"cobrancaId":"0193c700-0000-7000-8000-0000000000c1","lojistaUsuarioId":"0193c700-0000-7000-8000-0000000000b1","destinatarioUsuarioId":"0193c700-0000-7000-8000-0000000000d1","destinatarioNome":"Ana Souza","valor":250.00,"moeda":"BRL","validaAte":"2026-12-22","ocorridoEm":"2026-12-16T15:00:00+00:00"}""",
+            new CobrancaExpiradaV1(Evento, Cobranca, Lojista, Destinataria, "Ana Souza", 250.00m, new DateOnly(2026, 12, 22), Em).Serializar());
+        Assert.Equal(("cobranca.expirada", 1), (CobrancaExpiradaV1.Tipo, CobrancaExpiradaV1.VersaoAtual));
+    }
+
+    [Fact]
+    public void Cancelada_CamposEOrdemDoContrato()
+    {
+        Assert.Equal(
+            """{"eventoId":"0193c700-0000-7000-8000-0000000000a1","tipoEvento":"CobrancaCancelada","versao":1,"cobrancaId":"0193c700-0000-7000-8000-0000000000c1","lojistaUsuarioId":"0193c700-0000-7000-8000-0000000000b1","lojistaNome":"Loja Exemplo Ltda","destinatarioUsuarioId":"0193c700-0000-7000-8000-0000000000d1","valor":250.00,"moeda":"BRL","ocorridoEm":"2026-12-16T15:00:00+00:00"}""",
+            new CobrancaCanceladaV1(Evento, Cobranca, Lojista, "Loja Exemplo Ltda", Destinataria, 250.00m, Em).Serializar());
+        Assert.Equal(("cobranca.cancelada", 1), (CobrancaCanceladaV1.Tipo, CobrancaCanceladaV1.VersaoAtual));
+    }
+
+    [Fact]
+    public void Cancelada_PorLink_OmiteADestinataria()
+    {
+        using var payload = JsonDocument.Parse(new CobrancaCanceladaV1(Evento, Cobranca, Lojista, "Loja Exemplo Ltda", null, 250.00m, Em).Serializar());
+
+        Assert.Equal(
+            ["eventoId", "tipoEvento", "versao", "cobrancaId", "lojistaUsuarioId", "lojistaNome", "valor", "moeda", "ocorridoEm"],
+            payload.RootElement.EnumerateObject().Select(p => p.Name));
+    }
+}

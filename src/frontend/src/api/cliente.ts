@@ -306,13 +306,21 @@ export const api = {
 
   /* ---------- Cobranças ---------- */
 
-  emitirCobranca: (valor: number, descricao: string) =>
-    chamar<Cobranca>(() => cliente.POST('/api/v1/cobrancas', { body: { valor, descricao } }), { contexto: 'emissao' }),
+  /** Com `destinatario`, a cobrança é direcionada a uma PF e tem prazo; sem ele, é por link (specs/030-cobrancas-recebidas, US4). */
+  emitirCobranca: (valor: number, descricao: string, destinatario?: { destinatarioDocumento: string; prazoDias: number }) =>
+    chamar<Cobranca>(() => cliente.POST('/api/v1/cobrancas', { body: { valor, descricao, ...destinatario } }), { contexto: 'emissao' }),
 
   listarCobrancas: ({ status, ...pagina }: ConsultaPagina & { status?: string }) =>
     chamar<PaginaCobrancas>(
       () => cliente.GET('/api/v1/cobrancas/minhas', { params: { query: { ...paginacao(pagina), ...(status ? { status } : {}) } } }),
       { contexto: 'cobranca' },
+    ),
+
+  /** Direcionadas à PF da sessão (specs/030-cobrancas-recebidas, US2). */
+  listarCobrancasRecebidas: ({ status, ...pagina }: ConsultaPagina & { status?: string }) =>
+    chamar<PaginaCobrancas>(
+      () => cliente.GET('/api/v1/cobrancas/recebidas', { params: { query: { ...paginacao(pagina), ...(status ? { status } : {}) } } }),
+      { contexto: 'pagamento' },
     ),
 
   /** `silenciosa`: atualização automática, cujas falhas não geram log. */
@@ -364,6 +372,24 @@ export const api = {
         }),
       { contexto: 'pagamento' },
     ),
+
+  /** Aprovação pela destinatária com o próprio cartão, sem os dados dele (specs/030-cobrancas-recebidas, US1). */
+  aprovarCobranca: (cobrancaId: string, parcelas: number, chave: string) =>
+    chamar<PagamentoCobranca>(
+      () =>
+        cliente.POST('/api/v1/cobrancas/{cobrancaId}/aprovar', {
+          params: { path: { cobrancaId }, header: { 'Idempotency-Key': chave } },
+          body: { parcelas },
+        }),
+      { contexto: 'pagamento', esperados: ['cobranca-nao-pendente', 'limite-cartao-insuficiente', 'cartao-vencido', 'sem-cartao-credito'] },
+    ),
+
+  /** Recusa definitiva da cobrança direcionada, só pela destinatária (specs/030-cobrancas-recebidas, R5). */
+  recusarCobranca: (cobrancaId: string) =>
+    chamar<Cobranca>(() => cliente.POST('/api/v1/cobrancas/{cobrancaId}/recusar', { params: { path: { cobrancaId } } }), {
+      contexto: 'cobranca',
+      esperados: ['cobranca-nao-pendente'],
+    }),
 
   /* ---------- Faturas (PF) ---------- */
 

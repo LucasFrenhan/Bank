@@ -15,12 +15,14 @@ public class ContratoHttpCobrancasTests(BankApiFactory factory) : IClassFixture<
     [
         "/api/v1/cobrancas",
         "/api/v1/cobrancas/minhas",
+        "/api/v1/cobrancas/recebidas", // specs/030-cobrancas-recebidas
         "/api/v1/cobrancas/codigo/{codigo}",
         "/api/v1/cobrancas/{cobrancaId}",
         "/api/v1/cobrancas/{cobrancaId}/cancelar",
         "/api/v1/cobrancas/{cobrancaId}/pagar",
         "/api/v1/cobrancas/{cobrancaId}/estorno", // specs/027-pagamento-parcial-estorno
         "/api/v1/cobrancas/{cobrancaId}/aprovar", // specs/028-notificacoes-clientes
+        "/api/v1/cobrancas/{cobrancaId}/recusar", // specs/030-cobrancas-recebidas
         "/api/v1/recebiveis",
         "/api/v1/recebiveis/{recebivelId}",
         "/api/v1/recebiveis/{recebivelId}/antecipar",
@@ -53,6 +55,21 @@ public class ContratoHttpCobrancasTests(BankApiFactory factory) : IClassFixture<
         var diferencas = new List<string>();
         ContratoCompativel.Conferir(esperado, atual, "$", diferencas);
         Assert.True(diferencas.Count == 0, Normalizar(atual) + Environment.NewLine + string.Join(Environment.NewLine, diferencas));
+    }
+
+    /// <summary>Prazo e recusa só acrescentam campos opcionais (specs/030-cobrancas-recebidas, FR-027; T009).</summary>
+    [Fact]
+    public async Task CamposDaSpec030_SaoOpcionais()
+    {
+        using var client = factory.CreateClient();
+        var documento = JsonNode.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative), TestContext.Current.CancellationToken))!;
+
+        foreach (var (esquema, campo) in new[] { ("EmitirCobrancaRequisicao", "prazoDias"), ("CobrancaResposta", "validaAte"), ("CobrancaResposta", "recusadaEm") })
+        {
+            var definicao = documento["components"]!["schemas"]![esquema]!;
+            Assert.NotNull(definicao["properties"]![campo]);
+            Assert.DoesNotContain(campo, definicao["required"]?.AsArray().Select(r => r!.GetValue<string>()) ?? []);
+        }
     }
 
     private static string Normalizar(JsonNode no) => Ordenar(no)!.ToJsonString(new JsonSerializerOptions { WriteIndented = true });

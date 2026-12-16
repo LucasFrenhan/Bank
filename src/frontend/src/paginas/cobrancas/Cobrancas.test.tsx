@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { CODIGO, cobranca, paginado, problema, TRACE_ID } from '../../testes/handlers';
+import { COBRANCA_EXPIRADA, CODIGO, cobranca, cobrancaDirecionada, paginado, problema, TRACE_ID } from '../../testes/handlers';
 import { renderizarApp } from '../../testes/renderizar';
 import { servidor } from '../../testes/setup';
 
@@ -52,6 +52,28 @@ describe('Lista de cobranças', () => {
     expect(screen.getByTestId('rota-atual')).toHaveTextContent('/cobrancas?situacao=pagas');
 
     await usuario.click(screen.getByRole('button', { name: 'Canceladas' }));
+    expect(await screen.findByText('Nenhuma cobrança nesta situação')).toBeInTheDocument();
+  });
+
+  it('enviada a uma pessoa: nome e prazo; filtros de recusadas e expiradas (specs/030)', async () => {
+    servidor.use(
+      paginado(
+        '/api/v1/cobrancas/minhas',
+        [cobranca(), cobrancaDirecionada({ cobrancaId: 'd', descricao: 'Mensalidade' }), cobrancaDirecionada({ cobrancaId: 'e', descricao: 'Vencida', ...COBRANCA_EXPIRADA })],
+        FILTRO,
+      ),
+    );
+    const { usuario } = renderizarApp('/cobrancas', { sessao: 'PessoaJuridica' });
+
+    expect(await screen.findByRole('link', { name: /Mensalidade/ })).toHaveTextContent('para Lucas Silva · vale até 22 dez');
+    expect(screen.getByRole('link', { name: /Kit 3 Pacotes/ })).not.toHaveTextContent(/para |vale até/);
+
+    await usuario.click(screen.getByRole('button', { name: 'Expiradas' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: /Mensalidade/ })).not.toBeInTheDocument());
+    expect(await screen.findByRole('link', { name: /Vencida/ })).toHaveTextContent('para Lucas Silva · expirou em 1 dez');
+    expect(screen.getByTestId('rota-atual')).toHaveTextContent('/cobrancas?situacao=expiradas');
+
+    await usuario.click(screen.getByRole('button', { name: 'Recusadas' }));
     expect(await screen.findByText('Nenhuma cobrança nesta situação')).toBeInTheDocument();
   });
 

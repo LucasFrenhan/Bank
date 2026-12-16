@@ -404,7 +404,7 @@ export interface paths {
         put?: never;
         /**
          * Emite uma cobrança na carteira do lojista (PJ).
-         * @description Com destinatarioDocumento (CPF de uma PF com cartão de crédito ativo), a cobrança é direcionada: só o lojista e a destinatária a veem, e ela é avisada na caixa de notificações (specs/028-notificacoes-clientes). Sem ele, a cobrança é por link.
+         * @description Com destinatarioDocumento (CPF de uma PF com cartão de crédito ativo), a cobrança é direcionada: só o lojista e a destinatária a veem, e ela é avisada na caixa de notificações (specs/028-notificacoes-clientes). prazoDias (1 a 30, padrão 7) define até quando ela vale, no horário de Brasília; depois disso, ela aparece como Expirada. Sem destinatarioDocumento, a cobrança é por link, sem prazo: informar prazoDias é erro de validação.
          */
         post: operations["EmitirCobranca"];
         delete?: never;
@@ -422,6 +422,26 @@ export interface paths {
         };
         /** Cobranças emitidas pelo lojista, das mais novas para as mais antigas. */
         get: operations["ListarMinhasCobrancas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/recebidas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cobranças direcionadas à pessoa física do token, das mais novas para as mais antigas.
+         * @description status: Pendente, Paga, Cancelada, Recusada ou Expirada; ausente, todas. A pendente com o prazo encerrado aparece como Expirada. A cobrança por link não aparece, mesmo paga pela pessoa.
+         */
+        get: operations["ListarCobrancasRecebidas"];
         put?: never;
         post?: never;
         delete?: never;
@@ -541,6 +561,26 @@ export interface paths {
          * @description Só a destinatária: para os outros, e para a cobrança por link, 404. Corpo opcional { "parcelas" } (à vista quando ausente). Recusas com 422, como no /pagar, e também sem-cartao-credito e cartao-vencido. Sem resposta da bandeira, 503 servico-pagamento-indisponivel; repetir com a mesma chave consulta de novo. Mesma chave com outras parcelas: 409 idempotencia-divergente.
          */
         post: operations["AprovarCobranca"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cobrancas/{cobrancaId}/recusar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recusa uma cobrança direcionada pendente, em definitivo, pela própria destinatária (PF).
+         * @description Sem corpo. O lojista é avisado na caixa de notificações. Para os outros, e para a cobrança por link, 404. Paga, recusada, cancelada ou com o prazo encerrado: 409 cobranca-nao-pendente.
+         */
+        post: operations["RecusarCobranca"];
         delete?: never;
         options?: never;
         head?: never;
@@ -731,6 +771,10 @@ export interface components {
             /** @default link */
             tipo: string;
             destinatario?: null | components["schemas"]["DestinatarioCobrancaResposta"];
+            /** Format: date */
+            validaAte?: null | string;
+            /** Format: date-time */
+            recusadaEm?: null | string;
         };
         ComprovanteResposta: {
             /** Format: uuid */
@@ -787,6 +831,8 @@ export interface components {
             valor: null | number | string;
             descricao: null | string;
             destinatarioDocumento?: null | string;
+            /** Format: int32 */
+            prazoDias?: null | number | string;
         };
         EstornoCobrancaResposta: {
             estado: string;
@@ -2403,6 +2449,57 @@ export interface operations {
             };
         };
     };
+    ListarCobrancasRecebidas: {
+        parameters: {
+            query?: {
+                status?: string;
+                pagina?: string;
+                tamanhoPagina?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaCobrancasResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ConsultarCobrancaPorCodigo: {
         parameters: {
             query?: never;
@@ -2831,6 +2928,73 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecusarCobranca: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cobrancaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CobrancaResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

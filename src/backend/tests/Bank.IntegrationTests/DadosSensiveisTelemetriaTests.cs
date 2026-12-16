@@ -229,6 +229,16 @@ public class DadosSensiveisTelemetriaTests(TelemetriaCompletaApiFactory factory)
             new { valor = 80m, descricao = "Pedido reservado", destinatarioDocumento = Dados.CpfComMascara(cpf) }, status: System.Net.HttpStatusCode.Created)).GetProperty("cobrancaId").GetGuid();
         (await ApiTransferencias.GetComTokenAsync(client, pf.Token, $"{ApiCartoes.Cobrancas}/{cobranca}")).Dispose();
         await ApiCartoes.PostOkAsync(client, pf.Token, $"{ApiCartoes.Cobrancas}/{cobranca}/aprovar", new { parcelas = 1 }, Guid.NewGuid());
+
+        // Lista de recebidas, recusa e cancelamento (specs/030-cobrancas-recebidas, T057).
+        foreach (var (token, acao) in new[] { (pf.Token, "recusar"), (pj.Token, "cancelar") })
+        {
+            var outra = (await ApiCartoes.PostOkAsync(client, pj.Token, ApiCartoes.Cobrancas,
+                new { valor = 20m, descricao = "Pedido reservado", destinatarioDocumento = cpf, prazoDias = 3 }, status: System.Net.HttpStatusCode.Created)).GetProperty("cobrancaId").GetGuid();
+            await ApiCartoes.PostOkAsync(client, token, $"{ApiCartoes.Cobrancas}/{outra}/{acao}");
+        }
+
+        await ApiCartoes.GetOkAsync(client, pf.Token, $"{ApiCartoes.Cobrancas}/recebidas?situacao=recusadas");
         (await ApiTransferencias.GetComTokenAsync(client, pf.Token, ApiNotificacoes.Notificacoes)).Dispose();
         (await ApiTransferencias.GetComTokenAsync(client, pf.Token, ApiNotificacoes.Contagem)).Dispose();
 
@@ -243,6 +253,7 @@ public class DadosSensiveisTelemetriaTests(TelemetriaCompletaApiFactory factory)
         }
 
         Assert.Contains(factory.Medicoes, m => m.Nome == "bank.cobrancas.autorizacoes" && m.Tags.GetValueOrDefault("origem") == "aprovacao");
+        Assert.Contains(factory.Medicoes, m => m.Nome == "bank.cobrancas.recusadas");
         Assert.All(factory.Medicoes.Where(m => m.Nome.StartsWith("bank.", StringComparison.Ordinal)),
             m => Assert.DoesNotContain(m.Tags.Values, v => v is not null && (v.Contains(cpf, StringComparison.Ordinal) || v.Contains("Reservad", StringComparison.Ordinal))));
     }
