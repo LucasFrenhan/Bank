@@ -55,6 +55,21 @@ public class ContratoHttpCobrancasTests(BankApiFactory factory) : IClassFixture<
         Assert.True(diferencas.Count == 0, Normalizar(atual) + Environment.NewLine + string.Join(Environment.NewLine, diferencas));
     }
 
+    /// <summary>Prazo e recusa só acrescentam campos opcionais (specs/030-cobrancas-recebidas, FR-027; T009).</summary>
+    [Fact]
+    public async Task CamposDaSpec030_SaoOpcionais()
+    {
+        using var client = factory.CreateClient();
+        var documento = JsonNode.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative), TestContext.Current.CancellationToken))!;
+
+        foreach (var (esquema, campo) in new[] { ("EmitirCobrancaRequisicao", "prazoDias"), ("CobrancaResposta", "validaAte"), ("CobrancaResposta", "recusadaEm") })
+        {
+            var definicao = documento["components"]!["schemas"]![esquema]!;
+            Assert.NotNull(definicao["properties"]![campo]);
+            Assert.DoesNotContain(campo, definicao["required"]?.AsArray().Select(r => r!.GetValue<string>()) ?? []);
+        }
+    }
+
     private static string Normalizar(JsonNode no) => Ordenar(no)!.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
 
     private static JsonNode? Ordenar(JsonNode? no) => no switch

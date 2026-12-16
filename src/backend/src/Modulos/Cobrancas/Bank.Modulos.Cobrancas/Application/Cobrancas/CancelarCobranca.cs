@@ -6,6 +6,7 @@ using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel.Aplicacao;
+using Bank.SharedKernel.Calendario;
 using Bank.SharedKernel;
 using Microsoft.Extensions.Logging;
 
@@ -13,13 +14,17 @@ namespace Bank.Modulos.Cobrancas.Application.Cobrancas;
 
 internal sealed record CancelarCobrancaComando(UsuarioId LojistaUsuarioId, string? CobrancaId);
 
-/// <summary>Cancela a própria cobrança pendente, com ela bloqueada (specs/014-cartao-credito-cobrancas, FR-013).</summary>
+/// <summary>
+/// Cancela a própria cobrança pendente, com ela bloqueada (specs/014-cartao-credito-cobrancas, FR-013). A direcionada com
+/// o prazo encerrado já não está pendente (specs/030-cobrancas-recebidas, FR-003).
+/// </summary>
 internal sealed partial class CancelarCobranca(
     ICobrancaRepositorio cobrancas,
     ICobrancaConsultas consultas,
     IConsultasCartoes catalogo,
     InformacoesEstorno informacoes,
     IUnidadeDeCobrancas unidade,
+    CalendarioBrasilia calendario,
     TimeProvider relogio,
     MetricasCobrancas metricas,
     ILogger<CancelarCobranca> logger)
@@ -39,9 +44,10 @@ internal sealed partial class CancelarCobranca(
         try
         {
             var cobranca = await cobrancas.BloquearAsync(id, cancellationToken);
+            var agora = relogio.AgoraEmMicrossegundos();
             var resultado = cobranca is null || cobranca.LojistaUsuarioId != comando.LojistaUsuarioId
                 ? Resultado.Falha(ErrosCobranca.NaoEncontrada)
-                : cobranca.Cancelar(relogio.AgoraEmMicrossegundos());
+                : cobranca.Cancelar(agora, calendario.Hoje(agora).Data);
             if (!resultado.Sucesso)
             {
                 await unidade.DesfazerAsync(cancellationToken);

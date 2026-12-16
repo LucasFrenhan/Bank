@@ -19,6 +19,8 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    private const string SemPagamento = "pagador_usuario_id = NULL, codigo_bandeira = NULL, ultimos_digitos_cartao = NULL, codigo_autorizacao = NULL, paga_em = NULL";
+
     public static TheoryData<string, string> Invalidos() => new()
     {
         { "UPDATE cartoes.cartoes SET limite_total = 0", "ck_cartoes_limite" },
@@ -39,6 +41,13 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
         { "UPDATE cobrancas.cobrancas SET status = 'Pendente'", "ck_cobrancas_paga_coerente" },
         { "UPDATE cobrancas.cobrancas SET codigo_autorizacao = NULL", "ck_cobrancas_paga_coerente" },
         { "UPDATE cobrancas.cobrancas SET cancelada_em = now()", "ck_cobrancas_cancelada_coerente" },
+        // Recusa pela destinatária, expiração e prazo (specs/030-cobrancas-recebidas, data-model §1; T008).
+        { $"UPDATE cobrancas.cobrancas SET status = 'Recusada', {SemPagamento}", "ck_cobrancas_recusada_coerente" },
+        { "UPDATE cobrancas.cobrancas SET recusada_em = now()", "ck_cobrancas_recusada_coerente" },
+        { $"UPDATE cobrancas.cobrancas SET status = 'Expirada', {SemPagamento}", "ck_cobrancas_expirada_coerente" },
+        { "UPDATE cobrancas.cobrancas SET expirada_em = now()", "ck_cobrancas_expirada_coerente" },
+        { "UPDATE cobrancas.cobrancas SET valida_ate = current_date", "ck_cobrancas_validade" }, // por link
+        { $"UPDATE cobrancas.cobrancas SET status = 'Pendente', destinatario_usuario_id = gen_random_uuid(), {SemPagamento}", "ck_cobrancas_validade" },
         { "UPDATE cobrancas.cobrancas SET ultima_recusa_motivo = 'FaturaVencida'", "ck_cobrancas_recusa_coerente" },
         { "UPDATE cobrancas.cobrancas SET ultima_recusa_motivo = 'Outro', ultima_recusa_em = now()", "ck_cobrancas_recusa_motivo" },
         { "UPDATE cartoes.faturas SET vencimento = fechamento", "ck_faturas_datas" },
@@ -191,7 +200,7 @@ public class RestricoesCartoesTests(BankApiFactory factory) : IClassFixture<Bank
 
         var cartao = Cartao.Emitir(CartaoId.Novo(agora), Bank.Modulos.Identidade.Contratos.UsuarioId.De(pf.UsuarioId), Bandeira.Visa, "Lucas Silva", ValidadeCartao.DaEmissao(hoje), 0, "7899", "impressao", 5000m, agora);
         cartoes.RegistrosIniciaisBandeira.Add(new RegistroInicialBandeira(cartao.Id, 0m));
-        var cobranca = Cobranca.Emitir(Bank.Modulos.Identidade.Contratos.UsuarioId.De(pj.UsuarioId), Bank.Modulos.Contas.Contratos.CarteiraId.De(pj.CarteiraId), ValorMonetario.Criar(100m).Valor, "Café", CodigoCobranca.Novo(), agora, "Loja");
+        var cobranca = Cobranca.Emitir(Bank.Modulos.Identidade.Contratos.UsuarioId.De(pj.UsuarioId), Bank.Modulos.Contas.Contratos.CarteiraId.De(pj.CarteiraId), ValorMonetario.Criar(100m).Valor, "Café", CodigoCobranca.Novo(), agora, hoje, "Loja");
         var fatura = Fatura.Abrir(cartao.Id, CompetenciaFatura.De(hoje), 1, agora);
         // Parte de Cartões e parte de Cobranças do pagamento aprovado (specs/021-modulo-cartoes, research R7).
         var referencia = ReferenciaCobranca.De(cobranca.Id.Valor);

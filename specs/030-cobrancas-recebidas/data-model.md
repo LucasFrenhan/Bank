@@ -70,7 +70,8 @@ Brasília.
 2. Executa `Sql/Procedures/PreencherValidadeCobrancas.sql`: direcionadas pendentes recebem hoje (Brasília) + 7 (R9).
 3. Troca `ck_cobrancas_status` e cria as outras restrições e o índice, nesta ordem, para os dados antigos passarem.
 
-`Down`: converte `Recusada` e `Expirada` em `Cancelada`, preservando a data, remove o que foi criado e restaura a
+`Down`: com `Sql/Procedures/ReverterCobrancasRecebidas.sql`, converte `Recusada` e `Expirada` em `Cancelada`,
+preservando a data, remove o que foi criado e restaura a
 restrição. Perde a distinção entre as situações; serve só para ambiente de desenvolvimento.
 
 `BloquearCobranca.sql` passa a devolver as três colunas novas.

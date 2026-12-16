@@ -154,9 +154,22 @@ const RECUSAS: Record<string, { mensagem: string; detalhe: string; variante: Var
   },
   'cobranca-nao-pendente': {
     mensagem: 'Esta cobrança não está mais disponível',
-    detalhe: 'Ela já foi paga ou cancelada.',
+    detalhe: 'Ela já foi paga, recusada, cancelada ou expirou.',
     variante: 'neutro',
     proximaAcao: { rotulo: 'Ir para o cartão', para: '/cartao' },
+  },
+  // Aprovação da cobrança direcionada (specs/030-cobrancas-recebidas, contracts/frontend.md).
+  'sem-cartao-credito': {
+    mensagem: 'Você não tem cartão de crédito',
+    detalhe: 'Peça o seu para aprovar esta cobrança.',
+    variante: 'atencao',
+    proximaAcao: { rotulo: 'Ver meu cartão', para: '/cartao' },
+  },
+  'cartao-vencido': {
+    mensagem: 'O seu cartão está vencido',
+    detalhe: 'A compra não foi feita.',
+    variante: 'atencao',
+    proximaAcao: { rotulo: 'Ver meu cartão', para: '/cartao' },
   },
   'cartao-nao-encontrado': {
     mensagem: 'Você ainda não tem um cartão',

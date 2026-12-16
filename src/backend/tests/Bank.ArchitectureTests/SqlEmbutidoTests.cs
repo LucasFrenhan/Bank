@@ -86,7 +86,14 @@ public class SqlEmbutidoTests
     [Fact]
     public void ModuloCobrancas_ArquivosSqlEstaoEmbutidosEPodemSerLidos()
     {
-        string[] esperados = ["Consultas/BloquearCobranca.sql", "Consultas/BloquearRecebivel.sql", "Consultas/BloquearRecebivelDaCobranca.sql"];
+        string[] esperados =
+        [
+            "Consultas/BloquearCobranca.sql",
+            "Consultas/BloquearRecebivel.sql",
+            "Consultas/BloquearRecebivelDaCobranca.sql",
+            "Procedures/PreencherValidadeCobrancas.sql", // specs/030-cobrancas-recebidas, T013
+            "Procedures/ReverterCobrancasRecebidas.sql", // specs/030-cobrancas-recebidas, T013
+        ];
 
         Assert.Equal(esperados, SqlCobrancas.Disponiveis().Order(StringComparer.Ordinal));
         Assert.All(esperados, caminho => Assert.StartsWith("-- Origem:", SqlCobrancas.Ler(caminho), StringComparison.Ordinal));

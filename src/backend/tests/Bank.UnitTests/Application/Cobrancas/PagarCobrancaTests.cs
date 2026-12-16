@@ -33,7 +33,7 @@ public sealed class PagarCobrancaTests : IDisposable
         new(pagador, cobranca.Id.ToString(), (chave ?? Guid.NewGuid()).ToString(), "LUCAS", Numero, "11/31", cvv, parcelas);
 
     private Task<Resultado<CobrancaPagaComCartao>> PagarAsync(PagarCobrancaComando comando) =>
-        new PagarCobranca(_banco, _banco, _cartoes, _banco, _banco, _logger).ExecutarAsync(comando, Ct);
+        new PagarCobranca(_banco, _banco, _cartoes, _banco, _banco, _banco.Calendario, _banco.Relogio, _logger).ExecutarAsync(comando, Ct);
 
     [Fact]
     public async Task Aprovado_GravaRecebivelEEvento_ENaoMexeEmSaldo()
@@ -143,7 +143,7 @@ public sealed class PagarCobrancaTests : IDisposable
     {
         var pf = _banco.CriarPf();
         var cancelada = _banco.CriarCobranca(_banco.CriarPj());
-        cancelada.Cancelar(CartoesDeTeste.Agora);
+        cancelada.Cancelar(CartoesDeTeste.Agora, CartoesDeTeste.Hoje);
 
         Assert.Equal(ErrosCobranca.NaoEncontrada, Assert.Single((await PagarAsync(Comando(pf.Id, cancelada) with { CobrancaId = Guid.NewGuid().ToString() })).Erros));
         Assert.Equal(ErrosCobranca.NaoPendente, Assert.Single((await PagarAsync(Comando(pf.Id, cancelada))).Erros));

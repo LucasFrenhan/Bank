@@ -82,8 +82,10 @@ describe('sino no layout (specs/029-notificacoes-frontend, US1; R1)', () => {
     simularLargura(true);
     renderizarApp('/perfil', { sessao: perfil });
 
-    const menu = await screen.findByRole('navigation', { name: 'Menu principal' });
-    expect(await within(menu).findByRole('button', { name: /^Notificações/ })).toBeInTheDocument();
+    // Consulta e verificação juntas: a tela pode ser remontada entre as duas.
+    await waitFor(() =>
+      expect(within(screen.getByRole('navigation', { name: 'Menu principal' })).getByRole('button', { name: /^Notificações/ })).toBeInTheDocument(),
+    );
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Notificações/ })).toHaveLength(1);
   });

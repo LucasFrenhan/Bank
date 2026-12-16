@@ -179,7 +179,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public Cobranca CriarCobranca(UsuarioComCarteira lojista, decimal valor = 299.90m, UsuarioId? destinatario = null)
     {
-        var cobranca = Cobranca.Emitir(lojista.Id, lojista.Carteira.Id, ValorMonetario.Criar(valor).Valor, "Café", CodigoCobranca.Novo(), Relogio.Agora, lojista.NomeCompleto, destinatario);
+        var cobranca = Cobranca.Emitir(lojista.Id, lojista.Carteira.Id, ValorMonetario.Criar(valor).Valor, "Café", CodigoCobranca.Novo(), Relogio.Agora, Calendario.Hoje(Relogio.Agora).Data, lojista.NomeCompleto, destinatario);
         Cobrancas.Add(cobranca);
         return cobranca;
     }
@@ -303,7 +303,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     public ConsultasCartoes Bandeiras => _bandeiras ??= new(this, this, Calendario, Relogio);
 
     public PagarCobranca PagarCobranca(LoggerCapturado<PagarCobranca>? logger = null) =>
-        new(this, this, PagamentosCartoes(), this, this, logger ?? new LoggerCapturado<PagarCobranca>());
+        new(this, this, PagamentosCartoes(), this, this, Calendario, Relogio, logger ?? new LoggerCapturado<PagarCobranca>());
 
     public ObterFatura ObterFatura() => new(this, this, new MonitorDeOpcoes<CartoesOptions>(Opcoes), Calendario, Relogio);
 
@@ -445,7 +445,7 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
 
     public Task<Pagina<DadosCobranca>> ListarDoLojistaAsync(UsuarioId lojista, StatusCobranca? status, int deslocamento, int quantidade, CancellationToken cancellationToken)
     {
-        var todas = Cobrancas.Where(c => c.LojistaUsuarioId == lojista && (status is null || c.Status == status)).Select(Projetar).ToList();
+        var todas = Cobrancas.Where(c => c.LojistaUsuarioId == lojista).Select(Projetar).Where(c => status is null || c.Status == status).ToList();
         return Task.FromResult(new Pagina<DadosCobranca>([.. todas.Skip(deslocamento).Take(quantidade)], todas.Count));
     }
 
@@ -718,10 +718,11 @@ internal sealed class BancoCartoes : IConsultasIdentidade, IConsultasContas, ICa
     private DadosCobranca Projetar(Cobranca c)
     {
         var lojista = Usuarios.Find(u => u.Id == c.LojistaUsuarioId)!;
-        return new DadosCobranca(c.Id, c.Codigo, c.LojistaUsuarioId, lojista.NomeCompleto, lojista.Documento, c.Valor, c.Descricao, c.Status, c.CriadoEm, c.PagaEm, c.CanceladaEm,
+        return new DadosCobranca(c.Id, c.Codigo, c.LojistaUsuarioId, lojista.NomeCompleto, lojista.Documento, c.Valor, c.Descricao, c.StatusEm(Calendario.Hoje(Relogio.Agora).Data), c.CriadoEm, c.PagaEm, c.CanceladaEm,
             c.PagadorUsuarioId, c.CodigoBandeira, c.UltimosDigitosCartao, c.CodigoAutorizacao, c.UltimaRecusaMotivo, c.UltimaRecusaEm,
             c.DestinatarioUsuarioId,
-            Usuarios.Find(u => u.Id == c.DestinatarioUsuarioId) is { } d ? new DestinatarioCobranca(d.Id, d.NomeCompleto, Documento.Ocultar(d.Documento)) : null);
+            Usuarios.Find(u => u.Id == c.DestinatarioUsuarioId) is { } d ? new DestinatarioCobranca(d.Id, d.NomeCompleto, Documento.Ocultar(d.Documento)) : null,
+            c.ValidaAte, c.RecusadaEm);
     }
 
     private static DadosRecebivel Projetar(Recebivel r) =>

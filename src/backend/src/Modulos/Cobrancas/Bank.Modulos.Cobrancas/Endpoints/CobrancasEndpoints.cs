@@ -32,7 +32,7 @@ internal static class CobrancasEndpoints
             .RequireAuthorization(politicasLojista)
             .WithName("EmitirCobranca")
             .WithSummary("Emite uma cobrança na carteira do lojista (PJ).")
-            .WithDescription("Com destinatarioDocumento (CPF de uma PF com cartão de crédito ativo), a cobrança é direcionada: só o lojista e a destinatária a veem, e ela é avisada na caixa de notificações (specs/028-notificacoes-clientes). Sem ele, a cobrança é por link.")
+            .WithDescription("Com destinatarioDocumento (CPF de uma PF com cartão de crédito ativo), a cobrança é direcionada: só o lojista e a destinatária a veem, e ela é avisada na caixa de notificações (specs/028-notificacoes-clientes). prazoDias (1 a 30, padrão 7) define até quando ela vale, no horário de Brasília; depois disso, ela aparece como Expirada. Sem destinatarioDocumento, a cobrança é por link, sem prazo: informar prazoDias é erro de validação.")
             .Produces<CobrancaResposta>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -135,7 +135,7 @@ internal static class CobrancasEndpoints
             return TypedResults.Forbid();
         }
 
-        var resultado = await casoDeUso.ExecutarAsync(new EmitirCobrancaComando(usuarioId, requisicao.Valor, requisicao.Descricao, requisicao.DestinatarioDocumento), cancellationToken);
+        var resultado = await casoDeUso.ExecutarAsync(new EmitirCobrancaComando(usuarioId, requisicao.Valor, requisicao.Descricao, requisicao.DestinatarioDocumento, requisicao.PrazoDias), cancellationToken);
         return resultado.Sucesso
             ? TypedResults.Created((string?)null, CobrancaResposta.De(resultado.Valor))
             : resultado.ParaProblema();
@@ -254,9 +254,10 @@ internal static class CobrancasEndpoints
 
     /// <summary>
     /// Campos opcionais: ausências e valores inválidos viram erros por campo. <paramref name="DestinatarioDocumento"/>
-    /// ausente: cobrança por link (specs/028-notificacoes-clientes, FR-025).
+    /// ausente: cobrança por link (specs/028-notificacoes-clientes, FR-025). <paramref name="PrazoDias"/> só vale com o
+    /// destinatário; ausente, 7 dias (specs/030-cobrancas-recebidas, FR-001).
     /// </summary>
-    public sealed record EmitirCobrancaRequisicao(decimal? Valor, string? Descricao, string? DestinatarioDocumento = null);
+    public sealed record EmitirCobrancaRequisicao(decimal? Valor, string? Descricao, string? DestinatarioDocumento = null, int? PrazoDias = null);
 
     /// <summary>
     /// Dados do cartão, nunca gravados; o texto do registro não os mostra (research R2). <paramref name="Parcelas"/> é
@@ -287,6 +288,10 @@ internal static class CobrancasEndpoints
     /// <summary>Só para o emissor: se o estorno pode ser pedido agora e quanto seria debitado.</summary>
     public sealed record EstornoDisponivelResposta(bool Disponivel, string? Motivo, decimal? ValorADebitar);
 
+    /// <summary>
+    /// <paramref name="Status"/> já considera o prazo. <paramref name="ValidaAte"/> é o último dia da direcionada, em Brasília,
+    /// e <paramref name="RecusadaEm"/>, a recusa pela destinatária (specs/030-cobrancas-recebidas, contracts/bank-api.md).
+    /// </summary>
     public sealed record CobrancaResposta(
         Guid CobrancaId,
         string Codigo,
@@ -302,7 +307,9 @@ internal static class CobrancasEndpoints
         EstornoCobrancaResposta? Estorno = null,
         EstornoDisponivelResposta? EstornoDisponivel = null,
         string Tipo = CobrancaResposta.TipoLink,
-        DestinatarioCobrancaResposta? Destinatario = null)
+        DestinatarioCobrancaResposta? Destinatario = null,
+        DateOnly? ValidaAte = null,
+        DateTimeOffset? RecusadaEm = null)
     {
         /// <summary>Valores de <see cref="Tipo"/> (specs/028-notificacoes-clientes, contracts/bank-api.md §2).</summary>
         public const string TipoLink = "link";
@@ -333,7 +340,9 @@ internal static class CobrancasEndpoints
                 dados.DestinatarioUsuarioId is null ? TipoLink : TipoDirecionada,
                 dados.Destinatario is { } destinatario
                     ? new DestinatarioCobrancaResposta(destinatario.UsuarioId.Valor, destinatario.Nome, destinatario.DocumentoMascarado)
-                    : null);
+                    : null,
+                dados.ValidaAte,
+                dados.RecusadaEm);
         }
     }
 

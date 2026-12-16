@@ -4,6 +4,7 @@ using Bank.Modulos.Cobrancas.Contratos;
 using Bank.Modulos.Cobrancas.Domain;
 using Bank.Modulos.Identidade.Contratos;
 using Bank.SharedKernel.Aplicacao;
+using Bank.SharedKernel.Calendario;
 using Bank.SharedKernel;
 using Microsoft.Extensions.Logging;
 
@@ -39,6 +40,8 @@ internal sealed class PagarCobranca(
     IPagamentosCartoes pagamentos,
     IConsultasIdentidade usuarios,
     IUnidadeDeCobrancas unidade,
+    CalendarioBrasilia calendario,
+    TimeProvider relogio,
     ILogger<PagarCobranca> logger)
 {
     private readonly ExecucaoPagamentoCobranca _execucao = new(cobrancas, usuarios, unidade, logger);
@@ -47,6 +50,7 @@ internal sealed class PagarCobranca(
     {
         ArgumentNullException.ThrowIfNull(comando);
 
+        var dia = calendario.Hoje(relogio.GetUtcNow()).Data;
         var validacao = await ValidarAsync(comando, cancellationToken);
         if (!validacao.Sucesso)
         {
@@ -59,6 +63,7 @@ internal sealed class PagarCobranca(
         return await _execucao.ExecutarAsync(
             new PassosPagamentoCobranca(
                 pagador,
+                dia,
                 entrada.CobrancaId,
                 entrada.Parcelas,
                 // Direcionada: terceiros não a veem (404) e a destinatária a aprova pelo cartão dela (409;

@@ -200,6 +200,34 @@ export const COBRANCA_PAGA = {
   pagamento: { bandeira: VISA, ultimosDigitosCartao: '7899', codigoAutorizacao: 'AUT84K' },
 };
 
+/** Cobrança direcionada à pessoa da sessão de teste (`usuario-1`), pendente e no prazo (specs/030-cobrancas-recebidas). */
+export function cobrancaDirecionada(extra: object = {}) {
+  return cobranca({
+    tipo: 'direcionada',
+    destinatario: { usuarioId: 'usuario-1', nome: 'Lucas Silva', documento: '52998224725' },
+    validaAte: '2099-12-22',
+    recusadaEm: null,
+    ...extra,
+  });
+}
+
+/** Situação e data de cada encerramento da direcionada; a paga é `COBRANCA_PAGA`. */
+export const COBRANCA_RECUSADA = { status: 'Recusada', recusadaEm: '2026-11-25T10:00:00Z' };
+export const COBRANCA_EXPIRADA = { status: 'Expirada', validaAte: '2026-12-01' };
+export const COBRANCA_CANCELADA = { status: 'Cancelada', canceladaEm: '2026-11-25T11:30:00Z' };
+
+/** Aprovação com o cartão da destinatária (specs/030, US1): registra parcelas e chaves; `respostas` valem na ordem. */
+export function aprovacaoDe(...respostas: (() => Response)[]) {
+  const pedidos: { parcelas: unknown; chave: string | null }[] = [];
+  const handler = http.post('*/api/v1/cobrancas/:cobrancaId/aprovar', async ({ request }) => {
+    const corpo = (await request.json()) as { parcelas?: number };
+    pedidos.push({ parcelas: corpo.parcelas, chave: request.headers.get('Idempotency-Key') });
+    const parcelas = corpo.parcelas ?? 1;
+    return respostas[pedidos.length - 1]?.() ?? HttpResponse.json(pagamento({ parcelas }));
+  });
+  return { pedidos, handler };
+}
+
 export function pagamento(extra: object = {}) {
   return {
     cobrancaId: ID_COBRANCA,

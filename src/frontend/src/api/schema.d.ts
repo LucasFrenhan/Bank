@@ -404,7 +404,7 @@ export interface paths {
         put?: never;
         /**
          * Emite uma cobrança na carteira do lojista (PJ).
-         * @description Com destinatarioDocumento (CPF de uma PF com cartão de crédito ativo), a cobrança é direcionada: só o lojista e a destinatária a veem, e ela é avisada na caixa de notificações (specs/028-notificacoes-clientes). Sem ele, a cobrança é por link.
+         * @description Com destinatarioDocumento (CPF de uma PF com cartão de crédito ativo), a cobrança é direcionada: só o lojista e a destinatária a veem, e ela é avisada na caixa de notificações (specs/028-notificacoes-clientes). prazoDias (1 a 30, padrão 7) define até quando ela vale, no horário de Brasília; depois disso, ela aparece como Expirada. Sem destinatarioDocumento, a cobrança é por link, sem prazo: informar prazoDias é erro de validação.
          */
         post: operations["EmitirCobranca"];
         delete?: never;
@@ -731,6 +731,10 @@ export interface components {
             /** @default link */
             tipo: string;
             destinatario?: null | components["schemas"]["DestinatarioCobrancaResposta"];
+            /** Format: date */
+            validaAte?: null | string;
+            /** Format: date-time */
+            recusadaEm?: null | string;
         };
         ComprovanteResposta: {
             /** Format: uuid */
@@ -787,6 +791,8 @@ export interface components {
             valor: null | number | string;
             descricao: null | string;
             destinatarioDocumento?: null | string;
+            /** Format: int32 */
+            prazoDias?: null | number | string;
         };
         EstornoCobrancaResposta: {
             estado: string;
