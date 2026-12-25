@@ -12,7 +12,7 @@ test.describe('Faturas', () => {
     await expect(page.getByRole('region', { name: 'Aviso de fatura' })).toHaveCount(0);
 
     await page.goto('/cartao/faturas');
-    await page.getByRole('region', { name: 'Lista de faturas' }).getByRole('link').first().click();
+    await page.getByRole('region', { name: 'Fatura em destaque' }).getByRole('link').click();
     // Lançada na aprovação (specs/026-parcelamento-compras, R1); a aberta com valor pode ser adiantada.
     await expect(page.getByRole('region', { name: 'Lançamentos' })).toContainText('Cafeteria Grão Ltda');
     await expect(page.getByRole('button', { name: 'Pagar fatura' })).toHaveCount(0);
@@ -30,7 +30,14 @@ test.describe('Faturas', () => {
 
     const aviso = page.getByRole('region', { name: 'Aviso de fatura' });
     await expect(aviso).toContainText(/R\$\s6,50, vence em/);
-    await aviso.getByRole('link', { name: 'Ver fatura' }).click();
+    // Spec 031 US2: o aviso leva à lista com a fatura dele em destaque, e não a atual, que continua na seção dela.
+    await aviso.getByRole('link', { name: 'Ver faturas' }).click();
+    await expect(page).toHaveURL(new RegExp(`/cartao/faturas\\?destaque=${competencia}$`));
+    const destaque = page.getByRole('region', { name: 'Fatura em destaque' });
+    await expect(destaque.getByRole('heading', { level: 2 })).toHaveText('Fatura em destaque');
+    await expect(destaque).toContainText(/Disponível\s*R\$\s6,50/);
+    await expect(page.getByRole('region', { name: 'Lista de faturas' }).getByRole('region', { name: 'Fatura atual' })).toBeVisible();
+    await destaque.getByRole('link').click();
     await expect(page).toHaveURL(new RegExp(`/cartao/faturas/${competencia}$`));
     await expect(page.getByRole('region', { name: 'Lançamentos' })).toContainText('Cafeteria Grão Ltda');
 
@@ -40,6 +47,12 @@ test.describe('Faturas', () => {
     await confirmacao.getByRole('button', { name: /^Pagar R\$\s6,50$/ }).dblclick();
     await expect(page.getByText('Paga', { exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Resumo' })).toContainText(/Valor pago\s*R\$\s6,50/);
+    // Ao voltar, a lista mantém o destaque, já com a situação nova; de lá, o cartão (US2-4).
+    await page.getByRole('link', { name: 'Voltar às faturas' }).click();
+    await expect(page).toHaveURL(new RegExp(`/cartao/faturas\\?destaque=${competencia}$`));
+    await expect(destaque).toContainText(/Paga\s*R\$\s6,50/);
+    await page.getByRole('link', { name: 'Voltar ao cartão' }).click();
+    await expect(page).toHaveURL(/\/cartao$/);
 
     expect(await saldoDe(page, cartao.pf)).toBe(3.5);
     // O limite volta pelo aviso cartoes.fatura-paga, entregue pelo Worker (specs/025-bandeira-externa, R7).
@@ -92,5 +105,31 @@ test.describe('Faturas', () => {
     await expect(page.getByRole('alert')).toContainText('Cartão bloqueado por fatura vencida');
     await page.getByRole('link', { name: 'Ver faturas' }).click();
     await expect(page.getByText('Vencida', { exact: true })).toBeVisible();
+  });
+
+  // Spec 031 US1 — caminho único: Cartão › Faturas › fatura, e o "voltar" de cada tela leva ao nível anterior (SC-002).
+  test('do cartão à fatura atual e de volta ao cartão pelo mesmo caminho', async ({ page }) => {
+    const pj = await criarPj(page);
+    const cartao = await criarPfComCartao(page);
+    await comprar(page, cartao, pj, 7.5, 'Grãos');
+    await entrar(page, cartao.pf);
+
+    await page.goto('/cartao');
+    const resumo = page.getByRole('region', { name: 'Fatura atual' });
+    await expect(resumo).toContainText(/R\$\s7,50/);
+    await expect(page.getByRole('link', { name: 'Abrir fatura' })).toHaveCount(0);
+    await expect(page.locator('a[href^="/cartao/faturas"]')).toHaveCount(1);
+    await resumo.getByRole('link', { name: 'Ver faturas' }).click();
+
+    await expect(page).toHaveURL(/\/cartao\/faturas$/);
+    const destaque = page.getByRole('region', { name: 'Fatura em destaque' });
+    await expect(destaque).toContainText(/R\$\s7,50/);
+    await destaque.getByRole('link').click();
+    await expect(page.getByRole('region', { name: 'Lançamentos' })).toContainText('Cafeteria Grão Ltda');
+
+    await page.getByRole('link', { name: 'Voltar às faturas' }).click();
+    await expect(page).toHaveURL(/\/cartao\/faturas$/);
+    await page.getByRole('link', { name: 'Voltar ao cartão' }).click();
+    await expect(page).toHaveURL(/\/cartao$/);
   });
 });

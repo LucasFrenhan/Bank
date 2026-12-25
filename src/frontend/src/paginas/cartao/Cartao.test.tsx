@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { cartaoCredito, DADOS_CARTAO, fatura, paginado, problema, TRACE_ID } from '../../testes/handlers';
+import { cartaoCredito, DADOS_CARTAO, fatura, FATURAS_ATUAL_COM_SEGUNDA, FATURAS_COM_FUTURAS, paginado, problema, TRACE_ID } from '../../testes/handlers';
 import { renderizarApp } from '../../testes/renderizar';
 import { servidor } from '../../testes/setup';
 
@@ -161,9 +161,69 @@ describe('Ver o cartão', () => {
     expect(await within(atual).findByRole('heading', { name: 'Fatura de dezembro' })).toBeInTheDocument();
     expect(atual).toHaveTextContent('Aberta');
     expect(atual).toHaveTextContent('Fecha em 7 dez · Vence em 10 dez');
-    expect(within(atual).getByRole('link', { name: 'Abrir fatura' })).toHaveAttribute('href', '/cartao/faturas/2026-12');
-    expect(screen.getByRole('link', { name: 'Ver faturas' })).toHaveAttribute('href', '/cartao/faturas');
+    expect(within(atual).getByRole('link', { name: 'Ver faturas' })).toHaveAttribute('href', '/cartao/faturas');
     await waitFor(() => expect(document.title).toBe('Cartão · One Bank'));
+  });
+
+  // Navegação das faturas pelo mesmo caminho (specs/031-navegacao-faturas, US1; FR-002 e FR-003).
+  it('um único link para as faturas, no bloco, e nenhum que abra uma fatura', async () => {
+    comCartao();
+    abrir();
+
+    const atual = await screen.findByRole('region', { name: 'Fatura atual' });
+    await within(atual).findByRole('heading', { name: 'Fatura de dezembro' });
+    const links = screen.getAllByRole('link').filter((l) => l.getAttribute('href')?.startsWith('/cartao/faturas'));
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName('Ver faturas');
+    expect(links[0]).toHaveAttribute('href', '/cartao/faturas');
+    expect(atual).toContainElement(links[0] ?? null);
+    expect(screen.queryByRole('link', { name: 'Abrir fatura' })).not.toBeInTheDocument();
+  });
+
+  it('com faturas futuras, o resumo é o da fatura do ciclo atual', async () => {
+    comCartao();
+    servidor.use(paginado('/api/v1/faturas', FATURAS_COM_FUTURAS));
+    abrir();
+
+    const atual = await screen.findByRole('region', { name: 'Fatura atual' });
+    expect(await within(atual).findByRole('heading', { name: 'Fatura de dezembro' })).toBeInTheDocument();
+    expect(atual).toHaveTextContent(/R\$\s412,30/);
+  });
+
+  it('com fatura adiantada no mês, o resumo é o da que ainda recebe compras (2ª)', async () => {
+    comCartao();
+    servidor.use(paginado('/api/v1/faturas', FATURAS_ATUAL_COM_SEGUNDA));
+    abrir();
+
+    const atual = await screen.findByRole('region', { name: 'Fatura atual' });
+    expect(await within(atual).findByText(/R\$\s87,50/)).toBeInTheDocument();
+    expect(atual).toHaveTextContent('Aberta');
+  });
+
+  it('o link para as faturas continua carregando, com erro e sem fatura', async () => {
+    comCartao();
+    servidor.use(http.get('*/api/v1/faturas', async () => {
+      await new Promise(() => {});
+    }));
+    const carregando = abrir();
+    const bloco = await screen.findByRole('region', { name: 'Fatura atual' });
+    expect(within(bloco).getByText('Carregando a fatura…')).toBeInTheDocument();
+    expect(within(bloco).getByRole('link', { name: 'Ver faturas' })).toHaveAttribute('href', '/cartao/faturas');
+    carregando.unmount();
+
+    servidor.use(http.get('*/api/v1/faturas', () => problema('x', 500)));
+    const erro = abrir();
+    const comErro = await screen.findByRole('region', { name: 'Fatura atual' });
+    await within(comErro).findByRole('alert');
+    expect(within(comErro).getByRole('link', { name: 'Ver faturas' })).toBeInTheDocument();
+    erro.unmount();
+
+    servidor.use(paginado('/api/v1/faturas', [fatura({ periodo: 'passada' })]));
+    abrir();
+    const semFatura = await screen.findByRole('region', { name: 'Fatura atual' });
+    await waitFor(() => expect(within(semFatura).queryByText('Carregando a fatura…')).not.toBeInTheDocument());
+    expect(within(semFatura).queryByRole('heading', { level: 2, name: /Fatura de/ })).not.toBeInTheDocument();
+    expect(within(semFatura).getByRole('link', { name: 'Ver faturas' })).toHaveAttribute('href', '/cartao/faturas');
   });
 
   it('erro na fatura atual fica só na região dela', async () => {

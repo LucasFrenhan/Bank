@@ -109,12 +109,12 @@ pelos links da tela (quickstart, cenário 2).
 
 ### Tests for User Story 1
 
-- [ ] T008 [P] [US1] Atualizar `fs/paginas/cartao/Cartao.test.tsx`, falhando:
+- [X] T008 [P] [US1] Atualizar `fs/paginas/cartao/Cartao.test.tsx`, falhando:
   - com a massa "com futuras", o bloco "Fatura atual" mostra o mês da atual, não o da futura mais distante;
   - a tela tem exatamente um link com nome "Ver faturas", com destino `/cartao/faturas`, e nenhum "Abrir fatura";
   - o link existe também com o bloco carregando, com erro em `*/api/v1/faturas` e sem fatura (FR-002);
   - com a massa "atual com 2ª fatura", o resumo é o da sequência 2.
-- [ ] T009 [P] [US1] Atualizar `fat/Faturas.test.tsx`, falhando:
+- [X] T009 [P] [US1] Atualizar `fat/Faturas.test.tsx`, falhando:
   - sem `destaque`, a região "Fatura atual" aparece antes das seções, com mês, situação, valor e vencimento, e a
     atual não aparece de novo nas seções (FR-005, FR-006);
   - sem a atual, não há região de destaque; sem faturas, continua "Nenhuma fatura ainda";
@@ -122,29 +122,29 @@ pelos links da tela (quickstart, cenário 2).
     `/cartao/faturas?pagina=2`;
   - "Voltar ao cartão" leva a `/cartao`;
   - trocar de página preserva `destaque` e `sequencia` na query (research R7).
-- [ ] T010 [P] [US1] Criar `fat/Fatura.test.tsx` e mover para ele, sem mudar nada, o bloco `describe('Detalhe da fatura')` de `fat/Faturas.test.tsx`. Com isso, os testes do detalhe e os da lista ficam em arquivos separados e o [P] com o T009 continua valendo. Acrescentar, falhando:
+- [X] T010 [P] [US1] Criar `fat/Fatura.test.tsx` e mover para ele, sem mudar nada, o bloco `describe('Detalhe da fatura')` de `fat/Faturas.test.tsx`. Com isso, os testes do detalhe e os da lista ficam em arquivos separados e o [P] com o T009 continua valendo. Acrescentar, falhando:
   - com `state.lista = '/cartao/faturas?pagina=2'`, "Voltar às faturas" leva a esse endereço;
   - sem `state`, ou com `state.lista = '/cobrancas'`, leva a `/cartao/faturas` (FR-011, FR-012).
-- [ ] T011 [P] [US1] Em `e2e/faturas.spec.ts`, acrescentar o caminho cartão → "Ver faturas" → destaque → "Voltar às faturas" → "Voltar ao cartão" (SC-002), e a volta da fatura aberta na página 2 para a página 2. Em `e2e/parcelamento.spec.ts`, com uma compra em 6x, conferir que o cartão e o destaque da lista mostram a mesma fatura atual, com os mesmos valor e situação (SC-004, US1-4)
+- [X] T011 [P] [US1] Em `e2e/faturas.spec.ts`, acrescentar o caminho cartão → "Ver faturas" → destaque → "Voltar às faturas" → "Voltar ao cartão" (SC-002), e a volta da fatura aberta na página 2 para a página 2 (**feito no Vitest**, em `fat/Faturas.test.tsx`: o e2e precisaria criar mais de 20 faturas). Em `e2e/parcelamento.spec.ts`, com uma compra em 6x, conferir que o cartão e o destaque da lista mostram a mesma fatura atual, com os mesmos valor e situação (SC-004, US1-4)
 
 ### Implementation for User Story 1
 
-- [ ] T012 [US1] Em `fs/paginas/cartao/Cartao.tsx`:
+- [X] T012 [US1] Em `fs/paginas/cartao/Cartao.tsx`:
   - tirar "Ver faturas" do cabeçalho;
   - `FaturaAtual` passa a usar `useFaturaAtual()`, mostra o resumo e termina sempre com o link "Ver faturas" →
     `/cartao/faturas` (contracts/frontend.md, "Tela do cartão");
   - remover "Abrir fatura";
   - atualizar o comentário que cita "a primeira da lista (research R11)".
-- [ ] T013 [US1] Em `fat/Faturas.tsx` e `fat/Faturas.module.css`:
+- [X] T013 [US1] Em `fat/Faturas.tsx` e `fat/Faturas.module.css`:
   - ler a query com `lerParametrosLista`;
   - mostrar a região de destaque da fatura atual (`useFaturaAtual`) entre o `h1` e as seções: `section` com
-    `aria-labelledby` num `h2` "Fatura atual", linha no formato das demais e estilo de destaque (borda e fundo) que
+    `aria-label="Fatura em destaque"` e um `h2` visível "Fatura atual", linha no formato das demais e estilo de destaque (borda e fundo) que
     não depende só de cor;
   - tirar das seções o item com a mesma `competencia` e `sequencia` do destaque;
   - `irParaPagina` preserva `destaque` e `sequencia`;
   - os `Link` dos itens e do destaque passam `state={{ lista: <pathname + search atuais> }}`.
-- [ ] T014 [US1] Em `fat/Fatura.tsx`, o link "Voltar às faturas" passa a usar `origemDaLista(location.state)`
-- [ ] T015 [US1] Rodar os testes da fase e `npm run e2e -- e2e/faturas.spec.ts e2e/parcelamento.spec.ts e2e/cartao.spec.ts`. Conferir que `e2e/cartao.spec.ts`, `e2e/faturas.spec.ts` e `e2e/privacidadeCartao.spec.ts`, que clicam em "Ver faturas", continuam passando com o link dentro do bloco. Ajustar só o que depender da posição antiga, no cabeçalho
+- [X] T014 [US1] Em `fat/Fatura.tsx`, o link "Voltar às faturas" passa a usar `origemDaLista(location.state)`
+- [X] T015 [US1] Rodar os testes da fase e `npm run e2e -- e2e/faturas.spec.ts e2e/parcelamento.spec.ts e2e/cartao.spec.ts`. Conferir que `e2e/cartao.spec.ts`, `e2e/faturas.spec.ts` e `e2e/privacidadeCartao.spec.ts`, que clicam em "Ver faturas", continuam passando com o link dentro do bloco. Ajustar só o que depender da posição antiga, no cabeçalho
 
 **Checkpoint**: US1 verde; commit `feat(faturas): o cartão leva à lista, que destaca a fatura atual e volta pelo mesmo caminho (spec 031, US1)`.
 
@@ -160,7 +160,7 @@ conferir a lista com essa fatura em destaque (quickstart, cenário 3).
 
 ### Tests for User Story 2
 
-- [ ] T016 [P] [US2] Em `fat/Faturas.test.tsx`, falhando:
+- [X] T016 [P] [US2] Em `fat/Faturas.test.tsx`, falhando:
   - `?destaque=2026-10` chama `GET */api/v1/faturas/2026-10`, e a região se chama "Fatura em destaque";
   - a atual continua na seção "Fatura atual" (FR-008);
   - `?destaque=2026-10&sequencia=2` pede `sequencia=2` e destaca exatamente essa;
@@ -168,17 +168,17 @@ conferir a lista com essa fatura em destaque (quickstart, cenário 3).
   - com 404 `fatura-nao-encontrada` ou 400 `validacao`, a região vira "Fatura atual", sem mensagem;
   - com `?destaque=abc`, não há chamada ao detalhe e vale a atual;
   - com 500 no detalhe, só a região mostra o erro com "Tentar de novo", e as seções continuam (research R3).
-- [ ] T017 [P] [US2] Em `fs/paginas/Inicio.test.tsx`: o aviso de fatura vencida tem o link "Ver faturas" (e não "Ver fatura"), com destino `enderecoLista(faturaDoAviso)`, por exemplo `/cartao/faturas?destaque=2026-09` (FR-009)
-- [ ] T018 [P] [US2] Em `fs/notificacoes/destino.test.ts`:
+- [X] T017 [P] [US2] Em `fs/paginas/Inicio.test.tsx`: o aviso de fatura vencida tem o link "Ver faturas" (e não "Ver fatura"), com destino `enderecoLista(faturaDoAviso)`, por exemplo `/cartao/faturas?destaque=2026-09` (FR-009)
+- [X] T018 [P] [US2] Em `fs/notificacoes/destino.test.ts`:
   - `fatura` com competência `2026-10` e sequência 1 leva a `/cartao/faturas?destaque=2026-10`; com sequência 2,
     `/cartao/faturas?destaque=2026-10&sequencia=2`;
   - sem competência, leva a `/cartao/faturas`;
   - transferência e cobrança não mudam (FR-010).
-- [ ] T019 [P] [US2] Em `e2e/faturas.spec.ts`, com `prepararFatura` para uma vencida de mês anterior, seguir o aviso do início e conferir a vencida em destaque e a atual na seção dela. Abrir, voltar, ver o mesmo destaque e voltar de novo ao cartão (US2-1, US2-4). Depois, abrir o destaque, pagar a fatura, voltar à lista e conferir o selo "Paga" no destaque (edge case "Fatura paga a partir de um aviso"). Em `e2e/notificacoes.spec.ts`, clicar na notificação de fatura e conferir que ela fica lida e a lista destaca a fatura notificada (US2-2)
+- [X] T019 [P] [US2] Em `e2e/faturas.spec.ts`, com `prepararFatura` para uma vencida de mês anterior, seguir o aviso do início e conferir a vencida em destaque e a atual na seção dela. Abrir, voltar, ver o mesmo destaque e voltar de novo ao cartão (US2-1, US2-4). Depois, abrir o destaque, pagar a fatura, voltar à lista e conferir o selo "Paga" no destaque (edge case "Fatura paga a partir de um aviso"). Em `e2e/notificacoes.spec.ts`, clicar na notificação de fatura e conferir que ela fica lida e a lista destaca a fatura notificada (US2-2). **Feito no Vitest** (`PainelNotificacoes.test.tsx`, `Notificacoes.test.tsx` e `fat/Faturas.test.tsx`): a notificação de fatura só nasce da rotina diária do Worker, que os e2e não disparam. Os e2e de `faturas`, `estorno`, `pagamentoParcial`, `parcelamento` e `responsividade` passaram a abrir a atual pela região "Fatura em destaque"
 
 ### Implementation for User Story 2
 
-- [ ] T020 [US2] Em `fat/Faturas.tsx`:
+- [X] T020 [US2] Em `fat/Faturas.tsx`:
   - com `destaque` válido, consultar `api.obterFatura(destaque, sequencia)` numa `useConsulta` própria, em paralelo
     com a página e com `useFaturaAtual()`; a atual continua necessária como reserva e para o título (plan.md,
     Performance Goals: até 3 chamadas);
@@ -186,8 +186,8 @@ conferir a lista com essa fatura em destaque (quickstart, cenário 3).
   - `fatura-nao-encontrada` ou `validacao` → a atual;
   - outra falha → `AvisoErro` com `aoTentarDeNovo` só na região;
   - carregando → "Carregando a fatura em destaque…".
-- [ ] T021 [P] [US2] Em `fat/AvisoFatura.tsx`, trocar o link por "Ver faturas" → `enderecoLista(fatura)` e atualizar o comentário do componente
-- [ ] T022 [P] [US2] Em `fs/notificacoes/destino.ts`, o caso `fatura` passa a usar `enderecoLista`; atualizar o comentário (spec 029, R2, substituída pela spec 031, FR-010)
+- [X] T021 [P] [US2] Em `fat/AvisoFatura.tsx`, trocar o link por "Ver faturas" → `enderecoLista(fatura)` e atualizar o comentário do componente
+- [X] T022 [P] [US2] Em `fs/notificacoes/destino.ts`, o caso `fatura` passa a usar `enderecoLista`; atualizar o comentário (spec 029, R2, substituída pela spec 031, FR-010)
 
 **Checkpoint**: US2 verde; commit `feat(faturas): aviso do início e notificação levam à lista com a fatura em destaque (spec 031, US2)`.
 

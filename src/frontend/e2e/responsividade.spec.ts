@@ -166,7 +166,7 @@ test.describe('Responsividade e acessibilidade — parcelamento', () => {
     await expect(page.getByRole('region', { name: 'Próximas faturas' })).toBeVisible();
     await todasAsLarguras(page);
 
-    await page.getByRole('region', { name: 'Fatura atual' }).getByRole('link').click();
+    await page.getByRole('region', { name: 'Fatura em destaque' }).getByRole('link').click();
     await expect(page.getByRole('button', { name: 'Adiantar pagamento' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Lançamentos' })).toContainText('Parcela 1 de 14');
     await todasAsLarguras(page);

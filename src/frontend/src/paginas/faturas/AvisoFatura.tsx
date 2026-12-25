@@ -4,7 +4,7 @@ import { Aviso } from '../../design/componentes/Feedback';
 import { formatarDiaCurto, nomeMes } from '../../formatacao/dia';
 import { formatarCentavos, saldoEmCentavos } from '../../formatacao/valor';
 import { useConsulta } from '../useConsulta';
-import { enderecoFatura } from './Faturas';
+import { enderecoLista } from './faturaAtual';
 
 /** A mais antiga a pagar; vencida ou disponível (specs/015, data-model "Aviso de fatura"). */
 export function faturaAPagar(faturas: Fatura[]): Fatura | null {
@@ -12,8 +12,9 @@ export function faturaAPagar(faturas: Fatura[]): Fatura | null {
 }
 
 /**
- * Aviso no início da PF (specs/015-frontend-cartao-credito, FR-019a; research R11). Carregando, erro, sem cartão ou
- * nada a pagar: o início fica como antes.
+ * Aviso no início da PF (specs/015-frontend-cartao-credito, FR-019a; research R11). Leva à lista com a fatura do aviso
+ * em destaque (specs/031-navegacao-faturas, FR-009). Carregando, erro, sem cartão ou nada a pagar: o início fica como
+ * antes.
  */
 export function AvisoFatura() {
   const consulta = useConsulta('aviso-fatura', () => api.listarFaturas({ tamanhoPagina: 100 }));
@@ -31,7 +32,7 @@ export function AvisoFatura() {
       >
         {vencida ? <p>O cartão está bloqueado.</p> : null}
         <p>
-          <Link to={enderecoFatura(fatura)}>Ver fatura</Link>
+          <Link to={enderecoLista(fatura)}>Ver faturas</Link>
         </p>
       </Aviso>
     </section>

@@ -15,14 +15,15 @@ function notificacao(recurso: Partial<Notificacao['recurso']>): Notificacao {
   };
 }
 
+// A fatura leva à lista com ela em destaque (specs/031-navegacao-faturas, FR-010), não mais ao detalhe (spec 029, R2).
 describe('destino de uma notificação (specs/029-notificacoes-frontend, R5)', () => {
   it.each([
     [{ tipo: 'transferencia' }, `/transferencias/${ID}`],
     [{ tipo: 'cobranca' }, `/cobrancas/id/${ID}`],
-    [{ tipo: 'fatura', competencia: '2026-12', sequencia: 1 }, '/cartao/faturas/2026-12'],
-    [{ tipo: 'fatura', competencia: '2026-12', sequencia: 2 }, '/cartao/faturas/2026-12?sequencia=2'],
-    [{ tipo: 'fatura', competencia: '2026-12', sequencia: '3' }, '/cartao/faturas/2026-12?sequencia=3'],
-    [{ tipo: 'fatura', competencia: '2026-12', sequencia: null }, '/cartao/faturas/2026-12'],
+    [{ tipo: 'fatura', competencia: '2026-12', sequencia: 1 }, '/cartao/faturas?destaque=2026-12'],
+    [{ tipo: 'fatura', competencia: '2026-12', sequencia: 2 }, '/cartao/faturas?destaque=2026-12&sequencia=2'],
+    [{ tipo: 'fatura', competencia: '2026-12', sequencia: '3' }, '/cartao/faturas?destaque=2026-12&sequencia=3'],
+    [{ tipo: 'fatura', competencia: '2026-12', sequencia: null }, '/cartao/faturas?destaque=2026-12'],
     [{ tipo: 'fatura' }, '/cartao/faturas'],
   ])('%o → %s', (recurso, esperado) => {
     expect(destinoDe(notificacao(recurso))).toBe(esperado);

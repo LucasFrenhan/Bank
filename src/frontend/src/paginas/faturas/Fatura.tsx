@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { api, type FaturaDetalhada, type LancamentoFatura } from '../../api/cliente';
 import { traduzirErro, type MensagemErro } from '../../api/erros';
 import { Aviso, AvisoErro, Carregando, Cartao } from '../../design/componentes/Feedback';
@@ -12,6 +12,7 @@ import { formatarCentavos, saldoEmCentavos } from '../../formatacao/valor';
 import { useTitulo } from '../comum';
 import { SomentePerfil } from '../SomentePerfil';
 import { useConsulta } from '../useConsulta';
+import { origemDaLista } from './faturaAtual';
 import { diasDeAtraso } from './Faturas';
 import estilos from './Faturas.module.css';
 import { PagarFatura } from './PagarFatura';
@@ -26,13 +27,14 @@ export function Fatura() {
   useTitulo('Fatura');
   const { competencia = '' } = useParams();
   const [parametros] = useSearchParams();
+  const local = useLocation();
   const lida = Number(parametros.get('sequencia') ?? '1');
   const sequencia = Number.isInteger(lida) && lida >= 1 ? lida : 1;
 
   return (
     <SomentePerfil tipo="PessoaFisica" titulo="Fatura">
       <div className={estilos.pagina}>
-        <Link to="/cartao/faturas" className={estilos.link}>
+        <Link to={origemDaLista(local.state)} className={estilos.link}>
           Voltar às faturas
         </Link>
         <Conteudo key={`${competencia}-${sequencia}`} competencia={competencia} sequencia={sequencia} />

@@ -97,7 +97,7 @@ describe('Painel de notificações (US2)', () => {
 
     await usuario.click(await within(painel).findByRole('link', { name: /Fatura fechada/ }));
 
-    expect(rota()).toHaveTextContent('/cartao/faturas/2026-12');
+    expect(rota()).toHaveTextContent('/cartao/faturas?destaque=2026-12');
     expect(await screen.findByRole('button', { name: 'Notificações, 2 não lidas' })).toBeInTheDocument();
   });
 
@@ -118,7 +118,7 @@ describe('Painel de notificações (US2)', () => {
 
     await usuario.click(await within(painel).findByRole('link', { name: /Fatura fechada/ }));
 
-    expect(rota()).toHaveTextContent('/cartao/faturas/2026-12');
+    expect(rota()).toHaveTextContent('/cartao/faturas?destaque=2026-12');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

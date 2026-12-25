@@ -36,6 +36,34 @@
   letter-spacing: 0.04em;
 }
 
+/* Fatura em destaque (specs/031-navegacao-faturas, FR-007; contracts/frontend.md, "Layout por tela"). */
+.destaque {
+  overflow: hidden;
+  border: 2px solid var(--cor-primaria);
+  border-radius: var(--raio-cartao);
+  background: var(--cor-primaria-suave);
+}
+
+.destaque h2 {
+  padding: var(--espaco-4) var(--espaco-6) 0;
+  color: var(--cor-primaria-escura);
+  font: var(--texto-rotulo);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 479px) {
+  .destaque h2 {
+    padding: var(--espaco-4) var(--espaco-4) 0;
+  }
+}
+
+.semOutras {
+  padding: var(--espaco-4) var(--espaco-6);
+  color: var(--cor-texto-suave);
+}
+
 .adiantar {
   display: flex;
   flex-direction: column;

@@ -35,7 +35,7 @@ test.describe('Estorno', () => {
 
     await entrar(page, cartao.pf);
     await page.goto('/cartao/faturas');
-    await page.getByRole('region', { name: 'Fatura atual' }).getByRole('link').click();
+    await page.getByRole('region', { name: 'Fatura em destaque' }).getByRole('link').click();
     const lancamentos = page.getByRole('region', { name: 'Lançamentos' });
     await expect(lancamentos).toContainText('Estorno: Estornado');
     await expect(lancamentos).toContainText(/-R\$\s12,00/);

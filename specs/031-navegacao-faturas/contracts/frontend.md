@@ -38,8 +38,10 @@ Ordem no topo: link "Voltar ao cartão" → trilha → `h1` "Faturas" → destaq
 
 - **Trilha**: `Cartão › Faturas`.
 - **Destaque**:
-  - região `section` com `aria-labelledby` no título, que é um `h2`: "Fatura atual" quando o destaque é a atual,
-    senão "Fatura em destaque";
+  - região `section` com `aria-label="Fatura em destaque"`, sempre. Esse nome não se confunde com a seção "Fatura
+    atual" da lista, que continua existindo quando o destaque é outra fatura. O título visível é um `h2`: "Fatura
+    atual" quando o destaque é a atual, senão "Fatura em destaque";
+  - a região é uma só nos estados carregando, erro e pronta, e só o conteúdo muda;
   - conteúdo: `Link` (o mesmo formato de linha da lista), com `tituloFatura`, o detalhe ("Vence em…", "Venceu em… · N
     dias de atraso", "Paga em…" etc.), `SeloSituacao` e valor;
   - diferença visual: borda e fundo de destaque, além do título da região e do texto do selo, para não depender só
@@ -49,7 +51,9 @@ Ordem no topo: link "Voltar ao cartão" → trilha → `h1` "Faturas" → destaq
   vazia não aparece.
 - **Itens**: `<Link to={enderecoFatura(f)} state={{ lista: <endereço atual da lista> }}>`.
 - **Paginação**: preserva `destaque` e `sequencia`.
-- **Vazio**: "Nenhuma fatura ainda", sem destaque.
+- **Vazio**: "Nenhuma fatura ainda", sem destaque. Se a página só tiver a fatura em destaque, a lista mostra
+  "Nenhuma outra fatura.".
+- **Falha ao ler a atual** (sem destaque indicado): não há destaque, e o erro aparece só uma vez, na lista.
 
 ## Fatura
 

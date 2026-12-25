@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
-import { carteira, fatura, faturaDetalhada, lancamento, paginado, problema, TRACE_ID } from '../../testes/handlers';
+import { carteira, detalhesDe, fatura, faturaDetalhada, FATURAS_ATUAL_COM_SEGUNDA, FATURAS_COM_FUTURAS, lancamento, paginado, problema, TRACE_ID } from '../../testes/handlers';
 import { renderizarApp } from '../../testes/renderizar';
 import { servidor } from '../../testes/setup';
 
@@ -9,20 +9,16 @@ import { servidor } from '../../testes/setup';
 const VENCIDA = { situacao: 'Vencida', total: 1000, diasAtraso: 10, juros: 50, valorAPagar: 1050 };
 const DISPONIVEL = { situacao: 'Disponivel', total: 1000, valorAPagar: 1000 };
 const PAGA = { situacao: 'Paga', total: 1000, diasAtraso: 10, juros: 50, valorAPagar: null, valorPago: 1050, pagaEm: '2026-12-20T13:12:00Z' };
-const LANCAMENTOS = [
-  { estabelecimento: 'Cafeteria LTDA', descricao: 'Kit 3 Pacotes', valor: 299.9, dataCompra: '2026-11-24' },
-  { estabelecimento: 'Livraria ME', descricao: 'Livros', valor: 700.1, dataCompra: '2026-11-21' },
-];
 
 describe('Lista de faturas', () => {
   const abrir = () => renderizarApp('/cartao/faturas', { sessao: 'PessoaFisica' });
 
-  it('por mês, com situação, vencimento e valor', async () => {
+  it('por mês, com situação, vencimento e valor; a atual em destaque, fora das seções', async () => {
     servidor.use(
       paginado('/api/v1/faturas', [
-        fatura({ competencia: '2027-01', vencimento: '2027-01-11' }),
+        fatura({ competencia: '2027-01', periodo: 'futura', vencimento: '2027-01-11' }),
         fatura(VENCIDA),
-        fatura({ competencia: '2026-11', ...PAGA, valorPago: 742.3, pagaEm: '2026-11-09T12:00:00Z' }),
+        fatura({ competencia: '2026-11', periodo: 'passada', ...PAGA, valorPago: 742.3, pagaEm: '2026-11-09T12:00:00Z' }),
       ]),
     );
     abrir();
@@ -30,9 +26,13 @@ describe('Lista de faturas', () => {
     const lista = await screen.findByRole('region', { name: 'Lista de faturas' });
     const links = within(lista).getAllByRole('link');
     expect(links[0]).toHaveTextContent(/Janeiro de 2027Vence em 11 janAbertaR\$\s0,00/);
-    expect(links[1]).toHaveTextContent(/Dezembro de 2026Venceu em 10 dez · 10 dias de atrasoVencidaR\$\s1\.050,00/);
-    expect(links[2]).toHaveTextContent(/Novembro de 2026Paga em 9 nov 2026PagaR\$\s742,30/);
-    expect(links[1]).toHaveAttribute('href', '/cartao/faturas/2026-12');
+    expect(links[1]).toHaveTextContent(/Novembro de 2026Paga em 9 nov 2026PagaR\$\s742,30/);
+    expect(links).toHaveLength(2);
+    const destaque = await screen.findByRole('region', { name: 'Fatura em destaque' });
+    expect(within(destaque).getByRole('heading', { level: 2 })).toHaveTextContent('Fatura atual');
+    const link = within(destaque).getByRole('link');
+    expect(link).toHaveTextContent(/Dezembro de 2026Venceu em 10 dez · 10 dias de atrasoVencidaR\$\s1\.050,00/);
+    expect(link).toHaveAttribute('href', '/cartao/faturas/2026-12');
     await waitFor(() => expect(document.title).toBe('Faturas · One Bank'));
   });
 
@@ -51,77 +51,183 @@ describe('Lista de faturas', () => {
     renderizarApp('/cartao/faturas', { sessao: 'PessoaJuridica' });
     expect(await screen.findByText('Área indisponível para o seu tipo de conta')).toBeInTheDocument();
   });
+
+  // Navegação das faturas pelo mesmo caminho (specs/031-navegacao-faturas, US1; FR-005, FR-006, FR-011 e FR-012).
+  it('com futuras, a atual fica em destaque antes das seções e não se repete', async () => {
+    servidor.use(paginado('/api/v1/faturas', FATURAS_COM_FUTURAS));
+    abrir();
+
+    const destaque = await screen.findByRole('region', { name: 'Fatura em destaque' });
+    expect(within(destaque).getByRole('link')).toHaveTextContent(/^Dezembro de 2026Vence em 10 dezAbertaR\$\s412,30$/);
+    const lista = await screen.findByRole('region', { name: 'Lista de faturas' });
+    expect(destaque.compareDocumentPosition(lista) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(lista).queryByRole('link', { name: /^Dezembro de 2026/ })).not.toBeInTheDocument();
+    expect(within(lista).queryByRole('region', { name: 'Fatura atual' })).not.toBeInTheDocument();
+    expect(within(lista).getAllByRole('link')).toHaveLength(5);
+  });
+
+  it('sem a atual, sem destaque; sem faturas, a lista vazia', async () => {
+    servidor.use(paginado('/api/v1/faturas', [fatura({ periodo: 'passada' })]));
+    const semAtual = abrir();
+    await screen.findByRole('region', { name: 'Lista de faturas' });
+    await waitFor(() => expect(screen.queryByText('Carregando a fatura em destaque…')).not.toBeInTheDocument());
+    expect(screen.queryByRole('region', { name: 'Fatura em destaque' })).not.toBeInTheDocument();
+    semAtual.unmount();
+
+    servidor.use(paginado('/api/v1/faturas', []));
+    abrir();
+    expect(await screen.findByText('Nenhuma fatura ainda')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Carregando a fatura em destaque…')).not.toBeInTheDocument());
+    expect(screen.queryByRole('region', { name: 'Fatura em destaque' })).not.toBeInTheDocument();
+  });
+
+  it('"Voltar ao cartão" leva ao cartão', async () => {
+    servidor.use(paginado('/api/v1/faturas', FATURAS_COM_FUTURAS));
+    abrir();
+    expect(await screen.findByRole('link', { name: 'Voltar ao cartão' })).toHaveAttribute('href', '/cartao');
+  });
+
+  it('a fatura aberta da página 2 volta para a página 2', async () => {
+    const muitas = Array.from({ length: 30 }, (_, i) => fatura({ competencia: `${2024 - Math.floor(i / 12)}-${String(12 - (i % 12)).padStart(2, '0')}`, periodo: 'passada' }));
+    servidor.use(paginado('/api/v1/faturas', [...FATURAS_COM_FUTURAS, ...muitas]), detalhesDe([...FATURAS_COM_FUTURAS, ...muitas]));
+    const { usuario } = renderizarApp('/cartao/faturas?pagina=2', { sessao: 'PessoaFisica' });
+
+    const lista = await screen.findByRole('region', { name: 'Lista de faturas' });
+    await usuario.click(within(lista).getAllByRole('link')[0]!);
+    expect(await screen.findByRole('heading', { level: 1, name: /^Fatura de/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voltar às faturas' })).toHaveAttribute('href', '/cartao/faturas?pagina=2');
+    await usuario.click(screen.getByRole('link', { name: 'Voltar às faturas' }));
+    expect(screen.getByTestId('rota-atual')).toHaveTextContent('/cartao/faturas?pagina=2');
+  });
+
+  // Destaque indicado pelo aviso do início ou pela notificação (specs/031-navegacao-faturas, US2; FR-005 a FR-010).
+  it('?destaque= destaca a fatura indicada; a atual continua na seção dela', async () => {
+    const pedidos: string[] = [];
+    servidor.use(
+      http.get('*/api/v1/faturas/:competencia', ({ params, request }) => {
+        pedidos.push(`${String(params.competencia)}${new URL(request.url).search}`);
+      }),
+      paginado('/api/v1/faturas', FATURAS_COM_FUTURAS),
+      detalhesDe(FATURAS_COM_FUTURAS),
+    );
+    renderizarApp('/cartao/faturas?destaque=2026-11', { sessao: 'PessoaFisica' });
+
+    const destaque = await screen.findByRole('region', { name: 'Fatura em destaque' });
+    await waitFor(() => expect(within(destaque).getByRole('heading', { level: 2 })).toHaveTextContent('Fatura em destaque'));
+    expect(within(destaque).getByRole('link')).toHaveTextContent(/^Novembro de 2026Venceu em 10 nov · 10 dias de atrasoVencidaR\$\s1\.050,00$/);
+    expect(within(destaque).getByRole('link')).toHaveAttribute('href', '/cartao/faturas/2026-11');
+    const lista = await screen.findByRole('region', { name: 'Lista de faturas' });
+    expect(within(within(lista).getByRole('region', { name: 'Fatura atual' })).getByRole('link')).toHaveTextContent(/^Dezembro de 2026/);
+    expect(within(lista).queryByRole('link', { name: /^Novembro de 2026/ })).not.toBeInTheDocument();
+    expect(pedidos).toEqual(['2026-11']);
+  });
+
+  it('com sequência, destaca exatamente a 2ª fatura do mês', async () => {
+    const pedidos: (string | null)[] = [];
+    servidor.use(
+      http.get('*/api/v1/faturas/:competencia', ({ request }) => {
+        pedidos.push(new URL(request.url).searchParams.get('sequencia'));
+      }),
+      paginado('/api/v1/faturas', FATURAS_ATUAL_COM_SEGUNDA),
+      detalhesDe(FATURAS_ATUAL_COM_SEGUNDA),
+    );
+    renderizarApp('/cartao/faturas?destaque=2026-12&sequencia=2', { sessao: 'PessoaFisica' });
+
+    const destaque = await screen.findByRole('region', { name: 'Fatura em destaque' });
+    await waitFor(() => expect(within(destaque).getByRole('link')).toHaveTextContent(/^Dezembro de 2026 · 2ª fatura/));
+    // A 2ª é a atual: o título diz isso.
+    expect(within(destaque).getByRole('heading', { level: 2 })).toHaveTextContent('Fatura atual');
+    expect(pedidos).toEqual(['2']);
+  });
+
+  it('a indicada de outra página aparece no topo da página 1 e não se repete na página dela', async () => {
+    const antigas = Array.from({ length: 30 }, (_, i) => fatura({ competencia: `${2024 - Math.floor(i / 12)}-${String(12 - (i % 12)).padStart(2, '0')}`, periodo: 'passada' }));
+    const todas = [...FATURAS_COM_FUTURAS, ...antigas];
+    servidor.use(paginado('/api/v1/faturas', todas), detalhesDe(todas));
+    const { usuario } = renderizarApp('/cartao/faturas?destaque=2022-07', { sessao: 'PessoaFisica' });
+
+    const destaque = await screen.findByRole('region', { name: 'Fatura em destaque' });
+    await waitFor(() => expect(within(destaque).getByRole('link')).toHaveTextContent(/^Julho de 2022/));
+    await usuario.click(await screen.findByRole('button', { name: 'Próxima' }));
+    await waitFor(() => expect(screen.getByTestId('rota-atual')).toHaveTextContent('pagina=2'));
+    const lista = await screen.findByRole('region', { name: 'Lista de faturas' });
+    // Julho de 2022 é a última da página 2: ela sai da página, que mostra as demais.
+    expect(await within(lista).findByRole('link', { name: /^Agosto de 2022/ })).toBeInTheDocument();
+    expect(within(lista).queryByRole('link', { name: /^Julho de 2022/ })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Fatura em destaque' })).getByRole('link')).toHaveTextContent(/^Julho de 2022/);
+  });
+
+  it.each([
+    ['inexistente (404)', '/cartao/faturas?destaque=2020-01', () => problema('fatura-nao-encontrada', 404)],
+    ['inválida para a API (400)', '/cartao/faturas?destaque=2020-01', () => problema('validacao', 400, { errors: { competencia: ['x'] } })],
+  ])('indicada %s: a atual em destaque, sem mensagem', async (_, rota, resposta) => {
+    servidor.use(paginado('/api/v1/faturas', FATURAS_COM_FUTURAS), http.get('*/api/v1/faturas/:competencia', resposta));
+    renderizarApp(rota, { sessao: 'PessoaFisica' });
+
+    const destaque = await screen.findByRole('region', { name: 'Fatura em destaque' });
+    await waitFor(() => expect(within(destaque).getByRole('link')).toHaveTextContent(/^Dezembro de 2026/));
+    expect(within(destaque).getByRole('heading', { level: 2 })).toHaveTextContent('Fatura atual');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('?destaque= inválido nem consulta o detalhe: vale a atual', async () => {
+    let detalhes = 0;
+    servidor.use(
+      paginado('/api/v1/faturas', FATURAS_COM_FUTURAS),
+      http.get('*/api/v1/faturas/:competencia', () => {
+        detalhes++;
+        return problema('x', 500);
+      }),
+    );
+    renderizarApp('/cartao/faturas?destaque=abc', { sessao: 'PessoaFisica' });
+
+    const destaque = await screen.findByRole('region', { name: 'Fatura em destaque' });
+    expect(within(destaque).getByRole('link')).toHaveTextContent(/^Dezembro de 2026/);
+    expect(detalhes).toBe(0);
+  });
+
+  it('outra falha no destaque fica só na região dele, com nova tentativa', async () => {
+    let chamadas = 0;
+    servidor.use(
+      paginado('/api/v1/faturas', FATURAS_COM_FUTURAS),
+      http.get('*/api/v1/faturas/:competencia', () => (++chamadas === 1 ? problema('x', 500) : HttpResponse.json(faturaDetalhada(FATURAS_COM_FUTURAS[4])))),
+    );
+    const { usuario } = renderizarApp('/cartao/faturas?destaque=2026-11', { sessao: 'PessoaFisica' });
+
+    const destaque = await screen.findByRole('region', { name: 'Fatura em destaque' });
+    expect(await within(destaque).findByRole('alert')).toHaveTextContent(TRACE_ID);
+    expect(await screen.findByRole('region', { name: 'Lista de faturas' })).toBeInTheDocument();
+    await usuario.click(within(destaque).getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(within(destaque).getByRole('link')).toHaveTextContent(/^Novembro de 2026/));
+  });
+
+  it('o destaque indicado volta para a mesma lista', async () => {
+    servidor.use(paginado('/api/v1/faturas', FATURAS_COM_FUTURAS), detalhesDe(FATURAS_COM_FUTURAS));
+    const { usuario } = renderizarApp('/cartao/faturas?destaque=2026-11', { sessao: 'PessoaFisica' });
+
+    const destaque = await screen.findByRole('region', { name: 'Fatura em destaque' });
+    await waitFor(() => expect(within(destaque).getByRole('link')).toHaveTextContent(/^Novembro de 2026/));
+    await usuario.click(within(destaque).getByRole('link'));
+    expect(await screen.findByRole('link', { name: 'Voltar às faturas' })).toHaveAttribute('href', '/cartao/faturas?destaque=2026-11');
+  });
+
+  it('trocar de página mantém o destaque', async () => {
+    const muitas = Array.from({ length: 30 }, (_, i) => fatura({ competencia: `${2024 - Math.floor(i / 12)}-${String(12 - (i % 12)).padStart(2, '0')}`, periodo: 'passada' }));
+    servidor.use(paginado('/api/v1/faturas', [...FATURAS_COM_FUTURAS, ...muitas]), detalhesDe([...FATURAS_COM_FUTURAS, ...muitas]));
+    const { usuario } = renderizarApp('/cartao/faturas?destaque=2026-11&sequencia=2', { sessao: 'PessoaFisica' });
+
+    await screen.findByRole('region', { name: 'Lista de faturas' });
+    await usuario.click(screen.getByRole('button', { name: 'Próxima' }));
+    expect(screen.getByTestId('rota-atual')).toHaveTextContent('/cartao/faturas?pagina=2&destaque=2026-11&sequencia=2');
+    await usuario.click(await screen.findByRole('button', { name: 'Anterior' }));
+    expect(screen.getByTestId('rota-atual')).toHaveTextContent(/^\/cartao\/faturas\?destaque=2026-11&sequencia=2$/);
+  });
 });
 
 function detalhe(dados: object) {
   servidor.use(http.get('*/api/v1/faturas/:competencia', () => HttpResponse.json(faturaDetalhada(dados))));
   return renderizarApp('/cartao/faturas/2026-12', { sessao: 'PessoaFisica' });
 }
-
-describe('Detalhe da fatura', () => {
-  it('vencida: aviso, juros separados, valor de hoje e lançamentos', async () => {
-    detalhe({ ...VENCIDA, lancamentos: LANCAMENTOS });
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Fatura de dezembro de 2026' })).toBeInTheDocument();
-    const aviso = screen.getByRole('alert');
-    expect(aviso).toHaveTextContent('Fatura vencida há 10 dias');
-    expect(aviso).toHaveTextContent('O cartão está bloqueado para novas compras até o pagamento.');
-    const resumo = screen.getByRole('region', { name: 'Resumo' });
-    expect(resumo).toHaveTextContent(/Valor a pagar hojeR\$\s1\.050,00/);
-    expect(resumo).toHaveTextContent(/Total das comprasR\$\s1\.000,00/);
-    expect(resumo).toHaveTextContent(/Juros \(10 dias de atraso\)R\$\s50,00/);
-    expect(resumo).toHaveTextContent('Período8 nov a 7 dez');
-    expect(resumo).toHaveTextContent('Fechamento7 dez 2026');
-    expect(resumo).toHaveTextContent('Vencimento10 dez 2026');
-    const lancamentos = within(screen.getByRole('region', { name: 'Lançamentos' })).getAllByRole('listitem');
-    expect(lancamentos[0]).toHaveTextContent(/Cafeteria LTDAKit 3 Pacotes · 24 novR\$\s299,90/);
-    expect(lancamentos).toHaveLength(2);
-  });
-
-  it('um dia de atraso no singular', async () => {
-    detalhe({ ...VENCIDA, diasAtraso: 1 });
-    expect(await screen.findByText('Fatura vencida há 1 dia')).toBeInTheDocument();
-  });
-
-  it('aberta sem lançamentos: zero, explicação e sem pagar', async () => {
-    detalhe({});
-    expect(await screen.findByText('Nenhum lançamento ainda.')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Resumo' })).toHaveTextContent(/Total até agoraR\$\s0,00/);
-    expect(screen.queryByRole('button', { name: 'Pagar fatura' })).not.toBeInTheDocument();
-  });
-
-  it('fechada: liberada após o processamento, sem pagar', async () => {
-    detalhe({ situacao: 'Fechada', total: 10 });
-    expect(await screen.findByText('Liberado após o processamento')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Pagar fatura' })).not.toBeInTheDocument();
-  });
-
-  it('paga: valor e data do pagamento, sem aviso de bloqueio', async () => {
-    detalhe(PAGA);
-    expect(await screen.findByRole('region', { name: 'Resumo' })).toHaveTextContent(/Valor pagoR\$\s1\.050,00/);
-    expect(screen.getByText(/20 dez 2026/)).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it.each([
-    ['fatura-nao-encontrada', 404],
-    ['validacao', 400],
-  ])('%s: fatura não encontrada', async (codigo, status) => {
-    servidor.use(http.get('*/api/v1/faturas/:competencia', () => problema(codigo, status, { errors: { competencia: ['x'] } })));
-    renderizarApp('/cartao/faturas/2020-01', { sessao: 'PessoaFisica' });
-    expect(await screen.findByText('Fatura não encontrada')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ver faturas' })).toHaveAttribute('href', '/cartao/faturas');
-  });
-
-  it('erro com nova tentativa', async () => {
-    servidor.use(http.get('*/api/v1/faturas/:competencia', () => problema('x', 500)));
-    renderizarApp('/cartao/faturas/2026-12', { sessao: 'PessoaFisica' });
-    expect(await screen.findByRole('alert')).toHaveTextContent(TRACE_ID);
-    servidor.use(http.get('*/api/v1/faturas/:competencia', () => HttpResponse.json(faturaDetalhada())));
-    screen.getByRole('button', { name: 'Tentar de novo' }).click();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Fatura de dezembro de 2026' })).toBeInTheDocument();
-  });
-});
 
 describe('Pagar a fatura', () => {
   function pagarCom(saldos: number[], respostas: (() => Response | Promise<Response>)[] = []) {
@@ -253,8 +359,9 @@ describe('Parcelamento nas faturas', () => {
       expect.stringMatching(/^Fevereiro de 2027/),
       expect.stringMatching(/^Janeiro de 2027/),
     ]);
-    const atual = screen.getByRole('region', { name: 'Fatura atual' });
-    const [segunda, adiantada] = within(atual).getAllByRole('link');
+    // A 2ª fatura é a atual, em destaque (specs/031-navegacao-faturas); a adiantada continua na seção.
+    const segunda = within(await screen.findByRole('region', { name: 'Fatura em destaque' })).getByRole('link');
+    const [adiantada] = within(screen.getByRole('region', { name: 'Fatura atual' })).getAllByRole('link');
     expect(segunda).toHaveTextContent(/^Dezembro de 2026 · 2ª fatura/);
     expect(segunda).toHaveAttribute('href', '/cartao/faturas/2026-12?sequencia=2');
     expect(adiantada).toHaveTextContent(/^Dezembro de 2026Adiantada em 25 nov 2026/);
@@ -438,8 +545,8 @@ describe('Pagamento parcial', () => {
   it('lista marca a paga parcialmente e a encerrada', async () => {
     servidor.use(
       paginado('/api/v1/faturas', [
-        fatura({ competencia: '2027-01', situacao: 'Encerrada', vencimento: '2027-01-11' }),
-        fatura({ ...PAGA, valorPago: 300, pagaEm: '2026-12-09T12:00:00Z', pagamentoParcial: true }),
+        fatura({ competencia: '2027-01', situacao: 'Encerrada', periodo: 'passada', vencimento: '2027-01-11' }),
+        fatura({ ...PAGA, valorPago: 300, pagaEm: '2026-12-09T12:00:00Z', pagamentoParcial: true, periodo: 'passada' }),
       ]),
     );
     renderizarApp('/cartao/faturas', { sessao: 'PessoaFisica' });

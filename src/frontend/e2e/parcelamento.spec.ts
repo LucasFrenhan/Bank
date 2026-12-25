@@ -26,9 +26,17 @@ test.describe('Parcelamento', () => {
     await page.goto('/cartao/faturas');
     const futuras = page.getByRole('region', { name: 'Próximas faturas' });
     await expect(futuras.getByRole('link')).toHaveCount(2);
-    await expect(page.getByRole('region', { name: 'Fatura atual' }).getByRole('link')).toContainText(/R\$\s100,00/);
+    await expect(page.getByRole('region', { name: 'Fatura em destaque' }).getByRole('link')).toContainText(/R\$\s100,00/);
 
-    await page.getByRole('region', { name: 'Fatura atual' }).getByRole('link').click();
+    // Spec 031 US1-4: com faturas futuras, o cartão mostra a mesma fatura atual que o destaque da lista.
+    await page.goto('/cartao');
+    const resumo = page.getByRole('region', { name: 'Fatura atual' });
+    await expect(resumo).toContainText(/R\$\s100,00/);
+    await expect(resumo).toContainText('Aberta');
+    await resumo.getByRole('link', { name: 'Ver faturas' }).click();
+    await expect(page.getByRole('region', { name: 'Fatura em destaque' })).toContainText(/AbertaR\$\s100,00/);
+
+    await page.getByRole('region', { name: 'Fatura em destaque' }).getByRole('link').click();
     await expect(page.getByRole('region', { name: 'Lançamentos' })).toContainText(/Parcela 1 de 3 · faltam R\$\s200,00 \(2 parcelas\)/);
 
     await page.goto('/cartao/faturas');
@@ -45,7 +53,7 @@ test.describe('Parcelamento', () => {
     // O limite volta pelo aviso cartoes.fatura-paga, entregue pelo Worker (FR-017).
     await expect.poll(() => limiteDisponivel(page, cartao.pf), { timeout: 30_000 }).toBe(limite + 100);
     await page.goto('/cartao/faturas');
-    await page.getByRole('region', { name: 'Fatura atual' }).getByRole('link').click();
+    await page.getByRole('region', { name: 'Fatura em destaque' }).getByRole('link').click();
     await expect(page.getByRole('region', { name: 'Lançamentos' })).toContainText(
       /Parcela 1 de 3 · faltam R\$\s100,00 \(1 parcela\) · 1 parcela já adiantada/,
     );
