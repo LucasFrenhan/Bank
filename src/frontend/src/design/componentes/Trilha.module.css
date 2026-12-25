@@ -1,0 +1,38 @@
+/* Caminho até a tela atual (specs/031-navegacao-faturas, research R5; contracts/frontend.md, "Layout por tela"). */
+.trilha {
+  min-width: 0;
+}
+
+.niveis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--texto-rotulo);
+}
+
+.nivel {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.separador {
+  padding: 0 var(--espaco-2);
+  color: var(--cor-texto-suave);
+}
+
+/* Alvo de toque de 44 px de altura (telasCartao.spec.ts); a largura vem do texto e do preenchimento. */
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--altura-alvo-minimo);
+  min-height: var(--altura-alvo-minimo);
+  font-weight: 600;
+}
+
+.atual {
+  color: var(--cor-texto-suave);
+}

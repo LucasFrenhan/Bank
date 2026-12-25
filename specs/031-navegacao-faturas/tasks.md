@@ -43,8 +43,8 @@ frontend e a documentação mudam: nenhuma tarefa toca `src/backend/`.
 
 **Purpose**: base verde.
 
-- [ ] T001 Conferir com `git fetch` se a `main` avançou desde `9e19a29` e, se sim, trazê-la para a branch `031-navegacao-faturas` antes de mexer em `src/`
-- [ ] T002 Em `front/`, rodar `npm run lint && npm run typecheck && npm test` e registrar o resultado de partida, com o nome de qualquer teste que já falhe
+- [X] T001 Conferir com `git fetch` se a `main` avançou desde `9e19a29` e, se sim, trazê-la para a branch `031-navegacao-faturas` antes de mexer em `src/`
+- [X] T002 Em `front/`, rodar `npm run lint && npm run typecheck && npm test` e registrar o resultado de partida, com o nome de qualquer teste que já falhe
 
 ---
 
@@ -57,7 +57,7 @@ Bloqueia todas as histórias.
 
 ### Testes primeiro
 
-- [ ] T003 [P] Criar `fat/faturaAtual.test.ts`, falhando, cobrindo:
+- [X] T003 [P] Criar `fat/faturaAtual.test.ts`, falhando, cobrindo:
   - `faturaAtual(itens)`:
     - com futuras antes da atual, devolve a atual e não `itens[0]`;
     - com a atual nas sequências 1 e 2, devolve a de sequência 2;
@@ -71,12 +71,12 @@ Bloqueia todas as histórias.
     - `pagina` inválida vale 1;
   - `origemDaLista(state)` aceita só string que começa com `/cartao/faturas` e, fora disso (ausente, outro caminho,
     não string), devolve `/cartao/faturas`.
-- [ ] T004 [P] Criar `fs/design/componentes/Trilha.test.tsx`, falhando, cobrindo:
+- [X] T004 [P] Criar `fs/design/componentes/Trilha.test.tsx`, falhando, cobrindo:
   - `nav` com nome acessível "Caminho", contendo uma `ol`;
   - níveis com `para` são links com o `href` certo;
   - o último nível não é link e tem `aria-current="page"`;
   - o separador "›" fica fora da árvore de acessibilidade.
-- [ ] T005 [P] Em `fs/testes/handlers.ts`, criar massas de faturas reaproveitáveis pelos testes das histórias, sem mudar o handler padrão de `*/api/v1/faturas`:
+- [X] T005 [P] Em `fs/testes/handlers.ts`, criar massas de faturas reaproveitáveis pelos testes das histórias, sem mudar o handler padrão de `*/api/v1/faturas`:
   - "com futuras": 3 futuras, a atual e 2 passadas, na ordem da API;
   - "atual com 2ª fatura": a mesma competência atual nas sequências 1 e 2;
   - "duas páginas": `totalItens` > 100 com a atual só na página 2;
@@ -84,13 +84,13 @@ Bloqueia todas as histórias.
 
 ### Implementação
 
-- [ ] T006 Criar `fat/faturaAtual.ts`, até o T003 passar, com:
+- [X] T006 Criar `fat/faturaAtual.ts`, até o T003 passar, com:
   - `faturaAtual`, `enderecoLista`, `lerParametrosLista` e `origemDaLista`, conforme data-model.md;
   - `useFaturaAtual()` sobre `useConsulta`: chama `api.listarFaturas({ tamanhoPagina: 100 })` e lê as páginas
     seguintes enquanto não achar a atual e `paginaAtual × tamanhoPagina < totalItens` (research R1); devolve o estado
     da consulta com a fatura atual ou `null`; `cartao-nao-encontrado` conta como "sem fatura", não como erro;
   - acrescentar ao T003 o caso do hook lendo a segunda página com a massa "duas páginas" do T005.
-- [ ] T007 Criar `fs/design/componentes/Trilha.tsx` e `Trilha.module.css`, até o T004 passar:
+- [X] T007 Criar `fs/design/componentes/Trilha.tsx` e `Trilha.module.css`, até o T004 passar:
   - props `niveis: { rotulo: string; para?: string }[]`;
   - links com altura mínima de 44 px e foco visível no padrão dos links do design;
   - o texto quebra linha sem rolagem horizontal de 320 a 1920 px.

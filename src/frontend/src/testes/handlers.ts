@@ -319,6 +319,49 @@ export function faturaDetalhada(extra: object = {}) {
   return { ...fatura(), lancamentos: [], ...extra };
 }
 
+/*
+ * Massas da navegação das faturas (specs/031-navegacao-faturas), na ordem da API: competência e sequência
+ * decrescentes. A atual é dezembro de 2026, como em `fatura()`.
+ */
+
+/** 3 futuras (parcelas), a atual e 2 passadas. */
+export const FATURAS_COM_FUTURAS = [
+  fatura({ competencia: '2027-03', periodo: 'futura', total: 100, vencimento: '2027-03-10' }),
+  fatura({ competencia: '2027-02', periodo: 'futura', total: 100, vencimento: '2027-02-10' }),
+  fatura({ competencia: '2027-01', periodo: 'futura', total: 100, vencimento: '2027-01-11' }),
+  fatura({ competencia: '2026-12', periodo: 'atual', total: 412.3 }),
+  fatura({ competencia: '2026-11', periodo: 'passada', situacao: 'Vencida', total: 1000, diasAtraso: 10, juros: 50, valorAPagar: 1050, vencimento: '2026-11-10' }),
+  fatura({ competencia: '2026-10', periodo: 'passada', situacao: 'Paga', total: 300, valorPago: 300, pagaEm: '2026-10-09T12:00:00Z', vencimento: '2026-10-10' }),
+];
+
+/** A competência atual com uma fatura adiantada (sequência 1) e a que ainda recebe compras (sequência 2). */
+export const FATURAS_ATUAL_COM_SEGUNDA = [
+  fatura({ competencia: '2027-01', periodo: 'futura', total: 100 }),
+  fatura({ competencia: '2026-12', sequencia: 2, periodo: 'atual', total: 87.5 }),
+  fatura({ competencia: '2026-12', sequencia: 1, periodo: 'atual', situacao: 'Paga', adiantada: true, total: 200, valorPago: 200, pagaEm: '2026-11-20T12:00:00Z' }),
+  fatura({ competencia: '2026-11', periodo: 'passada', situacao: 'Paga', total: 300, valorPago: 300 }),
+];
+
+/** Mais de 100 faturas, com a atual só na segunda página de 100 (caso extremo de research R1). */
+export const FATURAS_DUAS_PAGINAS = [
+  ...Array.from({ length: 100 }, (_, i) => {
+    const mes = 2127 * 12 - i;
+    const competencia = `${Math.floor((mes - 1) / 12)}-${String(((mes - 1) % 12) + 1).padStart(2, '0')}`;
+    return fatura({ competencia, periodo: 'futura', total: 10 });
+  }),
+  fatura({ competencia: '2026-12', periodo: 'atual', total: 55 }),
+  fatura({ competencia: '2026-11', periodo: 'passada', situacao: 'Paga', total: 300, valorPago: 300 }),
+];
+
+/** `GET /api/v1/faturas/:competencia` a partir de uma massa: a fatura da competência e da sequência pedidas, ou 404. */
+export function detalhesDe(itens: ReturnType<typeof fatura>[]) {
+  return http.get('*/api/v1/faturas/:competencia', ({ params, request }) => {
+    const sequencia = Number(new URL(request.url).searchParams.get('sequencia') ?? '1');
+    const achada = itens.find((f) => f.competencia === params.competencia && Number(f.sequencia) === sequencia);
+    return achada ? HttpResponse.json(faturaDetalhada(achada)) : problema('fatura-nao-encontrada', 404);
+  });
+}
+
 export function recebivel(extra: object = {}) {
   return {
     recebivelId: '019a8f77-9999-7890-abcd-ef1234567890',
