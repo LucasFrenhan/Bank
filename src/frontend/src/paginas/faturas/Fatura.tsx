@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { api, type FaturaDetalhada, type LancamentoFatura } from '../../api/cliente';
 import { traduzirErro, type MensagemErro } from '../../api/erros';
 import { Aviso, AvisoErro, Carregando, Cartao } from '../../design/componentes/Feedback';
 import { Botao } from '../../design/componentes/Botao';
 import { SeloSituacao } from '../../design/componentes/SeloSituacao';
+import { Trilha } from '../../design/componentes/Trilha';
 import { useConfirmacao } from '../../design/componentes/useConfirmacao';
 import { formatarDataHora } from '../../formatacao/data';
 import { formatarCompetencia, formatarDia, formatarDiaCurto } from '../../formatacao/dia';
@@ -12,7 +13,8 @@ import { formatarCentavos, saldoEmCentavos } from '../../formatacao/valor';
 import { useTitulo } from '../comum';
 import { SomentePerfil } from '../SomentePerfil';
 import { useConsulta } from '../useConsulta';
-import { diasDeAtraso } from './Faturas';
+import { competenciaValida, origemDaLista } from './faturaAtual';
+import { diasDeAtraso, tituloFatura } from './Faturas';
 import estilos from './Faturas.module.css';
 import { PagarFatura } from './PagarFatura';
 
@@ -26,15 +28,26 @@ export function Fatura() {
   useTitulo('Fatura');
   const { competencia = '' } = useParams();
   const [parametros] = useSearchParams();
+  const local = useLocation();
   const lida = Number(parametros.get('sequencia') ?? '1');
   const sequencia = Number.isInteger(lida) && lida >= 1 ? lida : 1;
 
   return (
     <SomentePerfil tipo="PessoaFisica" titulo="Fatura">
       <div className={estilos.pagina}>
-        <Link to="/cartao/faturas" className={estilos.link}>
-          Voltar às faturas
-        </Link>
+        <div>
+          <Link to={origemDaLista(local.state)} className={estilos.link}>
+            Voltar às faturas
+          </Link>
+          {/* Montada pelo endereço: aparece no carregamento e no erro (specs/031-navegacao-faturas, FR-014). */}
+          <Trilha
+            niveis={[
+              { rotulo: 'Cartão', para: '/cartao' },
+              { rotulo: 'Faturas', para: origemDaLista(local.state) },
+              { rotulo: competenciaValida(competencia) ? tituloFatura({ competencia, sequencia }) : 'Fatura' },
+            ]}
+          />
+        </div>
         <Conteudo key={`${competencia}-${sequencia}`} competencia={competencia} sequencia={sequencia} />
       </div>
     </SomentePerfil>

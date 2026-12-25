@@ -33,7 +33,7 @@ test.describe('Pagamento parcial', () => {
 
     await page.goto('/cartao/faturas');
     await expect(page.getByRole('region', { name: 'Lista de faturas' })).toContainText('Paga parcialmente');
-    await page.getByRole('region', { name: 'Fatura atual' }).getByRole('link').click();
+    await page.getByRole('region', { name: 'Fatura em destaque' }).getByRole('link').click();
     const lancamentos = page.getByRole('region', { name: 'Lançamentos' });
     await expect(lancamentos).toContainText(/Saldo anterior/);
     await expect(lancamentos).toContainText(/Juros do saldo anterior.*Taxa de 15% ao mês/);

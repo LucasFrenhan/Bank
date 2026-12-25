@@ -255,7 +255,8 @@ describe('Início — aviso de fatura', () => {
   it('disponível: valor, vencimento e link', async () => {
     const regiao = await aviso([fatura({ competencia: '2027-01' }), fatura(DISPONIVEL)]);
     expect(regiao).toHaveTextContent(/Fatura de dezembro — R\$\s299,90, vence em 10 dez\./);
-    expect(within(regiao).getByRole('link', { name: 'Ver fatura' })).toHaveAttribute('href', '/cartao/faturas/2026-12');
+    expect(within(regiao).getByRole('link', { name: 'Ver faturas' })).toHaveAttribute('href', '/cartao/faturas?destaque=2026-12');
+    expect(within(regiao).queryByRole('link', { name: 'Ver fatura' })).not.toBeInTheDocument();
   });
 
   it('vencida: valor de hoje e cartão bloqueado', async () => {
@@ -266,7 +267,7 @@ describe('Início — aviso de fatura', () => {
 
   it('mais de uma: a mais antiga', async () => {
     const regiao = await aviso([fatura({ ...DISPONIVEL, competencia: '2027-01' }), fatura({ ...VENCIDA, competencia: '2026-12' }), fatura({ ...VENCIDA, competencia: '2026-11' })]);
-    expect(within(regiao).getByRole('link', { name: 'Ver fatura' })).toHaveAttribute('href', '/cartao/faturas/2026-11');
+    expect(within(regiao).getByRole('link', { name: 'Ver faturas' })).toHaveAttribute('href', '/cartao/faturas?destaque=2026-11');
   });
 
   it.each([

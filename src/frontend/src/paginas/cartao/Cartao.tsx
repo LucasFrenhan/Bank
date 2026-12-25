@@ -11,6 +11,7 @@ import { Aviso, AvisoErro, Carregando, Cartao as Quadro } from '../../design/com
 import { SeloSituacao } from '../../design/componentes/SeloSituacao';
 import { formatarDiaCurto, nomeMes } from '../../formatacao/dia';
 import { formatarCentavos, saldoEmCentavos } from '../../formatacao/valor';
+import { enderecoLista, useFaturaAtual } from '../faturas/faturaAtual';
 import { useTitulo } from '../comum';
 import { SomentePerfil } from '../SomentePerfil';
 import { TextoAvisoCopia } from '../TextoAvisoCopia';
@@ -52,14 +53,7 @@ function ConteudoCartao() {
 
   return (
     <div className={estilos.pagina}>
-      <div className={estilos.cabecalho}>
-        <h1>Cartão</h1>
-        {consulta.estado === 'pronto' ? (
-          <Link to="/cartao/faturas" className={estilos.link}>
-            Ver faturas
-          </Link>
-        ) : null}
-      </div>
+      <h1>Cartão</h1>
       {consulta.estado === 'erro' ? <AvisoErro erro={consulta.erro} aoTentarDeNovo={consulta.recarregar} /> : null}
       {consulta.estado === 'pronto' ? (
         <>
@@ -159,10 +153,13 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   );
 }
 
-/** Fatura do ciclo atual: a primeira da lista (research R11). Um erro fica só nesta região (FR-006). */
+/**
+ * Resumo da fatura do ciclo atual, a mesma do destaque da lista (specs/031-navegacao-faturas, FR-002 e FR-003). O único
+ * link para as faturas fica aqui, em todos os estados; um erro fica só nesta região (specs/015, FR-006).
+ */
 function FaturaAtual() {
-  const consulta = useConsulta('fatura-atual', () => api.listarFaturas({ tamanhoPagina: 1 }));
-  const fatura = consulta.estado === 'pronto' ? consulta.dados.itens[0] : undefined;
+  const consulta = useFaturaAtual();
+  const fatura = consulta.estado === 'pronto' ? consulta.dados : null;
 
   return (
     <Quadro rotulo="Fatura atual" className={estilos.quadro}>
@@ -178,11 +175,13 @@ function FaturaAtual() {
           <p className={estilos.rotulo}>
             Fecha em {formatarDiaCurto(fatura.fechamento)} · Vence em {formatarDiaCurto(fatura.vencimento)}
           </p>
-          <Link to={`/cartao/faturas/${fatura.competencia}`} className={estilos.link}>
-            Abrir fatura
-          </Link>
         </>
+      ) : consulta.estado === 'pronto' ? (
+        <h2>Fatura atual</h2>
       ) : null}
+      <Link to={enderecoLista()} className={estilos.link}>
+        Ver faturas
+      </Link>
     </Quadro>
   );
 }

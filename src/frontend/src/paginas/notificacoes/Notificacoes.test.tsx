@@ -71,7 +71,7 @@ describe('Notificações — lista (US2)', () => {
 
     await usuario.click(within(await lista()).getByRole('link', { name: /Fatura fechada/ }));
 
-    expect(rota()).toHaveTextContent('/cartao/faturas/2026-12');
+    expect(rota()).toHaveTextContent('/cartao/faturas?destaque=2026-12');
     await waitFor(() => expect(caixa.estado.marcadas).toHaveLength(1));
     expect(await screen.findByRole('button', { name: 'Notificações, 2 não lidas' })).toBeInTheDocument();
   });
@@ -247,7 +247,7 @@ describe('Notificações — estados (US5)', () => {
     );
     const { usuario } = renderizarApp('/notificacoes', { sessao: 'PessoaFisica', anteriores: ['/'] });
     await usuario.click(within(await lista()).getByRole('link', { name: /Fatura fechada/ }));
-    expect(rota()).toHaveTextContent('/cartao/faturas/2026-12');
+    expect(rota()).toHaveTextContent('/cartao/faturas?destaque=2026-12');
 
     voltarNoHistorico();
     await waitFor(() => expect(rota()).toHaveTextContent(/^\/notificacoes$/));

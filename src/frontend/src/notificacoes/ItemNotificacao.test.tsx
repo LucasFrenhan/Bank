@@ -74,7 +74,7 @@ describe('ItemNotificacao', () => {
     expect(screen.getByText('Não lida')).not.toHaveClass('apenas-leitor-de-tela');
   });
 
-  it('cobrança e fatura levam à cobrança pelo id e à fatura exata', () => {
+  it('cobrança e fatura levam à cobrança pelo id e à lista com a fatura em destaque', () => {
     const [cobranca, , fatura, , adiantada] = notificacoesExemplo();
     renderizar(cobranca!, 'pagina');
     expect(screen.getByRole('link')).toHaveAttribute('href', '/cobrancas/id/019a8f77-1111-7890-abcd-ef1234567890');
@@ -82,8 +82,8 @@ describe('ItemNotificacao', () => {
     renderizar(fatura!, 'pagina');
     renderizar(adiantada!, 'pagina');
     const [, daFatura, daAdiantada] = screen.getAllByRole('link');
-    expect(daFatura).toHaveAttribute('href', '/cartao/faturas/2026-12');
-    expect(daAdiantada).toHaveAttribute('href', '/cartao/faturas/2026-11?sequencia=2');
+    expect(daFatura).toHaveAttribute('href', '/cartao/faturas?destaque=2026-12');
+    expect(daAdiantada).toHaveAttribute('href', '/cartao/faturas?destaque=2026-11&sequencia=2');
   });
 
   it('abrir uma não lida chama aoAbrir e marca como lida', async () => {

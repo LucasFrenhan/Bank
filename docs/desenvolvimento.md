@@ -671,3 +671,20 @@ branch `<tipo>/<issue>-nome-curto`, por exemplo `docs/1-constituicao`.
 - **e2e:** `expirarCobranca` (`e2e/apoioCartao.ts`) antedata o prazo pelo `psql` do Compose. Capturas
   `docs/design/telas/*-2[5-8]-*` com
   `CAPTURAR_TELAS=1 npx playwright test e2e/telasCobrancasRecebidas.spec.ts --project=desktop`.
+
+## Navegação das faturas (spec 031)
+
+- **Caminho único:** a fatura só é aberta pela lista (`/cartao/faturas`). O cartão, o aviso do início e a notificação
+  de fatura levam à lista, por `enderecoLista` (`src/paginas/faturas/faturaAtual.ts`).
+  `src/paginas/faturas/caminhoUnico.test.ts` falha se outro arquivo montar um link para o detalhe.
+- **Destaque:** `/cartao/faturas?destaque=AAAA-MM[&sequencia=N]`. A fatura indicada é lida por
+  `GET /api/v1/faturas/{competencia}` e aparece no topo em qualquer página, sem repetir na lista. Se for inválida ou
+  inexistente, vale a atual, sem mensagem.
+- **Fatura atual:** a de `periodo = 'atual'` com a maior sequência, lida de `GET /api/v1/faturas?tamanhoPagina=100`
+  (com as páginas seguintes, se preciso). `useFaturaAtual()` serve ao cartão e à lista. A API não mudou.
+- **Voltar:** os itens da lista gravam a origem em `location.state.lista`. A fatura volta para a mesma página e o mesmo
+  destaque; no endereço direto, para `/cartao/faturas`. A trilha (`design/componentes/Trilha.tsx`) usa o mesmo destino.
+- **e2e:** o e2e de estorno precisa dos prazos de sessão do CI. Para rodá-lo localmente:
+  `JWT_EXPIRACAO_SEGUNDOS=10 SESSAO_INATIVIDADE_SEGUNDOS=25 SESSAO_TOLERANCIA_REUSO_SEGUNDOS=5 docker compose up -d --wait`.
+  Capturas `docs/design/telas/*-{11,14,15,16,29}-*` com
+  `CAPTURAR_TELAS=1 npx playwright test e2e/telasFaturas.spec.ts --project=desktop`.

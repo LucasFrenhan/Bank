@@ -15,6 +15,8 @@ export interface OpcoesRenderizacao {
   absolutoEmSegundos?: number;
   /** Endereços já visitados antes da rota (para conferir o histórico, como o `replace`). */
   anteriores?: string[];
+  /** Estado da navegação na rota (`location.state`), como o que um `Link` com `state` grava. */
+  estado?: unknown;
 }
 
 /** Renderiza a aplicação inteira numa rota, opcionalmente com sessão (testes de componentes). */
@@ -29,7 +31,7 @@ export function renderizarApp(rota: string, opcoes: OpcoesRenderizacao = {}) {
 
   const usuario = userEvent.setup();
   const resultado = render(
-    <MemoryRouter initialEntries={[...(opcoes.anteriores ?? []), rota]}>
+    <MemoryRouter initialEntries={[...(opcoes.anteriores ?? []), entrada(rota, opcoes.estado)]}>
       <ProvedorSessao>
         <Rotas />
         <LocalAtual />
@@ -38,6 +40,12 @@ export function renderizarApp(rota: string, opcoes: OpcoesRenderizacao = {}) {
   );
 
   return { usuario, ...resultado };
+}
+
+function entrada(rota: string, estado: unknown) {
+  if (estado === undefined) return rota;
+  const [pathname = rota, search = ''] = rota.split(/(?=\?)/);
+  return { pathname, search, state: estado };
 }
 
 /** Expõe a rota atual no DOM para asserções e um gatilho oculto de "voltar" no histórico. */
