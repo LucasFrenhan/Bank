@@ -116,6 +116,22 @@ nomes e valores fictícios (`e2e/telasCobrancasRecebidas.spec.ts`; a 24, `e2e/te
 | Cobrança encerrada | PF | [captura](telas/desktop-27-cobranca-encerrada.png) | [captura](telas/mobile-27-cobranca-encerrada.png) |
 | Nova cobrança para uma pessoa | PJ | [captura](telas/desktop-28-nova-cobranca-pessoa.png) | [captura](telas/mobile-28-nova-cobranca-pessoa.png) |
 
+## Navegação das faturas (spec 031)
+
+A [spec 031](../../specs/031-navegacao-faturas/spec.md) (issue #73) mudou só a navegação, sem protótipo próprio. A
+fatura passa a ser aberta sempre pela lista (**Cartão › Faturas › fatura**). O cartão tem um único link "Ver faturas",
+no bloco da fatura atual. A lista mostra uma fatura em destaque no topo, e a lista e a fatura mostram a trilha. A
+disposição está em [contracts/frontend.md](../../specs/031-navegacao-faturas/contracts/frontend.md), "Layout por tela".
+As capturas 11, 14, 15 e 16 da spec 015 foram refeitas, e a 29 é nova (`e2e/telasFaturas.spec.ts`):
+
+| Tela | Perfil | Desktop | Celular |
+| --- | --- | --- | --- |
+| Cartão com o resumo da fatura atual | PF | [captura](telas/desktop-11-cartao.png) | [captura](telas/mobile-11-cartao.png) |
+| Faturas, com a atual em destaque | PF | [captura](telas/desktop-14-faturas.png) | [captura](telas/mobile-14-faturas.png) |
+| Início com o aviso de fatura ("Ver faturas") | PF | [captura](telas/desktop-15-inicio-aviso-fatura.png) | [captura](telas/mobile-15-inicio-aviso-fatura.png) |
+| Fatura com a trilha | PF | [captura](telas/desktop-16-fatura.png) | [captura](telas/mobile-16-fatura.png) |
+| Faturas abertas pelo aviso, com a fatura dele em destaque | PF | [captura](telas/desktop-29-faturas-destaque.png) | [captura](telas/mobile-29-faturas-destaque.png) |
+
 ## Design system
 
 Capturas: [tipografia e tokens](telas/design-system-01-tipografia.png) e

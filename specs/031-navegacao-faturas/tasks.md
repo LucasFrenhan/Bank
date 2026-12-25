@@ -221,9 +221,9 @@ indo ao mesmo destino do "voltar".
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T027 [P] Criar `fat/caminhoUnico.test.ts` (SC-001): lê os fontes de `fs/` com `import.meta.glob(['../../**/*.{ts,tsx}', '!../../**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true })` e falha se algum arquivo fora de `fat/Faturas.tsx` usar `enderecoFatura(` ou montar `` `/cartao/faturas/${ `` num link. `App.tsx` (declaração da rota) e `telemetria/ponte.ts` (comentário e regex) não são links e ficam de fora
-- [ ] T028 [P] Em `e2e/teclado.spec.ts`, percorrer cartão → lista → fatura → lista → cartão só com Tab e Enter, passando pela trilha (FR-015, SC-005)
-- [ ] T029 [P] Criar `e2e/telasFaturas.spec.ts`:
+- [X] T027 [P] Criar `fat/caminhoUnico.test.ts` (SC-001): lê os fontes de `fs/` com `import.meta.glob(['../../**/*.{ts,tsx}', '!../../**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true })` e falha se algum arquivo fora de `fat/Faturas.tsx` usar `enderecoFatura(` ou montar `` `/cartao/faturas/${ `` num link. `App.tsx` (declaração da rota) e `telemetria/ponte.ts` (comentário e regex) não são links e ficam de fora
+- [X] T028 [P] Em `e2e/teclado.spec.ts`, percorrer cartão → lista → fatura → lista → cartão só com Tab e Enter, passando pela trilha (FR-015, SC-005)
+- [X] T029 [P] Criar `e2e/telasFaturas.spec.ts`:
   - nas larguras de 320 a 1920 px, sem rolagem horizontal, com alvos de 44 px e axe sem violações (as funções
     `verificar` e `alvosDeToqueAdequados` seguem o padrão de `e2e/telasCartao.spec.ts`), conferir: o cartão, a lista
     com a atual em destaque, a lista aberta pelo aviso com a vencida em destaque e a fatura com a trilha. Em 320 e
@@ -231,15 +231,15 @@ indo ao mesmo destino do "voltar".
   - com `CAPTURAR_TELAS=1`, gravar em `docs/design/telas/` as capturas
     `{desktop,mobile}-{11-cartao,14-faturas,15-inicio-aviso-fatura,16-fatura}.png` (regeneradas) e
     `{desktop,mobile}-29-faturas-destaque.png` (nova).
-- [ ] T030 [P] Documentação (FR-017):
+- [X] T030 [P] Documentação (FR-017):
   - `docs/design/prototipo.md`: nota de que a spec 031 mudou a navegação das faturas sem protótipo próprio e lista
     das capturas atualizadas e da 29;
   - `docs/desenvolvimento.md`: seção "Navegação das faturas (spec 031)" com os parâmetros `?destaque=AAAA-MM&sequencia=N`,
     a origem da lista em `location.state.lista`, a regra da fatura atual e o comando das capturas;
   - `specs/029-notificacoes-frontend/contracts/frontend.md`: na linha de destinos, marcar o destino `fatura` como
     substituído pela spec 031, com link para `../../031-navegacao-faturas/contracts/frontend.md`.
-- [ ] T031 Confirmar que `docs/arquitetura.md` não precisa mudar (plan.md, Princípio VIII: nada mudou em módulos, rotas da API, eventos, filas ou rotinas). Rodar `npm run api:tipos` em `front/` e confirmar que `schema.d.ts` fica sem diferença
-- [ ] T032 Verificação por mutação. Quebrar, um de cada vez, e confirmar que algum teste falha em cada caso:
+- [X] T031 Confirmar que `docs/arquitetura.md` não precisa mudar (plan.md, Princípio VIII: nada mudou em módulos, rotas da API, eventos, filas ou rotinas). Rodar `npm run api:tipos` em `front/` e confirmar que `schema.d.ts` fica sem diferença
+- [X] T032 Verificação por mutação. Quebrar, um de cada vez, e confirmar que algum teste falha em cada caso:
   - `faturaAtual` voltando a `itens[0]`;
   - a maior sequência virando a menor;
   - a remoção da duplicata;
@@ -248,8 +248,8 @@ indo ao mesmo destino do "voltar".
   - `origemDaLista` aceitando qualquer caminho;
   - o link do cartão só no estado pronto;
   - `destinoDe` voltando ao detalhe.
-- [ ] T033 Em `front/`, executar `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` e `npm run e2e`; tudo verde, em `desktop` e `mobile` (SC-005, SC-006), inclusive os testes existentes que mostram a tela de perfil sem acesso para a PJ em `/cartao/faturas` (edge case "Perfil PJ")
-- [ ] T034 Executar o [quickstart.md](quickstart.md) (cenários 2 a 6) com `docker compose up -d --build --wait` e atualizar os artefatos de `specs/031-navegacao-faturas/` que divergirem do código, inclusive o `Status` da spec
+- [X] T033 Em `front/`, executar `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` e `npm run e2e`; tudo verde, em `desktop` e `mobile` (SC-005, SC-006), inclusive os testes existentes que mostram a tela de perfil sem acesso para a PJ em `/cartao/faturas` (edge case "Perfil PJ")
+- [X] T034 Executar o [quickstart.md](quickstart.md) (cenários 2 a 6) com `docker compose up -d --build --wait` e atualizar os artefatos de `specs/031-navegacao-faturas/` que divergirem do código. O `Status` da spec continua `Draft`, como nas specs anteriores
 - [ ] T035 Abrir o PR da branch `031-navegacao-faturas` para `main` com `--assignee @me`, corpo por `--body-file` em UTF-8 e `Closes #73`. Na descrição, registrar "Impacto em `docs/arquitetura.md`: nenhum" com a justificativa do plano. Marcar `[x]` na issue #73 só os itens executados
 
 ---

@@ -59,6 +59,11 @@ A barra inferior não muda (4 itens). `LayoutEtapas` não tem sino. Nenhum item 
 Destinos: `transferencia` → `/transferencias/{id}`; `cobranca` → `/cobrancas/id/{id}`; `fatura` →
 `/cartao/faturas/{competencia}` (+ `?sequencia={n}` se n > 1), ou `/cartao/faturas` sem competência.
 
+> **Substituído pela spec 031** para `fatura`: a notificação leva à lista com a fatura em destaque,
+> `/cartao/faturas?destaque={competencia}` (+ `&sequencia={n}` se n > 1), ou `/cartao/faturas` sem competência. Veja
+> [031-navegacao-faturas/contracts/frontend.md](../../031-navegacao-faturas/contracts/frontend.md), "Atalhos".
+> Transferência e cobrança não mudaram.
+
 Texto relativo: "agora" · "há N min" · "há N h" · "ontem" · "10 dez" · "10 dez 2025".
 
 ## Página `/notificacoes`

@@ -71,6 +71,13 @@ um parâmetro só, como `destaque=2026-11-2` (parece uma data).
 - **Outra falha**: só a região do destaque mostra `AvisoErro` com "Tentar de novo". A lista continua utilizável.
 - **Sem duplicata**: o item igual ao destaque (mesma competência e sequência) sai da página exibida. Se ele for o único
   da seção "Fatura atual", a seção some, porque o destaque já é a atual.
+- **Falha ao ler a atual** (sem destaque indicado): não há destaque. A lista já mostra o mesmo erro, e repeti-lo na
+  região seria ruído (decidido na implementação).
+- **Uma região só**: a `section` "Fatura em destaque" é a mesma nos estados carregando, erro e pronta, e só o
+  conteúdo muda. Assim o leitor de tela não perde a região, e os testes não ficam presos a um elemento que já saiu da
+  tela (decidido na implementação).
+- **Página sem outras faturas**: quando a página só tem a fatura em destaque, a lista mostra "Nenhuma outra fatura.",
+  em vez de um quadro vazio.
 
 **Por quê**: uma notificação de uma fatura antiga (página 3, por exemplo) aparece no topo sem trocar de página. A
 alternativa de procurar a fatura página por página custa N chamadas e atrasa a tela.

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { cpf, criarContaPelaApi, email, entrar, SENHA, esperarNotificacoes, tokenPelaApi, transferirPelaApi } from './apoio';
-import { criarPfComCartao, criarPj, emitirCobrancaDirecionada } from './apoioCartao';
+import { comprar, criarPfComCartao, criarPj, emitirCobrancaDirecionada } from './apoioCartao';
 
 /** Avança com Tab até o elemento receber o foco (no máximo `limite` paradas). */
 async function tabAte(page: Page, alvo: Locator, limite = 25): Promise<void> {
@@ -244,5 +244,35 @@ test.describe('Teclado — cobranças recebidas', () => {
     await tabAte(page, page.getByRole('button', { name: 'Emitir cobrança' }));
     await page.keyboard.press('Enter');
     await expect(page.getByRole('region', { name: 'Detalhes' })).toContainText('Bia Teclado');
+  });
+});
+
+// Spec 031 — o caminho cartão → faturas → fatura → faturas → cartão só pelo teclado, passando pela trilha (FR-015, SC-005).
+test.describe('Teclado — navegação das faturas', () => {
+  test.skip(({ isMobile }) => isMobile, 'navegação por teclado verificada no desktop');
+
+  test('cartão, lista, destaque, trilha e voltar', async ({ page }) => {
+    const pj = await criarPj(page);
+    const cartao = await criarPfComCartao(page);
+    await comprar(page, cartao, pj, 3, 'Teclado');
+    await entrar(page, cartao.pf);
+    await page.goto('/cartao');
+    await expect(page.getByRole('heading', { level: 1, name: 'Cartão' })).toBeVisible();
+
+    await tabAte(page, page.getByRole('region', { name: 'Fatura atual' }).getByRole('link', { name: 'Ver faturas' }), 40);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/cartao\/faturas$/);
+
+    await tabAte(page, page.getByRole('region', { name: 'Fatura em destaque' }).getByRole('link'), 40);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('region', { name: 'Lançamentos' })).toContainText('Cafeteria Grão Ltda');
+
+    // Pela trilha: "Faturas" leva à lista; dela, "Cartão" leva ao cartão.
+    await tabAte(page, page.getByRole('navigation', { name: 'Caminho' }).getByRole('link', { name: 'Faturas' }), 40);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/cartao\/faturas$/);
+    await tabAte(page, page.getByRole('navigation', { name: 'Caminho' }).getByRole('link', { name: 'Cartão' }), 40);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/cartao$/);
   });
 });
