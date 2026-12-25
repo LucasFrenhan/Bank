@@ -250,7 +250,7 @@ indo ao mesmo destino do "voltar".
   - `destinoDe` voltando ao detalhe.
 - [X] T033 Em `front/`, executar `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` e `npm run e2e`; tudo verde, em `desktop` e `mobile` (SC-005, SC-006), inclusive os testes existentes que mostram a tela de perfil sem acesso para a PJ em `/cartao/faturas` (edge case "Perfil PJ")
 - [X] T034 Executar o [quickstart.md](quickstart.md) (cenários 2 a 6) com `docker compose up -d --build --wait` e atualizar os artefatos de `specs/031-navegacao-faturas/` que divergirem do código. O `Status` da spec continua `Draft`, como nas specs anteriores
-- [ ] T035 Abrir o PR da branch `031-navegacao-faturas` para `main` com `--assignee @me`, corpo por `--body-file` em UTF-8 e `Closes #73`. Na descrição, registrar "Impacto em `docs/arquitetura.md`: nenhum" com a justificativa do plano. Marcar `[x]` na issue #73 só os itens executados
+- [X] T035 Abrir o PR da branch `031-navegacao-faturas` para `main` com `--assignee @me`, corpo por `--body-file` em UTF-8 e `Closes #73`. Na descrição, registrar "Impacto em `docs/arquitetura.md`: nenhum" com a justificativa do plano. Marcar `[x]` na issue #73 só os itens executados
 
 ---
 
