@@ -211,6 +211,17 @@ describe('Lista de faturas', () => {
     expect(await screen.findByRole('link', { name: 'Voltar às faturas' })).toHaveAttribute('href', '/cartao/faturas?destaque=2026-11');
   });
 
+  // Trilha (specs/031-navegacao-faturas, US3-1).
+  it('caminho "Cartão › Faturas", com o cartão como link e as faturas como tela atual', async () => {
+    servidor.use(paginado('/api/v1/faturas', FATURAS_COM_FUTURAS));
+    abrir();
+
+    const caminho = await screen.findByRole('navigation', { name: 'Caminho' });
+    expect(within(caminho).getByRole('link', { name: 'Cartão' })).toHaveAttribute('href', '/cartao');
+    expect(within(caminho).getByText('Faturas')).toHaveAttribute('aria-current', 'page');
+    expect(within(caminho).getAllByRole('listitem')).toHaveLength(2);
+  });
+
   it('trocar de página mantém o destaque', async () => {
     const muitas = Array.from({ length: 30 }, (_, i) => fatura({ competencia: `${2024 - Math.floor(i / 12)}-${String(12 - (i % 12)).padStart(2, '0')}`, periodo: 'passada' }));
     servidor.use(paginado('/api/v1/faturas', [...FATURAS_COM_FUTURAS, ...muitas]), detalhesDe([...FATURAS_COM_FUTURAS, ...muitas]));

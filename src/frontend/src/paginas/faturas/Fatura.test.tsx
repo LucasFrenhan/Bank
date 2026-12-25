@@ -102,3 +102,41 @@ describe('Voltar da fatura (specs/031-navegacao-faturas, FR-011 e FR-012)', () =
     expect(screen.getByRole('link', { name: 'Voltar às faturas' })).toHaveAttribute('href', '/cartao/faturas');
   });
 });
+
+describe('Caminho da fatura (specs/031-navegacao-faturas, US3; FR-013 e FR-014)', () => {
+  it('"Cartão › Faturas › Dezembro de 2026", com "Faturas" igual ao "voltar"', async () => {
+    servidor.use(http.get('*/api/v1/faturas/:competencia', () => HttpResponse.json(faturaDetalhada())));
+    renderizarApp('/cartao/faturas/2026-12', { sessao: 'PessoaFisica', estado: { lista: '/cartao/faturas?pagina=2' } });
+
+    const caminho = await screen.findByRole('navigation', { name: 'Caminho' });
+    expect(within(caminho).getByRole('link', { name: 'Cartão' })).toHaveAttribute('href', '/cartao');
+    expect(within(caminho).getByRole('link', { name: 'Faturas' })).toHaveAttribute('href', '/cartao/faturas?pagina=2');
+    expect(within(caminho).getByText('Dezembro de 2026')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Voltar às faturas' })).toHaveAttribute('href', '/cartao/faturas?pagina=2');
+  });
+
+  it('a 2ª fatura do mês se distingue no último nível; sem estado, "Faturas" leva à lista', async () => {
+    servidor.use(http.get('*/api/v1/faturas/:competencia', () => HttpResponse.json(faturaDetalhada({ competencia: '2027-05', sequencia: 2 }))));
+    renderizarApp('/cartao/faturas/2027-05?sequencia=2', { sessao: 'PessoaFisica' });
+
+    const caminho = await screen.findByRole('navigation', { name: 'Caminho' });
+    expect(within(caminho).getByText('Maio de 2027 · 2ª fatura')).toHaveAttribute('aria-current', 'page');
+    expect(within(caminho).getByRole('link', { name: 'Faturas' })).toHaveAttribute('href', '/cartao/faturas');
+  });
+
+  it('aparece já no carregamento e continua no erro', async () => {
+    servidor.use(http.get('*/api/v1/faturas/:competencia', async () => {
+      await new Promise(() => {});
+    }));
+    const carregando = renderizarApp('/cartao/faturas/2026-12', { sessao: 'PessoaFisica' });
+    expect(await screen.findByText('Carregando a fatura…')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Caminho' })).toHaveTextContent('Cartão›Faturas›Dezembro de 2026');
+    carregando.unmount();
+
+    servidor.use(http.get('*/api/v1/faturas/:competencia', () => problema('fatura-nao-encontrada', 404)));
+    renderizarApp('/cartao/faturas/2020-01', { sessao: 'PessoaFisica' });
+    expect(await screen.findByText('Fatura não encontrada')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Caminho' })).toHaveTextContent('Cartão›Faturas›Janeiro de 2020');
+    expect(screen.getByRole('link', { name: 'Voltar às faturas' })).toHaveAttribute('href', '/cartao/faturas');
+  });
+});

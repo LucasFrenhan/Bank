@@ -203,8 +203,8 @@ indo ao mesmo destino do "voltar".
 
 ### Tests for User Story 3
 
-- [ ] T023 [P] [US3] Em `fat/Faturas.test.tsx`: a navegação "Caminho" mostra "Cartão", como link para `/cartao`, e "Faturas", com `aria-current="page"` (US3-1)
-- [ ] T024 [P] [US3] Em `fat/Fatura.test.tsx`:
+- [X] T023 [P] [US3] Em `fat/Faturas.test.tsx`: a navegação "Caminho" mostra "Cartão", como link para `/cartao`, e "Faturas", com `aria-current="page"` (US3-1)
+- [X] T024 [P] [US3] Em `fat/Fatura.test.tsx`:
   - a fatura `2026-12` mostra "Cartão › Faturas › Dezembro de 2026";
   - a `2027-05?sequencia=2` mostra "… › Maio de 2027 · 2ª fatura" (US3-2, US3-3);
   - o link "Faturas" tem o mesmo `href` de "Voltar às faturas", com e sem `state.lista` (FR-013);
@@ -212,8 +212,8 @@ indo ao mesmo destino do "voltar".
 
 ### Implementation for User Story 3
 
-- [ ] T025 [US3] Em `fat/Faturas.tsx`, acrescentar `<Trilha niveis={[{ rotulo: 'Cartão', para: '/cartao' }, { rotulo: 'Faturas' }]} />` entre "Voltar ao cartão" e o `h1`
-- [ ] T026 [US3] Em `fat/Fatura.tsx`, acrescentar a `Trilha` no componente externo, fora de `Conteudo`, para aparecer em todos os estados. Os níveis são "Cartão" → `/cartao`, "Faturas" → `origemDaLista(location.state)` e `tituloFatura({ competencia, sequencia })`, montado a partir do endereço
+- [X] T025 [US3] Em `fat/Faturas.tsx`, acrescentar `<Trilha niveis={[{ rotulo: 'Cartão', para: '/cartao' }, { rotulo: 'Faturas' }]} />` entre "Voltar ao cartão" e o `h1`
+- [X] T026 [US3] Em `fat/Fatura.tsx`, acrescentar a `Trilha` no componente externo, fora de `Conteudo`, para aparecer em todos os estados. Os níveis são "Cartão" → `/cartao`, "Faturas" → `origemDaLista(location.state)` e `tituloFatura({ competencia, sequencia })`, montado a partir do endereço
 
 **Checkpoint**: US3 verde; commit `feat(faturas): trilha Cartão › Faturas › fatura (spec 031, US3)`.
 

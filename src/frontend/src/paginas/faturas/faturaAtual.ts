@@ -29,6 +29,11 @@ export function enderecoLista(fatura?: Identidade): string {
   return `${LISTA}?destaque=${fatura.competencia}${sequencia > 1 ? `&sequencia=${sequencia}` : ''}`;
 }
 
+/** `AAAA-MM`, mês de 01 a 12. */
+export function competenciaValida(texto: string): boolean {
+  return COMPETENCIA.test(texto);
+}
+
 export interface ParametrosLista {
   pagina: number;
   destaque: { competencia: string; sequencia: number } | null;

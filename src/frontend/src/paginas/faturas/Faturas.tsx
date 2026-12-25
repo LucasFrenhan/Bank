@@ -4,6 +4,7 @@ import { api, type Fatura, type FaturaDetalhada } from '../../api/cliente';
 import type { MensagemErro } from '../../api/erros';
 import { AvisoErro, Carregando } from '../../design/componentes/Feedback';
 import { SeloSituacao } from '../../design/componentes/SeloSituacao';
+import { Trilha } from '../../design/componentes/Trilha';
 import { formatarData } from '../../formatacao/data';
 import { formatarDiaCurto, tituloCompetencia } from '../../formatacao/dia';
 import { formatarCentavos, saldoEmCentavos } from '../../formatacao/valor';
@@ -92,6 +93,7 @@ function Conteudo() {
         <Link to="/cartao" className={estilos.link}>
           Voltar ao cartão
         </Link>
+        <Trilha niveis={[{ rotulo: 'Cartão', para: '/cartao' }, { rotulo: 'Faturas' }]} />
         <h1>Faturas</h1>
       </div>
       {(destaqueEstado.estado === 'carregando' && destaque) || destaqueEstado.estado === 'erro' || emDestaque ? (
